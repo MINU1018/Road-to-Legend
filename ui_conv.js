@@ -158,7 +158,7 @@ U.wcBrief = function (s) {
   const kv = (l, v) => v ? h('div', { class: 'kvrow' }, h('span', { class: 'mute' }, l), v) : null;
   let oppEl;
   if (f.nat) {
-    oppEl = h('span', { class: 'cc' }, U.flag ? U.flag(f.opp, 20) : null, h('b', null, C.natName(f.opp)));
+    oppEl = h('span', { class: 'cc lnk', onclick: () => U.openNat(f.opp) }, U.flag ? U.flag(f.opp, 20) : null, h('b', null, C.natName(f.opp)));
   } else if (!f.opp || !w.clubs[f.opp]) {
     oppEl = h('span', { class: 'mute' }, '상대 미정');
   } else {
@@ -179,7 +179,7 @@ U.wcBrief = function (s) {
       } catch (e) { console.error(e); } }
     // 라이벌
     if (s.wc.rv && C.WCS && C.WCS.rvNow) { let n = null; try { n = C.WCS.rvNow(s); } catch (e) { n = null; }
-      if (n && n.c && n.c.id === oc.id) rows.push(kv('라이벌', h('span', { class: 'bfrv' }, h('b', null, s.wc.rv.n), h('small', null, ` 이 팀 소속${n.live && n.live.apps ? ` · ${n.live.g}골 ${n.live.a}도움` : ''}${s.wc.rv.h2h ? ` · 맞대결 ${s.wc.rv.h2h.w}승 ${s.wc.rv.h2h.d}무 ${s.wc.rv.h2h.l}패` : ''}`)))); }
+      if (n && n.c && n.c.id === oc.id) rows.push(kv('라이벌', h('span', { class: 'bfrv' }, h('b', { class: s.wc.rv.id ? 'lnk' : '', onclick: s.wc.rv.id ? () => U.openPlayer(s.wc.rv.id) : null }, s.wc.rv.n), h('small', null, ` 이 팀 소속${n.live && n.live.apps ? ` · ${n.live.g}골 ${n.live.a}도움` : ''}${s.wc.rv.h2h ? ` · 맞대결 ${s.wc.rv.h2h.w}승 ${s.wc.rv.h2h.d}무 ${s.wc.rv.h2h.l}패` : ''}`)))); }
     // 이번 시즌 맞대결
     const prev = ss.matches.filter(m => m.played && m.opp === oc.id);
     if (prev.length) rows.push(kv('이번 시즌', h('span', null, ...prev.slice(-2).map((m, i) => h('span', null, i ? ' · ' : '', h('b', null, `${m.gf}-${m.ga}`), h('small', { class: 'mute' }, ` ${m.gf > m.ga ? '승' : m.gf < m.ga ? '패' : '무'}${m.rating ? ` · 내 평점 ${(+m.rating).toFixed(1)}` : m.played && !m.st ? ' · 결장' : ''}`))))));

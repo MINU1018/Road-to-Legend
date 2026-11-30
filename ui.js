@@ -148,12 +148,15 @@ U.confetti = confetti;
 //  · 팝업 안에서 close.x = () => … 로 X의 동작을 바꿀 수 있다 (예: 중계는 진행 계속, 꼭 골라야 하는 선택은 안내만)
 //  · 팝업 안에 원래 '닫기'(.mclose)가 있으면 X가 그 버튼을 대신 누른다 (정리 작업 유지)
 //  · opts.noX: X 없음 (자동으로 닫히는 연출 등)
-const OVS = []; let ovIgnore = 0;
+// v52: 팝업 '뒤로' 처리 — 팝업이 몇 개든 방문 기록에는 보초 한 칸만 둔다. 팝업이 닫힐 때 history.back()을 부르지 않는다
+// (예전: 닫을 때마다 back() → 다음 팝업이 같은 순간 열리면 기록 수가 어긋나, 고른 팝업이 저절로 닫히거나 뒤로가 게임 밖으로 나가 창이 닫혔다)
+const OVS = []; let ovSent = false;
+const ovArm = () => { if (ovSent) return; try { history.pushState({ ov: 1 }, ''); ovSent = true; } catch (e) { } };
 window.addEventListener('popstate', () => {
-  if (ovIgnore > 0) { ovIgnore--; return; }
+  ovSent = false; // 뒤로가기가 보초 칸을 썼다
   const top = OVS[OVS.length - 1]; if (!top) return;
-  top.pop = true; top.x();
-  if (OVS[OVS.length - 1] === top) { top.pop = false; try { history.pushState({ ov: 1 }, ''); } catch (e) { } } // 닫히지 않았으면(꼭 골라야 하는 선택) 기록을 되돌려 둔다
+  top.pop = true; try { top.x(); } catch (e) { console.error(e); } top.pop = false;
+  if (OVS.length) ovArm(); // 아직 열린 팝업(꼭 골라야 하는 선택 등)이 있으면 보초를 다시 세운다
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && OVS.length) { e.preventDefault(); OVS[OVS.length - 1].x(); } });
 function overlay(content, opts = {}) {
@@ -167,14 +170,13 @@ function overlay(content, opts = {}) {
       if (shut) return; shut = true;
       if (opts.reopen && U._ov === opts.reopen) { U._ov = null; U._ovClosed = { fn: opts.reopen, t: Date.now() }; }
       const i = OVS.indexOf(ent); if (i >= 0) OVS.splice(i, 1);
-      if (!ent.pop && ent.hist) { ovIgnore++; try { history.back(); } catch (e) { ovIgnore--; } }
       ov.style.animation = 'fadeIn .2s reverse both'; setTimeout(() => ov.remove(), 180); res(v);
     };
     const box = h('div', { class: 'ovbox' + (opts.cls ? ' ' + opts.cls : '') }, typeof content === 'function' ? content(close) : content);
     const doX = () => { if (shut) return; if (typeof close.x === 'function') return close.x(); const mc = box.querySelector('.mclose'); if (mc) return mc.click(); close(); };
     if (!opts.noX) { box.prepend(h('div', { class: 'ovxw' }, h('button', { class: 'ovx', type: 'button', 'aria-label': '닫기', title: '닫기 (Esc)', onclick: e => { e.stopPropagation(); doX(); } }, svg('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>')))); box.classList.add('hasx'); }
     ov.append(box); document.body.append(ov);
-    OVS.push(ent); try { history.pushState({ ov: 1 }, ''); ent.hist = true; } catch (e) { }
+    OVS.push(ent); ovArm();
     if (opts.clickClose) ov.addEventListener('click', e => { if (e.target === ov) doX(); });
   });
 }
@@ -566,13 +568,13 @@ function openNav() {
   if (document.querySelector('.side.drawer')) { closeNav(); return; }
   const bg = h('div', { class: 'drawerbg', onclick: () => closeNav() }), nav = sideNav(true);
   document.body.append(bg, nav); document.body.classList.add('navlock');
-  const ent = { pop: false, x: () => closeNav() }; OVS.push(ent); try { history.pushState({ ov: 1 }, ''); ent.hist = true; } catch (e) { }
+  const ent = { pop: false, x: () => closeNav() }; OVS.push(ent); ovArm();
   U._navEnt = ent;
 }
 function closeNav() {
   const ent = U._navEnt; U._navEnt = null;
   document.querySelectorAll('body > .side.drawer, body > .drawerbg').forEach(x => x.remove()); document.body.classList.remove('navlock');
-  if (ent) { const i = OVS.indexOf(ent); if (i >= 0) OVS.splice(i, 1); if (!ent.pop && ent.hist) { ovIgnore++; try { history.back(); } catch (e) { ovIgnore--; } } }
+  if (ent) { const i = OVS.indexOf(ent); if (i >= 0) OVS.splice(i, 1); }
 }
 U.openNav = openNav; U.closeNav = closeNav;
 function sideNav(drawer) {
@@ -958,7 +960,7 @@ function windowBlock() {
       if (st0.renew) opts.push(stanceRow(pc, `${pc.name} 복귀 · 재계약 제안`, ['임대 종료와 함께 원소속팀 계약 만료', `${st0.years}년`, h('b', null, wageTxt(st0.wage)), '역할 ', ROLECHIP(st0.role)], 'renew', '재계약'));
       else opts.push(h('div', { class: 'result' }, h('b', { style: { color: '#ff9a9d' } }, '임대 종료 · 원소속팀 계약 만료'), h('span', { class: 'mute' }, `${C.jo(pc.name, '이', '가')} 재계약을 제안하지 않았습니다${why}. 이제 자유 계약 선수입니다.`)));
     }
-    else if (st0.back) opts.push(h('div', { class: 'offer' }, crest(club(st0.club), 40), h('div', null, h('div', { class: 'cn' }, `${club(st0.club).name} 복귀`), h('div', { class: 'terms' }, `임대 종료 · 계약 ${S.car.contract + 1}년 여름까지 · 예상 역할 `, ROLECHIP(st0.role))), h('div', { class: 'btns' }, h('button', { class: 'btn sm', onclick: () => decide({ kind: 'back' }) }, '복귀'))));
+    else if (st0.back) opts.push(h('div', { class: 'offer' }, crest(club(st0.club), 40), h('div', null, h('div', { class: 'cn' }, h('span', { class: 'lnk', onclick: () => U.openClub(st0.club) }, club(st0.club).name), ' 복귀'), h('div', { class: 'terms' }, `임대 종료 · 계약 ${S.car.contract + 1}년 여름까지 · 예상 역할 `, ROLECHIP(st0.role))), h('div', { class: 'btns' }, h('button', { class: 'btn sm', onclick: () => decide({ kind: 'back' }) }, '복귀'))));
     else if (st0.promote) opts.push(stanceRow(cur, '1군 프로 계약 제안', ['3년 계약', '예상 역할 ', ROLECHIP(st0.role)], 'promote', '서명'), stanceRow(cur, 'U21에서 한 시즌 더', ['유스 계약 유지'], 'youth', '잔류', true));
     else if (st0.youthEnd) { if (st0.release) opts.push(h('div', { class: 'result' }, h('b', { style: { color: '#ff9a9d' } }, `${cur.name}에서 방출 통보를 받았습니다.`), h('span', { class: 'mute' }, '다른 팀 제안을 받거나 무소속으로 남아야 합니다.'))); else opts.push(stanceRow(cur, '1군 백업 계약', ['2년 계약', '예상 역할 ', ROLECHIP(st0.role)], 'promote', '서명')); }
     else if (S.car.status === 'youth') opts.push(stanceRow(cur, '유스 잔류', ['1군 콜업을 노린다', '예상 역할 ', ROLECHIP('youth')], 'youth', '잔류'));
@@ -999,13 +1001,13 @@ function windowBlock() {
   return out;
 }
 function stanceRow(c, title, terms, kind, btn, ghost) {
-  return h('div', { class: 'offer', style: tintStyle(c, .2) }, watermark(c), crest(c, 40), h('div', null, h('div', { class: 'cn' }, title), h('div', { class: 'terms' }, ...terms.map(t => typeof t === 'string' ? h('span', null, t) : t))), h('div', { class: 'btns' }, h('button', { class: 'btn sm' + (ghost ? ' ghost' : ''), onclick: () => decide({ kind }) }, btn)));
+  return h('div', { class: 'offer', style: tintStyle(c, .2) }, watermark(c), crest(c, 40), h('div', null, h('div', { class: 'cn' }, c && c.name && typeof title === 'string' && title.startsWith(c.name) ? [h('span', { class: 'lnk', onclick: () => U.openClub(c.id) }, c.name), title.slice(c.name.length)] : title), h('div', { class: 'terms' }, ...terms.map(t => typeof t === 'string' ? h('span', null, t) : t))), h('div', { class: 'btns' }, h('button', { class: 'btn sm' + (ghost ? ' ghost' : ''), onclick: () => decide({ kind }) }, btn)));
 }
 function offerRow(o, i) {
   const c = club(o.club), lg = S.w.lg[c.lg];
   const negBtn = S.wc && U.wcNeg ? (o.neg ? h('span', { class: 'chip' }, '협상 완료') : h('button', { class: 'btn ghost sm', onclick: () => U.wcNeg(i) }, '협상')) : o.neg ? h('span', { class: 'chip ' + (o.negRes === 'up' ? 'good' : '') }, o.negRes === 'up' ? '조건 개선' : '조건 동일') : h('button', { class: 'btn ghost sm', title: '50% 조건 개선 · 30% 동일 · 20% 제안 철회', onclick: () => { const r = GM.negotiate(S, i); toast(r.negRes === 'up' ? '연봉이 올랐습니다!' : r.negRes === 'gone' ? `${C.jo(c.name, '이', '가')} 제안을 철회했습니다.` : '조건은 그대로입니다.'); render(); } }, '협상');
   return h('div', { class: 'offer', style: Object.assign(tintStyle(c, .22), { animationDelay: i * 60 + 'ms' }) }, watermark(c), crest(c, 40),
-    h('div', { style: { minWidth: 0 } }, h('div', { class: 'cn' }, c.name, ' ', o.type === 'loan' ? h('span', { class: 'chip blue' }, '임대') : o.free ? h('span', { class: 'chip good' }, '자유 계약') : null, o.cut ? h('span', { class: 'chip bad' }, `주급 ${o.cut}% 삭감`) : null, o.req ? h('span', { class: 'chip' }, o.req === 'direct' ? '직접 제안' : '역제의') : null, o.agent ? h('span', { class: 'chip' }, '에이전트') : null, S.wc && o.promise ? h('span', { class: 'chip', title: '협상에서 약속받은 역할' }, `약속: ${C.ROLELABEL[o.promise]}`) : null, S.wc && o.acc != null && !o.freeA ? h('span', { class: 'chip ' + (o.acc ? 'good' : 'bad'), title: o.acc ? '현 구단이 이적료 제안을 받아들였습니다. 거절하고 남으면 입지가 흔들릴 수 있습니다.' : '현 구단이 제안을 거절했습니다. 이적을 요청할 수는 있지만 막힐 수 있고, 관계가 상합니다.' }, o.acc ? (o.sell ? '구단 수락 · 정리 대상' : '구단 수락') : '구단 거절') : null, S.wc && o.rival >= 2 ? h('span', { class: 'chip bad', title: '라이벌 구단으로 가면 지금 팬들이 등을 돌립니다' }, '라이벌') : null),
+    h('div', { style: { minWidth: 0 } }, h('div', { class: 'cn' }, h('span', { class: 'lnk', onclick: () => U.openClub(c.id) }, c.name), ' ', o.type === 'loan' ? h('span', { class: 'chip blue' }, '임대') : o.free ? h('span', { class: 'chip good' }, '자유 계약') : null, o.cut ? h('span', { class: 'chip bad' }, `주급 ${o.cut}% 삭감`) : null, o.req ? h('span', { class: 'chip' }, o.req === 'direct' ? '직접 제안' : '역제의') : null, o.agent ? h('span', { class: 'chip' }, '에이전트') : null, S.wc && o.promise ? h('span', { class: 'chip', title: '협상에서 약속받은 역할' }, `약속: ${C.ROLELABEL[o.promise]}`) : null, S.wc && o.acc != null && !o.freeA ? h('span', { class: 'chip ' + (o.acc ? 'good' : 'bad'), title: o.acc ? '현 구단이 이적료 제안을 받아들였습니다. 거절하고 남으면 입지가 흔들릴 수 있습니다.' : '현 구단이 제안을 거절했습니다. 이적을 요청할 수는 있지만 막힐 수 있고, 관계가 상합니다.' }, o.acc ? (o.sell ? '구단 수락 · 정리 대상' : '구단 수락') : '구단 거절') : null, S.wc && o.rival >= 2 ? h('span', { class: 'chip bad', title: '라이벌 구단으로 가면 지금 팬들이 등을 돌립니다' }, '라이벌') : null),
       h('div', { class: 'terms' }, h('span', null, lg.name), h('span', null, '전력 ', h('b', null, c.str.toFixed(1))), h('span', null, '역할 ', ROLECHIP(o.role)), o.type !== 'loan' ? h('span', null, h('b', null, wageTxt(o.wage)), ` · ${o.years}년`) : h('span', null, '1시즌'), o.fee ? h('span', null, '이적료 ', h('b', null, C.fmtEUR(o.fee))) : null)),
     h('div', { class: 'btns' }, h('button', { class: 'btn sm' + (S.wc && o.acc === false ? ' ghost' : ''), onclick: () => decide({ kind: 'offer', i }) }, S.wc && o.acc === false ? '이적 요청' : '수락'), o.type !== 'loan' ? negBtn : null));
 }
@@ -1074,7 +1076,8 @@ async function pickEvent(i, optsEl) {
   if (busy) return; busy = true;
   const b = S.pend[0];
   const o0 = C.ovrOf(S.p);
-  const log = GM.resolve(S, i);
+  let log;
+  try { log = GM.resolve(S, i); } catch (e) { console.error(e); busy = false; toast('선택을 처리하다 문제가 생겨 이 사건은 넘어갑니다.'); if (S.pend[0] === b) S.pend.shift(); if (!S.pend.length && /Events$/.test(S.phase)) S.phase = S.phase === 'preEvents' ? 'h1' : (S.winterOffers && S.winterOffers.length ? 'winter' : 'h2'); U.save(); render(); return; }
   if (S.wc) {
     [...optsEl.children].forEach((c, k) => { if (k !== i) c.style.opacity = '.35'; c.style.pointerEvents = 'none'; });
     optsEl.children[i].classList.add('picked');
@@ -1122,7 +1125,7 @@ function simBlock() {
   // 월드 커리어: 직전 경기(내 출전·평점·골 시간)를 진행 버튼 바로 위에
   if (S.wc && U.wcMyRow) { const last = ss.matches.filter(m => m.comp !== 'youth' || S.car.status === 'youth').slice(-3).reverse();
     if (last.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, '직전 경기'), h('div', { class: 'wcml', style: { padding: 0 } }, ...last.map(m => U.wcMyRow(m, U.wcOpenMine ? U.wcOpenMine(m) : null))))); }
-  if (fx.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, `다음 경기 (남은 ${fx.length}경기)`), ...fx.slice(0, 4).map(f => h('div', { class: 'uprow' }, h('span', { class: 'mute' }, C.fmtDateY(f.d)), h('span', { class: 'chip' }, f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k), h('span', null, f.nat ? `${C.natName(f.opp)} · ${f.stage || ''}` : f.opp ? (f.home ? '홈 · ' : '원정 · ') + ((w.clubs[f.opp] || {}).name || '') : f.stage || ''), h('span', { class: 'mute', style: { fontSize: '11px' } }, f.d - today === 1 ? '내일' : `${f.d - today}일 뒤`)))));
+  if (fx.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, `다음 경기 (남은 ${fx.length}경기)`), ...fx.slice(0, 4).map(f => h('div', { class: 'uprow' }, h('span', { class: 'mute' }, C.fmtDateY(f.d)), h('span', { class: 'chip' }, f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k), h('span', null, f.nat ? h('span', null, h('span', { class: 'lnk', onclick: () => U.openNat(f.opp) }, C.natName(f.opp)), ` · ${f.stage || ''}`) : f.opp ? h('span', null, f.home ? '홈 · ' : '원정 · ', h('span', { class: w.clubs[f.opp] ? 'lnk' : '', onclick: w.clubs[f.opp] ? () => U.openClub(f.opp) : null }, (w.clubs[f.opp] || {}).name || '')) : f.stage || ''), h('span', { class: 'mute', style: { fontSize: '11px' } }, f.d - today === 1 ? '내일' : `${f.d - today}일 뒤`)))));
   const big = C.calUpcoming(S, today, 40).filter(e => e.k !== 'lg' || e.nat === ss.nat).slice(0, 4);
   if (big.length) out.push(h('div', { class: 'mute', style: { fontSize: '12px' } }, '다가오는 일정: ', ...big.map(e => h('span', { class: 'chip', style: { marginRight: '4px' } }, e.d <= today && e.d2 ? `${e.t} 진행 중 (~${C.fmtDate(e.d2)})` : `${C.fmtDate(e.d)} ${e.t}`))));
   st.speed = normSpeed(st.speed);
@@ -1204,7 +1207,8 @@ function tickRow(m) {
   const res = m.gf > m.ga ? 'W' : m.gf < m.ga ? 'L' : 'D';
   const sc = `${m.gf}-${m.ga}` + (m.pens ? (m.pens === 'W' ? ' (PK승)' : ' (PK패)') : '');
   const info = m.played ? [m.st.goals ? `${m.st.goals}골` : '', m.st.assists ? `${m.st.assists}도움` : '', m.injury ? `부상 ${m.injury.days}일` : '', m.st.red ? '퇴장' : ''].filter(Boolean).join(' · ') : (m.why || '');
-  return h('div', { class: 'tk tkc-' + (COMPCLS[m.comp] || 'l') }, h('span', { class: 'mute' }, C.fmtDate(m.d)), h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, compTag(m.comp, m.compName, m.stage), ' ', h('b', { style: { fontWeight: 600 } }, m.oppName), ' ', h('span', { class: 'dim' }, m.compName), info ? h('span', { style: { color: m.injury ? '#ff9a9d' : 'var(--gold)' } }, ' · ' + info) : null), h('span', { class: 'res ' + res }, sc), m.played && m.rating ? rt1(m.rating) : h('span', { class: 'rt r0' }, m.played ? '-' : '–'));
+  const oppGo = m.comp === 'nt' || m.comp === 'ntY' ? (m.opp && U.openNat ? () => U.openNat(m.opp) : null) : (m.opp && U.openClub ? () => U.openClub(m.opp) : null);
+  return h('div', { class: 'tk tkc-' + (COMPCLS[m.comp] || 'l') + (U.openMine ? ' tkl' : ''), role: U.openMine ? 'button' : null, title: U.openMine ? '경기 상세 보기' : null, onclick: U.openMine ? () => U.openMine(m) : null }, h('span', { class: 'mute' }, C.fmtDate(m.d)), h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, compTag(m.comp, m.compName, m.stage), ' ', h('b', { class: oppGo ? 'lnk' : '', style: { fontWeight: 600 }, onclick: oppGo ? e => { e.stopPropagation(); oppGo(); } : null }, m.oppName), ' ', h('span', { class: 'dim' }, m.compName), info ? h('span', { style: { color: m.injury ? '#ff9a9d' : 'var(--gold)' } }, ' · ' + info) : null), h('span', { class: 'res ' + res }, sc), m.played && m.rating ? rt1(m.rating) : h('span', { class: 'rt r0' }, m.played ? '-' : '–'));
 }
 // 단계별 진행용 경기 카드
 function matchCard(m) {
@@ -1306,7 +1310,7 @@ async function runTo(target) {
 }
 function teamRankBox(tr, when) {
   return h('div', { class: 'trank' }, h('div', null, h('div', { class: 'lbl' }, `${when} 팀 내 평점`), h('div', { class: 'num', style: { fontSize: '22px', fontWeight: 800 } }, `${tr.n}명 중 ${tr.rank}위`), h('div', { class: 'mute', style: { fontSize: '12px' } }, `내 평균 평점 ${tr.myR.toFixed(2)}`)),
-    h('div', { class: 'tlist' }, ...tr.top.map((x, i) => h('div', { class: x.me ? 'me' : '' }, h('span', { class: 'mute' }, i + 1), h('span', { class: 'tpos' }, x.pos), h('span', { class: x.pid ? 'lnk' : '', title: x.pid ? '선수 정보 보기' : null, onclick: x.pid && U.openPlayer ? () => U.openPlayer(x.pid) : null }, x.me ? `${x.n} (나)` : x.n), rt2(x.r)))), tr.basis ? h('div', { class: 'mute', style: { fontSize: '11px', gridColumn: '1 / -1' } }, `기준: ${tr.basis}`) : null);
+    h('div', { class: 'tlist' }, ...tr.top.map((x, i) => h('div', { class: x.me ? 'me' : '' }, h('span', { class: 'mute' }, i + 1), h('span', { class: 'tpos' }, x.pos), h('span', { class: x.pid || x.me ? 'lnk' : '', title: x.pid ? '선수 정보 보기' : null, onclick: x.pid && U.openPlayer ? () => U.openPlayer(x.pid) : x.me ? () => { if (S.wc) U.st.wcpt = 'pf'; U.setTab('profile'); } : null }, x.me ? `${x.n} (나)` : x.n), rt2(x.r)))), tr.basis ? h('div', { class: 'mute', style: { fontSize: '11px', gridColumn: '1 / -1' } }, `기준: ${tr.basis}`) : null);
 }
 U.teamRankBox = teamRankBox;
 function midBlock() {
@@ -1341,7 +1345,7 @@ async function finishSeasonFlow() {
 function reviewBlock() {
   const r = S.hist[S.hist.length - 1], ss = S.lastSeason, out = [];
   const anim = S.reviewAnim || { shown: true };
-  out.push(h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, S.wc && U.avatar ? U.avatar(48, { only: true }) : null, h('div', null, h('div', { class: 'lbl' }, `${r.label} 시즌 결산 · ${r.age}세`), h('h2', { style: { marginTop: '2px' } }, r.clubName))));
+  out.push(h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, S.wc && U.avatar ? U.avatar(48, { only: true }) : null, h('div', null, h('div', { class: 'lbl' }, `${r.label} 시즌 결산 · ${r.age}세`), h('h2', { style: { marginTop: '2px' } }, S.w.clubs[r.club] ? h('span', { class: 'lnk', onclick: () => U.openClub(r.club) }, r.clubName) : r.clubName))));
   if (S.wc && U.wcReel && S.ss) out.push(h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } }, h('button', { class: 'btn sm', onclick: () => U.wcReel({}) }, '▶ 시즌 하이라이트 (골·도움)'), h('button', { class: 'btn ghost sm', onclick: () => U.wcReel({ chances: true }) }, '결정적 기회 포함')));
   out.push(h('div', { class: 'statline' }, ...[['경기', r.total.apps]].concat(U.pcols(r.pos || S.p.pos, 'short').map(([l, f]) => [l, f(r.total)]), [['평점', r.rating ? r.rating.toFixed(2) : '-']]).map(([l, v]) => h('div', null, h('div', { class: 'lbl' }, l), h('div', { class: 'v', 'data-cu': typeof v === 'number' ? v : '' }, anim.shown ? v : (typeof v === 'number' ? '0' : v))))));
   if (r.youth && r.youth.apps) out.push(h('div', { class: 'result', style: { padding: '10px 12px' } }, h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' } }, h('span', null, h('span', { class: 'chip blue' }, r.youthLabel || 'U18'), ' 유스 리그'), h('span', { class: 'num' }, `${r.youth.apps}경기 ${r.youth.goals}골 ${r.youth.assists}도움 `, r.youthRating ? rt2(r.youthRating) : ''))));
@@ -1356,7 +1360,7 @@ function reviewBlock() {
   for (const t of r.trophyMiss || []) res.push(h('span', { class: 'chip', title: '우승 경력은 대회마다 최소 출전이 있어야 붙습니다 (리그: 경기 수의 15%·최소 3경기, 그 밖의 대회: 1경기)' }, `팀 ${t.t} 우승 · 출전 ${t.have}/${t.need}경기로 경력 제외`));
   if (r.tourn && S.w.intl && S.w.intl[r.tourn.y]) res.push(h('button', { class: 'chip', style: { cursor: 'pointer' }, onclick: () => { st.wv = Object.assign(st.wv || {}, { mode: 'intl', iy: String(r.tourn.y), ik: r.tourn.k }); U.setTab('table'); } }, `${r.tourn.y} 국제 대회 대진 보기 ›`));
   out.push(h('div', { class: 'chg' }, ...res));
-  if (r.awards.length) out.push(h('div', { class: 'chg' }, ...r.awards.map(a => h('span', { class: 'chip gold' }, trophy(a.k, 14, '#f2c14e'), a.t))));
+  if (r.awards.length) out.push(h('div', { class: 'chg' }, ...r.awards.map(a => h('span', { class: 'chip gold' }, trophy(a.k, 14, '#f2c14e'), U.linkify ? U.linkify(a.t) : a.t))));
   if (ss && !ss.tr) ss.tr = C.teamRank(S, ss);
   if (ss && ss.tr) out.push(teamRankBox(ss.tr, '시즌'));
   if (U.shopPanel && S.phase === 'review' && !S.wc) { const sp = U.shopPanel('여름 휴식기'); if (sp) out.push(sp); }

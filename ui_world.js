@@ -142,8 +142,8 @@ function leagueView(s, root) {
     if (rows.length > 3 && !(data && data.slim)) {
       const most = rows.slice().sort((a, b) => b[5] - a[5])[0], least = rows.slice().sort((a, b) => a[6] - b[6])[0];
       const chips = [['1위', clubCell(w, rows[0][0], 16)], ['최다 득점', h('span', null, clubCell(w, most[0], 16), ` ${most[5]}골`)], ['최소 실점', h('span', null, clubCell(w, least[0], 16), ` ${least[6]}실점`)]];
-      if (data && data.sc && data.sc[0]) chips.push(['득점왕', h('span', null, h('b', null, data.sc[0][0]), ` ${data.sc[0][2]}골`)]);
-      if (data && data.as && data.as[0]) chips.push(['도움왕', h('span', null, h('b', null, data.as[0][0]), ` ${data.as[0][2]}도움`)]);
+      if (data && data.sc && data.sc[0]) chips.push(['득점왕', h('span', null, h('b', { class: data.sc[0][5] || data.sc[0][4] ? 'lnk' : '', onclick: data.sc[0][5] ? () => U.openPlayer(data.sc[0][5]) : data.sc[0][4] ? () => U.setTab('profile') : null }, data.sc[0][0]), ` ${data.sc[0][2]}골`)]);
+      if (data && data.as && data.as[0]) chips.push(['도움왕', h('span', null, h('b', { class: data.as[0][5] || data.as[0][4] ? 'lnk' : '', onclick: data.as[0][5] ? () => U.openPlayer(data.as[0][5]) : data.as[0][4] ? () => U.setTab('profile') : null }, data.as[0][0]), ` ${data.as[0][2]}도움`)]);
       root.append(h('div', { class: 'wsum' }, ...chips.map(([k, v2]) => h('div', null, h('div', { class: 'lbl' }, k), h('div', null, v2)))));
     }
   } else if (v.lsub === 'fx') fixturesSec(s, root, lg, label, isLive);
@@ -254,7 +254,7 @@ function fixturesSec(s, root, lg, label, live) {
     h('div', { class: 'in fxlist' }, ...list.map(row))));
 }
 // 경기 한 줄 (구단 이름은 링크가 아니라 줄 전체가 경기 상세 버튼)
-function teamTag(w, id, nat, right) { const c = nat ? null : w.clubs[id]; return h('span', { class: 'cc' }, ...(right ? [] : [nat ? U.natCrest(id, 18) : crest(c || null, 18)]), h('span', null, nat ? C.natName(id) : c ? c.name : '해체된 구단'), ...(right ? [nat ? U.natCrest(id, 18) : crest(c || null, 18)] : [])); }
+function teamTag(w, id, nat, right) { const c = nat ? null : w.clubs[id]; return h('span', { class: nat || c ? 'cc lnk' : 'cc', onclick: nat || c ? ev => { ev.stopPropagation(); if (nat) U.openNat(id); else U.openClub(id); } : null }, ...(right ? [] : [nat ? U.natCrest(id, 18) : crest(c || null, 18)]), h('span', null, nat ? C.natName(id) : c ? c.name : '해체된 구단'), ...(right ? [nat ? U.natCrest(id, 18) : crest(c || null, 18)] : [])); }
 function fxRow(w, a, b, ga, gb, tag, res, mine, onclick, nat) {
   return h('button', { class: 'fx' + (mine ? ' me' : ''), onclick },
     h('span', { class: 'mute fr' }, tag || ''),
@@ -306,7 +306,7 @@ function teamStatsSec(s, root, lg, label, live, tableRows) {
   const mx = Math.max(...list.map(x => Math.abs(val(x, M[0]))), .01);
   root.append(h('div', { class: 'sec' }, h('h3', null, '지표 순위', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, live ? ' 진행 중 · 지금까지 경기 기록 합계' : ' 경기 기록 합계')),
     h('div', { class: 'in' }, h('div', { class: 'fchips' }, ...mets.map(([k, l]) => h('button', { class: v.tsm === k ? 'on' : '', onclick: () => { v.tsm = k; rerender(); } }, l))),
-      h('div', { class: 'mbars' }, ...list.map((x, i) => h('div', { class: 'mbr' + (x.id === userClubOf(s, label) ? ' me' : '') }, h('span', { class: 'mute' }, i + 1), h('span', { class: 'cc' }, crest(w.clubs[x.id] || null, 16), h('span', null, (w.clubs[x.id] || {}).name || '')), h('div', { class: 'mbar r' }, h('i', { style: { width: (Math.abs(val(x, M[0])) / mx * 100) + '%' } })), h('b', null, fmt(val(x, M[0])))))))));
+      h('div', { class: 'mbars' }, ...list.map((x, i) => h('div', { class: 'mbr' + (x.id === userClubOf(s, label) ? ' me' : '') }, h('span', { class: 'mute' }, i + 1), h('span', { class: w.clubs[x.id] ? 'cc lnk' : 'cc', onclick: w.clubs[x.id] ? () => U.openClub(x.id) : null }, crest(w.clubs[x.id] || null, 16), h('span', null, (w.clubs[x.id] || {}).name || '')), h('div', { class: 'mbar r' }, h('i', { style: { width: (Math.abs(val(x, M[0])) / mx * 100) + '%' } })), h('b', null, fmt(val(x, M[0])))))))));
   // 홈/원정 표
   const order = (tableRows || []).map(r => r[0]).filter(id => T[id]);
   const ordered = order.length ? order.map(id => T[id]) : Object.values(T);
@@ -518,7 +518,7 @@ function unlSec(s, root) {
     if (U_.f) ko.push(['결승', [[U_.f.t[0], U_.f.t[1], U_.fs ? `${U_.fs[0]}-${U_.fs[1]}${U_.fs[2] ? ' PK' : ''}` : 'vs', U_.f.win]]]);
     if (ko.length) sec.append(h('div', { class: 'in hko' }, ...ko.map(([n, ms]) => h('div', { class: 'hkr' }, h('div', { class: 'lbl' }, n), ...ms.map(m => h('div', { class: 'hkm' }, h('span', { class: m[3] === m[0] ? 'w' : '' }, natCrest(m[0], 14), C.natName(m[0])), h('b', null, m[2]), h('span', { class: m[3] === m[1] ? 'w' : '' }, natCrest(m[1], 14), C.natName(m[1]))))))));
   }
-  if (hist.length) sec.append(h('div', { class: 'in' }, h('div', { class: 'lbl', style: { marginBottom: '4px' } }, '역대 우승'), h('div', { style: { display: 'grid', gap: '3px' } }, ...hist.map(x => h('div', { class: 'uprow', style: { gridTemplateColumns: '80px 1fr auto' } }, h('span', { class: 'mute' }, x.y), h('span', { class: 'cc' }, natCrest(x.w, 14), h('b', null, C.natName(x.w))), h('span', { class: 'mute', style: { fontSize: '12px' } }, `결승 상대 ${C.natName(x.ru)}${x.fs ? ` · ${x.fs[0]}-${x.fs[1]}${x.fs[2] ? ' PK' : ''}` : ''}`))))));
+  if (hist.length) sec.append(h('div', { class: 'in' }, h('div', { class: 'lbl', style: { marginBottom: '4px' } }, '역대 우승'), h('div', { style: { display: 'grid', gap: '3px' } }, ...hist.map(x => h('div', { class: 'uprow', style: { gridTemplateColumns: '80px 1fr auto' } }, h('span', { class: 'mute' }, x.y), h('span', { class: 'cc lnk', onclick: () => U.openNat(x.w) }, natCrest(x.w, 14), h('b', null, C.natName(x.w))), h('span', { class: 'mute', style: { fontSize: '12px' } }, '결승 상대 ', x.ru ? h('span', { class: 'lnk', onclick: () => U.openNat(x.ru) }, C.natName(x.ru)) : '', `${x.fs ? ` · ${x.fs[0]}-${x.fs[1]}${x.fs[2] ? ' PK' : ''}` : ''}`))))));
   root.append(sec);
 }
 function intlView(s, root) {

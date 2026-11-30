@@ -88,7 +88,7 @@ U.wcLifeMini = function (s) {
   return h('div', { class: 'panel' }, h('div', { class: 'ph', style: { padding: '12px 16px' } }, h('b', null, '에이전트·생활'), h('button', { class: 'btn ghost sm', onclick: () => { U.st.wcpt = 'agent'; U.setTab('profile'); } }, '열기')),
     h('div', { style: { display: 'grid', gap: '6px', padding: '4px 16px 14px' } },
       row('재산', C.fmtEUR(Math.max(0, s.p.money || 0))),
-      row('관심 구단', vis.length ? `${vis.length}곳${top.length ? ' · ' + top.map(x => (s.w.clubs[x.c] || {}).name).join(', ') : ''}` : '없음'),
+      row('관심 구단', vis.length ? h('span', null, `${vis.length}곳`, ...top.flatMap((x, i) => [i ? ', ' : ' · ', s.w.clubs[x.c] ? h('span', { class: 'lnk', onclick: () => U.openClub(x.c) }, s.w.clubs[x.c].name) : ''])) : '없음'),
       off ? h('div', { class: 'chip good', style: { justifySelf: 'start' } }, `스폰서 제안 ${off}건 — 답을 기다립니다`) : null,
       Lf.ask ? row('문의 중', (s.w.clubs[Lf.ask.c] || {}).name || '') : null));
 };

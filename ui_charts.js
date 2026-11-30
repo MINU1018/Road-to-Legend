@@ -90,7 +90,7 @@ U.chLeagueBump = (s, root, lg, src) => {
     tip: i => [`${T.rounds[i]}라운드`].concat(top.map(id => `${(w.clubs[id] || {}).name} ${T.pts[id][i]}점`)) });
   root.append(h('div', { class: 'wfilter' }, h('span', { class: 'mute', style: { fontSize: '12px' } }, '강조할 구단'), sel));
   root.append(sec('라운드별 순위', `회색 = 다른 구단 · 밝은 회색 = 선두`, ln));
-  root.append(sec('승점 레이스', '상위 4팀' + (top.length > 4 ? ' + 강조 구단' : ''), V().legend(top.map((id, k) => [(w.clubs[id] || {}).name, V().PAL[k]])), race));
+  root.append(sec('승점 레이스', '상위 4팀' + (top.length > 4 ? ' + 강조 구단' : ''), V().legend(top.map((id, k) => [(w.clubs[id] || {}).name, V().PAL[k], w.clubs[id] ? () => U.openClub(id) : null])), race));
 };
 // 감독: 명성 추이 (단계 구간 표시)
 U.chMgrRep = M => {

@@ -142,7 +142,7 @@ U.txPanel = function (S, opt = {}) {
       bigs.length ? h('div', { class: 'dealgrid' }, ...bigs.map(r => dealCard(w, r, isMine(r)))) : h('div', { class: 'mute', style: { fontSize: '13px' } }, dayDeals.length ? `큰 거래는 없고 ${dayDeals.length}건이 성사됐습니다.` : '이날 성사된 거래가 없습니다.')));
   if (!opt.compact) {
     const rest = dayDeals.filter(r => !bigs.includes(r) && (r[5] >= 68 || r[4])).slice(0, 10);
-    if (rest.length) sec.append(h('div', { class: 'in' }, h('div', { class: 'lbl', style: { marginBottom: '4px' } }, '그 밖의 거래'), h('div', { style: { display: 'grid', gap: '3px' } }, ...rest.map(r => h('div', { class: 'txrow' + (isMine(r) ? ' mine' : '') }, h('span', { class: 'lnk', onclick: () => U.openPlayer(r[0]) }, C.MD.nameOf(r[0])), h('span', { class: 'mute' }, r[5]), h('span', { class: 'cc' }, crest(w.clubs[r[1]] || null, 14), h('span', null, (w.clubs[r[1]] || {}).short || 'FA')), h('span', { class: 'mute' }, '→'), h('span', { class: 'cc' }, crest(w.clubs[r[2]] || null, 14), h('span', null, (w.clubs[r[2]] || {}).short || '-')), h('span', { class: 'fee' }, r[4] ? eur(r[4]) : KIND[r[3]]))))));
+    if (rest.length) sec.append(h('div', { class: 'in' }, h('div', { class: 'lbl', style: { marginBottom: '4px' } }, '그 밖의 거래'), h('div', { style: { display: 'grid', gap: '3px' } }, ...rest.map(r => h('div', { class: 'txrow' + (isMine(r) ? ' mine' : '') }, h('span', { class: 'lnk', onclick: () => U.openPlayer(r[0]) }, C.MD.nameOf(r[0])), h('span', { class: 'mute' }, r[5]), h('span', { class: w.clubs[r[1]] ? 'cc lnk' : 'cc', onclick: w.clubs[r[1]] ? () => U.openClub(r[1]) : null }, crest(w.clubs[r[1]] || null, 14), h('span', null, (w.clubs[r[1]] || {}).short || 'FA')), h('span', { class: 'mute' }, '→'), h('span', { class: w.clubs[r[2]] ? 'cc lnk' : 'cc', onclick: w.clubs[r[2]] ? () => U.openClub(r[2]) : null }, crest(w.clubs[r[2]] || null, 14), h('span', null, (w.clubs[r[2]] || {}).short || '-')), h('span', { class: 'fee' }, r[4] ? eur(r[4]) : KIND[r[3]]))))));
   }
   // 루머: 앞으로 7일 안에 성사될 큰 거래 (가까울수록 확실한 표현)
   if (sel === today) {
@@ -152,7 +152,7 @@ U.txPanel = function (S, opt = {}) {
     if (rum.length) sec.append(h('div', { class: 'in' }, h('div', { class: 'lbl', style: { marginBottom: '4px' } }, '이적 루머'), h('div', { style: { display: 'grid', gap: '4px' } }, ...rum.slice(0, opt.compact ? 3 : 6).map(([d, r]) => {
       const k = d - today, tag = k <= 2 ? ['합의 임박', 'hot'] : k <= 4 ? ['협상 진행 중', 'warm'] : ['관심', 'cool'];
       const tc = w.clubs[r[2]] || {}, fc = w.clubs[r[1]] || {};
-      return h('div', { class: 'rum' + (isMine(r) ? ' mine' : '') }, h('span', { class: 'rt-' + tag[1] }, tag[0]), h('span', null, h('b', null, tc.name || '-'), r[3] === 'loan' ? ' 임대 영입 추진 — ' : ' 영입 추진 — ', h('span', { class: 'lnk', onclick: () => U.openPlayer(r[0]) }, C.MD.nameOf(r[0])), h('span', { class: 'mute' }, ` (${fc.name || '자유계약'}, OVR ${r[5]})`)), h('span', { class: 'mute' }, r[4] ? `예상 ${range(r[4])}` : ''));
+      return h('div', { class: 'rum' + (isMine(r) ? ' mine' : '') }, h('span', { class: 'rt-' + tag[1] }, tag[0]), h('span', null, h('b', { class: tc.id ? 'lnk' : '', onclick: tc.id ? () => U.openClub(tc.id) : null }, tc.name || '-'), r[3] === 'loan' ? ' 임대 영입 추진 — ' : ' 영입 추진 — ', h('span', { class: 'lnk', onclick: () => U.openPlayer(r[0]) }, C.MD.nameOf(r[0])), h('span', { class: 'mute' }, ' (', fc.id ? h('span', { class: 'lnk', onclick: () => U.openClub(fc.id) }, fc.name) : (fc.name || '자유계약'), `, OVR ${r[5]})`)), h('span', { class: 'mute' }, r[4] ? `예상 ${range(r[4])}` : ''));
     }))));
   }
   // 지출 순위
@@ -164,7 +164,7 @@ U.txPanel = function (S, opt = {}) {
   }
   if (opt.my) {
     const mine = done.filter(isMine).slice(0, 8);
-    if (mine.length) sec.append(h('div', { class: 'in' }, h('div', { class: 'lbl', style: { marginBottom: '4px' } }, '우리 구단'), h('div', { style: { display: 'grid', gap: '3px' } }, ...mine.map(r => h('div', { class: 'txrow mine' }, h('span', { class: 'mute' }, C.fmtDate(r[10])), h('span', { class: 'lnk', onclick: () => U.openPlayer(r[0]) }, C.MD.nameOf(r[0])), h('span', { class: r[2] === opt.my ? 'good' : 'bad' }, r[2] === opt.my ? '영입' : '이적'), h('span', null, (w.clubs[r[2] === opt.my ? r[1] : r[2]] || {}).name || '자유계약'), h('span', { class: 'fee' }, r[4] ? eur(r[4]) : KIND[r[3]]))))));
+    if (mine.length) sec.append(h('div', { class: 'in' }, h('div', { class: 'lbl', style: { marginBottom: '4px' } }, '우리 구단'), h('div', { style: { display: 'grid', gap: '3px' } }, ...mine.map(r => h('div', { class: 'txrow mine' }, h('span', { class: 'mute' }, C.fmtDate(r[10])), h('span', { class: 'lnk', onclick: () => U.openPlayer(r[0]) }, C.MD.nameOf(r[0])), h('span', { class: r[2] === opt.my ? 'good' : 'bad' }, r[2] === opt.my ? '영입' : '이적'), (() => { const oid = r[2] === opt.my ? r[1] : r[2], oc = w.clubs[oid]; return h('span', { class: oc ? 'lnk' : '', onclick: oc ? () => U.openClub(oid) : null }, oc ? oc.name : '자유계약'); })(), h('span', { class: 'fee' }, r[4] ? eur(r[4]) : KIND[r[3]]))))));
   }
   if (!opt.noLink) sec.append(h('div', { class: 'in' }, h('button', { class: 'btn ghost sm', onclick: () => U.setTab('txm') }, '이적시장 자세히 · 전체 기록')));
   return sec;

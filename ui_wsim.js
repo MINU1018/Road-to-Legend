@@ -138,15 +138,18 @@ function dayMatchesSec(s, sv, today, home) {
       home ? h('button', { class: 'btn ghost sm', onclick: () => U.setTab('sched') }, '달력') : null,
       h('div', { class: 'seg', style: { marginLeft: 'auto' } }, segB('fol', '팔로우'), segB('major', '주요'), segB('all', '전체'))),
     (() => { const dr = C.calDayDraws ? C.calDayDraws(s, day).filter(z => mode === 'all' || U.isFollowDraw(z) || (mode === 'major' && (z.k === 'E' || BIGLG.includes(z.nat)))) : []; return dr.length ? h('div', { class: 'in drday' }, h('span', { class: 'lbl' }, '조추첨'), ...dr.slice(0, 12).map(z => h('button', { class: 'btn sm' + (U.isFollowDraw(z) && day <= today ? ' gold' : ' ghost'), disabled: day > today ? true : null, onclick: () => U.openDraw(z) }, z.n + (day > today ? ' (예정)' : '')))) : null; })(),
-    order.length ? h('div', { class: 'in calgrid' }, ...order.slice(0, mode === 'all' ? 80 : 40).map(g => h('div', { class: 'wsitem' + (g.fol ? ' fol' : ''), style: { display: 'block' } }, h('div', { class: 'lbl', style: { marginBottom: '4px' } }, h('span', { class: 'cc' }, gflag(g), gname(g))),
+    order.length ? h('div', { class: 'in calgrid' }, ...order.slice(0, mode === 'all' ? 80 : 40).map(g => h('div', { class: 'wsitem' + (g.fol ? ' fol' : ''), style: { display: 'block' } }, h('div', { class: 'lbl', style: { marginBottom: '4px' } }, h('span', { class: 'cc lnk', onclick: () => U.openComp(compRef(g.x)) }, gflag(g), gname(g))),
       ...(g.fol || mode !== 'all' ? g.ms : g.ms.slice(0, 20)).map(x => U.matchLine(s, x))))) : h('div', { class: 'in empty' }, nAll ? (mode === 'fol' ? '팔로우한 경기가 없는 날입니다. [주요]·[전체]로 다른 경기를 볼 수 있습니다.' : '해당하는 경기가 없습니다.') : fut ? '이날은 정해진 경기가 없습니다.' : '이날은 경기가 없습니다.'));
 }
 U.dayMatchesSec = dayMatchesSec;
+// 경기 묶음·일정 → 대회 화면 열기 인자 (v52)
+function compRef(x) { return x.k === 'L' ? { k: 'lg', id: x.comp } : x.k === 'E' ? { k: 'cont', id: x.comp } : x.k === 'C' ? { k: 'cup', nat: String(x.comp).split(':')[0] } : { k: 'intl', id: x.comp }; }
+U.compRef = compRef;
 function upcomingSec(s, today) {
   const up = C.calUpcoming(s, today + 1, 75).filter(e => e.k !== 'lg' || BIGLG.slice(0, 12).includes(e.nat)).slice(0, 10);
   { const c = s.w.cer; if (c && !c.rev && c.d >= today + 1 && c.d <= today + 75) { up.push({ d: c.d, t: `🏆 ${c.y} 발롱도르 시상식`, cer: 1 }); up.sort((x, y) => x.d - y.d); while (up.length > 10) { let j = up.length - 1; if (up[j].cer) j--; up.splice(j, 1); } } }
   if (!up.length) return null;
-  return h('div', { class: 'sec' }, h('h3', null, '다가오는 일정'), h('div', { class: 'in', style: { display: 'grid', gap: '4px' } }, ...up.map(e => h('div', { class: 'uprow' + (e.cer ? ' upcer' : ''), style: { gridTemplateColumns: '110px 1fr auto' } }, h('span', { class: 'mute' }, C.fmtDateY(e.d)), h('span', null, e.t), h('span', { class: 'mute', style: { fontSize: '12px' } }, e.d - today === 0 ? '오늘' : `${e.d - today}일 뒤`)))));
+  return h('div', { class: 'sec' }, h('h3', null, '다가오는 일정'), h('div', { class: 'in', style: { display: 'grid', gap: '4px' } }, ...up.map(e => h('div', { class: 'uprow' + (e.cer ? ' upcer' : ''), style: { gridTemplateColumns: '110px 1fr auto' } }, h('span', { class: 'mute' }, C.fmtDateY(e.d)), (() => { const r = e.lg ? { k: 'lg', id: e.lg } : e.ck ? { k: 'cont', id: e.ck } : e.ik ? { k: 'intl', id: e.ik } : null; return h('span', { class: r ? 'lnk' : null, onclick: r ? () => U.openComp(r) : null }, e.t); })(), h('span', { class: 'mute', style: { fontSize: '12px' } }, e.d - today === 0 ? '오늘' : `${e.d - today}일 뒤`)))));
 }
 // 이번 주 (어제 ~ 5일 뒤): 팔로우한 경기 수와 팀
 function weekStrip(s, sv, today) {

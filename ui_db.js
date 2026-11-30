@@ -41,6 +41,35 @@ function locate(w, pid) {
 U.stintPath = (w, P, c, e) => stintPath(w, P, c, e); U.locate = locate; U.playerSeasons = (w, P, live) => playerSeasons(w, P, live);
 // 거래 조항 표시 (분할·셀온·바이백·옵션 등)
 U.txTags = r => { const w = U.S().w, L = r && r[11] && C.mkt ? C.mkt.metaText(r[11], w).filter(t => !/^취업 허가 \d/.test(t)) : []; return L.length ? h('div', { class: 'txtag', title: L.join('\n') }, L.slice(0, 3).join(' · ') + (L.length > 3 ? ` 외 ${L.length - 3}` : '')) : null; };
+// ' · '로 잇는 머리 정보 줄 (글자·링크 섞어서). 빈 값은 건너뛴다 (v52)
+U.dotLine = (parts, attrs) => { const out = []; for (const x of parts) { if (x == null || x === '' || x === false) continue; if (out.length) out.push(' · '); out.push(x); } return h('div', attrs || { class: 'mute' }, ...out); };
+// 글 속 이름에 링크 (v52): 구단·감독·라이벌·동료·내 이름을 찾아 누를 수 있게. 긴 이름부터 맞춘다
+let LKC = null;
+function linkNames() {
+  const s = U.S(), w = s.w, key = (w.cal ? w.cal.d : 0) + '|' + (s.wc && s.wc.rv ? s.wc.rv.id : '');
+  if (LKC && LKC.key === key) return LKC.list;
+  const L = [];
+  for (const id in w.clubs) { const c = w.clubs[id]; if (c && c.name && c.name.length >= 3) L.push([c.name, () => U.openClub(id)]); }
+  for (const id in w.mgr || {}) { const M = w.mgr[id]; if (M && M.n && M.n.length >= 4) L.push([M.n, () => U.openMgr(M.n)]); }
+  if (s.wc && s.wc.rv && s.wc.rv.n && s.wc.rv.id) L.push([s.wc.rv.n, () => U.openPlayer(s.wc.rv.id)]);
+  if (s.wc && s.wc.rel) for (const m of s.wc.rel.mates || []) if (m.n && m.id) L.push([m.n, () => U.openPlayer(m.id)]);
+  L.sort((a, b) => b[0].length - a[0].length);
+  LKC = { key, list: L }; return L;
+}
+U.linkify = function (text) {
+  const t = String(text == null ? '' : text); if (!t) return t;
+  let L; try { L = linkNames(); } catch (e) { return t; }
+  const hits = [];
+  for (const [n, go] of L) { let i = t.indexOf(n); while (i >= 0) { if (!hits.some(x => i < x[1] && i + n.length > x[0])) hits.push([i, i + n.length, go]); i = t.indexOf(n, i + n.length); } if (hits.length > 6) break; }
+  if (!hits.length) return t;
+  hits.sort((a, b) => a[0] - b[0]);
+  const out = []; let p = 0;
+  for (const [a, b, go] of hits) { if (a > p) out.push(t.slice(p, a)); out.push(h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); go(); } }, t.slice(a, b))); p = b; }
+  if (p < t.length) out.push(t.slice(p));
+  return out;
+};
+U.meLnk = txt => h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); const s = U.S(); if (s && s.wc) U.st.wcpt = 'pf'; U.setTab('profile'); } }, txt || U.S().p.name);
+U.natLnk = (nat, txt) => nat ? h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); U.openNat(nat); } }, txt || C.natName(nat)) : null;
 function nameLink(n, pid, cls) { return pid ? h('span', { class: 'lnk ' + (cls || ''), onclick: ev => { ev.stopPropagation(); U.openPlayer(pid); } }, n) : h('span', { class: cls || '' }, n); }
 function clubLink(w, id, size = 18) { const c = w.clubs[id];
   if (!c && C.isNTKey && C.isNTKey(id)) { const nat = id.slice(3); return h('span', { class: 'cc lnk', onclick: ev => { ev.stopPropagation(); U.openNat(nat); } }, U.natCrest(nat, size), h('span', null, `${C.natName(nat)} 대표팀`)); }
@@ -223,7 +252,7 @@ function playerView(s, root, pid) {
   const name = e ? C.pName(w, e) : P ? P.n : LP ? LP[0] : '알 수 없는 선수';
   const nat = e ? e[5] : P ? P.nat : LP && LP[1], pos = e ? e[1] : P ? P.pos : LP && LP[2];
   root.append(h('div', { class: 'sec ehead' }, h('div', { class: 'in dbhead' }, flag(nat, 36),
-    h('div', null, h('h2', { style: { margin: 0 } }, name), h('div', { class: 'mute' }, [C.natName(nat), pos, e ? `${e[3]}세` : P && P.ret ? `${P.ret}년 은퇴` : LP ? `은퇴 (게임 이전 · 마지막 기록 ${LP[4]}/${String(LP[4] + 1).slice(2)})` : '무소속', loc && loc.fa ? '' : e && e[6] != null ? `계약 ${Math.max(1, e[6])}년 남음` : '', e && e[7] && w.clubs[e[7]] ? `${w.clubs[e[7]].name}에서 임대 중` : '', e && e[14] && w.cal && e[14] > w.cal.d ? `🩹 부상 · ${C.fmtDateY(e[14])} 복귀 예정` : ''].filter(Boolean).join(' · '))),
+    h('div', null, h('h2', { style: { margin: 0 } }, name), U.dotLine([U.natLnk(nat), pos, e ? `${e[3]}세` : P && P.ret ? `${P.ret}년 은퇴` : LP ? `은퇴 (게임 이전 · 마지막 기록 ${LP[4]}/${String(LP[4] + 1).slice(2)})` : '무소속', loc && loc.fa ? '' : e && e[6] != null ? `계약 ${Math.max(1, e[6])}년 남음` : '', e && e[7] && w.clubs[e[7]] ? h('span', null, h('span', { class: 'lnk', onclick: () => U.openClub(e[7]) }, w.clubs[e[7]].name), '에서 임대 중') : '', e && e[14] && w.cal && e[14] > w.cal.d ? `🩹 부상 · ${C.fmtDateY(e[14])} 복귀 예정` : ''])),
     e ? h('div', { class: 'dbstat' }, h('div', { class: 'lbl' }, 'OVR'), h('b', null, e[2])) : null,
     c ? h('div', { class: 'dbclub' }, clubLink(w, c.id, 26), h('div', { class: 'mute', style: { fontSize: '12px' } }, (w.lg[c.lg] || {}).name || ''))
       : !((P && P.ret || LP) && !e) ? h('div', { class: 'dbclub' }, h('span', { class: 'fachip' }, '무소속'), h('div', { class: 'mute', style: { fontSize: '12px' } }, loc && loc.fa === 2 && loc.to && w.clubs[loc.to] ? `${w.clubs[loc.to].name} 입단 예정 (${C.fmtDate(loc.d)})` : loc && loc.fa ? `자유계약${e[19] ? ` · 직전 ${w.clubs[e[19]] ? w.clubs[e[19]].name : e[19]}` : ''}${e[18] && w.cal ? ` · ${Math.max(1, w.cal.d - e[18])}일째` : ''}` : '')) : null, U.followBtn ? U.followBtn('pl', pid) : null)));
@@ -345,7 +374,7 @@ function playerView(s, root, pid) {
   for (const b of (w.gsHist || []).filter(b => !U.cerHidden(b.y))) { const i = b.top.findIndex(x => x[2] === pid); if (i === 0) boots.push(`${b.y}년 유러피언 골든슈 (${b.top[0][3]}골)`); }
   for (const lb of Object.keys(w.arch || {})) { const A = w.arch[lb]; for (const id in A.lg) { const L = A.lg[id]; if (L.sc && L.sc[0] && L.sc[0][5] === pid) boots.push(`${lb} ${L.n} 득점왕 (${L.sc[0][2]}골)`); } }
   if (TR !== null && tmOn) boots.unshift(...C.TM.preAwards(w, pid));
-  if (boots.length) side.append(h('div', { class: 'sec' }, h('h3', null, '수상'), h('div', { class: 'in chg' }, ...boots.map(t => h('span', { class: 'chip gold' }, t)))));
+  if (boots.length) side.append(h('div', { class: 'sec' }, h('h3', null, '수상'), h('div', { class: 'in chg' }, ...boots.map(t => h('span', { class: 'chip gold' }, U.linkify(t))))));
   if (TR === undefined) main.prepend(h('div', { class: 'sec' }, h('div', { class: 'in mute', style: { fontSize: '12px' } }, '게임 이전 경력(Transfermarkt)을 불러오는 중…')));
   if (U.pfAbout && (e || P)) main.append(U.pfAbout(s, pid, e, c, P, blk));
   if (U.pfInjuries) { const inj = U.pfInjuries(s, pid, e, c, P); if (inj) side.append(inj); }
@@ -671,7 +700,7 @@ function fxItem(s, x, id) {
   const w = s.w, oc = w.clubs[x.opp];
   return h('div', { class: 'cfx' + (x.pend ? ' pend' : ' click'), onclick: x.pend || !x.open ? null : x.open },
     h('span', { class: 'mute cfd' }, x.d != null ? C.fmtDate(x.d) : ''), h('span', { class: 'cfc mute' }, x.comp, h('small', null, ` ${x.stage}`)),
-    h('span', { class: 'cfo' }, h('span', { class: 'ha' }, x.home ? 'H' : 'A'), crest(oc || null, 16), h('span', null, oc ? oc.name : '-')),
+    h('span', { class: 'cfo' }, h('span', { class: 'ha' }, x.home ? 'H' : 'A'), h('span', { class: oc ? 'cc lnk' : 'cc', onclick: oc ? e => { e.stopPropagation(); U.openClub(oc.id); } : null }, crest(oc || null, 16), h('span', null, oc ? oc.name : '-'))),
     h('b', { class: 'cfs' }, x.pend ? 'vs' : `${x.gf} - ${x.gag}${x.pw ? ' PK' : ''}`), x.pend ? h('span') : h('span', { class: 'res ' + x.res }, RESK[x.res]));
 }
 function clubFixtures(s, root, id, d) {
@@ -750,7 +779,7 @@ function clubOverview(s, root, id) {
   clubXI(s, root, id);
   // 팀 득점 순위 (진행 중)
   if (w.cal) { const rows = clubLiveRecords(s, root, id).sort((a, b) => b.g - a.g || b.a - a.a).slice(0, 5).filter(r => r.g || r.a);
-    if (rows.length) root.append(h('div', { class: 'sec' }, h('h3', null, '팀 득점 순위', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 이번 시즌 전 대회')), h('div', { class: 'in', style: { display: 'grid', gap: '4px' } }, ...rows.map((r, i) => h('div', { class: 'kvrow' }, h('span', null, h('span', { class: 'mute' }, `${i + 1}  `), r.pid === 'ME' ? r.n : nameLink(r.n, r.pid), h('span', { class: 'mute', style: { fontSize: '11px' } }, ` ${r.pos}`)), h('span', null, h('b', null, `${r.g}골`), h('span', { class: 'mute' }, ` ${r.a}도움 · ${r.apps}경기`))))))); }
+    if (rows.length) root.append(h('div', { class: 'sec' }, h('h3', null, '팀 득점 순위', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 이번 시즌 전 대회')), h('div', { class: 'in', style: { display: 'grid', gap: '4px' } }, ...rows.map((r, i) => h('div', { class: 'kvrow' }, h('span', null, h('span', { class: 'mute' }, `${i + 1}  `), r.pid === 'ME' ? U.meLnk(r.n) : nameLink(r.n, r.pid), h('span', { class: 'mute', style: { fontSize: '11px' } }, ` ${r.pos}`)), h('span', null, h('b', null, `${r.g}골`), h('span', { class: 'mute' }, ` ${r.a}도움 · ${r.apps}경기`))))))); }
 }
 // 현재 감독 + 베스트 11 (감독 주 포메이션, 부상자 제외)
 function clubXI(s, root, id) {
@@ -774,7 +803,7 @@ function mgrBody(w, M, head) {
   const bar = (k, v, lo, hi) => h('div', { class: 'mgbar' }, h('span', { class: 'mute' }, k), h('div', { class: 'mgtrk' }, h('i', { style: { width: v + '%' } })), h('small', { class: 'mute' }, v < 40 ? lo : v > 66 ? hi : '보통'));
   const pf = C.mgrPref(M), pl = C.mgrPlan(M), yrs = w.cal ? Math.max(0, (w.cal.d - (M.d0 || 0)) / 365.25) : 0, age = M.b ? C.ymd(w.cal.d)[0] - M.b : null;
   return h('div', { class: 'in mgcard' },
-    head ? h('div', { class: 'mgtop' }, h('b', { class: 'lnk', style: { fontSize: '16px' }, onclick: () => U.openMgr(M.n) }, M.n), ' ', flag(M.nat, 14), M.ct ? h('span', { class: 'chip', style: { marginLeft: '6px', fontSize: '10px' } }, '감독대행') : null, h('div', { class: 'mute', style: { fontSize: '12px' } }, `${C.natName(M.nat)}${age ? ` · ${age}세` : ''}${M.rep != null ? ` · ${C.mgrTier(M.rep)} 명성` : ''} · 부임 ${yrs >= 1 ? Math.floor(yrs) + '년 ' : ''}${Math.floor((yrs % 1) * 12)}개월 · ${M.g}경기 ${M.w}승 ${M.dr}무 ${M.l}패`)) : null,
+    head ? h('div', { class: 'mgtop' }, h('b', { class: 'lnk', style: { fontSize: '16px' }, onclick: () => U.openMgr(M.n) }, M.n), ' ', flag(M.nat, 14), M.ct ? h('span', { class: 'chip', style: { marginLeft: '6px', fontSize: '10px' } }, '감독대행') : null, h('div', { class: 'mute', style: { fontSize: '12px' } }, U.natLnk(M.nat), `${age ? ` · ${age}세` : ''}${M.rep != null ? ` · ${C.mgrTier(M.rep)} 명성` : ''} · 부임 ${yrs >= 1 ? Math.floor(yrs) + '년 ' : ''}${Math.floor((yrs % 1) * 12)}개월 · ${M.g}경기 ${M.w}승 ${M.dr}무 ${M.l}패`)) : null,
     h('div', { class: 'mgrow' }, h('span', { class: 'lbl' }, '주 포메이션'), h('b', null, M.f), h('span', { class: 'mute' }, ` 보조 ${M.f2}`)),
     h('div', { class: 'mgrow' }, h('span', { class: 'lbl' }, '공격'), h('b', null, M.build), h('div', { class: 'mute', style: { fontSize: '12px' } }, pl.att)),
     h('div', { class: 'mgrow' }, h('span', { class: 'lbl' }, '수비'), h('b', null, M.def), h('div', { class: 'mute', style: { fontSize: '12px' } }, pl.def)),
@@ -807,8 +836,8 @@ function mgrView(s, root, name) {
   C.mgrStyle(M, M.nat);
   const now = w.cal ? w.cal.d : 0, age = M.b ? C.ymd(now)[0] - M.b : null, cur = K.cur, cc = cur && w.clubs[cur.club];
   root.append(h('div', { class: 'sec ehead', style: cc && U.tintStyle ? U.tintStyle(cc, .25) : null }, h('div', { class: 'in dbhead' }, h('div', { class: 'mgav' }, flag(M.nat, 40)),
-    h('div', null, h('h2', { style: { margin: 0 } }, M.n), h('div', { class: 'mute' }, [C.natName(M.nat), age ? `${age}세` : '', M.r ? '' : ''].filter(Boolean).join(' · ')),
-      h('div', { style: { marginTop: '4px', fontSize: '13px' } }, cur ? h('span', null, '현재 ', clubLink(w, cur.club, 16), h('span', { class: 'mute' }, ` 감독 · ${C.fmtDateY(cur.d0)} 부임`)) : h('span', { class: 'mute' }, '현재 맡은 팀 없음' + (K.free && K.free.last ? ` · 마지막 팀 ${(w.clubs[K.free.last] || {}).name || ''}` : '')))))));
+    h('div', null, h('h2', { style: { margin: 0 } }, M.n), U.dotLine([U.natLnk(M.nat), age ? `${age}세` : '']),
+      h('div', { style: { marginTop: '4px', fontSize: '13px' } }, cur ? h('span', null, '현재 ', clubLink(w, cur.club, 16), h('span', { class: 'mute' }, ` 감독 · ${C.fmtDateY(cur.d0)} 부임`)) : h('span', { class: 'mute' }, '현재 맡은 팀 없음', K.free && K.free.last && w.clubs[K.free.last] ? h('span', null, ' · 마지막 팀 ', h('span', { class: 'lnk', onclick: () => U.openClub(K.free.last) }, w.clubs[K.free.last].name)) : ''))))));
   // 경력
   let G = 0, W = 0, D = 0, L = 0; const rows = [], allT = [];
   for (const m of K.st) {
@@ -829,8 +858,8 @@ function mgrView(s, root, name) {
   root.append(h('div', { class: 'sec' }, h('h3', null, '감독 경력', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 게임 시작 이후 기록')),
     h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc' }, h('thead', null, h('tr', null, ...['구단', '기간', '경기', '승', '무', '패', '승률', '우승', '떠난 이유'].map(x => h('th', null, x)))),
       h('tbody', null, ...rows.slice().reverse().map(([m, d1, tro]) => h('tr', null, h('td', null, clubLink(w, m.club, 16)), h('td', { class: 'mute' }, `${C.fmtDateY(m.d0 || 0)} ~ ${m.d1 ? C.fmtDateY(m.d1) : '현재'}`),
-        h('td', null, m.g || 0), h('td', null, m.w || 0), h('td', null, m.dr || 0), h('td', null, m.l || 0), h('td', null, pct(m.w || 0, m.g || 0)), h('td', null, tro.length ? h('b', { style: { color: 'var(--gold)' } }, String(tro.length)) : '-'), h('td', { class: 'mute' }, m.d1 ? (m.why || '') : ''))))))));
-  if (allT.length) root.append(h('div', { class: 'sec' }, h('h3', null, `우승 ${allT.length}회`), h('div', { class: 'in chg' }, ...allT.sort((a, b) => a[0][0] < b[0][0] ? 1 : -1).map(([t, cid]) => h('span', { class: 'chip gold' }, `${t[0]} ${t[1]} · ${(w.clubs[cid] || {}).name || ''}`)))));
+        h('td', null, m.g || 0), h('td', null, m.w || 0), h('td', null, m.dr || 0), h('td', null, m.l || 0), h('td', null, pct(m.w || 0, m.g || 0)), h('td', null, tro.length ? h('b', { style: { color: 'var(--gold)' } }, String(tro.length)) : '-'), h('td', { class: 'mute' }, m.d1 ? U.linkify(m.why || '') : ''))))))));
+  if (allT.length) root.append(h('div', { class: 'sec' }, h('h3', null, `우승 ${allT.length}회`), h('div', { class: 'in chg' }, ...allT.sort((a, b) => a[0][0] < b[0][0] ? 1 : -1).map(([t, cid]) => h('span', { class: 'chip gold' + (w.clubs[cid] ? ' lnk' : ''), onclick: w.clubs[cid] ? () => U.openClub(cid) : null }, `${t[0]} ${t[1]} · ${(w.clubs[cid] || {}).name || ''}`)))));
 }
 function clubSquad(s, root, id, d) {
   const w = s.w, c = w.clubs[id];
@@ -997,7 +1026,7 @@ function clubView(s, root, id) {
   if (!c) { root.append(h('div', { class: 'sec' }, h('div', { class: 'empty' }, '구단 정보를 찾을 수 없습니다.'))); return; }
   const lg = w.lg[c.lg];
   root.append(h('div', { class: 'sec ehead', style: U.tintStyle ? U.tintStyle(c, .25) : null }, h('div', { class: 'in dbhead' }, crest(c, 56),
-    h('div', null, h('h2', { style: { margin: 0 } }, c.name), h('div', { class: 'mute' }, [lg ? lg.name : '', C.natName(c.nat)].filter(Boolean).join(' · ')),
+    h('div', null, h('h2', { style: { margin: 0 } }, c.name), U.dotLine([lg ? h('span', { class: 'lnk', onclick: () => U.openComp({ k: 'lg', id: c.lg }) }, lg.name) : '', U.natLnk(c.nat)]),
       c.parent && w.clubs[c.parent] ? h('div', { class: 'mute', style: { fontSize: '12px', marginTop: '2px' } }, '2군 · 1군 ', clubLink(w, c.parent, 14), ' (1군과 같은 리그로 승격 불가 · 국내 컵 불참)') : null,
       c.bteam && w.clubs[c.bteam] ? h('div', { class: 'mute', style: { fontSize: '12px', marginTop: '2px' } }, '2군 ', clubLink(w, c.bteam, 14), ` (${(w.lg[w.clubs[c.bteam].lg] || {}).name || ''})`) : null),
     h('div', { class: 'dbstat' }, h('div', { class: 'lbl' }, '전력'), h('b', null, c.str.toFixed(1))), U.followBtn ? U.followBtn('club', id) : null)));
@@ -1033,7 +1062,7 @@ function natView(s, root, nat) {
   // 감독
   { const M = C.ntMgrOf ? C.ntMgrOf(w, nat) : null;
     if (M) { const pct = M.g ? Math.round(M.w / M.g * 100) + '%' : '-', H = ((w.ntmH || {})[nat] || []).slice(-6).reverse();
-      root.append(h('div', { class: 'sec' }, h('h3', null, '감독'), h('div', { class: 'in' }, h('div', null, h('b', { class: 'lnk', style: { fontSize: '15px' }, onclick: () => U.openMgr(M.n) }, M.n), ' ', flag(M.nat, 14), h('span', { class: 'mute' }, ` ${C.natName(M.nat)} · ${C.mgrTier(M.rep || 0)} 명성 · ${C.fmtDateY(M.d0 || 0)} 부임 · ${M.g || 0}경기 ${M.w || 0}승 ${M.dr || 0}무 ${M.l || 0}패 (승률 ${pct})`)),
+      root.append(h('div', { class: 'sec' }, h('h3', null, '감독'), h('div', { class: 'in' }, h('div', null, h('b', { class: 'lnk', style: { fontSize: '15px' }, onclick: () => U.openMgr(M.n) }, M.n), ' ', flag(M.nat, 14), h('span', { class: 'mute' }, ' ', U.natLnk(M.nat), ` · ${C.mgrTier(M.rep || 0)} 명성 · ${C.fmtDateY(M.d0 || 0)} 부임 · ${M.g || 0}경기 ${M.w || 0}승 ${M.dr || 0}무 ${M.l || 0}패 (승률 ${pct})`)),
         H.length ? h('div', { class: 'mute', style: { fontSize: '12px', marginTop: '6px' } }, '이전 감독: ', ...H.map((x, i) => h('span', null, i ? ' · ' : '', h('span', { class: 'lnk', onclick: () => U.openMgr(x.n) }, x.n), ` (${C.fmtDateY(x.d0 || 0)}~${C.fmtDateY(x.d1 || 0)}${x.why ? ', ' + x.why : ''})`))) : null))); } }
   { const ch = U.chNatRank ? U.chNatRank(w, nat) : null; if (ch) root.append(ch); }
   natAM(s, root, nat);

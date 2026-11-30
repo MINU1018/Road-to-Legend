@@ -1433,10 +1433,10 @@ C.calUpcoming = function (S, from, days) {
     const s1 = day(y, 6, 15), s2 = day(y, 9, 1), w1 = day(y, 1, 1), w2 = day(y, 1, 31);
     if (s2 >= from && s1 <= to) out.push({ d: s1, d2: s2, t: '여름 이적시장', k: 'tw' });
     if (w2 >= from && w1 <= to) out.push({ d: w1, d2: w2, t: '겨울 이적시장', k: 'tw' });
-    for (const k of C.tournamentsOf(y)) { const td = TDATES[k]; if (!td) continue; const a = day(y, td[0], td[1]); const b = a + (k === 'WC' ? 38 : 30); if (b >= from && a <= to) out.push({ d: a, d2: b, t: `${C.TDEF[k].name} ${y}`, k: 'it' }); }
+    for (const k of C.tournamentsOf(y)) { const td = TDATES[k]; if (!td) continue; const a = day(y, td[0], td[1]); const b = a + (k === 'WC' ? 38 : 30); if (b >= from && a <= to) out.push({ d: a, d2: b, t: `${C.TDEF[k].name} ${y}`, k: 'it', ik: k }); }
   }
-  for (const id in w.cal.lg) { const LS = w.cal.lg[id], lg = w.lg[id]; if (!lg || lg.tier !== 1) continue; if (LS.start >= from && LS.start <= to) out.push({ d: LS.dates[0], t: `${lg.name} 개막`, k: 'lg', nat: lg.nation }); if (!LS.done && LS.dates[LS.dates.length - 1] >= from && LS.dates[LS.dates.length - 1] <= to) out.push({ d: LS.dates[LS.dates.length - 1], t: `${lg.name} 최종 라운드`, k: 'lg', nat: lg.nation }); }
-  for (const k in w.cal.cont) { const cs = w.cal.cont[k], f = cs.rounds[cs.rounds.length - 1]; if (f && f[0] >= from && f[0] <= to) out.push({ d: f[0], t: `${cs.name} 결승`, k: 'ct' }); }
+  for (const id in w.cal.lg) { const LS = w.cal.lg[id], lg = w.lg[id]; if (!lg || lg.tier !== 1) continue; if (LS.start >= from && LS.start <= to) out.push({ d: LS.dates[0], t: `${lg.name} 개막`, k: 'lg', nat: lg.nation, lg: id }); if (!LS.done && LS.dates[LS.dates.length - 1] >= from && LS.dates[LS.dates.length - 1] <= to) out.push({ d: LS.dates[LS.dates.length - 1], t: `${lg.name} 최종 라운드`, k: 'lg', nat: lg.nation , lg: id }); }
+  for (const k in w.cal.cont) { const cs = w.cal.cont[k], f = cs.rounds[cs.rounds.length - 1]; if (f && f[0] >= from && f[0] <= to) out.push({ d: f[0], t: `${cs.name} 결승`, k: 'ct', ck: cs.k || k }); }
   return out.sort((a, b) => a.d - b.d);
 };
 // 하루 경기 목록 (화면용): 그날 치른 리그·컵·대륙·국제 경기

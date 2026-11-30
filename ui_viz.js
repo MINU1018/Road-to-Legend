@@ -87,7 +87,7 @@ function hover(svg, W, H, L, Rr, T, B, n, X, tip, dots, band) {
 function tiles(items) { return h('div', { class: 'vzt' }, ...items.filter(Boolean).map(x => h('div', { class: 'vzti' + (x.tone ? ' ' + x.tone : '') }, h('div', { class: 'lbl' }, x.k), h('b', null, x.v), x.sub ? h('small', { class: 'mute' }, x.sub) : null))); }
 // 최근 경기 폼 (W/D/L). 글자 + 색 (색만으로 구분하지 않음)
 function form(list) { return h('span', { class: 'vzf' }, ...list.map(r => h('span', { class: 'fm ' + r.r, title: r.t || '' }, r.r === 'W' ? '승' : r.r === 'D' ? '무' : '패'))); }
-const legend = items => h('div', { class: 'vzl' }, ...items.map(([n, c]) => h('span', null, h('i', { style: { background: c } }), n)));
+const legend = items => h('div', { class: 'vzl' }, ...items.map(([n, c, go]) => h('span', { class: go ? 'lnk' : null, onclick: go || null }, h('i', { style: { background: c } }), n)));
 U.viz = { line, cols, tiles, form, legend, idColor, PAL };
 
 // ---------- 리그 순위 흐름 (라운드마다 순위) ----------

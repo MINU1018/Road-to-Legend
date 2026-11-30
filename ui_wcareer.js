@@ -147,7 +147,7 @@ function wcCard() {
       h('div', { class: 'ovr ' + (o >= 85 ? 'g4' : o >= 75 ? 'g3' : o >= 65 ? 'g2' : 'g1'), id: 'ovrTile' }, h('div', { class: 'l' }, 'OVR'), h('div', { class: 'v', id: 'ovrVal' }, o), e !== o ? h('div', { class: 'l', style: { fontSize: '10px', color: e < o ? '#ffb0b2' : '#a8f0c6' } }, `컨디션 ${e > o ? '+' : ''}${e - o}`) : null),
       h('div', { style: { minWidth: 0 } },
         h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } }, flag(p.nat, 18), h('span', { class: 'chip', style: { background: '#7a1d3a', color: '#ffd5e0' } }, `#${p.num} ${p.pos}`), h('span', { class: 'chip blue' }, stage), role ? U.ROLECHIP(role) : null),
-        h('div', { class: 'wcname' }, p.name), h('div', { class: 'mute', style: { fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' } }, c ? crest(c, 18) : null, c ? c.name : '무소속', ` · ${p.age}세 · ${C.fmtEUR(s.value || 0)}`)), U.avatar ? U.avatar(64, { edit: true, cls: 'wcav' }) : null),
+        h('div', { class: 'wcname lnk', title: '내 선수 프로필', onclick: () => { U.st.wcpt = 'pf'; U.setTab('profile'); } }, p.name), h('div', { class: 'mute', style: { fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' } }, c ? h('span', { class: 'cc lnk', onclick: () => U.openClub(c.id) }, crest(c, 18), c.name) : '무소속', ` · ${p.age}세 · ${C.fmtEUR(s.value || 0)}`)), U.avatar ? U.avatar(64, { edit: true, cls: 'wcav' }) : null),
     sixBars(p),
     perChips(s),
     h('div', { class: 'wcmgr' }, h('span', { class: 'lbl' }, '감독'), M ? h('span', null, h('b', { class: 'lnk', onclick: () => U.openMgr && U.openMgr(M.n) }, M.n), M.ct || ((s.w.mgr || {})[s.car.club] || {}).ct ? h('span', { class: 'mute' }, ' (대행)') : null, ' · ', WC().mgrText(M.v)) : h('span', { class: 'mute' }, '-'), s.wc.sel.length ? selDots(s.wc.sel) : null));
@@ -237,12 +237,12 @@ U.pages.rel = function () {
       n5 ? h('div', { class: 'kvrow' }, h('span', { class: 'mute' }, `최근 ${n5}경기`), h('span', null, `선발 ${started}회`)) : null,
       s.wc.sel.length ? selDots(s.wc.sel) : null) : h('div', { class: 'in empty' }, '소속 구단이 없습니다.')),
     h('div', { class: 'sec' }, h('h3', null, '팬 · 대표팀'), h('div', { class: 'in', style: { display: 'grid', gap: '8px' } },
-      ...Object.entries(R0.fans).sort((a, b) => (b[0] === s.car.club) - (a[0] === s.car.club)).slice(0, 6).map(([id, v]) => h('div', { class: 'kvrow' }, h('span', { class: 'cc' }, crest(w.clubs[id], 16), (w.clubs[id] || {}).name || id), h('span', null, WC().fanText(v)))),
-      h('div', { class: 'kvrow' }, h('span', { class: 'cc' }, flag(s.p.nat, 16), `${C.natName(s.p.nat)} 대표팀`, C.ntMgrOf && C.ntMgrOf(w, s.p.nat) ? h('span', null, ' · ', h('span', { class: 'lnk', onclick: () => U.openMgr && U.openMgr(C.ntMgrOf(w, s.p.nat).n) }, C.ntMgrOf(w, s.p.nat).n)) : null), h('span', null, WC().ntText(R0.nt || 0)))))));
+      ...Object.entries(R0.fans).sort((a, b) => (b[0] === s.car.club) - (a[0] === s.car.club)).slice(0, 6).map(([id, v]) => h('div', { class: 'kvrow' }, h('span', { class: w.clubs[id] ? 'cc lnk' : 'cc', onclick: w.clubs[id] ? () => U.openClub(id) : null }, crest(w.clubs[id], 16), (w.clubs[id] || {}).name || id), h('span', null, WC().fanText(v)))),
+      h('div', { class: 'kvrow' }, h('span', { class: 'cc' }, h('span', { class: 'cc lnk', onclick: () => U.openNat(s.p.nat) }, flag(s.p.nat, 16), `${C.natName(s.p.nat)} 대표팀`), C.ntMgrOf && C.ntMgrOf(w, s.p.nat) ? h('span', null, ' · ', h('span', { class: 'lnk', onclick: () => U.openMgr && U.openMgr(C.ntMgrOf(w, s.p.nat).n) }, C.ntMgrOf(w, s.p.nat).n)) : null), h('span', null, WC().ntText(R0.nt || 0)))))));
   const ml = R0.mates.filter(m => !m.gone);
   root.append(h('div', { class: 'sec' }, h('h3', null, '동료'), ml.length ? h('div', { class: 'in', style: { display: 'grid', gap: '6px' } }, ...ml.map(m => h('div', { class: 'wcmate' }, h('span', { class: 'chip', style: { fontSize: '10px' } }, WC().MATEK[m.k]), h('span', { class: 'lnk', onclick: () => U.openPlayer && U.openPlayer(m.id) }, m.n), h('span', { class: 'mute' }, m.pos || ''), h('span', { class: 'mute cc' }, crest(w.clubs[m.c], 14), (w.clubs[m.c] || {}).short || ''), h('span', null, WC().mateText(m.k, m.v))))) : h('div', { class: 'in empty' }, '아직 가까운 동료가 없습니다.')));
   root.append(h('div', { class: 'sec' }, h('h3', null, '성격'), h('div', { class: 'in', style: { display: 'grid', gap: '6px' } }, ...s.wc.per.map(k => h('div', { class: 'kvrow' }, h('b', null, WC().PER[k][0], WC().PER[k][2] ? '' : h('span', { class: 'chip gold', style: { marginLeft: '6px', fontSize: '10px' } }, '생긴 성격')), h('span', { class: 'mute', style: { fontSize: '12.5px', textAlign: 'right' } }, WC().PER[k][1]))))));
-  root.append(h('div', { class: 'sec' }, h('h3', null, '최근 일'), s.wc.log.length ? h('div', { class: 'in', style: { display: 'grid', gap: '4px' } }, ...s.wc.log.slice(0, 20).map(x => h('div', { class: 'kvrow' }, h('span', { class: x.s > 0 ? 'up' : x.s < 0 ? 'dn' : '' }, x.t), h('span', { class: 'mute', style: { fontSize: '11px', whiteSpace: 'nowrap' } }, fmtD(x.d))))) : h('div', { class: 'in empty' }, '아직 기록이 없습니다.')));
+  root.append(h('div', { class: 'sec' }, h('h3', null, '최근 일'), s.wc.log.length ? h('div', { class: 'in', style: { display: 'grid', gap: '4px' } }, ...s.wc.log.slice(0, 20).map(x => h('div', { class: 'kvrow' }, h('span', { class: x.s > 0 ? 'up' : x.s < 0 ? 'dn' : '' }, U.linkify(x.t)), h('span', { class: 'mute', style: { fontSize: '11px', whiteSpace: 'nowrap' } }, fmtD(x.d))))) : h('div', { class: 'in empty' }, '아직 기록이 없습니다.')));
   return root;
 };
 
@@ -286,7 +286,7 @@ function mePath(s, sns) {
 }
 function infoCard(s) {
   const p = s.p, w = s.w, car = s.car, o = C.ovrOf(p), c = w.clubs[car.club];
-  const cells = [[`${p.age}세`, `${p.born || w.year - p.age}년생`], [p.foot === 'L' ? '왼발' : '오른발', `주로 사용하는 발 · 약발 ${'★'.repeat(p.weak || 1)}`], [h('span', { class: 'pfnat' }, flag(p.nat, 18), ' ', C.natName(p.nat)), '국가'], [C.fmtEUR(s.value || 0), '이적 가치'],
+  const cells = [[`${p.age}세`, `${p.born || w.year - p.age}년생`], [p.foot === 'L' ? '왼발' : '오른발', `주로 사용하는 발 · 약발 ${'★'.repeat(p.weak || 1)}`], [h('span', { class: 'pfnat lnk', onclick: () => U.openNat(p.nat) }, flag(p.nat, 18), ' ', C.natName(p.nat)), '국가'], [C.fmtEUR(s.value || 0), '이적 가치'],
     [car.status === 'free' ? '무소속' : car.status === 'loan' ? '임대 중' : car.status === 'youth' ? `${car.contract + 1}. 6. 30.` : `${car.contract + 1}. 6. 30.`, car.status === 'loan' && car.parent && w.clubs[car.parent] ? `원소속 ${w.clubs[car.parent].name}` : car.status === 'youth' ? '유스 계약 종료' : '계약 종료'],
     [String(o), 'OVR'], [car.wage ? U.wageTxt(car.wage) : '-', '주급'], [`${p.height}cm`, '키']];
   const main = PSHK[p.pos] || p.pos, others = C.POS.filter(x => x !== p.pos && C.ovrOf(p, x) >= o - 3).map(x => PSHK[x] || x).filter(x => x !== main);
@@ -314,7 +314,7 @@ function seasonTable(s, seasons) {
     tot.apps += t.apps - ty.apps; tot.g += t.g - ty.g; tot.a += t.a - ty.a; tot.rs += t.rs; tot.ra += t.ra; tot.min += t.min;
     const k = sn.wl + sn.y, open = v.open[k], club = items.find(it => it.club) && items.find(it => it.club).club;
     tb.append(h('tr', { class: 'click' + (open ? ' on' : '') + (sn.live ? ' live' : ''), onclick: () => { v.open[k] = !open; U.stay(); } },
-      h('td', null, h('span', { class: 'mute' }, open ? '▾ ' : '▸ '), sn.label), h('td', null, nt ? h('span', { class: 'cc' }, U.natCrest(s.p.nat, 16), C.natName(s.p.nat)) : club ? h('span', { class: 'cc lnk', onclick: ev => { ev.stopPropagation(); U.openClub(club); } }, crest(w.clubs[club], 16), (w.clubs[club] || {}).name || '', sn.status === 'youth' ? h('span', { class: 'segtag' }, sn.age <= 15 ? '아카데미' : sn.age <= 17 ? 'U18' : 'U21') : null) : ''),
+      h('td', null, h('span', { class: 'mute' }, open ? '▾ ' : '▸ '), sn.label), h('td', null, nt ? h('span', { class: 'cc lnk', onclick: ev => { ev.stopPropagation(); U.openNat(s.p.nat); } }, U.natCrest(s.p.nat, 16), C.natName(s.p.nat)) : club ? h('span', { class: 'cc lnk', onclick: ev => { ev.stopPropagation(); U.openClub(club); } }, crest(w.clubs[club], 16), (w.clubs[club] || {}).name || '', sn.status === 'youth' ? h('span', { class: 'segtag' }, sn.age <= 15 ? '아카데미' : sn.age <= 17 ? 'U18' : 'U21') : null) : ''),
       h('td', null, sn.age), h('td', null, sn.ovr), h('td', null, t.apps), h('td', { class: 'mute' }, mfmt(t.min)), h('td', null, h('b', null, t.g)), h('td', null, t.a), h('td', null, t.ra ? U.rt2(t.rs / t.ra) : '-')));
     if (open) for (const it of items) tb.append(h('tr', { class: 'sub' }, h('td'), h('td', { colspan: 3 }, h('span', { class: 'cpt cp-' + ({ league: 'l', cup: 'c', cont: 'e', nt: 'n' })[it.cat] }, it.youth ? (it.ylab || '유스') : ({ league: '리그', cup: '컵', cont: '대륙', nt: '국가대표' })[it.cat]), ' ', it.name),
       h('td', null, it.apps), h('td', { class: 'mute' }, mfmt(it.min)), h('td', null, it.g), h('td', null, it.a), h('td', null, it.apps && it.rt != null ? U.rt2(it.rt) : '-')));
@@ -329,15 +329,15 @@ function trophySec(s) {
   if (!s.trophies.length) return null;
   const w = s.w, byName = {}; for (const r of s.hist) if (r.clubName) byName[r.clubName] = r.club;
   const G2 = new Map();
-  for (const t of s.trophies) { const key = t.k === 'nt' ? 'nat' : t.club; let g = G2.get(key); if (!g) G2.set(key, g = { el: t.k === 'nt' ? U.natCrest(s.p.nat, 22) : crest(w.clubs[byName[t.club]] || null, 22), title: t.k === 'nt' ? C.natName(s.p.nat) : t.club, list: new Map() }); const x = g.list.get(t.t) || { n: t.t, ys: [] }; x.ys.push(t.y); g.list.set(t.t, x); }
-  return h('div', { class: 'sec' }, h('h3', null, '트로피'), h('div', { class: 'in pftr' }, ...[...G2.values()].map(g => h('div', { class: 'pftg' }, h('div', { class: 'pftgh' }, g.el, h('div', null, h('b', null, g.title))),
+  for (const t of s.trophies) { const key = t.k === 'nt' ? 'nat' : t.club; let g = G2.get(key); if (!g) G2.set(key, g = { el: t.k === 'nt' ? U.natCrest(s.p.nat, 22) : crest(w.clubs[byName[t.club]] || null, 22), title: t.k === 'nt' ? C.natName(s.p.nat) : t.club, go: t.k === 'nt' ? () => U.openNat(s.p.nat) : byName[t.club] && w.clubs[byName[t.club]] ? () => U.openClub(byName[t.club]) : null, list: new Map() }); const x = g.list.get(t.t) || { n: t.t, ys: [] }; x.ys.push(t.y); g.list.set(t.t, x); }
+  return h('div', { class: 'sec' }, h('h3', null, '트로피'), h('div', { class: 'in pftr' }, ...[...G2.values()].map(g => h('div', { class: 'pftg' }, h('div', { class: 'pftgh' + (g.go ? ' lnk' : ''), onclick: g.go || null }, g.el, h('div', null, h('b', null, g.title))),
     ...[...g.list.values()].map(t => h('div', { class: 'pftr1' }, h('b', null, t.ys.length), U.trophy ? U.trophy('cup', 14, '#f2c14e') : '🏆', h('span', null, t.n), h('small', { class: 'mute' }, `(${t.ys.join(', ')})`)))))));
 }
 function awardSec(s) {
   const bd = s.hist.filter(r => r.ballon).map(r => [r.y, r.ballon]);
   const out = [];
   if (bd.length) out.push(h('div', { class: 'sec' }, h('h3', null, '발롱도르'), h('div', { class: 'in chg' }, ...bd.map(([y, r]) => h('span', { class: 'chip' + (r === 1 ? ' gold' : '') }, `${y + 1}년 ${r}위`)))));
-  if (s.awards.length) out.push(h('div', { class: 'sec' }, h('h3', null, '수상'), h('div', { class: 'in chg' }, ...s.awards.map(a => h('span', { class: 'chip gold' }, `${a.y} ${a.t}${a.v ? ` (${a.v})` : ''}`)))));
+  if (s.awards.length) out.push(h('div', { class: 'sec' }, h('h3', null, '수상'), h('div', { class: 'in chg' }, ...s.awards.map(a => h('span', { class: 'chip gold' }, U.linkify(`${a.y} ${a.t}${a.v ? ` (${a.v})` : ''}`))))));
   return out;
 }
 function injSec(s) {
@@ -349,7 +349,7 @@ function injSec(s) {
   const now = w.cal ? w.cal.d : 0, tot = L.reduce((a, x) => a + (x.days || 0), 0);
   return h('div', { class: 'sec' }, h('h3', null, '부상 이력', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` ${L.length}회 · 결장 ${tot}일`)),
     h('div', { class: 'in pfinj' }, ...L.map(x => { const cur = x.d + x.days > now; return h('div', { class: 'pfij' + (cur ? ' cur' : '') }, h('div', { class: 'pfijt' }, h('b', null, x.kind || '부상'), cur ? h('span', { class: 'injb' }, '치료 중') : null), h('span', { class: 'pfijd' }, `${x.days}일`),
-      h('small', { class: 'mute' }, crest(w.clubs[x.club] || null, 13), ` ${(w.clubs[x.club] || {}).name || ''} · ${fmtD(x.d)} ~ ${fmtD(x.d + x.days)}`)); })));
+      h('small', { class: 'mute' }, crest(w.clubs[x.club] || null, 13), ' ', w.clubs[x.club] ? h('span', { class: 'lnk', onclick: () => U.openClub(x.club) }, w.clubs[x.club].name) : '', ` · ${fmtD(x.d)} ~ ${fmtD(x.d + x.days)}`)); })));
 }
 // 성장: 시즌별 OVR·대분류·가치
 function growTab(s) {
@@ -370,15 +370,15 @@ function logTab(s) {
   const w = s.w, L = [];
   for (const e of s.evLog || []) L.push({ d: e.d, y: e.y, t: e.title, sub: `${e.choice} → ${e.chip}`, k: '대화' });
   for (const x of s.wc.log || []) L.push({ d: x.d, t: x.t, k: '관계' });
-  for (const j of s.clubsJoined || []) L.push({ d: null, y: j.y, t: `${(w.clubs[j.club] || {}).name || j.club} ${j.type === 'youth' ? '유스 입단' : j.type === 'loan' ? '임대' : j.type === 'pro' ? '1군 계약' : '이적'}${j.fee ? ` · ${C.fmtEUR(j.fee)}` : ''}`, k: '이적' });
+  for (const j of s.clubsJoined || []) L.push({ d: null, y: j.y, club: w.clubs[j.club] ? j.club : null, t: `${(w.clubs[j.club] || {}).name || j.club} ${j.type === 'youth' ? '유스 입단' : j.type === 'loan' ? '임대' : j.type === 'pro' ? '1군 계약' : '이적'}${j.fee ? ` · ${C.fmtEUR(j.fee)}` : ''}`, k: '이적' });
   L.sort((a, b) => (b.d || C.day(b.y, 8, 1)) - (a.d || C.day(a.y, 8, 1)));
-  return [h('div', { class: 'sec' }, h('h3', null, '커리어 일지', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` ${L.length}개`)), L.length ? h('div', { class: 'in', style: { display: 'grid', gap: '2px' } }, ...L.slice(0, 200).map(x => h('div', { class: 'wclog' }, h('span', { class: 'mute' }, x.d ? fmtD(x.d) : `${x.y}년 여름`), h('span', { class: 'chip', style: { fontSize: '10px' } }, x.k), h('div', null, h('b', null, x.t), x.sub ? h('small', { class: 'mute' }, x.sub) : null)))) : h('div', { class: 'in empty' }, '아직 기록이 없습니다.'))];
+  return [h('div', { class: 'sec' }, h('h3', null, '커리어 일지', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` ${L.length}개`)), L.length ? h('div', { class: 'in', style: { display: 'grid', gap: '2px' } }, ...L.slice(0, 200).map(x => h('div', { class: 'wclog' }, h('span', { class: 'mute' }, x.d ? fmtD(x.d) : `${x.y}년 여름`), h('span', { class: 'chip', style: { fontSize: '10px' } }, x.k), h('div', null, h('b', { class: x.club ? 'lnk' : '', onclick: x.club ? () => U.openClub(x.club) : null }, x.club ? x.t : U.linkify(x.t)), x.sub ? h('small', { class: 'mute' }, x.sub) : null)))) : h('div', { class: 'in empty' }, '아직 기록이 없습니다.'))];
 }
 function wcProfile() {
   const s = S(), w = s.w, p = s.p, c = w.clubs[s.car.club], v = U.st.wcpt = U.st.wcpt || 'pf';
   const root = h('div', { class: 'wrap prof screen wcprof' });
   root.append(h('div', { class: 'sec ehead' }, h('div', { class: 'in dbhead' }, U.avatar ? h('span', { class: 'pfavw' }, U.avatar(64, { edit: true }), h('span', { class: 'pfavf' }, flag(p.nat, 20))) : flag(p.nat, 36),
-    h('div', null, h('h2', { style: { margin: 0 } }, p.name), h('div', { class: 'mute' }, [C.natName(p.nat), p.pos, `${p.age}세`, s.car.status === 'free' ? '무소속' : s.phase === 'retired' ? '은퇴' : `계약 ${s.car.contract + 1}년 6월까지`].join(' · '))),
+    h('div', null, h('h2', { style: { margin: 0 } }, p.name), U.dotLine([U.natLnk(p.nat), p.pos, `${p.age}세`, s.car.status === 'free' ? '무소속' : s.phase === 'retired' ? '은퇴' : `계약 ${s.car.contract + 1}년 6월까지`])),
     h('div', { class: 'dbstat' }, h('div', { class: 'lbl' }, 'OVR'), h('b', null, C.ovrOf(p))),
     c ? h('div', { class: 'dbclub' }, h('span', { class: 'cc lnk', onclick: () => U.openClub(c.id) }, crest(c, 26), h('b', null, c.name)), h('div', { class: 'mute', style: { fontSize: '12px' } }, (w.lg[c.lg] || {}).name || '')) : h('div', { class: 'dbclub' }, h('span', { class: 'fachip' }, s.phase === 'retired' ? '은퇴' : '무소속')))));
   // v45: 다른 선수 프로필과 같은 구성 — 데스크톱은 2단(전부 보임), 모바일은 개요·시즌·경력·부상 탭. 커리어 전용 탭(관계·성장·에이전트·일지)만 더한다
@@ -561,8 +561,9 @@ U.wcEvent = function (b) {
     const choose = i => {
       if (picked) return; picked = true;
       [...opts.children].forEach((c, k) => { c.style.pointerEvents = 'none'; if (k !== i) c.style.opacity = '.35'; else c.classList.add('picked'); });
-      const log = C.resolveEvent(s, b, i);
-      if (s.ss) C.updateRole(s);
+      let log;
+      try { log = C.resolveEvent(s, b, i); if (s.ss) C.updateRole(s); } catch (e) { console.error(e); log = { chip: '선택을 기록했습니다', text: '' }; }
+      if (U.save) try { U.save(); } catch (e) { console.error(e); }
       body.append(h('div', { class: 'result neu' }, h('b', null, log.chip), log.text ? h('span', { class: 'mute', style: { fontSize: '13px' } }, log.text) : null,
         log.six && log.six.length ? h('div', { class: 'chg' }, ...log.six.map(([k, v]) => h('span', { class: 'chip' }, `${k} ${v > 0 ? '+' : ''}${v}`))) : null,
         h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, h('button', { class: 'btn sm', onclick: () => close('go') }, '계속 진행'), h('button', { class: 'btn ghost sm', onclick: () => close('stop') }, '여기서 멈추기'))));
@@ -646,6 +647,22 @@ U.wcMyScenes = function (m, opt) {
   return out;
 };
 U.wcFindMatch = (m) => findMatch(S(), m);
+// 날짜로 내 경기 찾기 (이번 시즌 → 지난 시즌 기록): 피드·일지처럼 날짜만 아는 항목에서 (v52)
+U.mineAt = function (d) {
+  const s = S(); if (!d) return null;
+  const m = s.ss && s.ss.matches.find(z => z.d === d && z.comp !== 'youth' && z.comp !== 'ntY'); if (m) return () => U.openMine(m);
+  for (const r of s.hist || []) { const x = (r.log || []).find(z => z.d === d && z.c !== 'youth' && z.c !== 'ntY'); if (x) return () => (x.c === 'nt' || x.comp === 'nt') && U.openMine ? U.openMine(Object.assign({}, x, { comp: 'nt' })) : U.openMyMatch(r.club, d, r.y); }
+  return null;
+};
+// 내 경기 한 줄 → 경기 상세 팝업 (달력 기록·진행 줄·내 경기 목록 공통, v52)
+U.openMine = function (m) {
+  const s = S(); if (!m) return;
+  if (m.comp === 'youth' || m.comp === 'ntY') { toast('유스·연령별 경기는 상세 기록이 없습니다.'); return; }
+  let o = null; try { o = findMatch(s, m); } catch (e) { console.error(e); }
+  if (o) { U.showMatch(o); return; }
+  if (m.comp !== 'nt' && s.ss && U.openMyMatch) { U.openMyMatch(m.club || s.ss.club, m.d); return; }
+  toast('이 경기는 상세 기록이 없습니다.');
+};
 // 경기 기록 화면의 이벤트 줄 ▶ (경고·퇴장 등): 그 장면 하나를 팝업으로
 U.openMatchScene = function (o, x) {
   const s = S(); let ms = null; try { ms = U.matchMs(o); } catch (e) { console.error(e); return; }
@@ -667,13 +684,13 @@ U.wcLive = async function (m) {
   // 타임라인
   const T = [];
   for (const e of d.ev || []) {
-    if ('gpo'.includes(e.k)) T.push({ m: e.m, s: e.s, k: 'goal', e, t: e.k === 'o' ? `자책골 · ${nameOf(e.p)}` : `${nameOf(e.p)}${e.k === 'p' ? ' (PK)' : ''}`, sub: e.a ? `도움 ${nameOf(e.a)}` : '', me: e.p === 'ME' || e.a === 'ME' });
-    else if (e.k === 'y') T.push({ m: e.m, s: e.s, k: 'y', e, t: nameOf(e.p), sub: '경고', me: e.p === 'ME' });
-    else if (e.k === 'r' || e.k === '2') T.push({ m: e.m, s: e.s, k: 'r', e, t: nameOf(e.p), sub: e.k === '2' ? '경고 누적 퇴장' : '퇴장', me: e.p === 'ME' });
+    if ('gpo'.includes(e.k)) T.push({ m: e.m, s: e.s, k: 'goal', e, pid: e.p, aid: e.a, pre: e.k === 'o' ? '자책골 · ' : '', suf: e.k === 'p' ? ' (PK)' : '', t: e.k === 'o' ? `자책골 · ${nameOf(e.p)}` : `${nameOf(e.p)}${e.k === 'p' ? ' (PK)' : ''}`, sub: e.a ? `도움 ${nameOf(e.a)}` : '', me: e.p === 'ME' || e.a === 'ME' });
+    else if (e.k === 'y') T.push({ m: e.m, s: e.s, k: 'y', e, pid: e.p, t: nameOf(e.p), sub: '경고', me: e.p === 'ME' });
+    else if (e.k === 'r' || e.k === '2') T.push({ m: e.m, s: e.s, k: 'r', e, pid: e.p, t: nameOf(e.p), sub: e.k === '2' ? '경고 누적 퇴장' : '퇴장', me: e.p === 'ME' });
   }
-  if (d.ln) for (let sd = 0; sd < 2; sd++) for (const x of d.ln[sd] || []) if (!x.start && x.on > 0) T.push({ m: x.on, s: sd, k: 'sub', t: nameOf(x.id), sub: '교체 투입', me: x.id === 'ME' });
+  if (d.ln) for (let sd = 0; sd < 2; sd++) for (const x of d.ln[sd] || []) if (!x.start && x.on > 0) T.push({ m: x.on, s: sd, k: 'sub', pid: x.id, t: nameOf(x.id), sub: '교체 투입', me: x.id === 'ME' });
   const shots = ms && ms.shots ? ms.shots.slice().sort((a, b) => a.m - b.m) : [];
-  for (const x of shots) if (x.res !== '골' && (x.big || x.p === 'ME' || x.res === '골대')) T.push({ m: x.m, s: x.s, k: 'chance', sh: x, t: x.p ? nameOf(x.p) : '', sub: x.res === '골대' ? '골대 강타' : x.big ? `결정적 기회 · ${x.res}` : `슈팅 · ${x.res}`, me: x.p === 'ME' });
+  for (const x of shots) if (x.res !== '골' && (x.big || x.p === 'ME' || x.res === '골대')) T.push({ m: x.m, s: x.s, k: 'chance', sh: x, pid: x.p || null, t: x.p ? nameOf(x.p) : '', sub: x.res === '골대' ? '골대 강타' : x.big ? `결정적 기회 · ${x.res}` : `슈팅 · ${x.res}`, me: x.p === 'ME' });
   T.sort((a, b) => a.m - b.m || (a.k === 'goal') - (b.k === 'goal'));
   // 골 장면 다시보기 (v45)
   const CX = sceneCtx(s, o, ms), tnm = CX.tnm;
@@ -713,13 +730,20 @@ U.wcLive = async function (m) {
   if (RT) for (const x of T) x.kev = CX.kev(x);
   return overlay(close => {
     let t = 0, spd = s.wc.speed || 2, playing = true, done = false, timer = null;
-    const shut = r => { clearTimeout(timer); close(r); };
+    const shut = r => { clearTimeout(timer); if (pill) { pill.remove(); pill = null; } close(r); };
     const openScene = x => { if (playing) { playing = false; clearTimeout(timer); ctl(); } U.scenePopup({ teams: RT, nameOf, key: o.key || '', title: '장면 다시보기', sub: `${tnm(0)} vs ${tnm(1)} · ${U.fmtMin ? U.fmtMin(x.m) : x.m + "'"}`, ev: Object.assign({}, x.kev, { score: score(x.m - .01), clock: U.fmtMin ? U.fmtMin(x.m) : x.m + "'" }) }); };
-    close.x = () => shut('go'); // X·Esc·뒤로 = '나가기' (진행은 계속)
+    // v52: 중계 안의 이름·팀 링크 → 중계를 잠시 접고(일시정지) 그 화면으로. 아래 '중계로 돌아가기'로 다시 펼친다
+    let pill = null;
+    const restore = () => { if (!pill) return; pill.remove(); pill = null; const ovEl = feed.closest('.ov'); if (ovEl) ovEl.style.display = ''; };
+    const peek = go => { if (playing) { playing = false; clearTimeout(timer); ctl(); } const ovEl = feed.closest('.ov'); if (ovEl && !pill) { ovEl.style.display = 'none'; pill = h('button', { class: 'lvpill', onclick: restore }, '◀ 중계로 돌아가기', h('small', null, ' 일시정지됨')); document.body.append(pill); } try { go(); } catch (e) { console.error(e); } };
+    const pLink = (id, txt) => { if (id == null || id === '') return txt; if (id === 'ME') return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => { U.st.wcpt = 'pf'; U.setTab('profile'); }); } }, txt); if (String(id)[0] === '~') return txt; return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => U.openPlayer(id)); } }, txt); };
+    const tLink = (sd, txt) => { const id = sd ? o.b : o.a; return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => o.nat ? U.openNat(id) : U.openClub(id)); } }, txt); };
+    const shut0 = shut;
+    close.x = () => { if (pill) { restore(); return; } shut0('go'); }; // X·Esc·뒤로 = '나가기' (진행은 계속). 접혀 있으면 다시 펼치기
     const clock = h('div', { class: 'lvclock' }), sc = h('div', { class: 'lvscore' }), prog = h('div', { class: 'lvprog' }, h('i'));
     const feed = h('div', { class: 'lvfeed' }), stats = h('div', { class: 'lvstats' }), me = h('div', { class: 'lvme' });
     const head = h('div', { class: 'head lvhead' }, h('div', { class: 'lbl' }, o.title || ''),
-      h('div', { class: 'lvrow' }, h('div', { class: 'lvt' }, tmark(0, 36), h('b', null, o.nat ? C.natName(o.a) : (cA || {}).name || '')), h('div', { class: 'lvmid' }, sc, clock), h('div', { class: 'lvt r' }, h('b', null, o.nat ? C.natName(o.b) : (cB || {}).name || ''), tmark(1, 36))), prog);
+      h('div', { class: 'lvrow' }, h('div', { class: 'lvt' }, tmark(0, 36), h('b', null, tLink(0, o.nat ? C.natName(o.a) : (cA || {}).name || ''))), h('div', { class: 'lvmid' }, sc, clock), h('div', { class: 'lvt r' }, h('b', null, tLink(1, o.nat ? C.natName(o.b) : (cB || {}).name || '')), tmark(1, 36))), prog);
     const shown = new Set();
     const ICON = { goal: '⚽', y: '🟨', r: '🟥', sub: '↔', chance: '◎' };
     const paint = () => {
@@ -727,7 +751,7 @@ U.wcLive = async function (m) {
       sc.textContent = `${a} - ${b}`;
       clock.textContent = done ? '경기 종료' : t <= 45 ? `${Math.floor(t)}'` : t < 46 ? '하프타임' : t <= 90 ? `${Math.floor(t)}'` : `90+${Math.floor(t - 90)}'`;
       prog.firstChild.style.width = Math.min(100, t / end * 100) + '%';
-      T.forEach((x, i) => { if (x.m <= t && !shown.has(i)) { shown.add(i); feed.prepend(h('div', { class: 'lvev s' + x.s + (x.me ? ' me' : '') + ' k-' + x.k, style: { '--tc': col[x.s] } }, h('span', { class: 'mn' }, U.fmtMin ? U.fmtMin(x.m) : x.m + "'"), h('span', { class: 'ic' }, ICON[x.k] || '·'), h('span', { class: 'tx' }, h('b', null, x.t), x.sub ? h('small', null, x.sub) : null), h('span', { class: 'tm' }, tmark(x.s, 18), h('small', null, o.nat ? tnm(x.s) : ((x.s === 0 ? cA : cB) || {}).short || '')), x.kev && RT ? h('button', { class: 'rpbtn', title: '장면 다시보기', onclick: () => openScene(x) }, '▶') : null)); if (x.k === 'goal') { sc.classList.remove('flash'); void sc.offsetWidth; sc.classList.add('flash'); } } });
+      T.forEach((x, i) => { if (x.m <= t && !shown.has(i)) { shown.add(i); feed.prepend(h('div', { class: 'lvev s' + x.s + (x.me ? ' me' : '') + ' k-' + x.k, style: { '--tc': col[x.s] } }, h('span', { class: 'mn' }, U.fmtMin ? U.fmtMin(x.m) : x.m + "'"), h('span', { class: 'ic' }, ICON[x.k] || '·'), h('span', { class: 'tx' }, h('b', null, x.pid != null ? [x.pre || '', pLink(x.pid, nameOf(x.pid)), x.suf || ''] : x.t), x.sub ? h('small', null, x.aid ? ['도움 ', pLink(x.aid, nameOf(x.aid))] : x.sub) : null), h('span', { class: 'tm' }, tmark(x.s, 18), h('small', null, o.nat ? tnm(x.s) : ((x.s === 0 ? cA : cB) || {}).short || '')), x.kev && RT ? h('button', { class: 'rpbtn', title: '장면 다시보기', onclick: () => openScene(x) }, '▶') : null)); if (x.k === 'goal') { sc.classList.remove('flash'); void sc.offsetWidth; sc.classList.add('flash'); } } });
       const A = stat(t, 0), B = stat(t, 1);
       const row = (l, va, vb, fmt) => { const tot = (va + vb) || 1; return h('div', { class: 'lvst' }, h('span', { class: 'v' }, fmt ? fmt(va) : va), h('div', { class: 'lb' }, h('span', { class: 'lbl' }, l), h('div', { class: 'bars' }, h('i', { style: { width: (va / tot * 100) + '%', background: col[0] } }), h('i', { style: { width: (vb / tot * 100) + '%', background: col[1] } }))), h('span', { class: 'v' }, fmt ? fmt(vb) : vb)); };
       stats.replaceChildren(row('점유율', A.pos, B.pos, v => v + '%'), row('슈팅', A.sh, B.sh), row('유효 슈팅', A.sot, B.sot), row('기대 득점 (xG)', +A.xg.toFixed(2), +B.xg.toFixed(2), v => v.toFixed(2)), row('코너킥', A.corn, B.corn), row('파울', A.foul, B.foul));
@@ -735,7 +759,7 @@ U.wcLive = async function (m) {
       const on = meIn && t >= on0 && t <= off0;
       // 상태: 벤치에 있는 동안은 투입 여부를 미리 알리지 않는다
       const stTxt = !meIn ? (meBench ? (done ? '벤치 · 출전하지 않음' : '벤치 대기') : (m.why || '명단 제외')) : t < on0 ? '벤치 대기' : on ? (meIn.start ? '선발 출전 중' : `${on0}분 교체 투입 · 출전 중`) : `${meIn.start ? '선발' : on0 + '분 투입'} · ${Math.min(off0, 90)}분까지`;
-      me.replaceChildren(h('div', { class: 'lvmeh' }, ...[h('span', { class: 'lbl' }, '내 선수'), U.avatar ? U.avatar(24, { only: true }) : null, h('b', null, s.p.name), h('span', { class: 'mute' }, stTxt), r ? (U.rt1 ? U.rt1(Math.round(r * 10) / 10) : h('b', null, r.toFixed(1))) : null].filter(Boolean)), ...[myLine(t)].filter(Boolean));
+      me.replaceChildren(h('div', { class: 'lvmeh' }, ...[h('span', { class: 'lbl' }, '내 선수'), U.avatar ? U.avatar(24, { only: true }) : null, h('b', null, pLink('ME', s.p.name)), h('span', { class: 'mute' }, stTxt), r ? (U.rt1 ? U.rt1(Math.round(r * 10) / 10) : h('b', null, r.toFixed(1))) : null].filter(Boolean)), ...[myLine(t)].filter(Boolean));
     };
     const step = () => {
       if (!playing || done) return;

@@ -25,7 +25,7 @@ U.pfInfoCard = function (s, pid, e, c, P) {
   const cells = [];
   if (e) cells.push([`${U.ageNow(w, pid, e[3])}세`, F ? (() => { const d = C.toDate(D2000() + F[9]); return `${d.getUTCFullYear()}. ${d.getUTCMonth() + 1}. ${d.getUTCDate()}.`; })() : '나이']);
   if (F) cells.push([F[6] === 'L' ? '왼발' : '오른발', `주로 사용하는 발 · 약발 ${'★'.repeat(F[7] || 1)}`]);
-  if (nat) cells.push([h('span', { class: 'pfnat' }, flag(nat, 18), ' ', C.natName(nat)), '국가']);
+  if (nat) cells.push([h('span', { class: 'pfnat lnk', onclick: () => U.openNat(nat) }, flag(nat, 18), ' ', C.natName(nat)), '국가']);
   if (e) { const val = U.valueNow(s, pid, e, c); cells.push([C.fmtEUR(val), '이적 가치']); }
   if (e && c) cells.push([e[7] && w.clubs[e[7]] ? '임대 중' : `${w.year + Math.max(1, e[6])}. 6. 30.`, e[7] && w.clubs[e[7]] ? `원소속 ${w.clubs[e[7]].name}` : '계약 종료']);
   if (e) cells.push([String(e[2]), 'OVR']);
@@ -318,7 +318,7 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
   sv.innerHTML = `<rect x="0" y="0" width="68" height="44" ${Ls}/><rect x="13.84" y="0" width="40.32" height="16.5" ${Ls}/><rect x="24.84" y="0" width="18.32" height="5.5" ${Ls}/><rect x="30.34" y="-1" width="7.32" height="1" ${Ls}/><circle cx="34" cy="11" r=".4" fill="rgba(255,255,255,.3)"/><path d="M26.7 16.5 A9.15 9.15 0 0 0 41.3 16.5" ${Ls}/>`;
   shown.forEach((x, i) => { const cE = document.createElementNS(NSs, 'circle'); const gl = x.res === '골', on = x.res === '선방'; cE.setAttribute('cx', 34 + x.dy); cE.setAttribute('cy', Math.min(43, x.dx)); cE.setAttribute('r', 1 + Math.sqrt(x.xg) * 2.6); cE.setAttribute('fill', gl ? '#2fbf71' : on ? 'rgba(95,168,255,.45)' : 'transparent'); cE.setAttribute('stroke', gl ? '#fff' : x === cur ? '#fff' : '#5fa8ff'); cE.setAttribute('stroke-width', x === cur ? '.7' : '.35'); cE.setAttribute('class', 'shd'); cE.addEventListener('click', () => { v.shot = i; U.stay(); }); sv.append(cE); });
   const det = cur ? (() => { const mt = cur.mt, opp = mt.side ? mt.a : mt.b, gf = mt.side ? mt.gb : mt.ga, ga = mt.side ? mt.ga : mt.gb, dt = mt.dt != null ? (() => { const [, mm, dd] = C.ymd(mt.dt); return `${mm}월 ${dd}일`; })() : '';
-    return h('div', { class: 'shdet' }, h('div', { class: 'shh' }, h('span', { class: 'mm' }, U.fmtMin(cur.m)), mt.nat ? U.natCrest(opp, 16) : crest(w.clubs[opp] || null, 16), h('span', null, `${mt.nat ? C.natName(opp) : (w.clubs[opp] || {}).name || opp}전 ${gf}-${ga}`), h('small', { class: 'mute' }, `${dt} · ${mt.comp}`)),
+    return h('div', { class: 'shdet' }, h('div', { class: 'shh' }, h('span', { class: 'mm' }, U.fmtMin(cur.m)), mt.nat ? U.natCrest(opp, 16) : crest(w.clubs[opp] || null, 16), h('span', null, h('span', { class: mt.nat || w.clubs[opp] ? 'lnk' : '', onclick: () => { if (mt.nat) U.openNat(opp); else if (w.clubs[opp]) U.openClub(opp); } }, mt.nat ? C.natName(opp) : (w.clubs[opp] || {}).name || opp), '전 ', h('span', { class: 'lnk', title: '경기 상세 보기', onclick: () => openM(mt) }, `${gf}-${ga}`)), h('small', { class: 'mute' }, `${dt} · ${mt.comp}`)),
       h('div', { class: 'shg' }, ...[['슛 유형', cur.type], ['상황', cur.sit], ['결과', cur.res === '선방' ? '유효 슈팅' : cur.res], ['xG', f2(cur.xg)], ['xGOT', cur.xgot != null && (cur.res === '골' || cur.res === '선방') ? f2(cur.xgot) : '-']].map(([k, x]) => h('div', null, h('small', { class: 'mute' }, k), h('b', null, x))))); })() : null;
   const xgS = shown.reduce((t, x) => t + x.xg, 0);
   main.push(h('div', { class: 'sec' }, h('div', { class: 'pfmh' }, h('h3', null, `${compName} 히트맵${SH.length ? ' · 슈팅 맵' : ''}`)),
@@ -417,11 +417,11 @@ U.pfInjuries = function (s, pid, e, c, P) {
   return h('div', { class: 'sec' }, h('h3', null, '부상 이력', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` ${L.length}회 · 결장 ${tot}일`)),
     h('div', { class: 'in pfinj' }, ...L.map(x => { const cur = x.d + x.n > now; return h('div', { class: 'pfij' + (cur ? ' cur' : '') },
       h('div', { class: 'pfijt' }, h('b', null, x.t), cur ? h('span', { class: 'injb' }, '치료 중') : null), h('span', { class: 'pfijd' }, `${x.n}일`),
-      h('small', { class: 'mute' }, crest(w.clubs[x.cid] || null, 13), ` ${(C.TM ? C.TM.teamName(w, x.cid) : (w.clubs[x.cid] || {}).name) || ''} · ${C.fmtDateY(x.d)} ~ ${C.fmtDateY(x.d + x.n)}`)); })))
+      h('small', { class: 'mute' }, crest(w.clubs[x.cid] || null, 13), ' ', h('span', { class: w.clubs[x.cid] ? 'lnk' : '', onclick: w.clubs[x.cid] ? () => U.openClub(x.cid) : null }, (C.TM ? C.TM.teamName(w, x.cid) : (w.clubs[x.cid] || {}).name) || ''), ` · ${C.fmtDateY(x.d)} ~ ${C.fmtDateY(x.d + x.n)}`)); })))
 };
 // ---------- 트로피 (오른쪽) ----------
 U.pfTrophies = function (s, pid, P, seasons) {
-  const w = s.w, by = new Map(), add = (key, crestEl, title, sub, name, sl) => { let g = by.get(key); if (!g) by.set(key, g = { crestEl, title, sub, list: new Map() }); const t = g.list.get(name) || { n: name, ys: [] }; t.ys.push(sl); g.list.set(name, t); };
+  const w = s.w, by = new Map(), add = (key, crestEl, title, sub, name, sl) => { let g = by.get(key); if (!g) by.set(key, g = { key, crestEl, title, sub, list: new Map() }); const t = g.list.get(name) || { n: name, ys: [] }; t.ys.push(sl); g.list.set(name, t); };
   for (const sn of seasons) { if (sn.live) continue; const A = w.arch && w.arch[sn.wl]; if (!A) continue;
     for (const it of sn.items) { if (!it.apps) continue;
       if (it.cat === 'league' && it.lid && A.lg[it.lid] && A.lg[it.lid].t && A.lg[it.lid].t[0] && A.lg[it.lid].t[0][0] === it.club && it.apps >= C.lgMinApps(A.lg[it.lid].t[0][1])) add(it.club, crest(w.clubs[it.club] || null, 22), (w.clubs[it.club] || {}).name, C.natName((w.lg[it.lid] || {}).nation), A.lg[it.lid].n, A.lg[it.lid].sl || sn.wl);
@@ -433,7 +433,7 @@ U.pfTrophies = function (s, pid, P, seasons) {
   const pre = s.ds === 'tm' && C.TM ? C.TM.preTrophies(w, pid) : null;
   if (pre) for (const t of pre) { const k = w.clubs[t.cid] || {}, nat = (w.lg[k.lg] || {}).nation || k.nat; add(t.cid, crest(w.clubs[t.cid] || null, 22), k.name, C.natName(nat), t.name, C.calType && C.calType(nat) === 'cy' ? String(t.y) : C.wLabel(t.y)); }
   if (!by.size) return null;
-  return h('div', { class: 'sec' }, h('h3', null, '트로피'), h('div', { class: 'in pftr' }, ...[...by.values()].map(g => h('div', { class: 'pftg' }, h('div', { class: 'pftgh' }, g.crestEl, h('div', null, h('b', null, g.title), g.sub ? h('small', { class: 'mute' }, g.sub) : null)),
+  return h('div', { class: 'sec' }, h('h3', null, '트로피'), h('div', { class: 'in pftr' }, ...[...by.values()].map(g => h('div', { class: 'pftg' }, h('div', { class: 'pftgh' + (g.key === 'nat' && P && P.nat || w.clubs[g.key] ? ' lnk' : ''), onclick: () => { if (g.key === 'nat') { if (P && P.nat) U.openNat(P.nat); } else if (w.clubs[g.key]) U.openClub(g.key); } }, g.crestEl, h('div', null, h('b', null, g.title), g.sub ? h('small', { class: 'mute' }, g.sub) : null)),
     ...[...g.list.values()].map(t => h('div', { class: 'pftr1' + ([...new Set(t.ys)].length > 3 ? ' lng' : '') }, h('b', null, [...new Set(t.ys)].length), U.trophy ? U.trophy('cup', 14, '#f2c14e') : '🏆', h('span', null, t.n), h('small', { class: 'mute' }, `(${[...new Set(t.ys)].join(', ')})`)))))));
 };
 

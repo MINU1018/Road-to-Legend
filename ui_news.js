@@ -65,7 +65,8 @@ U.isFollowNews = function (n, s) {
 // 팔로우 관리 (칩 목록 + 빠른 추가)
 U.followManager = function (s) {
   const w = s.w, f = U.follow(s), v = (U.st.fm = U.st.fm || {});
-  const chip = (kind, id, label, node) => h('span', { class: 'chip fchip' }, node || null, label, h('button', { class: 'x', title: '팔로우 해제', onclick: () => { U.toggleFollow(kind, id); U.stay(); } }, '×'));
+  const GO = { club: id => U.openClub(id), pl: id => U.openPlayer(id), nat: id => U.openNat(id) };
+  const chip = (kind, id, label, node) => h('span', { class: 'chip fchip' }, h('span', { class: GO[kind] ? 'lnk' : '', style: { display: 'inline-flex', gap: '4px', alignItems: 'center' }, onclick: GO[kind] ? () => GO[kind](id) : null }, node || null, label), h('button', { class: 'x', title: '팔로우 해제', onclick: () => { U.toggleFollow(kind, id); U.stay(); } }, '×'));
   const items = [
     ...f.lg.map(id => w.lg[id] ? chip('lg', id, w.lg[id].name, flag(w.lg[id].nation, 14)) : null),
     ...f.comp.map(k => chip('comp', k, COMPN(k))),
@@ -133,7 +134,8 @@ U.openMatchRef = function (ref, title) {
 // 경기 한 줄: 홈 · 점수(또는 예정) · 원정. 줄을 누르면 경기 상세
 U.matchLine = function (s, x, mine) {
   const w = s.w;
-  const team = (id, right) => x.nat ? h('span', { class: 'cc' + (right ? '' : ' rj') }, U.natCrest(id, 16), h('span', null, C.natName(id))) : h('span', { class: 'cc' + (right ? '' : ' rj') }, crest(w.clubs[id] || null, 16), h('span', null, (w.clubs[id] || {}).name || ''));
+  const go = id => e => { e.stopPropagation(); if (x.nat) U.openNat(id); else if (w.clubs[id]) U.openClub(id); };
+  const team = (id, right) => x.nat ? h('span', { class: 'cc lnk' + (right ? '' : ' rj'), onclick: go(id) }, U.natCrest(id, 16), h('span', null, C.natName(id))) : h('span', { class: 'cc' + (w.clubs[id] ? ' lnk' : '') + (right ? '' : ' rj'), onclick: go(id) }, crest(w.clubs[id] || null, 16), h('span', null, (w.clubs[id] || {}).name || ''));
   if (x.tbd) return h('div', { class: 'daym pend' }, h('span', { class: 'mute', style: { gridColumn: '1 / -1', textAlign: 'center', fontSize: '12px' } }, `${x.stage} · 대진 추첨 예정`));
   const fol = mine != null ? mine : U.isFollowMatch(x, s);
   return h('div', { class: 'daym' + (x.pend ? ' pend' : ' click') + (fol ? ' fol' : ''), title: x.pend ? '예정된 경기' : '눌러서 경기 상세', onclick: x.pend || !x.ref ? null : () => U.openMatchRef(x.ref, mTitle(s, x)) },
@@ -204,7 +206,8 @@ U.tourHero = function (s, compact) {
 };
 function hcard(s, x) {
   const w = s.w;
-  const t = (id) => x.nat ? h('div', { class: 'ht2' }, U.natCrest(id, 26), h('span', null, C.natName(id))) : h('div', { class: 'ht2' }, crest(w.clubs[id] || null, 26), h('span', null, (w.clubs[id] || {}).name || ''));
+  const go = id => e => { e.stopPropagation(); if (x.nat) U.openNat(id); else if (w.clubs[id]) U.openClub(id); };
+  const t = (id) => x.nat ? h('div', { class: 'ht2 lnk', onclick: go(id) }, U.natCrest(id, 26), h('span', null, C.natName(id))) : h('div', { class: 'ht2' + (w.clubs[id] ? ' lnk' : ''), onclick: go(id) }, crest(w.clubs[id] || null, 26), h('span', null, (w.clubs[id] || {}).name || ''));
   if (x.tbd) return h('div', { class: 'hcard pend' }, h('span', { class: 'mute' }, `${x.stage} 추첨 예정`));
   return h('div', { class: 'hcard' + (x.pend ? ' pend' : ' click'), onclick: x.pend || !x.ref ? null : () => U.openMatchRef(x.ref, mTitle(s, x)) }, t(x.a), h('div', { class: 'hsc2' }, x.pend ? 'vs' : `${x.ga} : ${x.gb}`, x.pw ? h('small', null, 'PK') : null, h('div', { class: 'mute', style: { fontSize: '10px' } }, x.stage || '')), t(x.b));
 }
