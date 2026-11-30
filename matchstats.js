@@ -25,6 +25,34 @@ function attrOf(id, role) {
   }
   return a;
 }
+// v54 기대 득점 모델 (로지스틱): z = b0 + b1·골문 각도 + b2·거리 + 압박·부위·상황 보정, xG = 1/(1+e^-z)
+// 골문 각도 = 두 골대가 슈팅 지점에서 이루는 사잇각. 같은 위치·같은 조건이면 같은 값
+C.XG = (function () {
+  const ang = (dx, dy) => { let t = Math.atan2(7.32 * dx, dx * dx + dy * dy - 13.3956); if (t < 0) t += Math.PI; return t; };
+  const B = { b0: -1.65, ang: 1.5, dist: -.095, pr: -1.0, head: -.85, weak: -.2, counter: .25, one: 1.0, fk: .2 };
+  const z = q => B.b0 + B.ang * ang(q.dx, q.dy) + B.dist * Math.hypot(q.dx, q.dy) + B.pr * ((q.pr == null ? .45 : q.pr) - .45) + (q.head ? B.head : 0) + (q.weak ? B.weak : 0) + (q.sit === '역습' ? B.counter : 0) + (q.one ? B.one : 0) + (q.fk ? B.fk : 0);
+  const sig = x => 1 / (1 + Math.exp(-x)), lgt = p => Math.log(p / (1 - p));
+  const calc = q => clamp(sig(z(q)), .005, .97);
+  // 골문 안 위치 점수: 골대 가까이·구석일수록 높다 (가운데는 골키퍼 정면)
+  const place = (gy, gz) => clamp(.75 * Math.pow(Math.min(1, Math.abs(gy) / 3.66), 1.3) + .35 * Math.pow(Math.abs(2 * clamp(gz / 2.44, 0, 1) - 1), 2), 0, 1);
+  const xgot = (xg, gy, gz) => clamp(sig(lgt(clamp(xg, .005, .97)) - .6 + 3.2 * place(gy, gz)), .01, .99);
+  // 위치·부위가 정해진 슈팅에서 기록된 xG가 나오려면 어느 정도 압박이었는지 (나머지 차이는 압박으로 본다)
+  const prFor = sh => { const base = { dx: sh.dx, dy: sh.dy, head: sh.type === '헤더', sit: sh.sit, one: sh.one, fk: sh.fk, weak: sh.weak, pr: .45 }; return .45 + (lgt(clamp(sh.xg, .01, .97)) - z(base)) / B.pr; };
+  // 기록된 xG에 맞는 위치 (season.js 내 슈팅 기록용): 좌우를 먼저 정하고 거리를 맞춘다
+  const spotFor = (xg, o, rnd) => {
+    const head = !!o.head, out = !!o.out, lo = head ? 3 : out ? 17 : 2.5, hi = head ? 14 : out ? 33 : 16.4;
+    for (let t = 0; t < 6; t++) {
+      const dy = (rnd() * 2 - 1) * (head ? 6 : out ? 18 : 12) * (1 - t * .15);
+      const f = dx => calc({ dx, dy, head, pr: .45 });
+      if (f(lo) < xg) { if (t < 5) continue; return [lo, dy * .3]; }
+      if (f(hi) > xg) return [hi, dy];
+      let a = lo, b = hi; for (let k = 0; k < 22; k++) { const m = (a + b) / 2; if (f(m) > xg) a = m; else b = m; }
+      return [(a + b) / 2, dy];
+    }
+    return [lo, 0];
+  };
+  return { ang, calc, xgot, place, prFor, spotFor, z, B, PEN: .79 };
+})();
 C.MS = C.MS || {};
 const cache = new Map();
 // o: { key, sa, sb, ga, gb, d: {ev, ln}, posOf(id, side, idx, start) }
@@ -34,7 +62,8 @@ C.MS.keyOf = o => { const d = o.d || {}; const ev = (d.ev || []).map(e => e.k + 
 C.MS.strOf = (d, s) => { const F = G.FC27, xs = ((d.ln && d.ln[s]) || []).filter(x => x.start).map(x => /^\d+$/.test(String(x.id)) && F && F.P[+x.id] ? F.P[+x.id][11] : 64); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 66; };
 C.MS.gen = function (o) {
   if (o.d && o.d.ln && o.d.ln.length === 2 && o.d.ln[0].length) o = Object.assign({}, o, { key: C.MS.keyOf(o), sa: C.MS.strOf(o.d, 0), sb: C.MS.strOf(o.d, 1) });
-  const ck = o.key + '|' + o.ga + '|' + o.gb;
+  if (o.mine === undefined) { let mn = null; try { mn = C.MS.mineOf ? C.MS.mineOf(o) : null; } catch (e) { mn = null; } o = Object.assign({}, o, { mine: mn }); }
+  const ck = o.key + '|' + o.ga + '|' + o.gb + (o.mine ? '|me' + (o.mine.st ? o.mine.st.min : 'l') : '');
   if (cache.has(ck)) return cache.get(ck);
   const res = build(o);
   if (o.nc) return res;
@@ -81,38 +110,76 @@ function build(o) {
   const SW = { ST: 1, W: .62, AM: .58, CM: .3, DM: .14, FB: .13, CB: .2, GK: 0 };
   const AWT = { AM: 1, W: .9, CM: .62, FB: .5, ST: .42, DM: .3, CB: .12, GK: .02 };
   const taker = [0, 1].map(s => { const c = PL[s].filter(p => p.start && p.role !== 'GK'); return c.sort((a, b) => (b.A.cross + (b.role === 'AM' || b.role === 'W' ? 8 : 0)) - (a.A.cross + (a.role === 'AM' || a.role === 'W' ? 8 : 0)))[0] || null; });
-  const lnXg = (med, sd, lo, hi) => clamp(Math.exp(Math.log(med) + g() * sd), lo, hi);
+  // v54: 슈팅 위치를 먼저 정하고 xG는 위치(거리·골문 각도)·부위·상황·압박으로 계산한다 (C.XG). 골이 된 슈팅은 xG에 비례해 위치를 고른다
+  const spotOf = (role, head, inBox, side) => {
+    if (head) return [clamp(4 + 8.5 * Math.pow(r(), .85), 3, 14), clamp(g() * 3.4 + side * U(0, 2.5), -9, 9)];
+    if (inBox) { const dx = clamp(3.5 + 13 * Math.pow(r(), .7), 2.5, 16.4), mY = Math.min(19.5, 4 + dx * 1.05); return [dx, clamp(g() * mY * .36 + side * U(0, mY * .45), -mY, mY)]; }
+    return [clamp(17 + 15 * Math.pow(r(), 1.35), 17, 34), clamp(g() * 9.5 + side * U(0, 7), -26, 26)];
+  };
+  function placeOn(sh, kind) { // 골문 안 도착 위치 (gy: 골문 중앙에서 좌우 m, gz: 높이 m) → xGOT
+    let best = null, bv = -1;
+    for (let t = 0; t < 30; t++) {
+      const gy = (r() * 2 - 1) * 3.5, gz = .08 + 2.28 * Math.pow(r(), 1.35), xo = C.XG.xgot(sh.xg, gy, gz);
+      const w = kind === 'goal' ? xo : Math.pow(1 - xo, 1.6);
+      if (r() < w) { best = [gy, gz, xo]; break; } if (w > bv) { bv = w; best = [gy, gz, xo]; }
+    }
+    sh.gy = Math.round(best[0] * 100) / 100; sh.gz = Math.round(best[1] * 100) / 100; sh.xgot = Math.round(best[2] * 100) / 100 || .01;
+  }
+  function placeOff(sh) { // 빗나감: 골대 옆이나 위 / 골대: 프레임 / 막힘: 슈팅 지점 앞에서 막힘
+    if (sh.res === '골대') { if (r() < .7) { sh.gy = (r() < .5 ? -1 : 1) * 3.66; sh.gz = U(.2, 2.3); } else { sh.gy = U(-3.4, 3.4); sh.gz = 2.44; } }
+    else if (sh.res === '막힘') { sh.bd = Math.round(Math.min(sh.dx * .6, U(1.2, 6)) * 10) / 10; sh.gy = Math.round(U(-3, 3) * 100) / 100; }
+    else if (r() < .55) { sh.gy = (r() < .5 ? -1 : 1) * U(3.9, 3.66 + 2.8 + sh.dx * .05); sh.gz = U(.05, 2.2); }
+    else { sh.gy = U(-4.5, 4.5); sh.gz = U(2.6, 3.6 + sh.dx * .03); }
+    if (sh.gy != null) sh.gy = Math.round(sh.gy * 100) / 100; if (sh.gz != null) sh.gz = Math.round(sh.gz * 100) / 100;
+  }
   function mkShot(s, m, p, kind, assist) {
     // kind: 'goal' | 'pen' | 'saved' | 'off' | 'block'
     const role = p ? p.role : 'ST', A = p ? p.A : attrOf('x', 'ST');
     const sh = { s, m, p: p ? p.id : null, res: kind === 'goal' || kind === 'pen' ? '골' : kind === 'saved' ? '선방' : kind === 'block' ? '막힘' : '빗나감' };
-    if (kind === 'pen') { sh.sit = '페널티킥'; sh.type = A.foot === 'L' ? '왼발' : '오른발'; sh.inBox = 1; sh.xg = .79; sh.xgot = U(.78, .97); sh.dx = 11; sh.dy = 0; sh.big = 1; return sh; }
+    sh.as = assist !== undefined ? assist : null;
+    if (kind === 'pen') { sh.sit = '페널티킥'; sh.type = A.foot === 'L' ? '왼발' : '오른발'; sh.inBox = 1; sh.xg = C.XG.PEN; sh.dx = 11; sh.dy = 0; sh.big = 1; sh.pr = 0; placeOn(sh, 'goal'); return sh; }
     const goal = kind === 'goal';
     const setP = r() < ({ CB: .62, DM: .32, FB: .26, ST: .22 }[role] || .18);
     sh.sit = setP ? (r() < .62 ? '코너킥' : '세트피스') : r() < .14 ? '역습' : '일반 플레이';
     const hdrP = setP ? ({ CB: .7, ST: .4, DM: .36 }[role] || .24) : ({ ST: .14, CB: .45, FB: .08 }[role] || .06);
     const head = r() < hdrP * (A.head > 75 ? 1.2 : 1);
-    sh.type = head ? '헤더' : (r() < .8 - (A.weak - 3) * .04 ? (A.foot === 'L' ? '왼발' : '오른발') : (A.foot === 'L' ? '오른발' : '왼발'));
+    const weak = !head && r() >= .8 - (A.weak - 3) * .04;
+    sh.type = head ? '헤더' : ((A.foot === 'L') !== weak ? '왼발' : '오른발');
     // 박스 밖 비율 (실제 리그 수준): 골은 전체의 12~15% — 스트라이커 8~10%, 윙어·공격형 미드 18~22%, 중앙 미드 25% 안팎. 중거리 능력이 좋을수록 더
     const lsh = A.lsh || 65, lb = clamp((lsh - 70) * .006, -.06, .1);
     const outP = head ? 0 : goal ? clamp(({ ST: .08, W: .16, AM: .2, CM: .22, DM: .24, FB: .13, CB: .05 }[role] || .12) + lb, .02, .38)
       : clamp(({ ST: .3, W: .48, AM: .55, CM: .6, DM: .66, FB: .55, CB: .22 }[role] || .45) + lb * 1.5, .1, .8);
-    const inP = 1 - outP;
-    sh.inBox = r() < inP ? 1 : 0;
-    let xg;
-    const one = () => sh.inBox ? (head ? lnXg(.075, .75, .02, .55) : lnXg(.095, .95, .02, .82)) : lnXg(.032, .5, .01, .11);
-    xg = one(); if (goal) { for (let t = 0; t < 40; t++) { const c = one(); if (r() < c / (sh.inBox ? .62 : .12)) { xg = c; break; } xg = Math.max(xg, c * .9); } } // 골이 된 슈팅은 좋은 기회였을 가능성이 크다 (P(xG|골) ∝ xG)
-    if (sh.sit === '역습' && sh.inBox) xg = Math.min(.85, xg * 1.25);
-    sh.xg = Math.round(xg * 100) / 100 || .01; sh.big = sh.xg >= .3 ? 1 : 0;
-    if (goal) sh.xgot = clamp(sh.xg + (1 - sh.xg) * U(.15, .8), .12, .98);
-    else if (kind === 'saved') sh.xgot = clamp(sh.xg * U(.35, 1.7), .01, .7);
-    if (kind === 'off' && r() < .08) sh.res = '골대';
-    // 위치 (골문에서 거리 dx m, 중앙에서 좌우 dy m)
-    const dist = sh.inBox ? clamp(17 - 15.5 * Math.sqrt(sh.xg / .8) + g() * 1.2, 3, 16.4) : clamp(U(17.5, 30), 17, 34);
+    sh.inBox = r() < 1 - outP ? 1 : 0;
+    const fk = sh.sit === '세트피스' && !sh.inBox && !head && r() < .55; // 직접 프리킥
     const side = (p && (p.pos[0] === 'L' ? -1 : p.pos[0] === 'R' ? 1 : 0)) || 0;
-    const maxY = sh.inBox ? Math.min(19, 5 + dist * .9) : 26;
-    sh.dy = Math.round(clamp(g() * maxY * .38 + side * U(0, maxY * .5), -maxY, maxY) * 10) / 10; sh.dx = Math.round(dist * 10) / 10;
-    sh.as = assist !== undefined ? assist : null;
+    let best = null, bw = -1;
+    for (let t = 0; t < (goal ? 60 : 12); t++) {
+      const [dx, dy] = spotOf(role, head, sh.inBox, side);
+      const one = sh.inBox && !head && !setP && dx < 15 && r() < (sh.sit === '역습' ? .3 : .085) ? 1 : 0;
+      const pr = one ? U(.02, .22) : clamp(.45 + g() * .2 + (dx < 7 ? .12 : 0) - (fk ? .3 : 0), .05, .95);
+      const q = { dx, dy, head, weak, one, pr, sit: sh.sit, fk };
+      const xg = C.XG.calc(q), w = goal ? Math.min(1, xg / .7) : 1 - xg * .8;
+      if (r() < w) { best = [q, xg]; break; } if (w > bw) { bw = w; best = [q, xg]; }
+    }
+    const [q, xg] = best;
+    sh.dx = Math.round(q.dx * 10) / 10; sh.dy = Math.round(q.dy * 10) / 10; sh.pr = Math.round(q.pr * 100) / 100; if (q.one) sh.one = 1; if (fk) sh.fk = 1; if (weak) sh.weak = 1;
+    sh.xg = Math.max(.01, Math.round(xg * 100) / 100); sh.big = sh.xg >= .3 || q.one ? 1 : 0;
+    if (kind === 'off' && r() < .08) sh.res = '골대';
+    if (goal || kind === 'saved') placeOn(sh, goal ? 'goal' : 'saved'); else placeOff(sh);
+    return sh;
+  }
+  // 내 경기 기록의 슈팅 (season.js: x 0~100 가로, y 골라인에서 거리) → 경기 상세 슈팅
+  function recShot(s, m, p, rs, kind) {
+    const A = p ? p.A : attrOf('x', 'ST'), pen = rs.t === 'P';
+    const sh = { s, m, p: p ? p.id : null, res: kind === 'goal' ? '골' : kind === 'saved' ? '선방' : kind === 'block' ? '막힘' : '빗나감', as: null, rec: 1 };
+    sh.type = pen ? (A.foot === 'L' ? '왼발' : '오른발') : rs.t === 'H' ? '헤더' : rs.t === 'L' ? '왼발' : '오른발';
+    sh.sit = pen ? '페널티킥' : rs.t === 'F' && rs.ob !== 0 && (rs.y || 0) >= 17 ? '세트피스' : r() < .12 ? '역습' : '일반 플레이';
+    sh.dx = pen ? 11 : Math.round(clamp(rs.y || 12, 1.5, 40) * 10) / 10; sh.dy = pen ? 0 : Math.round(clamp(((rs.x == null ? 50 : rs.x) - 50) * .68, -30, 30) * 10) / 10;
+    sh.inBox = sh.dx <= 16.5 && Math.abs(sh.dy) <= 20.16 ? 1 : 0; sh.xg = Math.max(.01, Math.round((rs.xg || .05) * 100) / 100); sh.big = sh.xg >= .3 || rs.big ? 1 : 0;
+    if (!pen && rs.big && rs.t !== 'H' && sh.dx < 15) sh.one = 1; if (sh.sit === '세트피스') sh.fk = 1;
+    sh.pr = pen ? 0 : Math.round(clamp(C.XG.prFor(sh), .02, .98) * 100) / 100;
+    if (kind === 'off' && r() < .08) sh.res = '골대';
+    if (kind === 'goal' || kind === 'saved') placeOn(sh, kind); else placeOff(sh);
     return sh;
   }
   // 푸스카스상 후보 골: 기록된 거리·종류로 슈팅 정보를 맞춘다
@@ -121,21 +188,55 @@ function build(o) {
     if (sp.k === 'fk') sh.sit = '세트피스'; else if (sp.k === 'solo') sh.sit = '일반 플레이'; else if (sh.sit === '코너킥' || sh.sit === '세트피스') sh.sit = '일반 플레이';
     if (sp.k === 'bike' || sp.k === 'scorp' || sp.k === 'heel') sh.type = sp.k === 'bike' ? '오버헤드킥' : sp.k === 'heel' ? '백힐' : '스콜피온 킥';
     else if (sh.type === '헤더') sh.type = '오른발';
-    sh.xg = Math.round(clamp(sp.dx > 40 ? .005 : sp.dx > 20 ? .03 : sp.k === 'bike' || sp.k === 'scorp' ? .06 : .08 - (sp.dx - 8) * .004, .005, .2) * 100) / 100; sh.big = 0;
-    sh.xgot = clamp(sh.xg + .25 + r() * .3, .2, .95);
+    const acro = sp.k === 'bike' || sp.k === 'scorp' || sp.k === 'heel';
+    sh.pr = .55; sh.one = 0; sh.fk = sp.k === 'fk' ? 1 : 0;
+    sh.xg = Math.max(.01, Math.round(C.XG.calc({ dx: sh.dx, dy: sh.dy, pr: .55, head: acro, fk: sh.fk, sit: sh.sit }) * 100) / 100); sh.big = 0;
+    let bb = null; for (let t = 0; t < 30; t++) { const gy = (r() < .5 ? -1 : 1) * U(2.4, 3.55), gz = r() < .6 ? U(1.7, 2.38) : U(.1, .6), xo = C.XG.xgot(sh.xg, gy, gz); if (!bb || xo > bb[2]) bb = [gy, gz, xo]; if (xo > .45) break; }
+    sh.gy = Math.round(bb[0] * 100) / 100; sh.gz = Math.round(bb[1] * 100) / 100; sh.xgot = Math.round(bb[2] * 100) / 100;
   }
+  // v54: 내가 뛴 경기는 내 경기 기록(슈팅 목록·세부 기록)을 그대로 쓴다 → 커리어 기록·선수 프로필·경기 상세가 같은 값
+  const mine = has ? (o.mine !== undefined ? o.mine : (C.MS.mineOf ? C.MS.mineOf(o) : null)) : null;
+  const ME = mine ? [0, 1].map(s => PL[s].find(x => x.id === 'ME') || null) : [null, null];
+  const meS = ME[0] ? 0 : ME[1] ? 1 : -1, meP = meS >= 0 ? ME[meS] : null;
+  const recSh = mine && mine.shots ? mine.shots : null;
   if (has) for (let s = 0; s < 2; s++) {
     const evG = d.ev.filter(e => e.s === s && (e.k === 'g' || e.k === 'p'));
     const nG = evG.length;
     let sh = Math.max(ts.sh[s], nG + 2), sot = clamp(Math.round(nG + Math.max(0, ts.sot[s] - nG) * .78), nG, sh);
-    // 퇴장 등으로 사람이 적을 때 조금 줄인다
-    const nonG = sh - nG, saved = sot - nG, rest = nonG - saved, blk = Math.round(rest * U(.28, .45)), off = rest - blk;
-    for (const e of evG) { const p = PL[s].find(x => x.id === e.p) || null; const asP = e.a ? PL[s].find(x => x.id === e.a) : null; const sh0 = mkShot(s, e.m, p, e.k === 'p' ? 'pen' : 'goal', asP ? asP.id : null);
-      const sp = e.k === 'g' && o.spec && o.spec.find(z => z.s === s && z.p === e.p && z.m === e.m); if (sp) specShot(sh0, sp); shots.push(sh0); }
-    const kinds = [].concat(Array(saved).fill('saved'), Array(off).fill('off'), Array(blk).fill('block'));
+    // 내 슈팅 (골 제외): 기록 그대로
+    const myG = s === meS ? evG.filter(e => e.p === 'ME') : [];
+    let myN = [];
+    if (s === meS && mine) {
+      if (recSh) { for (const x of recSh.filter(x => !x.g)) myN.push(x.on ? 'saved' : (r() < .36 ? 'block' : 'off')); }
+      else if (mine.lg) { const n = Math.max(0, (mine.lg.sh || 0) - myG.length), so = clamp((mine.lg.sot || 0) - myG.length, 0, n); for (let i = 0; i < n; i++) myN.push(i < so ? 'saved' : (r() < .36 ? 'block' : 'off')); }
+    }
+    const mySv = myN.filter(k => k === 'saved').length;
+    sh = Math.max(sh, nG + myN.length + 1); sot = clamp(Math.max(sot, nG + mySv), nG, sh);
+    // 내가 골키퍼면 상대 유효 슈팅 = 실점 + 내 선방 (내가 뛴 시간 기준)
+    let fixedSaved = null;
+    if (meP && meP.role === 'GK' && s === 1 - meS && mine) { const sv = mine.st ? mine.st.saves : mine.lg ? mine.lg.sv : null; if (sv != null) fixedSaved = sv; }
+    let saved = sot - nG; if (fixedSaved != null) { saved = fixedSaved; sot = nG + saved; sh = Math.max(sh, sot + 1); }
+    const nonG = sh - nG, rest = nonG - saved, blk = Math.round(rest * U(.28, .45)), off = rest - blk;
+    let gi = 0; const recG = recSh ? recSh.filter(x => x.g) : [];
+    for (const e of evG) { const p = PL[s].find(x => x.id === e.p) || null; const asP = e.a ? PL[s].find(x => x.id === e.a) : null;
+      let sh0;
+      if (e.p === 'ME' && s === meS && recG.length) { const rs = recG.find(x => (x.t === 'P') === (e.k === 'p')) || recG[0]; recG.splice(recG.indexOf(rs), 1); sh0 = recShot(s, e.m, p, rs, 'goal'); sh0.as = asP ? asP.id : null; if (e.k === 'p') sh0.sit = '페널티킥'; }
+      else sh0 = mkShot(s, e.m, p, e.k === 'p' ? 'pen' : 'goal', asP ? asP.id : null);
+      const sp = e.k === 'g' && o.spec && o.spec.find(z => z.s === s && z.p === e.p && z.m === e.m); if (sp) specShot(sh0, sp); shots.push(sh0); gi++; }
+    // 내 나머지 슈팅
+    const myRec = recSh ? recSh.filter(x => !x.g) : [];
+    const mySh = [];
+    myN.forEach((k, i) => { const m = clamp(Math.round(U(meP.on + 1, Math.min(90, meP.off))), 1, 90); const z = myRec[i] ? recShot(s, m, meP, myRec[i], k) : mkShot(s, m, meP, k, undefined); mySh.push(z); shots.push(z); });
+    // 기록에 슈팅 목록이 없으면(지난 시즌) 내 xG 합을 기록에 맞춘다 (압박 정도로 흡수)
+    if (!recSh && mine && mine.lg && mine.lg.xg != null && mySh.length) { const gx = shots.filter(z => z.s === s && z.p === 'ME' && z.res === '골').reduce((a, z) => a + z.xg, 0), tgt = Math.max(.01 * mySh.length, mine.lg.xg - gx);
+      let lo = -3, hi = 3; const f = dl => mySh.reduce((a, z) => a + 1 / (1 + Math.exp(-(Math.log(z.xg / (1 - z.xg)) + dl))), 0);
+      for (let k = 0; k < 24; k++) { const mdl = (lo + hi) / 2; if (f(mdl) > tgt) hi = mdl; else lo = mdl; }
+      const dl = (lo + hi) / 2; for (const z of mySh) { z.xg = Math.max(.01, Math.round(100 / (1 + Math.exp(-(Math.log(z.xg / (1 - z.xg)) + dl)))) / 100); z.pr = Math.round(clamp(C.XG.prFor(z), .02, .98) * 100) / 100; z.big = z.xg >= .3 || z.one ? 1 : 0; if (z.res === '골' || z.res === '선방') z.xgot = Math.round(C.XG.xgot(z.xg, z.gy, z.gz) * 100) / 100; } }
+    const myCnt = { saved: mySv, off: myN.filter(k => k === 'off').length, block: myN.filter(k => k === 'block').length };
+    const kinds = [].concat(Array(Math.max(0, saved - myCnt.saved)).fill('saved'), Array(Math.max(0, off - myCnt.off)).fill('off'), Array(Math.max(0, blk - myCnt.block)).fill('block'));
     for (const k of kinds) {
       const m = clamp(Math.round(r() < .53 ? U(46, 91.5) : U(1, 46.5)), 1, 90);
-      const on = onAt(s, m).filter(x => x.role !== 'GK');
+      const on = onAt(s, m).filter(x => x.role !== 'GK' && !(mine && x.id === 'ME'));
       const p = pick(on, x => SW[x.role] * perf(x) * (.5 + x.A.fin / 140));
       const shot = mkShot(s, m, p, k, undefined);
       shots.push(shot);
@@ -153,6 +254,12 @@ function build(o) {
     const a = sh.sit === '코너킥' && tk && on.includes(tk) && r() < .8 ? tk : pick(on, x => AWT[x.role] * perf(x) * (.6 + x.A.pass / 160));
     sh.as = a ? a.id : null;
   }
+  // 내 키 패스 수 = 기록의 기회 창출 (도움 포함)
+  if (meP && mine) { const tgt = mine.st ? mine.st.chances : mine.lg ? mine.lg.kp : null;
+    if (tgt != null) { const fixed = shots.filter(z => z.s === meS && z.res === '골' && z.as === 'ME').length; let cur = shots.filter(z => z.s === meS && z.as === 'ME').length;
+      const pool = shots.filter(z => z.s === meS && z.res !== '골' && z.p !== 'ME' && z.sit !== '페널티킥' && z.m >= meP.on && z.m <= meP.off);
+      for (const z of pool) { if (cur >= tgt) break; if (z.as !== 'ME') { z.as = 'ME'; cur++; } }
+      for (const z of pool) { if (cur <= Math.max(tgt, fixed)) break; if (z.as === 'ME') { const on = onAt(meS, z.m).filter(x => x.id !== z.p && x.id !== 'ME' && x.role !== 'GK'); const a = pick(on, x => AWT[x.role]); z.as = a ? a.id : null; cur--; } } } }
   // 막힌 슛: 막은 수비수 / 유효 슈팅: 상대 골키퍼
   for (const sh of shots) {
     if (sh.res === '막힘') { const b = pick(onAt(1 - sh.s, sh.m).filter(x => x.role !== 'GK'), x => ({ CB: 1, FB: .6, DM: .55, CM: .3 }[x.role] || .12)); sh.by = b ? b.id : null; }
@@ -264,6 +371,27 @@ function build(o) {
       p.st.sprN = Math.max(0, Math.round(p.st.spr * 1000 / U(17, 25)));
       p.st.top = Math.round(clamp(24.6 + (p.role === 'GK' ? -1.8 : 0) + p.A.pace * .083 + (p.A.accel - 75) * .01 + g() * .55 - (p.min < 25 ? .6 : 0), 22, 36.5) * 10) / 10;
     }
+  }
+  // 내 세부 기록을 경기 기록 값으로 (차이는 같은 팀 동료가 흡수해 팀 합계 유지)
+  if (meP && mine && has) {
+    const mates = PL[meS].filter(x => x !== meP);
+    const absorb = (k, v) => { if (v == null || isNaN(v)) return; v = Math.max(0, Math.round(v)); let dl = v - (meP.st[k] || 0); meP.st[k] = v;
+      const ws = mates.map(x => Math.max(0, x.st[k] || 0)), tw = ws.reduce((a, b) => a + b, 0); if (!tw || !dl) return;
+      if (dl > 0) { let left = dl; const out = multi(Math.min(left, tw), ws); mates.forEach((x, i) => { const t = Math.min(out[i], x.st[k] || 0); x.st[k] = (x.st[k] || 0) - t; }); }
+      else { const out = multi(-dl, ws.map(w => w + .3)); mates.forEach((x, i) => { x.st[k] = (x.st[k] || 0) + out[i]; }); } };
+    const R0 = mine.st;
+    if (R0) {
+      absorb('pass', R0.passAtt); absorb('passA', Math.min(R0.passOk, R0.passAtt)); absorb('lng', R0.longAtt); absorb('lngA', R0.longOk); absorb('touch', R0.touches); absorb('boxT', R0.boxTouch);
+      absorb('drb', R0.dribOk); absorb('drbF', Math.max(0, R0.dribAtt - R0.dribOk)); absorb('gdW', R0.duelW); absorb('gdL', Math.max(0, R0.duelA - R0.duelW)); absorb('adW', R0.aerW); absorb('adL', Math.max(0, R0.aerA - R0.aerW));
+      absorb('tkl', R0.tackles); absorb('int', R0.ints); absorb('clr', R0.clear); absorb('rec', R0.recov); absorb('foul', R0.fouls); absorb('fouled', R0.foulsWon); absorb('disp', R0.disp); absorb('past', R0.dribPast);
+      meP.st.xa = R0.xa || 0; meP.st.bigC = R0.bigCh || 0; meP.st.blk = R0.blocks || 0; if (meP.role === 'GK') { meP.st.claim = R0.claims || 0; }
+      for (const x of PL[meS]) { if (x.st.passA > x.st.pass) x.st.passA = x.st.pass; if (x.st.lngA > x.st.lng) x.st.lngA = x.st.lng; if (x.st.boxT > x.st.touch) x.st.boxT = x.st.touch; }
+      meP.st.mine = 1;
+    } else if (mine.lg) { const L = mine.lg;
+      if (L.dr != null) absorb('drb', L.dr);
+      if (L.tk != null) { const t0 = (meP.st.tkl || 0) + (meP.st.int || 0), fr = t0 ? (meP.st.tkl || 0) / t0 : .55, tk = Math.round(L.tk * fr); absorb('tkl', tk); absorb('int', L.tk - tk); }
+      if (L.pa != null && meP.st.pass) absorb('passA', Math.round(meP.st.pass * L.pa / 100));
+      if (L.clr != null) absorb('clr', L.clr); meP.st.mine = 1; }
   }
   // 선수 파생: 수비적 행동, 볼 경합 합
   for (const p of P.values()) {

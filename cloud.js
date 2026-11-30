@@ -111,5 +111,14 @@ CL.autoKick = function (S) {
   if (st().lastAuto === key) return; put({ lastAuto: key });
   CL.save(S, AUTO).then(() => U.toast && U.toast('클라우드에 자동 저장했습니다.')).catch(e => { console.error(e); U.toast && U.toast('클라우드 자동 저장 실패: ' + e.message); });
 };
+// v54 프로필 사진 원본: saves/<사용자 id>/photos/<사진 id>.jpg (저장 파일과 같은 버킷·같은 폴더 정책)
+const b64Blob = url => { const [h0, b] = String(url).split(','); const mime = (h0.match(/data:([^;]+)/) || [])[1] || 'image/jpeg'; const bin = atob(b), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: mime }); };
+CL.putPhoto = async function (id, dataUrl) { await fresh(); if (!CL.sess.uid) await CL.who(); await up(`${CL.sess.uid}/photos/${id}.jpg`, b64Blob(dataUrl), 'image/jpeg'); return true; };
+CL.getPhoto = async function (id) {
+  await fresh(); if (!CL.sess.uid) await CL.who();
+  const r = await fetch(`${CL.cfg.url}/storage/v1/object/authenticated/${BUCKET}/${CL.sess.uid}/photos/${id}.jpg`, { headers: H(true), cache: 'no-store' }); if (!r.ok) throw new Error('사진 불러오기 오류 ' + r.status);
+  const b = await r.blob(); return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
+};
+CL.delPhoto = async function (id) { await fresh(); if (!CL.sess.uid) await CL.who(); await fetch(`${CL.cfg.url}/storage/v1/object/${BUCKET}`, { method: 'DELETE', headers: H(true, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: [`${CL.sess.uid}/photos/${id}.jpg`] }) }); };
 CL.SLOTS = SLOTS; CL.AUTO = AUTO;
 })(window);

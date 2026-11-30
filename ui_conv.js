@@ -68,15 +68,63 @@ function cropper(im) {
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '프로필 사진'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, '위치와 크기 맞추기')),
       h('div', { class: 'body', style: { display: 'grid', gap: '12px', justifyItems: 'center' } }, cv,
         h('label', { class: 'avzl' }, h('span', { class: 'mute' }, '확대'), rng),
-        h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center' } }, '사진을 끌어 얼굴을 원 안에 맞추세요. 이 기기의 저장 파일에만 담깁니다.'),
+        h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center' } }, '사진을 끌어 얼굴을 원 안에 맞추세요. 저장 파일에 담기고, 클라우드에 로그인돼 있으면 원본도 계정에 보관됩니다.'),
         h('div', { style: { display: 'flex', gap: '8px' } }, h('button', { class: 'btn sm', onclick: ok }, '이 사진 쓰기'), h('button', { class: 'btn ghost sm', onclick: () => close(null) }, '취소')))];
   }, { cls: 'avbox' });
 }
 U.pickPhoto = async () => {
   const im = await pickFile(); if (!im) return false;
   const url = await cropper(im); if (!url) return false;
-  const s = S(); if (!s || !s.p) return false;
-  s.p.photo = url; U.save && U.save(); toast('프로필 사진을 바꿨습니다.'); U.stay && U.stay(); return true;
+  return U.setPhoto(url);
+};
+U.setPhoto = async url => { const s = S(); if (!s || !s.p || !url) return false;
+  seedHist(s); s.p.photo = url; await addHist(s, url); U.save && U.save(); toast('프로필 사진을 바꿨습니다.'); U.stay && U.stay(); return true; };
+// ---------- v54 사진 기록: 바꿀 때마다 작은 사본(게임 날짜·나이·소속)을 저장 파일에, 로그인돼 있으면 원본을 클라우드에 ----------
+const thumb = (url, N) => new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = N || 112; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); try { res(c.toDataURL('image/jpeg', .82)); } catch (e) { res(null); } }; im.onerror = () => res(null); im.src = url; });
+const cloudOk = () => !!(U.cloud && U.cloud.on && U.cloud.on() && U.cloud.logged && U.cloud.logged());
+function histOf(s) { return s.p.photoHist || (s.p.photoHist = []); }
+function seedHist(s) { if (s.p.photo && !histOf(s).length) histOf(s).push({ id: s.p.photoId = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: s.w.cal ? s.w.cal.d : null, y: s.w.year, age: s.p.age, club: s.car && s.car.club, ts: Date.now(), th: null, seed: 1, full: s.p.photo }); }
+async function addHist(s, url) {
+  const H = histOf(s), e = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: s.w.cal ? s.w.cal.d : null, y: s.w.year, age: s.p.age, club: s.car && s.car.club, ts: Date.now(), th: await thumb(url) };
+  for (const x of H) if (x.full) { if (!x.th) x.th = await thumb(x.full); delete x.full; }
+  H.push(e); if (H.length > 30) H.splice(0, H.length - 30);
+  s.p.photoId = e.id;
+  if (cloudOk()) U.cloud.putPhoto(e.id, url).then(() => { e.cl = 1; U.save && U.save(); toast('사진 원본을 클라우드에도 보관했습니다.'); }).catch(er => { console.error(er); toast('클라우드에 사진을 올리지 못했습니다: ' + er.message); });
+}
+async function histSync(s) { // 지금 사진이 클라우드에 없으면 올린다
+  if (!cloudOk() || !s.p.photo) return; seedHist(s); const H = histOf(s), cur = H.find(x => x.id === s.p.photoId) || H[H.length - 1];
+  if (cur && !cur.cl) { if (!cur.th) cur.th = await thumb(s.p.photo); delete cur.full; s.p.photoId = cur.id; try { await U.cloud.putPhoto(cur.id, s.p.photo); cur.cl = 1; U.save && U.save(); } catch (e) { console.error(e); } }
+}
+const clubNm = (s, id) => (s.w.clubs[id] || {}).name || '';
+U.photoHistory = function () {
+  const s = S(); if (!s || !s.p) return; seedHist(s);
+  const draw = (close, grid) => {
+    const H = histOf(s).slice().reverse();
+    grid.replaceChildren(...(H.length ? H.map(e => { const cur = e.id === s.p.photoId || (!s.p.photoId && e === H[0]);
+      const img = h('img', { src: e.th || e.full || '', alt: '', class: 'phimg' });
+      if (!e.th && !e.full && e.cl && cloudOk()) U.cloud.getPhoto(e.id).then(u => { img.src = u; }).catch(() => {});
+      return h('div', { class: 'phcard' + (cur ? ' cur' : '') }, img,
+        h('div', { class: 'phm' }, h('b', null, `${e.age}세`), h('small', { class: 'mute' }, [e.d != null && C.fmtDateY ? C.fmtDateY(e.d) : e.y, clubNm(s, e.club)].filter(Boolean).join(' · ')), h('small', { class: 'mute' }, e.cl ? '☁ 클라우드 원본 있음' : '이 기기 저장 파일에만')),
+        cur ? h('span', { class: 'chip good' }, '지금 사진') : h('div', { class: 'phb' },
+          h('button', { class: 'btn sm', onclick: async () => { let u = null; if (e.cl && cloudOk()) { try { u = await U.cloud.getPhoto(e.id); } catch (er) { u = null; } } u = u || e.full || e.th; if (!u) return toast('사진을 찾지 못했습니다.'); s.p.photo = u; s.p.photoId = e.id; U.save && U.save(); toast('이 사진으로 되돌렸습니다.'); draw(close, grid); U.stay && U.stay(); } }, '이 사진으로'),
+          h('button', { class: 'btn ghost sm', onclick: () => { const A = histOf(s), i = A.indexOf(e); if (i >= 0) A.splice(i, 1); if (e.cl && cloudOk()) U.cloud.delPhoto(e.id).catch(() => {}); U.save && U.save(); draw(close, grid); } }, '지우기')));
+    }) : [h('div', { class: 'empty' }, '아직 사진 기록이 없습니다.')]));
+  };
+  histSync(s);
+  U.overlay(close => { const grid = h('div', { class: 'phgrid' }); draw(close, grid);
+    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '프로필 사진'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, '사진 기록')),
+      h('div', { class: 'body', style: { display: 'grid', gap: '12px' } },
+        h('div', { class: 'mute', style: { fontSize: '12px', lineHeight: 1.5 } }, cloudOk() ? '사진을 바꿀 때마다 그때의 나이·소속과 함께 남습니다. 원본은 클라우드 계정(저장 파일과 같은 곳)에 보관되어 다른 기기에서도 되돌릴 수 있습니다.' : '사진을 바꿀 때마다 그때의 나이·소속과 함께 작은 사본이 저장 파일에 남습니다. 설정에서 클라우드에 로그인하면 원본도 계정에 보관됩니다.'),
+        grid, h('div', { style: { display: 'flex', gap: '8px' } }, h('button', { class: 'btn sm', onclick: () => { close(); setTimeout(() => U.pickPhoto(), 60); } }, '새 사진 올리기'), h('button', { class: 'btn ghost sm', onclick: () => close() }, '닫기')))];
+  }, { cls: 'phbox', clickClose: true });
+};
+// 내 선수 > 경력: 사진 변천 (나이순 띠)
+U.photoHistSec = function (s) {
+  if (!s || !s.p) return null; const H = histOf(s); if (!H.length && !s.p.photo) return null; seedHist(s);
+  const L = histOf(s);
+  return h('div', { class: 'sec' }, h('h3', null, '사진 기록', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, `${L.length}장`)),
+    h('div', { class: 'in' }, h('div', { class: 'phstrip' }, ...L.map(e => h('button', { class: 'phs' + (e.id === s.p.photoId ? ' cur' : ''), title: `${e.age}세 · ${clubNm(s, e.club)}`, onclick: () => U.photoHistory() }, h('img', { src: e.th || e.full || '', alt: '' }), h('small', null, `${e.age}세`)))),
+      h('button', { class: 'btn ghost sm', style: { marginTop: '8px' }, onclick: () => U.photoHistory() }, '사진 기록 보기')));
 };
 U.photoMenu = () => {
   const p = U.myPhoto();
@@ -86,6 +134,7 @@ U.photoMenu = () => {
       h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center', lineHeight: 1.5 } }, '홈 카드 · 프로필 · 옆 메뉴 · 경기 중계 · 2D 장면(내 선수 원) · 스토리 · 시즌 결산에 보입니다.'),
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } },
         h('button', { class: 'btn sm', onclick: () => { close(); setTimeout(() => U.pickPhoto(), 60); } }, '다른 사진 올리기'),
+        h('button', { class: 'btn ghost sm', onclick: () => { close(); setTimeout(() => U.photoHistory(), 60); } }, `사진 기록${(S().p.photoHist || []).length ? ` (${S().p.photoHist.length})` : ''}`),
         h('button', { class: 'btn ghost sm', onclick: () => { const s = S(); if (s && s.p) { delete s.p.photo; U.save && U.save(); } close(); toast('프로필 사진을 지웠습니다.'); U.stay && U.stay(); } }, '사진 지우기'),
         h('button', { class: 'btn ghost sm', onclick: () => close() }, '닫기')))], { cls: 'avbox', clickClose: true });
 };
@@ -107,7 +156,8 @@ function bellItems(s) {
 function bellTodo(s) {
   const t = [], L = s.wc.life || {};
   const sp = (L.spOff || []).length; if (sp) t.push([`스폰서 제안 ${sp}건`, '에이전트 탭에서 답하기', () => { U.st.wcpt = 'agent'; U.setTab('profile'); }]);
-  const it = (L.int || []).length; if (it) t.push([`관심 보이는 구단 ${it}곳`, '에이전트 탭', () => { U.st.wcpt = 'agent'; U.setTab('profile'); }]);
+  // v54: 관심 구단은 '새로 생기거나 단계가 오른 구단'만 (에이전트 탭을 열면 확인한 것으로)
+  { const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], seen = new Set(s.wc.intSeen || []), nw = vis.filter(x => !seen.has(x.c + ':' + x.lv)).length; if (nw) t.push([`관심 구단 소식 ${nw}건`, '에이전트 탭에서 보기', () => { U.st.wcpt = 'agent'; U.setTab('profile'); }]); }
   const of = (s.offers || []).length; if (of && s.phase === 'window') t.push([`이적 제안 ${of}건`, '홈에서 결정', () => U.setTab('career')]);
   if (s.ss && s.ss.inj > 0) t.push(['부상 중', `복귀까지 약 ${s.ss.inj}일`, () => { U.st.wcpm = 'inj'; U.st.wcpt = 'pf'; U.setTab('profile'); }]);
   if (s.ss && s.ss.susp > 0) t.push(['출장 정지', `${s.ss.susp}경기 남음`, null]);
@@ -325,7 +375,8 @@ U.bigBanner = function (S, e) {
   seenOf(S)[e.key] = 1; U.save && U.save();
   const th = Object.assign({}, TH[e.th] || TH.LG); if (e.kk) th.kk = e.kk;
   const fx = h('div', { class: 'bbfx fx-' + (e.kind === 'deadline' ? 'clock' : th.fx) });
-  if (th.fx === 'stars' || th.fx === 'gold' || e.kind === 'final') for (let i = 0; i < 26; i++) fx.append(h('i', { style: { left: (Math.random() * 100) + '%', top: (Math.random() * 100) + '%', animationDelay: (Math.random() * 2.4).toFixed(2) + 's', transform: `scale(${(.5 + Math.random()).toFixed(2)})` } }));
+  // v54: 떠다니는 별·입자 대신 뒤쪽 큰 앰비언트 빛 (대회 색 두 겹이 천천히 흐른다)
+  fx.append(h('b', { class: 'amb a1' }), h('b', { class: 'amb a2' }), (th.fx === 'stars' || th.fx === 'gold' || e.kind === 'final') ? h('b', { class: 'amb a3' }) : null);
   const go = e.lg ? () => U.openComp({ k: 'lg', id: e.lg }) : e.ck ? () => U.openComp({ k: 'cont', id: e.ck }) : e.ik ? () => U.openComp({ k: 'intl', id: e.ik }) : e.th === 'TW' ? () => U.setTab('txm') : null;
   return U.overlay(close => [h('div', { class: 'bigban k-' + e.kind, style: U.themeStyle(th) }, fx,
     h('div', { class: 'bbin' },

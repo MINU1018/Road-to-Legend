@@ -410,6 +410,7 @@ function wcProfile() {
   if (U.pfCareer && path.length) { try { side.append(tag(U.pfCareer(s, 'ME', P, path, seasons), 'car')); } catch (e) { console.error(e); } }
   const tr = trophySec(s); if (tr) side.append(tag(tr, 'car'));
   side.append(...awardSec(s).map(x => tag(x, 'car')), tag(injSec(s), 'inj'));
+  if (U.photoHistSec) { const ph = U.photoHistSec(s); if (ph) side.append(tag(ph, 'car')); }
   // 그 탭에 보일 게 없으면 (예: 부상 이력 없음) 안내
   for (const k of ['ov', 'st', 'car', 'inj']) if (![...main.children, ...side.children].some(el => el.dataset.pt === k)) main.append(tag(h('div', { class: 'sec' }, h('div', { class: 'empty' }, k === 'st' ? '이번 시즌 경기 기록이 아직 없습니다.' : k === 'inj' ? '부상 이력이 없습니다.' : '기록이 없습니다.')), k));
   return root;
@@ -515,7 +516,7 @@ function supPanel(s) {
   const W = s.wc, SUP = WC().SUP, U0 = W.sup || {};
   return h('div', { class: 'panel' }, h('div', { class: 'ph', style: { padding: '12px 16px' } }, h('b', null, '지원 스태프·생활'), h('span', { class: 'mute', style: { fontSize: '12px' } }, `재산 ${C.fmtEUR(Math.max(0, s.p.money || 0))} · 주급 ${s.car.wage ? U.wageTxt(s.car.wage) : '-'}`)),
     h('div', { style: { display: 'grid', gap: '6px', padding: '0 16px 14px' } },
-      ...Object.keys(SUP).map(k => h('div', { class: 'wcsup' }, h('div', null, h('b', null, SUP[k][0]), h('small', { class: 'mute' }, SUP[k][1])), h('span', { class: 'mute', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, `${C.fmtEUR(WC().supCost(s, k))} /시즌`),
+      ...Object.keys(SUP).filter(k => k !== 'agent' || !WC().AGENTS).map(k => h('div', { class: 'wcsup' }, h('div', null, h('b', null, SUP[k][0]), h('small', { class: 'mute' }, SUP[k][1])), h('span', { class: 'mute', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, `${C.fmtEUR(WC().supCost(s, k))} /시즌`),
         h('button', { class: 'btn sm' + (U0[k] ? '' : ' ghost'), onclick: () => { const r = WC().supSet(s, k, !U0[k]); if (r.no) toast(r.why); U.save(); U.stay(); } }, U0[k] ? '계약 중' : '계약'))),
       h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '계약할 때 한 시즌 비용을 내고, 시즌이 끝날 때마다 다음 시즌 비용이 나갑니다. 재산이 모자라면 자동으로 끝납니다.')));
 }
@@ -606,7 +607,7 @@ function findMatch(s, m, cache) {
   if (m && m.comp === 'nt') { try { return findNt(s, m); } catch (e) { console.error(e); return null; } }
   if (!U.clubFx || !s.ss) return null;
   const items = (cache && cache.fx) || U.clubFx(s, s.ss.club, 'live') || []; if (cache) cache.fx = items;
-  const it = items.filter(x => !x.pend && x.open && x.d === m.d && (x.a === m.opp || x.b === m.opp))[0];
+  const it = items.filter(x => x && !x.pend && x.open && x.d === m.d && (x.a === m.opp || x.b === m.opp))[0];
   if (!it) return null;
   let o = null; const orig = U.showMatch; U.showMatch = x => { o = x; };
   try { it.open(); } catch (e) { console.error(e); } finally { U.showMatch = orig; }

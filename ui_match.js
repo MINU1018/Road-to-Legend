@@ -216,12 +216,23 @@ U.heatBox = function (pts, dir) {
       });
   return h('div', { class: 'hwrap' }, cv, sv, h('div', { class: 'hdir mute' }, dir || '공격 방향 →'));
 };
+// v54: 내가 뛴 경기 → 내 경기 기록 (경기 상세 통계가 커리어 기록과 같은 값을 쓰도록)
+C.MS.mineOf = function (o) {
+  const s = S(); if (!s || !o.d || !o.d.ln || o.d.ln.length !== 2) return null;
+  const ln = o.d.ln, side = ln[0].some(x => x.id === 'ME') ? 0 : ln[1].some(x => x.id === 'ME') ? 1 : -1; if (side < 0) return null;
+  const opp = String(side ? o.a : o.b), gf = side ? o.gb : o.ga, ga = side ? o.ga : o.gb;
+  const myG = (o.d.ev || []).filter(e => e.p === 'ME' && (e.k === 'g' || e.k === 'p')).length;
+  const ok = (oi, mgf, mga, md, g) => String(oi) === opp && mgf === gf && mga === ga && (o.dt == null || md == null || Math.abs(md - o.dt) <= 1) && (g == null || g === myG);
+  if (s.ss) for (const m of s.ss.matches) if (m.played && m.st && ok(m.opp, m.gf, m.ga, m.d, m.st.goals)) return { st: m.st, shots: m.shots || [], d: m.d };
+  for (let i = s.hist.length - 1; i >= 0; i--) for (const L of s.hist[i].log || []) if (L.p && ok(L.oi, L.gf, L.ga, L.d, L.g)) return { lg: L };
+  return null;
+};
 // 월드 커리어 라이브 중계용: 경기 상세와 같은 통계(슈팅·점유율 등)를 만든다
 U.matchMs = function (o) {
   const s = S(), w = s.w, d = o.d || { ev: [], ln: null };
   const strOf = (id, x) => x != null ? x : o.nat ? 72 : (w.clubs[id] && w.clubs[id].str) || 66;
   const key = o.key || `${o.a}|${o.b}|${o.title}`, posOf = posLookup(s), mdate = o.ctx && (o.ctx.date != null ? o.ctx.date : o.ctx.d);
-  return C.MS.gen({ key, sa: strOf(o.a, o.sa), sb: strOf(o.b, o.sb), ga: o.ga, gb: o.gb, d, posOf: id => posOf(id), spec: !o.nat && C.pkSpec ? C.pkSpec(w, mdate, o.a, o.b) : null });
+  return C.MS.gen({ key, dt: mdate, a: o.a, b: o.b, sa: strOf(o.a, o.sa), sb: strOf(o.b, o.sb), ga: o.ga, gb: o.gb, d, posOf: id => posOf(id), spec: !o.nat && C.pkSpec ? C.pkSpec(w, mdate, o.a, o.b) : null });
 };
 U.teamColor = (id, nat, side) => teamColor(S().w, id, nat, side);
 U.showMatch = function (o) {
@@ -234,7 +245,7 @@ U.showMatch = function (o) {
   const posOf = posLookup(s);
   let ms = null;
   const mdate = o.ctx && (o.ctx.date != null ? o.ctx.date : o.ctx.d);
-  const getMs = () => ms || (ms = C.MS.gen({ key, sa, sb, ga: o.ga, gb: o.gb, d, posOf: id => posOf(id), spec: !o.nat && C.pkSpec ? C.pkSpec(w, mdate, o.a, o.b) : null }));
+  const getMs = () => ms || (ms = C.MS.gen({ key, dt: mdate, a: o.a, b: o.b, sa, sb, ga: o.ga, gb: o.gb, d, posOf: id => posOf(id), spec: !o.nat && C.pkSpec ? C.pkSpec(w, mdate, o.a, o.b) : null }));
   const mom = MD.momOf(d, o.ga, o.gb);
   let col = [teamColor(w, o.a, o.nat, 0), teamColor(w, o.b, o.nat, 1)];
   if (colDist(col[0], col[1]) < 90) col[1] = colDist(col[0], '#5fa8ff') > 90 ? '#5fa8ff' : '#e9ecf1';
@@ -393,31 +404,13 @@ U.showMatch = function (o) {
       B.append(playerTable(M));
       B.append(h('div', { class: 'mute', style: { fontSize: '11px' } }, '골·도움·카드·교체·평점은 실제 경기 기록이고, 나머지 세부 지표는 그 기록과 두 팀 전력·선수 능력치에 맞춰 계산한 값입니다. (다시 열어도 같은 값)'));
     }
-    // 슈팅 맵: 홈은 오른쪽 골문, 원정은 왼쪽 골문으로 공격
+    // 슈팅 맵: 홈은 오른쪽 골문, 원정은 왼쪽 골문으로 공격 (v54: 공용 슈팅 맵 — 누르면 경로·골문 위치)
     function shotMap(M, hf) {
-      const SH = M.shots.filter(x => hf === 2 || (hf === 0 ? x.m <= 45 : x.m > 45));
-      const NSs = 'http://www.w3.org/2000/svg';
-      const sv = document.createElementNS(NSs, 'svg'); sv.setAttribute('viewBox', '-2 -2 109 72'); sv.setAttribute('class', 'shmap');
-      const L = 'stroke="rgba(255,255,255,.28)" stroke-width=".35" fill="none"';
-      sv.innerHTML = `<rect x="0" y="0" width="105" height="68" ${L}/><line x1="52.5" y1="0" x2="52.5" y2="68" ${L}/><circle cx="52.5" cy="34" r="9.15" ${L}/><rect x="0" y="13.84" width="16.5" height="40.32" ${L}/><rect x="88.5" y="13.84" width="16.5" height="40.32" ${L}/><rect x="0" y="24.84" width="5.5" height="18.32" ${L}/><rect x="99.5" y="24.84" width="5.5" height="18.32" ${L}/><rect x="-1.6" y="30.34" width="1.6" height="7.32" ${L}/><rect x="105" y="30.34" width="1.6" height="7.32" ${L}/>`;
-      const cur = v.shot != null && SH.includes(M.shots[v.shot]) ? M.shots[v.shot] : SH.find(x => x.res === '골') || SH[0] || null;
-      for (const x of SH) {
-        const cx = x.s === 0 ? 105 - x.dx : x.dx, cy = 34 + (x.s === 0 ? x.dy : -x.dy);
-        const rr = 1.1 + Math.sqrt(x.xg) * 3.2, goal = x.res === '골', ont = x.res === '선방';
-        const c = document.createElementNS(NSs, 'circle');
-        c.setAttribute('cx', cx); c.setAttribute('cy', cy); c.setAttribute('r', rr);
-        c.setAttribute('fill', goal ? col[x.s] : ont ? col[x.s] + '55' : 'transparent'); c.setAttribute('stroke', goal ? '#fff' : col[x.s]); c.setAttribute('stroke-width', x === cur ? '.9' : '.45');
-        c.setAttribute('class', 'shd' + (x === cur ? ' on' : ''));
-        c.addEventListener('click', () => { v.shot = M.shots.indexOf(x); render(); });
-        sv.append(c);
-      }
-      const det = cur ? h('div', { class: 'shdet' },
-        h('div', { class: 'shh' }, h('span', { class: 'mm' }, U.fmtMin(cur.m)), h('span', { class: 'shc', style: { background: col[cur.s] } }), pname(cur.p, close), cur.as ? h('span', { class: 'mute', style: { fontSize: '12px' } }, ' · 키 패스 ', pname(cur.as, close)) : null),
-        h('div', { class: 'shg' }, ...[['슛 유형', cur.type], ['상황', cur.pk ? (C.PKT.find(t => t.k === cur.pk) || {}).n || cur.sit : cur.sit], ['결과', cur.res === '선방' ? '유효 슈팅 (선방)' : cur.res === '막힘' ? '막힘' : cur.res], ['xG', f2(cur.xg)], ['xGOT', cur.xgot != null && (cur.res === '골' || cur.res === '선방') ? f2(cur.xgot) : '-']].map(([k, val]) => h('div', null, h('small', { class: 'mute' }, k), h('b', null, val)))))
-        : h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center' } }, '이 구간에는 슈팅이 없습니다');
-      const leg = h('div', { class: 'shleg mute' }, h('span', null, h('i', { class: 'lg g' }), '골'), h('span', null, h('i', { class: 'lg o' }), '유효 슈팅'), h('span', null, h('i', { class: 'lg x' }), '빗나감·막힘'), h('span', null, '원 크기 = xG'));
+      const SH = M.shots.filter(x => hf === 2 || (hf === 0 ? x.m <= 45 : x.m > 45)).slice().sort((a, b) => a.m - b.m || a.s - b.s);
       const cnt = sd => { const a = SH.filter(x => x.s === sd); return `${a.length}슈팅 · xG ${f2(a.reduce((t, x) => t + x.xg, 0))}`; };
-      return h('div', { class: 'msec' }, h('h4', null, '슈팅 맵'), h('div', { class: 'shtop' }, h('span', null, h('b', null, tname(1)), ' ', h('span', { class: 'mute' }, cnt(1))), h('span', null, h('span', { class: 'mute' }, cnt(0)), ' ', h('b', null, tname(0)))), h('div', { class: 'shwrap' }, sv), leg, det);
+      const viz = U.shotViz({ shots: SH, mode: 'full', state: v, key: 'shot' + hf, col: z => col[z.s], pLink: id => pname(id, close), nameOf: id => id, legendCol: '#9aa3b2', empty: '이 구간에는 슈팅이 없습니다', extra: z => hasLn && U.shotReplayBtn ? U.shotReplayBtn(o, z) : null,
+        crest: z => { const id = z.s ? o.b : o.a; return o.nat ? (U.natCrest ? U.natCrest(id, 16) : null) : (U.crest ? U.crest(w.clubs[id], 16) : null) || h('span', { class: 'shcdot', style: { background: col[z.s] } }); } });
+      return h('div', { class: 'msec' }, h('h4', null, '슈팅 맵'), h('div', { class: 'shtop' }, h('span', null, h('b', null, tname(1)), ' ', h('span', { class: 'mute' }, cnt(1))), h('span', null, h('span', { class: 'mute' }, cnt(0)), ' ', h('b', null, tname(0)))), viz, U.shotXgHelp ? U.shotXgHelp() : null);
     }
     // 선수 통계 표
     function playerTable(M) {

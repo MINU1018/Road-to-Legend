@@ -197,7 +197,7 @@ function pMatches(s, pid, label, clubs, nat) {
 const openM = m => U.showMatch({ title: m.title, a: m.a, b: m.b, ga: m.ga, gb: m.gb, pw: m.pw, d: m.d, nat: m.nat, key: m.title + '|' + m.a + '|' + m.b, ctx: m.ctx });
 
 // 한 경기에서 이 선수의 세부 기록
-function msOf(s, m) { const posOf = U.posLookup ? U.posLookup(s) : null; return C.MS.gen({ a: m.a, b: m.b, ga: m.ga, gb: m.gb, d: m.d, key: m.title, posOf: posOf ? id => posOf(id) : null, nc: 1 }); }
+function msOf(s, m) { const posOf = U.posLookup ? U.posLookup(s) : null; return C.MS.gen({ a: m.a, b: m.b, ga: m.ga, gb: m.gb, d: m.d, dt: m.dt, key: m.title, posOf: posOf ? id => posOf(id) : null, nc: 1 }); }
 // 경기 묶음 집계 (선수 한 명)
 const SUMK = ['g', 'a', 'sh', 'sot', 'shOff', 'shBlk', 'shIn', 'kp', 'bigC', 'blk', 'sav', 'dive', 'savIn', 'faced', 'conc', 'concNO', 'y', 'r', 'xg', 'npxg', 'xgot', 'xa', 'xgotF', 'pass', 'passA', 'touch', 'boxT', 'lng', 'lngA', 'crs', 'crsA', 'fin3', 'lineBr', 'tkl', 'int', 'clr', 'rec', 'gdW', 'gdL', 'adW', 'adL', 'drb', 'drbF', 'foul', 'fouled', 'disp', 'offs', 'past', 'km', 'walk', 'jog', 'run', 'spr', 'sprN', 'def', 'claim', 'punch', 'sweep'];
 function aggOf(s, pid, list) {
@@ -312,21 +312,19 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
   const fOf = k => FL.find(f => f[0] === k)[2];
   const applyF = (list, skipG) => list.filter(x => Object.entries(v.shf).every(([g, k]) => g === skipG || !k || fOf(k)(x)));
   const shown = applyF(SH);
-  const cur = v.shot != null && shown[v.shot] ? shown[v.shot] : shown.find(x => x.res === '골') || shown[0] || null;
-  const NSs = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NSs, 'svg'); sv.setAttribute('viewBox', '-1 -1 70 46'); sv.setAttribute('class', 'pfshm');
-  const Ls = 'stroke="rgba(255,255,255,.25)" stroke-width=".35" fill="none"';
-  sv.innerHTML = `<rect x="0" y="0" width="68" height="44" ${Ls}/><rect x="13.84" y="0" width="40.32" height="16.5" ${Ls}/><rect x="24.84" y="0" width="18.32" height="5.5" ${Ls}/><rect x="30.34" y="-1" width="7.32" height="1" ${Ls}/><circle cx="34" cy="11" r=".4" fill="rgba(255,255,255,.3)"/><path d="M26.7 16.5 A9.15 9.15 0 0 0 41.3 16.5" ${Ls}/>`;
-  shown.forEach((x, i) => { const cE = document.createElementNS(NSs, 'circle'); const gl = x.res === '골', on = x.res === '선방'; cE.setAttribute('cx', 34 + x.dy); cE.setAttribute('cy', Math.min(43, x.dx)); cE.setAttribute('r', 1 + Math.sqrt(x.xg) * 2.6); cE.setAttribute('fill', gl ? '#2fbf71' : on ? 'rgba(95,168,255,.45)' : 'transparent'); cE.setAttribute('stroke', gl ? '#fff' : x === cur ? '#fff' : '#5fa8ff'); cE.setAttribute('stroke-width', x === cur ? '.7' : '.35'); cE.setAttribute('class', 'shd'); cE.addEventListener('click', () => { v.shot = i; U.stay(); }); sv.append(cE); });
-  const det = cur ? (() => { const mt = cur.mt, opp = mt.side ? mt.a : mt.b, gf = mt.side ? mt.gb : mt.ga, ga = mt.side ? mt.ga : mt.gb, dt = mt.dt != null ? (() => { const [, mm, dd] = C.ymd(mt.dt); return `${mm}월 ${dd}일`; })() : '';
-    return h('div', { class: 'shdet' }, h('div', { class: 'shh' }, h('span', { class: 'mm' }, U.fmtMin(cur.m)), mt.nat ? U.natCrest(opp, 16) : crest(w.clubs[opp] || null, 16), h('span', null, h('span', { class: mt.nat || w.clubs[opp] ? 'lnk' : '', onclick: () => { if (mt.nat) U.openNat(opp); else if (w.clubs[opp]) U.openClub(opp); } }, mt.nat ? C.natName(opp) : (w.clubs[opp] || {}).name || opp), '전 ', h('span', { class: 'lnk', title: '경기 상세 보기', onclick: () => openM(mt) }, `${gf}-${ga}`)), h('small', { class: 'mute' }, `${dt} · ${mt.comp}`)),
-      h('div', { class: 'shg' }, ...[['슛 유형', cur.type], ['상황', cur.sit], ['결과', cur.res === '선방' ? '유효 슈팅' : cur.res], ['xG', f2(cur.xg)], ['xGOT', cur.xgot != null && (cur.res === '골' || cur.res === '선방') ? f2(cur.xgot) : '-']].map(([k, x]) => h('div', null, h('small', { class: 'mute' }, k), h('b', null, x))))); })() : null;
+  // v54: 공용 슈팅 맵 (누르면 경로·골문 위치, ‹ › 앞뒤)
+  const mInfo = cur => { const mt = cur.mt, opp = mt.side ? mt.a : mt.b, gf = mt.side ? mt.gb : mt.ga, ga = mt.side ? mt.ga : mt.gb, dt = mt.dt != null ? (() => { const [, mm, dd] = C.ymd(mt.dt); return `${mm}월 ${dd}일`; })() : '';
+    return h('div', { class: 'shmt' }, mt.nat ? U.natCrest(opp, 16) : crest(w.clubs[opp] || null, 16), h('span', null, h('span', { class: mt.nat || w.clubs[opp] ? 'lnk' : '', onclick: () => { if (mt.nat) U.openNat(opp); else if (w.clubs[opp]) U.openClub(opp); } }, mt.nat ? C.natName(opp) : (w.clubs[opp] || {}).name || opp), '전 ', h('span', { class: 'lnk', title: '경기 상세 보기', onclick: () => openM(mt) }, `${gf}-${ga}`)), h('small', { class: 'mute' }, `${dt} · ${mt.comp}`), h('button', { class: 'btn ghost sm', onclick: () => openM(mt) }, '경기 상세'), U.shotReplayBtn ? U.shotReplayBtn({ title: mt.title, a: mt.a, b: mt.b, ga: mt.ga, gb: mt.gb, d: mt.d, nat: mt.nat, key: mt.title + '|' + mt.a + '|' + mt.b, ctx: mt.ctx }, Object.assign({}, cur, { s: mt.side })) : null); };
+  const shKey = 'pfsh|' + JSON.stringify(v.shf);
+  const svz = U.shotViz({ shots: shown, mode: 'half', dense: shown.length > 70, state: v, key: shKey, col: z => z.res === '골' ? '#2fbf71' : '#5fa8ff', legendCol: '#5fa8ff', nameOf: () => '', pLink: (id, z) => { const mt = z.mt, opp = mt.side ? mt.a : mt.b; return h('b', null, 'vs ' + (mt.nat ? C.natName(opp) : (w.clubs[opp] || {}).short || (w.clubs[opp] || {}).name || opp)); }, asLink: id => id === 'ME' ? h('span', { class: 'lnk', onclick: () => U.openMe() }, s.p.name) : String(id)[0] === '~' ? h('span', null, C.MD.nameOf(id, s)) : h('span', { class: 'lnk', onclick: () => U.openPlayer(id) }, C.MD.nameOf(id, s)), crest: z => { const mt = z.mt, opp = mt.side ? mt.a : mt.b; return mt.nat ? U.natCrest(opp, 16) : crest(w.clubs[opp] || null, 16); }, extra: mInfo });
+  const cur = null, sv = svz, det = null;
   const xgS = shown.reduce((t, x) => t + x.xg, 0);
   main.push(h('div', { class: 'sec' }, h('div', { class: 'pfmh' }, h('h3', null, `${compName} 히트맵${SH.length ? ' · 슈팅 맵' : ''}`)),
     h('div', { class: 'pfhs' + (SH.length ? '' : ' one') }, h('div', null, h('div', { class: 'lbl' }, `히트맵 · 터치 ${A.touch}`), hm),
       !SH.length ? null : h('div', null, h('div', { class: 'lbl' }, `시즌 슛 맵 · 유효 ${SH.length ? Math.round(SH.filter(x => x.res === '골' || x.res === '선방').length / SH.length * 100) : 0}%`), h('div', { class: 'pfshw' }, sv),
         h('div', { class: 'pfshs' }, h('div', null, h('b', null, shown.length), h('small', { class: 'mute' }, '슛')), h('div', null, h('b', null, shown.filter(x => x.res === '골').length), h('small', { class: 'mute' }, '득점')), h('div', null, h('b', null, f2(xgS)), h('small', { class: 'mute' }, 'xG'))))),
     SH.length ? h('div', { class: 'lbl', style: { marginTop: '8px' } }, '필터') : null, h('div', { class: 'pfchips' }, ...FL.map(([k, l, f], i) => { const g = FG[k], on = v.shf[g] === k, n = applyF(SH, g).filter(f).length; const sep = i && FG[FL[i - 1][0]] !== g ? h('span', { class: 'pfcsep' }) : null; return [sep, n || on ? h('button', { class: 'chip' + (on ? ' gold' : ''), onclick: () => { v.shf = Object.assign({}, v.shf, { [g]: on ? null : k }); v.shot = null; U.stay(); } }, `${l} ${n}`) : null]; }).flat(), Object.values(v.shf).some(Boolean) ? h('button', { class: 'chip', onclick: () => { v.shf = {}; v.shot = null; U.stay(); } }, '필터 해제') : null),
-    det, cur ? h('button', { class: 'btn ghost sm', style: { marginTop: '6px' }, onclick: () => openM(cur.mt) }, '이 경기 상세 보기') : null));
+    det));
   // 시즌 성적 (순위)
   const grp = grpOf(A.role);
   const lgComp = v.comp !== 'all' ? v.comp : (comps.find(x => x[0].startsWith('L:')) || [null])[0];

@@ -12,30 +12,53 @@ DC.BINS = ["1–15'", "16–30'", "31–45'", "46–60'", "61–75'", "76–90'+
 const binOf = m => Math.min(5, Math.floor(Math.max(0, m - 1) / 15));
 const TK = ['pass', 'passA', 'touch', 'boxT', 'lng', 'lngA', 'crs', 'crsA', 'tkl', 'int', 'clr', 'gdW', 'adW', 'drb', 'foul', 'offs', 'km', 'spr', 'sprN', 'passOpp', 'passOwn', 'pos', 'corn', 'sh', 'sot', 'shIn', 'shOut', 'bigC', 'bigMiss', 'xg', 'xgOpen', 'xgSet', 'npxg', 'xgot', 'blk', 'sav', 'y', 'r', 'goals'];
 const PK = ['kp', 'xa', 'pass', 'passA', 'touch', 'lng', 'lngA', 'crs', 'crsA', 'fin3', 'lineBr', 'tkl', 'int', 'clr', 'rec', 'gdW', 'gdL', 'adW', 'adL', 'drb', 'drbF', 'fouled', 'foul', 'past', 'boxT', 'km', 'spr', 'sprN', 'g', 'a', 'sh', 'sot', 'bigC', 'xg', 'npxg', 'sav', 'faced', 'conc', 'y', 'r', 'disp'];
-function newTeam(id) { const T = { id, m: 0, w: 0, d: 0, l: 0, pts: 0, gf: 0, ga: 0, cs: 0, og: 0, ogA: 0, A: {}, gSit: {}, gaSit: {}, gHead: 0, gOut: 0, gaHead: 0, bins: [0, 0, 0, 0, 0, 0], binsA: [0, 0, 0, 0, 0, 0], shots: [], gdL: 0, adL: 0, form: [] }; for (const k of TK) { T[k] = 0; T.A[k] = 0; } return T; }
+function newTeam(id) { const T = { id, m: 0, w: 0, d: 0, l: 0, pts: 0, gf: 0, ga: 0, cs: 0, og: 0, ogA: 0, A: {}, gSit: {}, gaSit: {}, gHead: 0, gOut: 0, gaHead: 0, bins: [0, 0, 0, 0, 0, 0], binsA: [0, 0, 0, 0, 0, 0], shots: [], shotsA: [], gdL: 0, adL: 0, form: [] }; for (const k of TK) { T[k] = 0; T.A[k] = 0; } return T; }
 function newPl(id, club) { const P = { id, club, pos: '', role: '', apps: 0, st: 0, min: 0, rt: 0, rtN: 0, top: 0 }; for (const k of PK) P[k] = 0; return P; }
-// 라이브 리그 (진행 중 시즌)의 상세 기록 경기들
-function liveRows(S, lgId) {
-  const x = C.liveLeagueRows && C.liveLeagueRows(S, lgId); if (!x) return null;
+// 범위(scope): 'L:리그' · 'CUP:키' · 'CONT:키' · 'INTL:키' (v54: 국내 컵·대륙 대회·국가대항전도). 리그 ID만 주면 리그
+const scopeOf = id => { const t = String(id || ''); const m = t.match(/^(L|CUP|CONT|INTL):(.*)$/); return m ? { k: m[1], key: m[2] } : { k: 'L', key: t }; };
+DC.scopeOf = scopeOf;
+const grpName = (grp, k) => grp === 'CUP' ? (() => { const [n2, kd] = String(k).split(':'); return kd === 'lcup' ? ((C.LCUPNAME || {})[n2] || `${C.natName(n2)} 리그컵`) : ((C.CUPNAME || {})[n2] || `${C.natName(n2)} 컵`); })() : ((C.COMPS && C.COMPS[k] && C.COMPS[k].name) || (C.TDEF && C.TDEF[k] && C.TDEF[k].name) || k);
+DC.grpName = grpName;
+// 진행 중 시즌의 상세 기록 경기들 → [{a, b, ga, gb, d, dd(), title, key, nat, ctx}]
+function liveRows(S, scope) {
+  const sc = scopeOf(scope), w = S.w;
   const st = G.TCUI && G.TCUI.liveSt ? G.TCUI.liveSt() : null; if (!st) return null;
-  const rows = C.MD.leagueRows(S.w, x.L).filter(r => r.det).sort((a, b) => (a.d || 0) - (b.d || 0) || a.i - b.i);
-  return { rows, st, L: x.L };
+  if (sc.k === 'L') {
+    const x = C.liveLeagueRows && C.liveLeagueRows(S, sc.key); if (!x) return null;
+    const lgN = (w.lg[sc.key] || {}).name || '리그', sl = (w.cal && w.cal.lg[sc.key] || {}).label || '';
+    const rows = C.MD.leagueRows(w, x.L).filter(r => r.det).sort((a, b) => (a.d || 0) - (b.d || 0) || a.i - b.i)
+      .map(r => ({ a: r.a, b: r.b, ga: r.ga, gb: r.gb, d: r.d, i: r.i, dd: () => C.MD.leagueMatch(st, x.L, r.i), key: sc.key + '|live|' + r.i, title: `${lgN} ${sl} · ${r.r + 1}라운드${r.d != null ? ' · ' + C.fmtDateY(r.d) : ''}`, ctx: { st, lg: sc.key, L: x.L, i: r.i, date: r.d } }));
+    return { rows, st, nat: false, name: lgN };
+  }
+  const list = (st[sc.k] || {})[sc.key]; if (!list) return null;
+  const nat = sc.k === 'INTL', nm = grpName(sc.k, sc.key), id = x => nat ? x : C.cidOf(w, x);
+  const rows = list.filter(r => r[6]).map((r, j) => ({ a: id(r[1]), b: id(r[2]), ga: r[3], gb: r[4], pw: r[7] != null ? id(r[7]) : null, d: r[8], i: j, nat, dd: () => C.MD.decode(st, r), key: sc.k + '|' + sc.key + '|' + r[8] + '|' + r[1] + '|' + r[2], title: `${nm} · ${r[0]}${r[8] != null ? ' · ' + C.fmtDateY(r[8]) : ''}`, ctx: { st, grp: sc.k, key: sc.key, stage: r[0], date: r[8] } }))
+    .sort((a, b) => (a.d || 0) - (b.d || 0));
+  return { rows, st, nat, name: nm };
 }
-DC.count = (S, lgId) => { const x = liveRows(S, lgId); return x ? x.rows.length : 0; };
-// onProg(f) 0..1 · 끝나면 결과
+DC.teamsOf = (S, scope) => { const x = liveRows(S, scope); if (!x) return []; const n = new Map(); for (const r of x.rows) for (const t of [r.a, r.b]) n.set(t, (n.get(t) || 0) + 1); return [...n.keys()].sort((a, b) => n.get(b) - n.get(a)); }; // 경기 수 많은 팀부터
+DC.count = (S, scope) => { const x = liveRows(S, scope); return x ? x.rows.length : 0; };
+// 데이터센터에서 고를 수 있는 범위: 진행 중 리그 + 상세 기록이 있는 컵·대륙 대회·국가대항전
+DC.scopes = function (S) {
+  const w = S.w, out = []; if (!w.cal) return out;
+  for (const id in w.cal.lg || {}) if (w.lg[id]) out.push({ id: 'L:' + id, k: 'L', name: w.lg[id].name, tier: w.lg[id].tier || 1, nat: false, lg: id });
+  const st = G.TCUI && G.TCUI.liveSt ? G.TCUI.liveSt() : null;
+  if (st) for (const grp of ['CONT', 'CUP', 'INTL']) for (const k in st[grp] || {}) { const n = (st[grp][k] || []).filter(r => r[6]).length; if (n) out.push({ id: grp + ':' + k, k: grp, name: grpName(grp, k), n, nat: grp === 'INTL' }); }
+  return out;
+};
 DC.league = async function (S, lgId, onProg) {
   const w = S.w, X = liveRows(S, lgId); if (!X) return null;
   const key = lgId + '|' + w.year + '|' + X.rows.length;
   if (cache.has(key)) return cache.get(key);
-  const U = G.TCUI, out = { lg: lgId, n: 0, teams: {}, players: {}, key };
+  const U = G.TCUI, out = { lg: lgId, n: 0, teams: {}, players: {}, key, nat: X.nat, name: X.name, mt: [] };
   const team = id => out.teams[id] || (out.teams[id] = newTeam(id));
   const t0 = Date.now();
   for (let i = 0; i < X.rows.length; i++) {
     const r = X.rows[i];
     let ms = null, dd = null;
-    try { dd = C.MD.leagueMatch(X.st, X.L, r.i); ms = U.matchMs({ a: r.a, b: r.b, ga: r.ga, gb: r.gb, d: dd, key: lgId + '|live|' + r.i, ctx: { date: r.d } }); } catch (e) { ms = null; }
+    try { dd = r.dd(); ms = U.matchMs({ a: r.a, b: r.b, ga: r.ga, gb: r.gb, d: dd, key: r.key, nat: r.nat, ctx: { date: r.d } }); } catch (e) { ms = null; }
     if (!ms || !ms.H) continue;
-    out.n++;
+    out.n++; const mi = out.mt.length; out.mt.push({ title: r.title, a: r.a, b: r.b, ga: r.ga, gb: r.gb, pw: r.pw || null, d: dd, nat: !!r.nat, key: r.key, ctx: r.ctx, dt: r.d });
     const ids = [r.a, r.b], G2 = [r.ga, r.gb];
     for (let s = 0; s < 2; s++) {
       const T = team(ids[s]), me = C.MS.team(ms, s), op = C.MS.team(ms, 1 - s);
@@ -49,7 +72,8 @@ DC.league = async function (S, lgId, onProg) {
         if (z.s === s) { T.gSit[sk] = (T.gSit[sk] || 0) + 1; if (z.type === '헤더') T.gHead++; if (!z.inBox) T.gOut++; T.bins[bi]++; }
         else { T.gaSit[sk] = (T.gaSit[sk] || 0) + 1; if (z.type === '헤더') T.gaHead++; T.binsA[bi]++; }
       }
-      for (const z of ms.shots) if (z.s === s) T.shots.push([z.dx, z.dy, z.xg, z.res, z.p, z.m, z.sit, z.type, r.i]);
+      for (const z of ms.shots) if (z.s === 1 - s) T.shotsA.push(Object.assign({}, z, { s: 0, mi, opp: ids[1 - s], gf: G2[s], gag: G2[1 - s] }));
+      for (const z of ms.shots) if (z.s === s) T.shots.push(Object.assign({}, z, { s: 0, mi, opp: ids[1 - s], gf: G2[s], gag: G2[1 - s] }));
     }
     // 자책골 (슈팅 기록에 없는 골)
     for (const e of (dd && dd.ev) || []) if (e.k === 'o') { team(ids[e.s]).og++; team(ids[1 - e.s]).ogA++; }

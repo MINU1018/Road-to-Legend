@@ -1509,16 +1509,20 @@ button.rpbtn:hover{border-color:var(--gold,#f2c14e);color:var(--gold,#f2c14e)}
 .bbbtn{display:flex;gap:8px;margin-top:12px;animation:bbUp .8s .6s both}
 .bbclock{font:800 46px/1 ui-monospace,monospace;color:#fff;letter-spacing:.06em;padding:6px 16px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid color-mix(in srgb,var(--th) 60%,transparent);animation:bbBlink 1s steps(2) infinite}
 .bbfx{position:absolute;inset:0;z-index:1;pointer-events:none}
-.bbfx i{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--th2);box-shadow:0 0 12px var(--th2);opacity:0;animation:bbTw 2.6s ease-in-out infinite}
-.bbfx.fx-stars i{clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);width:12px;height:12px;border-radius:0;background:#fff}
-.bbfx.fx-gold i{background:#f7e3a1;box-shadow:0 0 14px #d4af37;border-radius:2px;width:5px;height:10px}
+.bbfx .amb{position:absolute;border-radius:50%;filter:blur(48px);opacity:0;animation:bbAmbIn 1.6s ease-out forwards,bbDrift 14s ease-in-out infinite alternate}
+.bbfx .a1{width:70%;height:90%;left:-12%;top:-30%;background:radial-gradient(closest-side,color-mix(in srgb,var(--th) 70%,transparent),transparent)}
+.bbfx .a2{width:65%;height:85%;right:-15%;bottom:-35%;background:radial-gradient(closest-side,color-mix(in srgb,var(--th2) 45%,transparent),transparent);animation-delay:.2s,-7s}
+.bbfx .a3{width:120%;height:60%;left:-10%;top:20%;background:radial-gradient(closest-side,color-mix(in srgb,var(--th2) 30%,transparent),transparent);filter:blur(60px);animation:bbAmbIn 2.2s ease-out .3s forwards,bbBreath 6s ease-in-out infinite}
+@keyframes bbAmbIn{to{opacity:1}}
+@keyframes bbDrift{0%{transform:translate(0,0) scale(1)}100%{transform:translate(8%,6%) scale(1.12)}}
+@keyframes bbBreath{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.08);opacity:1}}
 .bigban.k-final{min-height:380px}
 @keyframes bbIn{from{opacity:0;transform:scale(.94) translateY(10px)}to{opacity:1;transform:none}}
 @keyframes bbUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes bbSweep{0%{transform:translateX(-60%)}60%,100%{transform:translateX(60%)}}
 @keyframes bbTw{0%,100%{opacity:0;transform:translateY(6px) scale(.6)}45%{opacity:1}70%{opacity:.6;transform:translateY(-10px) scale(1)}}
 @keyframes bbBlink{0%{opacity:1}50%{opacity:.55}}
-@media (prefers-reduced-motion:reduce){.bigban,.bigban::after,.bbfx i,.bbkk,.bbd,.bbt,.bbs,.bbbtn,.bbclock{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.bbfx .amb{opacity:1}.bigban,.bigban::after,.bbfx .amb,.bbkk,.bbd,.bbt,.bbs,.bbbtn,.bbclock{animation:none!important}}
 /* v52 링크 */
 .lvpill{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:130;padding:11px 18px;border-radius:999px;background:var(--gold);color:#1b1404;font-weight:700;border:0;box-shadow:0 10px 30px rgba(0,0,0,.45);white-space:nowrap}.lvpill small{font-weight:500;opacity:.75}
 .wsfd.click,.wsh2r,.wsnt .click{cursor:pointer}.wsfd.click:hover,.wsh2r:hover{background:rgba(255,255,255,.04)}
@@ -1564,6 +1568,80 @@ button.rpbtn:hover{border-color:var(--gold,#f2c14e);color:var(--gold,#f2c14e)}
 .rpctl .btn.on{border-color:var(--gold)}
 .keyh{display:grid;gap:8px}.keyh .kvrow{justify-content:flex-start;gap:14px}
 kbd{display:inline-block;min-width:64px;text-align:center;padding:3px 8px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;font:600 12px/1.4 ui-monospace,monospace}
+
+/* v54 슈팅 맵 (ui_shot.js) */
+.shviz{display:grid;gap:8px;outline:none;min-width:0;container-type:inline-size}
+.shpw{border-radius:10px;overflow:hidden;background:#1b1f27;border:1px solid var(--line)}
+.shviz.full .shpw{max-width:620px;width:100%;justify-self:center}
+.shviz.half .shpw{max-width:460px;width:100%;justify-self:center}
+.shpitch{width:100%;display:block;touch-action:manipulation}
+.shdots circle{transition:opacity .25s}
+.shdots circle.dim{opacity:.55}
+.shsel{transition:transform .32s cubic-bezier(.35,.75,.25,1);pointer-events:none}
+.shselc{stroke-width:.34}
+.shselr{fill:none;stroke-width:.22;opacity:.9;animation:shpulse 1.8s ease-in-out infinite}
+@keyframes shpulse{0%,100%{stroke-opacity:.9}50%{stroke-opacity:.35}}
+.shline{fill:none;pointer-events:none;opacity:.95}
+.shend{stroke-width:.25;pointer-events:none}
+.shhov{fill:none;stroke:#fff;stroke-width:.2;stroke-dasharray:.6 .5;opacity:0;pointer-events:none;transition:opacity .12s}
+.shleg2{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:11px}.shleg2 span{display:inline-flex;align-items:center;gap:5px}
+.shleg2 .lg2{width:10px;height:10px;border-radius:50%;border:1.5px solid;display:inline-block;box-sizing:border-box}
+.shleg2 .shtip{opacity:.8}
+.shnav{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:8px;max-width:520px;width:100%;justify-self:center}
+.shnavb{width:34px;height:34px;border-radius:50%;border:0;background:var(--panel2);color:var(--fg);font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.shnavb:hover{background:var(--line)}
+.shnavn{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;min-width:0;white-space:nowrap;overflow:hidden}
+.shnavn > *{flex:none}.shnavn .lnk,.shnavn b{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.shnavn .mm{font-variant-numeric:tabular-nums}
+.shcnt{font-weight:400;font-size:11px}
+.shcdot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.shinfo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px);gap:14px;align-items:center;max-width:560px;width:100%;justify-self:center;padding:10px 12px;border-radius:10px;background:var(--panel2)}
+.shrows{display:grid;gap:5px}
+.shr{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;font-size:13px}.shr .mute{font-size:12px}
+.shtags{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
+.shtag{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--line)}.shtag.gold{background:rgba(201,133,0,.22);color:#f0c25a}
+.shgw{display:grid;gap:6px;justify-items:center}
+.shgoal{width:100%;max-width:190px;display:block}
+.shgoal.pop .shgdot{transform-box:fill-box;transform-origin:center;animation:shdot .45s cubic-bezier(.3,1.6,.5,1) .55s both}
+@keyframes shdot{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
+.shxg{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;text-align:center}.shxg > div{display:grid}.shxg b{font-size:16px;font-variant-numeric:tabular-nums}.shxg small{font-size:11px}
+.shextra{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.shextra:empty{display:none}
+.shmt{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:13px}
+.shempty{text-align:center;font-size:12px}
+@container (max-width:470px){.shinfo{grid-template-columns:1fr;gap:10px}.shgoal{max-width:220px}}
+.shr b{word-break:keep-all;overflow-wrap:anywhere}
+@media (prefers-reduced-motion: reduce){.shsel{transition:none}.shselr{animation:none}}
+/* v54 사진 기록 */
+.phbox{max-width:620px}
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:56vh;overflow:auto}
+.phcard{display:grid;gap:6px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);justify-items:center;text-align:center}
+.phcard.cur{border-color:color-mix(in srgb,var(--good) 60%,transparent)}
+.phimg{width:88px;height:88px;border-radius:50%;object-fit:cover;background:var(--panel3)}
+.phm{display:grid;gap:1px}.phm small{font-size:11px}
+.phb{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.phstrip{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.phs{display:grid;gap:4px;justify-items:center;border:0;background:none;color:var(--fg);cursor:pointer;padding:0;flex:none}
+.phs img{width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid var(--line);background:var(--panel3)}
+.phs.cur img{border-color:var(--good)}.phs small{font-size:11px;color:var(--mute)}
+/* v54 에이전트 */
+.aggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:10px}
+.agcard{display:grid;gap:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);align-content:start}
+.agcard.cur{border-color:color-mix(in srgb,var(--good) 60%,transparent)}.agcard.lock{opacity:.6}
+.agh{display:flex;align-items:center;gap:10px}.agh > div{display:grid;flex:1;min-width:0}
+.agav{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--panel3);font-weight:800}
+.agd{font-size:12px;line-height:1.45}
+.agst{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12px}.agst > div{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.agpip{display:inline-flex;gap:3px}.agpip i{width:8px;height:8px;border-radius:50%;background:var(--line)}.agpip i.on{background:var(--gold)}
+.agpip.bad{font-size:11px;color:var(--bad)}
+.agf{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:baseline;font-size:13px}
+.agcard .btn{justify-self:start}
+/* v54 데이터센터 팀 검색 */
+.dcsw{position:relative;flex:1 1 160px;min-width:140px;max-width:240px}
+.dcsrch{width:100%;box-sizing:border-box}
+.dcsres{position:absolute;z-index:40;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:4px;max-height:320px;overflow:auto;min-width:220px}
+.dcsri{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;color:var(--fg);padding:7px 8px;border-radius:7px;cursor:pointer;font:inherit}
+.dcsri:hover,.dcsri:focus{background:var(--panel2)}.dcsri span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dcsri small{flex:none}
 </style>
 
 <div id="app"></div>
@@ -1616,7 +1694,7 @@ kbd{display:inline-block;min-width:64px;text-align:center;padding:3px 8px;border
 <script src="ui_world.js"></script>
 <script src="ui_match.js"></script>
 <script src="ui_motion.js"></script>
-<script src="ui_replay.js"></script>
+<script src="ui_replay.js"></script><script src="ui_shot.js"></script>
 <script src="tl_data.js"></script>
 <script src="tl_engine.js"></script>
 <script src="tl_render2d.js"></script>

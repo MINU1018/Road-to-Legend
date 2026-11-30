@@ -68,10 +68,30 @@ function invSec(s) {
     h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '시즌이 끝날 때 수익이 정해집니다. 평균은 연 4~5% 정도지만 해마다 변동이 커서 손실이 날 때도 있습니다. 언제든 회수할 수 있습니다.'));
 }
 
+// v54 에이전트 고르기: 능력(협상·인맥·미디어·구단 관계)과 수수료가 다르다
+function agentSec(s) {
+  const WC = C.WC, cur = WC.agOf ? WC.agOf(s) : null, v = U.st.agv || (U.st.agv = { open: !cur });
+  const pips = (n) => n < 0 ? h('span', { class: 'agpip bad' }, '마찰') : h('span', { class: 'agpip' }, ...[0, 1, 2].map(i => h('i', { class: i < n ? 'on' : '' })));
+  const card = (a, isCur) => { const lock = (s.p.rep || 0) < a.rep, cost = WC.agCost(s, a);
+    return h('div', { class: 'agcard' + (isCur ? ' cur' : '') + (lock ? ' lock' : '') },
+      h('div', { class: 'agh' }, h('span', { class: 'agav' }, a.n.slice(0, 1)), h('div', null, h('b', null, a.n), h('small', { class: 'mute' }, a.t)), isCur ? h('span', { class: 'chip good' }, '계약 중') : null),
+      h('div', { class: 'mute agd' }, a.d),
+      h('div', { class: 'agst' }, ...WC.AGK.map(([k, l]) => h('div', null, h('span', { class: 'mute' }, l), pips(a.a[k])))),
+      h('div', { class: 'agf' }, h('span', null, h('b', null, eur(cost)), h('small', { class: 'mute' }, ` /시즌 (기본 ${eur(a.base)} + 연봉의 ${Math.round(a.pct * 100)}%)`)), lock ? h('small', { class: 'mute' }, `명성 ${a.rep} 이상`) : null),
+      isCur ? h('button', { class: 'btn sm ghost', onclick: () => { WC.agSet(s, null); toast('에이전트와 계약을 끝냈습니다.'); redo(); } }, '계약 해지')
+        : h('button', { class: 'btn sm', disabled: lock || (s.p.money || 0) < cost ? true : null, onclick: () => { const r = WC.agSet(s, a.id); if (r.no) toast(r.why); else { toast(`${a.n}와 계약했습니다.`); v.open = false; } redo(); } }, cur ? '이 에이전트로 바꾸기' : '계약'));
+  };
+  const what = cur ? [cur.a.net >= 1 ? '주시 단계 구단까지 이름을 알려 줍니다' : '관심 단계 이상 구단만 알려 줍니다', cur.a.net >= 2 ? '이적시장마다 제안을 더 끌어옵니다' : null, cur.a.neg >= 2 ? '주급·재계약 조건을 더 끌어올립니다' : null, cur.a.med >= 2 ? '스폰서 제안과 명성이 빨리 늡니다' : null, cur.a.rel >= 2 ? '문의가 새어 나가 구단과 틀어질 일이 적습니다' : cur.a.rel < 0 ? '구단과 부딪혀 감독 평가가 조금 깎일 수 있습니다' : null].filter(Boolean) : [];
+  return h('div', { class: 'sec wclhead' }, h('div', { class: 'in' },
+    h('div', { class: 'wclag' + (cur ? ' on' : '') }, h('b', null, cur ? `에이전트 ${cur.n} · ${cur.t}` : '에이전트 없음'), h('span', { class: 'mute' }, cur ? what.join(' · ') : '관심 구단 일부만 들리고, 협상·제안은 혼자 합니다. 아래에서 에이전트를 고를 수 있습니다.')),
+    h('button', { class: 'btn ghost sm', style: { marginTop: '8px' }, onclick: () => { v.open = !v.open; U.stay(); } }, v.open ? '에이전트 목록 접기' : cur ? '다른 에이전트 보기' : '에이전트 고르기'),
+    v.open ? h('div', { class: 'aggrid' }, ...WC.AGENTS.map(a => card(a, cur && cur.id === a.id))) : null,
+    v.open ? h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '계약할 때 한 시즌 비용을 내고, 시즌이 끝날 때마다 다음 시즌 비용이 나갑니다. 도중에 바꾸면 새 에이전트 비용을 다시 내고, 낸 비용은 돌려받지 못합니다.') : null));
+}
 U.wcAgentTab = function (s) {
   if (!C.WCL || !s.wc) return [h('div', { class: 'empty' }, '월드 커리어에서만 쓸 수 있습니다.')];
-  const ag = !!(s.wc.sup && s.wc.sup.agent);
-  const head = h('div', { class: 'sec wclhead' }, h('div', { class: 'in' }, h('div', { class: 'wclag' + (ag ? ' on' : '') }, h('b', null, ag ? '유명 에이전트와 계약 중' : '에이전트 없음'), h('span', { class: 'mute' }, ag ? '관심 구단을 모두 보고하고, 이적시장마다 제안을 더 끌어옵니다.' : '관심 구단 일부만 들립니다. 아래 지원 스태프에서 에이전트를 둘 수 있습니다.'))));
+  s.wc.intSeen = L().visible(s).map(x => x.c + ':' + x.lv); // 관심 구단 알림 확인 (v54)
+  const head = agentSec(s);
   const left = h('div', { class: 'wclcol' }, intSec(s), sponSec(s)), right = h('div', { class: 'wclcol' }, moneySec(s), optSec(s), invSec(s));
   if (U.wcSupPanel) right.append(U.wcSupPanel(s));
   return [head, h('div', { class: 'wclg' }, left, right)];

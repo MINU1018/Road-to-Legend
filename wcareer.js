@@ -320,7 +320,7 @@ WC.onMatch = function (S, m) {
     }
   }
   // 높은 주급: 부진하면 팬 시선이 더 빨리 차가워진다 / 홍보팀: 좋은 경기 뒤 명성이 조금 더
-  if (r && !nt && !youth) { if (S.wc.star && r < 6.5) fansV(S, (r - 6.8) * .02); if (S.wc.sup && S.wc.sup.pr && r >= 7.3) S.p.rep = clamp(S.p.rep + .25, 0, 100); }
+  if (r && !nt && !youth) { if (S.wc.star && r < 6.5) fansV(S, (r - 6.8) * .02); if (S.wc.sup && S.wc.sup.pr && r >= 7.3) S.p.rep = clamp(S.p.rep + .25, 0, 100); if (r >= 7.3 && WC.agA(S, 'med') >= 2) S.p.rep = clamp(S.p.rep + .05 * WC.agA(S, 'med'), 0, 100); }
   // 약속받은 역할 확인 (리그 10경기 뒤 한 번)
   const P = S.wc.promise;
   if (P && !P.chk && P.club === S.car.club && !nt && !youth) { const lgm = S.ss.matches.filter(x => x.comp === 'league'); if (lgm.length >= 10) { P.chk = 1; const stt = lgm.slice(-10).filter(x => x.start).length; if (stt < (P.role === 'key' ? 7 : 5)) W.q.push({ id: 'promise', force: 1 }); else WC.note(S, '약속받은 역할대로 뛰고 있다', 1); } }
@@ -571,10 +571,10 @@ WC.markOffers = function (S, list, win) {
   return list;
 };
 const ow0 = GM.openWindow;
-GM.openWindow = function (S) { ow0(S); if (S.wc) { WC.markOffers(S, S.offers, 'summer'); WC.mgrCheck(S); if (S.wc.sup && S.wc.sup.agent && R() < .45 && S.car.status !== 'youth') { const x = C.requestOffers(S, R() < .5 ? 'up' : 'same'); x.forEach(o => { delete o.req; o.agent = 1; }); S.offers = S.offers.concat(x.filter(o => !S.offers.some(y => y.club === o.club))); WC.markOffers(S, S.offers, 'summer'); }
+GM.openWindow = function (S) { ow0(S); if (S.wc) { WC.markOffers(S, S.offers, 'summer'); WC.mgrCheck(S); if (WC.agOf(S) && R() < .15 + .12 * WC.agA(S, 'net') && S.car.status !== 'youth') { const x = C.requestOffers(S, R() < .5 ? 'up' : 'same'); x.forEach(o => { delete o.req; o.agent = 1; }); S.offers = S.offers.concat(x.filter(o => !S.offers.some(y => y.club === o.club))); WC.markOffers(S, S.offers, 'summer'); }
   if (has(S, 'amb') && R() < .3 && S.car.status === 'first') { const x = C.requestOffers(S, 'up'); if (x.length) { x.forEach(o => { delete o.req; }); S.offers = S.offers.concat(x); WC.markOffers(S, S.offers, 'summer'); } } } };
 const rm0 = GM.requestMove;
-GM.requestMove = function (S, mode) { const got = rm0(S, mode); if (S.wc && got) { WC.markOffers(S, got, 'summer'); mgrV(S, -.05); fansV(S, -.04); lean(S, 'amb', .3); } return got; };
+GM.requestMove = function (S, mode) { const got = rm0(S, mode); if (S.wc && got) { WC.markOffers(S, got, 'summer'); mgrV(S, -.05 * clamp(1 - .2 * WC.agA(S, 'rel'), .4, 1.2)); fansV(S, -.04); lean(S, 'amb', .3); } return got; };
 // 이적 결정
 function leaveClub(S, o) {
   const cur = S.car.club, F = rel(S).fans;
@@ -645,7 +645,7 @@ WC.baseWage = (S, c) => C.wageFor(c, C.ovrOf(S.p), (S.w.lg[c.lg] || {}).nation |
 function negInit(S, o) {
   if (o.ng) return o.ng;
   const c = S.w.clubs[o.club], pv = pvOf(S);
-  const head = clamp(.1 + (pv - c.str) * .025 + (S.p.rep - 50) * .003 + (S.wc.sup && S.wc.sup.agent ? .08 : 0) + N(0, .04), .02, .55);
+  const head = clamp(.1 + (pv - c.str) * .025 + (S.p.rep - 50) * .003 + .03 * WC.agA(S, 'neg') + N(0, .04), .02, .55);
   return (o.ng = { w0: o.wage, r0: C.roleAt(S, c), y0: o.years, max: Math.round(o.wage * (1 + head) / 100) * 100, n: 0 });
 }
 WC.negInit = negInit;
@@ -679,7 +679,7 @@ WC.direct = function (S, cid, ask) {
   const r0 = C.roleAt(S, c);
   let p = d < -9 ? .02 : d < -5 ? .15 : d < -1 ? .42 : d < 6 ? .68 : .5;
   p += { key: .15, starter: .1, rotation: 0, backup: -.12, reserve: -.3 }[r0] || 0;
-  if (S.p.age >= 32) p -= .15; if (S.wc.sup && S.wc.sup.agent) p += .1; if (has(S, 'media')) p += .03;
+  if (S.p.age >= 32) p -= .15; p += .035 * WC.agA(S, 'net') + .015 * WC.agA(S, 'neg'); if (has(S, 'media')) p += .03;
   const fee = free ? 0 : Math.round((S.value || 0) * rnd(.95, 1.25) / 1e5) * 1e5, budget = Math.exp((c.str - 60) / 5) * 1e6;
   let why = '';
   if (fee > budget * 1.25) { p *= .2; why = '이적료를 감당하기 어렵다고 합니다'; }
@@ -716,7 +716,33 @@ const SUP = {
   family: ['가족·생활 지원', '해외에서 뛸 때 적응 문제가 줄고 기분이 안정된다', 150000]
 };
 WC.SUP = SUP;
-WC.supCost = (S, k) => k === 'agent' ? SUP.agent[2] + Math.round((S.car.wage || 0) * 52 * .08) : SUP[k][2];
+// v54 에이전트: 여러 명 중 고른다. 능력 — 협상(neg)·인맥(net)·미디어(med)·관계(rel), 0~3 (관계는 −1이면 구단과 마찰)
+WC.AGENTS = [
+  { id: 'loc', n: '한지석', t: '로컬 에이전트', d: '수수료가 싸고 지금 리그 사정에 밝다. 큰 구단 연결은 약하다.', base: 30000, pct: .04, a: { neg: 1, net: 1, med: 0, rel: 2 }, rep: 0 },
+  { id: 'rel', n: '에밀리아 산투스', t: '관계 관리형', d: '구단·감독과 마찰 없이 일을 처리한다. 이적 문의가 새어 나가는 일이 거의 없다.', base: 60000, pct: .05, a: { neg: 1, net: 1, med: 1, rel: 3 }, rep: 10 },
+  { id: 'med', n: '제이슨 오코로', t: '브랜드 매니저', d: '스폰서와 언론을 잘 다룬다. 광고 제안이 자주 오고 명성이 빨리 쌓인다.', base: 80000, pct: .07, a: { neg: 1, net: 1, med: 3, rel: 1 }, rep: 18 },
+  { id: 'neg', n: '마르코 벨리니', t: '협상가', d: '계약 조건을 끝까지 밀어붙인다. 주급·재계약 조건이 좋아지지만 구단은 피곤해한다.', base: 100000, pct: .09, a: { neg: 3, net: 1, med: 0, rel: 0 }, rep: 25 },
+  { id: 'net', n: '소피 라르센', t: '빅클럽 네트워크', d: '유럽 상위 구단 스카우트와 바로 연결된다. 이적 제안과 관심 구단 정보가 가장 많다.', base: 120000, pct: .08, a: { neg: 1, net: 3, med: 1, rel: 1 }, rep: 35 },
+  { id: 'sup', n: '빅토르 레예스', t: '슈퍼 에이전트', d: '빅클럽 이적을 여럿 성사시켰다. 거의 모든 면에서 강하지만 비싸고 구단과 자주 부딪힌다.', base: 260000, pct: .1, a: { neg: 3, net: 3, med: 2, rel: -1 }, rep: 55 }
+];
+WC.AGK = [['neg', '협상'], ['net', '인맥'], ['med', '미디어'], ['rel', '구단 관계']];
+WC.agOf = S => { const W = S.wc; if (!W || !W.sup || !W.sup.agent) return null; return WC.AGENTS.find(x => x.id === W.agId) || WC.AGENTS.find(x => x.id === 'net'); };
+WC.agA = (S, k) => { const a = WC.agOf(S); return a ? a.a[k] || 0 : 0; };
+WC.agCost = (S, a) => a.base + Math.round((S.car.wage || 0) * 52 * a.pct);
+WC.supCost = (S, k) => k === 'agent' ? (WC.agOf(S) ? WC.agCost(S, WC.agOf(S)) : SUP.agent[2] + Math.round((S.car.wage || 0) * 52 * .08)) : SUP[k][2];
+// 에이전트 계약·교체·해지 (교체하면 새 에이전트 한 시즌 비용을 낸다, 남은 비용은 돌려받지 못한다)
+WC.agSet = function (S, id) {
+  const W = S.wc, U0 = W.sup = W.sup || {};
+  if (!id) { if (!U0.agent) return { ok: 1 }; const a = WC.agOf(S); U0.agent = 0; W.agId = null; WC.note(S, `에이전트 ${a ? a.n : ''}와 계약 종료`, 0); return { ok: 1 }; }
+  const a = WC.AGENTS.find(x => x.id === id); if (!a) return { no: 1, why: '없는 에이전트입니다.' };
+  if (U0.agent && W.agId === id) return { ok: 1 };
+  if ((S.p.rep || 0) < a.rep) return { no: 1, why: `${a.n}은(는) 명성 ${a.rep} 이상인 선수만 맡습니다.` };
+  const cost = WC.agCost(S, a); if ((S.p.money || 0) < cost) return { no: 1, why: '재산이 부족합니다.' };
+  S.p.money -= cost; const old = WC.agOf(S); U0.agent = 1; W.agId = id;
+  if (a.a.rel < 0) mgrV(S, -.03);
+  WC.note(S, old ? `에이전트를 ${old.n}에서 ${a.n}(${a.t})(으)로 바꿨다` : `에이전트 ${a.n}(${a.t})와 계약`, 0);
+  return { ok: 1 };
+};
 WC.supSet = function (S, k, on) {
   const U0 = S.wc.sup = S.wc.sup || {}; if (!!U0[k] === !!on) return { ok: 1 };
   if (on) { const cost = WC.supCost(S, k); if ((S.p.money || 0) < cost) return { no: 1, why: '재산이 부족합니다.' }; S.p.money -= cost; U0[k] = 1; if (k === 'med') S.p.hid.inj = clamp(S.p.hid.inj * .85, .3, 2.5); WC.note(S, `${SUP[k][0]} 계약`, 0); }

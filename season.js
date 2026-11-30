@@ -164,7 +164,8 @@ function playerMatch(p, o) {
 }
 function binom(n, p) { let k = 0; for (let i = 0; i < n; i++) if (R() < p) k++; return k; }
 function shotSpot(type, xg) {
-  // x: 0~100(가로), y: 골라인에서의 거리(m)
+  // x: 0~100(가로), y: 골라인에서의 거리(m). v54: 기대 득점 모델(C.XG)에 맞는 위치 — 같은 xG면 비슷한 거리·각도
+  if (C.XG) { const [dx, dy] = C.XG.spotFor(xg, { head: type === 'head', out: type === 'out' }, R); return [clamp(50 + dy / .68, 2, 98), Math.round(dx * 10) / 10]; }
   if (type === 'head') return [rnd(38, 62), rnd(4, 12)];
   if (type === 'out') return [rnd(18, 82), rnd(18, 31)];
   const dist = clamp(22 - xg * 26 + N(0, 2.5), 4, 17);

@@ -10,6 +10,7 @@ const life = S => { const W = S.wc; if (!W) return null; return W.life = W.life 
 L.of = life;
 const has = (S, k) => !!(S.wc && S.wc.per && S.wc.per.includes(k));
 const agent = S => !!(S.wc && S.wc.sup && S.wc.sup.agent);
+const agA = (S, k) => C.WC && C.WC.agA ? C.WC.agA(S, k) : (agent(S) ? 2 : 0); // v54 에이전트 능력
 const year = S => S.w.year;
 
 // ---------- 생활 지출 ----------
@@ -44,7 +45,7 @@ function sponsorTick(S) {
   Lf.spOff = (Lf.spOff || []).filter(x => x.exp > S.w.cal.d);
   if (S.car.status !== 'first' || ((S.p.rep || 0) < 8 && (C.leagueOf(S) || {}).tier !== 1)) return;
   if (Lf.spon.length + Lf.spOff.length >= 3) return;
-  const pch = clamp(.045 + (S.p.rep - 20) * .002 + (S.wc.sup && S.wc.sup.pr ? .03 : 0), .02, .16);
+  const pch = clamp(.045 + (S.p.rep - 20) * .002 + (S.wc.sup && S.wc.sup.pr ? .03 : 0) + .012 * agA(S, 'med'), .02, .18);
   if (R() > pch) return;
   const used = new Set(Lf.spon.map(x => x.cat).concat(Lf.spOff.map(x => x.cat)));
   const cats = BRAND.filter(b => !used.has(b[0])); if (!cats.length) return;
@@ -89,7 +90,7 @@ function interestTick(S) {
     next.push(Object.assign({}, x, { s: Math.min(3.6, s) }));
   }
   // 새로 지켜보기 시작하는 구단
-  const want = clamp(Math.round(1.5 + form * 1.6 + (S.p.rep || 0) / 30 + (agent(S) ? 1 : 0) - Math.max(0, S.p.age - 29) * .4), 0, 7);
+  const want = clamp(Math.round(1.5 + form * 1.6 + (S.p.rep || 0) / 30 + agA(S, 'net') * .4 - Math.max(0, S.p.age - 29) * .4), 0, 7);
   if (next.length < want) {
     const lo = pv - 3, hi = pv + 6.5;
     const cands = Object.values(w.clubs).filter(c => c.lg && c.id !== me && !old.has(c.id) && !next.some(x => x.c === c.id) && c.str >= lo && c.str <= hi && w.lg[c.lg] && w.lg[c.lg].tier <= 2);
@@ -104,8 +105,9 @@ function interestTick(S) {
   // 영입 검토로 오른 구단: 에이전트가 있으면 알려 준다
   for (const x of Lf.int) { const o = old.get(x.c); if (x.lv === 3 && (!o || o.lv < 3) && (agent(S) || R() < .4)) { const c = w.clubs[x.c]; C.WC.note(S, `${c.name}이(가) 영입을 검토 중이라는 소식`, 1); if (agent(S) && !(S.wc.q || []).some(q => q.id === 'agentCall')) S.wc.q.push({ id: 'agentCall', c: x.c }); } }
 }
-L.visible = S => { const Lf = life(S); return (Lf.int || []).filter(x => agent(S) || x.lv >= 2); };
-L.hidden = S => { const Lf = life(S); return agent(S) ? 0 : (Lf.int || []).filter(x => x.lv < 2).length; };
+const sees = S => agent(S) && agA(S, 'net') >= 1; // 인맥 1 이상인 에이전트는 '주시' 단계 구단까지 알려 준다
+L.visible = S => { const Lf = life(S); return (Lf.int || []).filter(x => sees(S) || x.lv >= 2); };
+L.hidden = S => { const Lf = life(S); return sees(S) ? 0 : (Lf.int || []).filter(x => x.lv < 2).length; };
 // 문의 요청: 이적시장 한 번(반 시즌)에 한 구단. 다음 이적시장 때 제안으로 이어질 수 있다
 L.canAsk = S => { const Lf = life(S); return S.car.status === 'first' && !Lf.ask && Lf.askK !== askKey(S); };
 const askKey = S => { const [yy, mm] = C.ymd(S.w.cal.d); return mm >= 7 ? yy + 'b' : yy + 'a'; };
@@ -114,7 +116,7 @@ L.ask = function (S, cid) {
   const x = (Lf.int || []).find(y => y.c === cid); if (!x) return { no: 1, why: '관심 구단이 아닙니다.' };
   Lf.ask = { c: cid, d: S.w.cal.d, lv: x.lv }; Lf.askK = askKey(S);
   // 에이전트 없이 직접 움직이면 소문이 새기 쉽다
-  if (R() < (agent(S) ? .15 : .45)) { C.WC.mgrV(S, -.05, '이적 문의 소식이 구단에 알려졌다'); C.WC.fansV(S, -.04); }
+  if (R() < (agent(S) ? clamp(.38 - .09 * agA(S, 'rel'), .08, .55) : .45)) { C.WC.mgrV(S, -.05, '이적 문의 소식이 구단에 알려졌다'); C.WC.fansV(S, -.04); }
   C.WC.note(S, `${S.w.clubs[cid].name}에 이적 가능성을 문의했다`, 0);
   return { ok: 1 };
 };
@@ -131,13 +133,13 @@ function windowOffers(S, list) {
   if (Lf.ask) {
     const a = Lf.ask, c = w.clubs[a.c], x = (Lf.int || []).find(y => y.c === a.c);
     const lvN = x ? x.lv : a.lv;
-    const pch = clamp([0, .22, .45, .72][lvN] + (agent(S) ? .15 : 0) + (has(S, 'amb') ? .05 : 0), .1, .9);
+    const pch = clamp([0, .22, .45, .72][lvN] + .05 * agA(S, 'net') + .02 * agA(S, 'neg') + (has(S, 'amb') ? .05 : 0), .1, .9);
     if (c && c.lg && !taken(c.id) && R() < pch) { const o = offerFrom(S, c); o.agent = agent(S) ? 1 : 0; out.push(o); Lf.lastAsk = { c: a.c, ok: 1, y: year(S) }; C.WC.note(S, `${c.name}이(가) 문의에 답해 제안을 보냈다`, 1); }
     else if (c) { Lf.lastAsk = { c: a.c, ok: 0, y: year(S) }; C.WC.note(S, `${c.name}은(는) 문의에 답하지 않았다`, -1); if (x) x.s -= .4; }
     Lf.ask = null;
   }
   for (const x of Lf.int || []) {
-    if (x.lv < 3 || taken(x.c) || R() > (agent(S) ? .42 : .3)) continue;
+    if (x.lv < 3 || taken(x.c) || R() > .3 + .04 * agA(S, 'net')) continue;
     const c = w.clubs[x.c]; if (!c || !c.lg) continue;
     out.push(offerFrom(S, c));
   }

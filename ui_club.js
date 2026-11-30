@@ -95,7 +95,7 @@ function doVent(s) {
 function decideRenew(s, it) {
   if (s.car.status !== 'first') return resolve(s, it, 'no', '지금 계약 형태에서는 재계약을 논의할 수 없다고 한다.');
   let r = null; try { r = C.askRenewal(s); } catch (e) { r = null; }
-  if (r && r.ok) { r.years = Math.max(r.years, s.car.contract - s.w.year + 2); it.offer = { wage: r.wage, years: r.years, exp: today(s) + 14 }; return resolve(s, it, 'offer', `재계약 제안 도착 · ${r.years}년 · 주급 ${C.fmtEUR(r.wage)} (내 구단에서 답하기)`); }
+  if (r && r.ok) { r.years = Math.max(r.years, s.car.contract - s.w.year + 2); const ng = C.WC && C.WC.agA ? C.WC.agA(s, 'neg') : 0; if (ng > 0) r.wage = Math.round(r.wage * (1 + .035 * ng) / 100) * 100; it.offer = { wage: r.wage, years: r.years, exp: today(s) + 14 }; return resolve(s, it, 'offer', `재계약 제안 도착 · ${r.years}년 · 주급 ${C.fmtEUR(r.wage)} (내 구단에서 답하기)`); }
   s.car.trust = clamp(s.car.trust - 2, 0, 100);
   resolve(s, it, 'no', `재계약 요청을 거절했다 · ${r ? r.why : '지금은 논의할 때가 아니다'}`);
 }
