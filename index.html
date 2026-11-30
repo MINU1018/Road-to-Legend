@@ -1258,7 +1258,7 @@ button.drb{cursor:pointer}button.drb:hover{background:var(--line)}
 .wcdots{display:flex;gap:3px;margin-left:auto}
 .wcdots i{width:17px;height:17px;border-radius:5px;display:grid;place-items:center;font-size:9.5px;font-style:normal;font-weight:700;background:var(--panel3);color:var(--mute)}
 .wcdots i.dS{background:rgba(47,191,113,.25);color:#8ff0bb}.wcdots i.dU{background:rgba(120,140,170,.18);color:#b8c6dc}.wcdots i.dB{background:rgba(242,193,78,.2);color:#f6d68a}.wcdots i.dI{background:rgba(229,72,77,.22);color:#ffb0b2}
-.wc2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.wc2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
 @media (max-width:1300px){.wc2{grid-template-columns:1fr}}
 .wchub .prof,.hub .prof{padding:0;max-width:none;margin:0}
 .wcworld .calgrid{max-height:420px;overflow-y:auto}
@@ -1350,7 +1350,17 @@ h3:has(> .foldb){position:relative;padding-right:34px}h3:has(> .foldb) > .foldb{
 .sec.folded > :not(h3){display:none !important}
 .sec.folded > h3{padding-bottom:14px}
 .gripb{cursor:grab;touch-action:none;margin-right:2px;order:-1}
-.gripabs{position:relative}.gripabs > .gripb{position:absolute;top:8px;right:8px;z-index:3;background:rgba(16,19,25,.7)}
+.gripabs{position:relative}.gripabs > .gripb{display:none}
+.gripbar{display:flex;justify-content:center;height:14px;margin:2px 0 4px;line-height:0}
+.gripbar > .gripb{width:44px;height:14px;border-radius:7px}.gripbar > .gripb svg{transform:rotate(90deg)}
+.panel > .gripbar{margin:4px 0 0}
+/* v50: 칸 안의 상자는 칸 너비를 넘지 않게 (넘치는 표는 상자 안에서 가로 스크롤) */
+[data-dz] > *{min-width:0;max-width:100%}
+[data-dz] > .panel,[data-dz] > .prof{overflow-x:auto}
+/* 제목 줄: 접기 버튼은 오른쪽 위에 고정, 좁으면 단추들이 다음 줄로 */
+.ph:has(> .foldb){position:relative;flex-wrap:wrap;row-gap:8px;padding-right:46px !important}
+.ph > .foldb{position:absolute;right:10px;top:13px}
+.ph:has(> .foldb) > .gripb + *{min-width:0}
 .dragging{position:fixed !important;z-index:80;opacity:.92;box-shadow:0 18px 40px rgba(0,0,0,.55);pointer-events:none;margin:0 !important}
 .dragph{border:2px dashed var(--line);border-radius:14px;background:rgba(255,255,255,.02)}
 .dzon{outline:1px dashed rgba(255,255,255,.14);outline-offset:4px;border-radius:12px;min-height:90px}

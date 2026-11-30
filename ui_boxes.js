@@ -1,11 +1,13 @@
 // 상자 접기·펴기 + 홈 화면 상자 순서 바꾸기 (v45)
 // · 화면 안의 모든 상자(.panel 머리 · .sec 제목)에 접기 버튼(▾)을 붙인다. 접은 상태는 이 브라우저에 기억 (화면 + 제목 기준)
 // · 홈 화면의 상자는 손잡이(⋮⋮)를 끌어 왼쪽·오른쪽 칸 어디로든 옮긴다 (마우스·터치, v48). 배치도 기억, 설정에서 되돌린다
+// · v50: 접기는 바깥 상자에만, 제목 없는 상자는 맨 위 손잡이 띠, 끄는 도중 화면이 다시 그려지거나 창 밖에서 놓아도 안전
 (function (G) {
 const U = G.TCUI = G.TCUI || {};
 const KEY = 'rtl-boxes';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
 let ST = load(); ST.fold = ST.fold || {}; ST.ord = ST.ord || {};
+if ((ST.v || 0) < 50) { ST.ord = {}; ST.v = 50; } // v50: 상자 열쇠가 바뀌어 예전 배치는 한 번 초기화
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { } };
 const norm = t => String(t || '').replace(/[0-9]+/g, '').replace(/[.,:/()·'%+\-–▾▸]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28);
 const tabNow = () => { const a = document.querySelector('.side:not(.drawer) .sitem.on'); return a ? a.dataset.tab : (document.querySelector('.mainc') ? 'game' : 'home'); };
@@ -37,7 +39,7 @@ const groupOf = z => String(z).slice(0, 2);
 const zonesOf = (app, g) => [...app.querySelectorAll('[data-dz]')].filter(z => groupOf(z.dataset.dz) === g);
 // 열쇠는 제목(첫 굵은 글자)만, 날짜·요일·숫자는 뺀다 → 날이 바뀌어도 같은 상자
 const stable = t => norm(t).replace(/(^|\s)[월화수목금토일](?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
-const itemKey = el => { const hd = el.querySelector('.ph, h3, h2'); let k = ''; if (hd) { const b = hd.querySelector(':scope > b, :scope > strong, :scope > h2, :scope > h3'); k = stable(b ? b.textContent : titleOf(hd)); } return k || (el.className || 'box').split(' ')[0]; };
+const itemKey = el => { if (el.dataset.box) return el.dataset.box; const hd = el.querySelector('.ph, h3, h2'); let k = ''; if (hd) { const b = hd.querySelector(':scope > b, :scope > strong, :scope > h2, :scope > h3'); k = stable(b ? b.textContent : titleOf(hd)); } return k || (el.className || 'box').split(' ')[0]; };
 // 무리 안에서 같은 이름이 겹치면 #2, #3 … 을 붙여 구분
 function keyAll(zones) {
   const seen = {};
@@ -60,8 +62,9 @@ function addGrip(zone, item) {
   if (item.querySelector(':scope .gripb')) return;
   const hd = item.matches('.panel, .sec') ? headOf(item) : item.querySelector('.ph, .sec > h3');
   const g = h0('button', 'gripb', GRIP, '끌어서 옮기기');
-  if (hd) hd.prepend(g); else { item.classList.add('gripabs'); item.append(g); }
-  g.addEventListener('pointerdown', e => startDrag(e, item));
+  // 제목 줄이 없는 상자는 맨 위에 얇은 손잡이 띠 (내용을 가리지 않게)
+  if (hd) hd.prepend(g); else { const bar = document.createElement('div'); bar.className = 'gripbar'; bar.append(g); item.prepend(bar); }
+  g.addEventListener('pointerdown', e => startDrag(e, item, g));
 }
 let drag = null;
 // 손가락·마우스 아래 칸: 칸 안이면 그 칸, 아니면 가장 가까운 칸
@@ -70,33 +73,46 @@ function zoneAt(zones, x, y) {
   for (const z of zones) { const r = z.getBoundingClientRect(); const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0, dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0; const d = dx * 3 + dy; if (d < bd) { bd = d; best = z; } }
   return best;
 }
-function startDrag(e, item) {
+function startDrag(e, item, grip) {
   e.preventDefault(); e.stopPropagation();
   const app = document.getElementById('app'), zone0 = item.parentElement, g = groupOf(zone0.dataset.dz), zones = zonesOf(app, g);
-  const r = item.getBoundingClientRect();
-  drag = { item, x0: e.clientX, y0: e.clientY, top0: r.top, left0: r.left, ph: document.createElement('div') };
+  const r = item.getBoundingClientRect(), key = item.dataset.bk || itemKey(item);
+  drag = { item, key, x0: e.clientX, y0: e.clientY, top0: r.top, left0: r.left, ph: document.createElement('div'), dz: zone0.dataset.dz };
   drag.ph.className = 'dragph'; drag.ph.style.height = Math.min(r.height, 160) + 'px';
   item.classList.add('dragging'); item.style.width = Math.min(r.width, 520) + 'px'; item.style.left = r.left + 'px'; item.style.top = r.top + 'px';
   zone0.insertBefore(drag.ph, item); document.body.append(item);
   zones.forEach(z => z.classList.add('dzon'));
+  // 창 밖에서 손을 떼도 끝나도록 포인터를 잡아 둔다
+  try { grip.setPointerCapture(e.pointerId); } catch (er) { }
   const mv = ev => {
     if (!drag) return;
     item.style.top = (drag.top0 + ev.clientY - drag.y0) + 'px'; item.style.left = (drag.left0 + ev.clientX - drag.x0) + 'px';
-    const z = zoneAt(zones, ev.clientX, ev.clientY); if (!z) return;
+    const z = zoneAt(zones.filter(x => x.isConnected), ev.clientX, ev.clientY); if (!z) return;
     const sib = [...z.children].filter(x => x !== drag.ph && x.nodeType === 1);
-    let before = null; for (const s of sib) { const b = s.getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { before = s; break; } }
+    let before = null; for (const s2 of sib) { const b = s2.getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { before = s2; break; } }
     if (before) z.insertBefore(drag.ph, before); else z.append(drag.ph);
+    drag.dz = z.dataset.dz;
     if (ev.clientY < 70) scrollBy(0, -12); else if (ev.clientY > innerHeight - 70) scrollBy(0, 12);
   };
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    if (!drag) return; const { ph } = drag; ph.parentElement.insertBefore(item, ph); ph.remove();
-    item.classList.remove('dragging'); item.style.width = item.style.left = item.style.top = '';
-    zones.forEach(z => z.classList.remove('dzon'));
-    for (const z of zones) ST.ord[z.dataset.dz] = [...z.children].filter(x => x.nodeType === 1).map(x => x.dataset.bk || itemKey(x));
+    grip.removeEventListener('lostpointercapture', up);
+    if (!drag) return;
+    const { ph } = drag, z0 = ph.parentElement;
+    // 놓은 자리: 칸 이름 + 바로 뒤 상자의 열쇠 (끄는 동안 화면이 다시 그려져도 열쇠로 맞춘다)
+    const nextKey = (() => { let n = ph.nextElementSibling; while (n && n.classList.contains('dragph')) n = n.nextElementSibling; return n ? (n.dataset.bk || itemKey(n)) : null; })();
+    const dz = drag.dz;
+    if (z0 && z0.isConnected) { z0.insertBefore(item, ph); ph.remove(); item.classList.remove('dragging'); item.style.width = item.style.left = item.style.top = ''; }
+    else { ph.remove(); item.remove(); }
+    const live = zonesOf(document.getElementById('app'), g);
+    live.forEach(z => z.classList.remove('dzon')); zones.forEach(z => z.classList.remove('dzon'));
+    for (const z of live) ST.ord[z.dataset.dz] = [...z.children].filter(x => x.nodeType === 1 && !x.classList.contains('dragph')).map(x => x.dataset.bk || itemKey(x)).filter(k => k !== key);
+    const L = ST.ord[dz] = ST.ord[dz] || []; const at = nextKey ? L.indexOf(nextKey) : -1; L.splice(at < 0 ? L.length : at, 0, key);
     save(); drag = null;
+    enhance();
   };
   addEventListener('pointermove', mv, { passive: true }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  grip.addEventListener('lostpointercapture', up);
 }
 // ---------- 화면이 바뀔 때마다 ----------
 let busy = false;
@@ -104,9 +120,11 @@ function enhance() {
   busy = true;
   try {
     const app = document.getElementById('app'); if (!app) return;
+    if (!drag) document.querySelectorAll('body > .dragging').forEach(x => x.remove()); // 끌다가 남은 상자 정리
     const groups = {}; for (const z of app.querySelectorAll('[data-dz]')) (groups[groupOf(z.dataset.dz)] = groups[groupOf(z.dataset.dz)] || []).push(z);
     for (const g in groups) { applyGroup(groups[g]); for (const zone of groups[g]) for (const it of zone.children) if (it.nodeType === 1) addGrip(zone, it); }
-    for (const box of app.querySelectorAll('.mainc .panel, .mainc .sec, .hub .panel, .hub .sec')) addFold(box);
+    // 접기 버튼은 바깥 상자에만 (상자 안의 작은 칸에는 붙이지 않는다)
+    for (const box of app.querySelectorAll('.mainc .panel, .mainc .sec, .hub .panel, .hub .sec')) { const anc = box.parentElement && box.parentElement.closest('.panel, .sec'); if (anc && app.contains(anc)) continue; addFold(box); }
   } catch (e) { console.error('boxes', e); }
   busy = false;
 }

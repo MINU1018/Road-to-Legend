@@ -160,3 +160,37 @@ U.liveField = function (o) {
   };
 };
 })(window);
+// ================= 장면 다시보기 팝업 (v50) =================
+// 중계·경기 기록에서 ▶를 누르면 그 장면 하나를 터치라인 엔진으로 재현해 팝업으로 보여 준다
+// o: { teams:[{col,name,fm,ln:[{id,pos,role,sl,on,off}]}], nameOf, key, ev:{ m, atk, args, cap, res, score:[a,b], clock }, title, sub, onClose }
+(function (G) {
+const U = G.TCUI, h = U.h;
+U.scenePopup = function (o) {
+  const ev = o.ev, m = ev.m, half = m > 45 ? 2 : 1;
+  const onAt = sd => (o.teams[sd].ln || []).filter(p => (p.on || 0) <= m && (p.off == null || p.off > m || (p.off >= 90 && m >= 90))).sort((a, b) => (b.role === 'GK') - (a.role === 'GK')).slice(0, 11);
+  U.overlay(close => {
+    const cv = h('canvas', { class: 'rpcv' }), SB = U.scoreboard(o.teams.map(t => t.name), o.teams.map(t => t.col));
+    const stage = h('div', { class: 'rpstage' }, cv, SB.el), res = h('div', { class: 'lfres' }), bar = h('i'), prog = h('div', { class: 'rpbar' }, bar);
+    let stopF = null, spd = 1, clip = null, tried = false;
+    const seed = U.MOT ? U.MOT.hash((o.key || '') + '|' + m + '|' + ev.atk + '|' + (ev.res || 'g')) : 7;
+    const run = () => {
+      if (stopF) stopF(); stopF = null; res.textContent = '';
+      const sc = (ev.score || [0, 0]).slice(); SB.set(sc[0], sc[1], ev.clock || (U.fmtMin ? U.fmtMin(m) : m + "'"));
+      const onRes = k => { if (k === 'goal') { sc[ev.atk]++; SB.set(sc[0], sc[1]); } if (ev.cap) res.textContent = U.hlCaption(k === 'goal' || k === 'red' ? k : (ev.res || k), Object.assign({ nameOf: o.nameOf, clock: ev.clock || (U.fmtMin ? U.fmtMin(m) : m + "'") }, ev.cap)); };
+      const teams = [0, 1].map(sd => ({ name: o.teams[sd].name, short: o.teams[sd].name, col: o.teams[sd].col, fm: o.teams[sd].fm, ln: onAt(sd) }));
+      if (!tried && U.HLX) { tried = true; try { clip = U.HLX.make(Object.assign({}, ev.args, { atk: ev.atk, half, seed, nameOf: o.nameOf, ovrOf: U.hlOvr, teams })); } catch (e) { console.error(e); clip = null; } }
+      const prg = x => { bar.style.width = Math.max(0, Math.min(1, x)) * 100 + '%'; };
+      if (clip) { stopF = U.HLX.play(cv, clip, { speed: () => spd, meId: 'ME', onEvent: onRes, onT: prg }); return; }
+      if (!U.MOT) return;
+      const S0 = U.MOT.mkState(teams.map(t => ({ col: t.col, fm: t.fm, ln: t.ln })), half === 1 ? [1, -1] : [-1, 1], seed);
+      const fr = U.MOT.scene(S0, Object.assign({}, ev.args, { atk: ev.atk }));
+      stopF = U.playFrames(cv, fr, U.motionInfo(S0, teams, [], o.nameOf), { speed: () => spd, onT: prg, onLabel: l => { if (l === 'goal' || l === 'red') onRes(l); else if (l === 'shot') setTimeout(() => onRes(ev.res || 'miss'), 900); } });
+    };
+    const spdB = h('button', { class: 'btn ghost sm', onclick: e => { spd = spd === 1 ? .5 : spd === .5 ? 2 : 1; e.currentTarget.textContent = `속도 ${spd}x`; } }, '속도 1x');
+    close.x = () => { if (stopF) stopF(); close(); if (o.onClose) o.onClose(); };
+    setTimeout(run, 60);
+    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, o.title || '장면 다시보기'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, o.sub || '')),
+      h('div', { class: 'body' }, stage, prog, res, h('div', { class: 'rpctl' }, h('button', { class: 'btn sm', onclick: () => run() }, '다시 보기'), spdB, h('button', { class: 'btn ghost sm', onclick: () => close.x() }, '닫기')))];
+  }, { cls: 'rpbox' });
+};
+})(window);
