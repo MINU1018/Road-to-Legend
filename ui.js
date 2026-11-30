@@ -152,12 +152,29 @@ U.confetti = confetti;
 // (예전: 닫을 때마다 back() → 다음 팝업이 같은 순간 열리면 기록 수가 어긋나, 고른 팝업이 저절로 닫히거나 뒤로가 게임 밖으로 나가 창이 닫혔다)
 const OVS = []; let ovSent = false;
 const ovArm = () => { if (ovSent) return; try { history.pushState({ ov: 1 }, ''); ovSent = true; } catch (e) { } };
+// v53: 화면 이동(선수·구단 화면으로 가기)도 같은 보초를 쓴다 — 뒤로 가기 = 맨 위 팝업 닫기, 팝업이 없으면 직전 화면(팝업까지 되살려서)
+const navLeft = () => (U.navDepth ? U.navDepth() : 0);
 window.addEventListener('popstate', () => {
   ovSent = false; // 뒤로가기가 보초 칸을 썼다
-  const top = OVS[OVS.length - 1]; if (!top) return;
-  top.pop = true; try { top.x(); } catch (e) { console.error(e); } top.pop = false;
-  if (OVS.length) ovArm(); // 아직 열린 팝업(꼭 골라야 하는 선택 등)이 있으면 보초를 다시 세운다
+  const top = [...OVS].reverse().find(e => !e.hidden);
+  if (top) { top.pop = true; try { top.x(); } catch (e) { console.error(e); } top.pop = false; }
+  else if (navLeft() && U.navBack) { try { U.navBack(); } catch (e) { console.error(e); }
+    // 접어 둔 팝업(중계)에서 나왔던 곳까지 돌아왔으면 다시 펼친다
+    for (const e of OVS) if (e.hidden && e.unhide && navLeft() <= e.depth) { try { e.unhide(); } catch (er) { console.error(er); } } }
+  else if (U.inGame && U.inGame()) {
+    // 되돌아갈 곳이 없으면 바로 나가지 않고 한 번 더 누르게 한다 (실수로 게임 창이 닫히지 않게)
+    if (Date.now() - exitT > 2200) { exitT = Date.now(); toast('뒤로 가기를 한 번 더 누르면 게임에서 나갑니다.', 2000); ovArm(); return; }
+    try { history.back(); } catch (e) { } return;
+  }
+  if (OVS.length || navLeft() || (U.inGame && U.inGame())) ovArm(); // 게임 중이면 보초를 다시 세운다 (마지막 '뒤로'는 한 번 더 확인)
 });
+let exitT = 0;
+document.addEventListener('pointerdown', () => { if (U.inGame && U.inGame()) ovArm(); }, { capture: true });
+U.histArm = ovArm;
+// 열린 팝업 목록 (아래→위): 다시 열 수 있는 것만 · 부드럽게 닫기(꼭 골라야 하는 팝업·중계는 두고)
+U.ovSnap = () => OVS.filter(e => e.re && !e.keep && !e.hidden).map(e => ({ fn: e.re, y: e.box ? e.box.scrollTop : 0 }));
+U.ovHide = (node, on, unhide) => { const e = OVS.find(x => x.box && (x.box === node || x.box.contains(node))); if (!e) return; e.hidden = !!on; e.unhide = on ? unhide : null; e.depth = navLeft(); };
+U.ovCloseSoft = () => { for (const e of OVS.slice().reverse()) if (!e.keep && !e.hidden && e.close) e.close(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && OVS.length) { e.preventDefault(); OVS[OVS.length - 1].x(); } });
 function overlay(content, opts = {}) {
   return new Promise(res => {
@@ -165,7 +182,7 @@ function overlay(content, opts = {}) {
     // 다시 열 수 있는 팝업(경기 상세 등): 이 팝업에서 다른 화면으로 가면 '뒤로'가 팝업까지 되살린다
     if (opts.reopen) { if (!opts.reopen.parent && U._ovClosed && U._ovClosed.fn !== opts.reopen && Date.now() - U._ovClosed.t < 700) opts.reopen.parent = U._ovClosed.fn; U._ov = opts.reopen; }
     let shut = false;
-    const ent = { pop: false, x: () => doX() };
+    const ent = { pop: false, x: () => doX(), re: opts.reopen || null, keep: !!opts.keep };
     const close = v => {
       if (shut) return; shut = true;
       if (opts.reopen && U._ov === opts.reopen) { U._ov = null; U._ovClosed = { fn: opts.reopen, t: Date.now() }; }
@@ -173,6 +190,8 @@ function overlay(content, opts = {}) {
       ov.style.animation = 'fadeIn .2s reverse both'; setTimeout(() => ov.remove(), 180); res(v);
     };
     const box = h('div', { class: 'ovbox' + (opts.cls ? ' ' + opts.cls : '') }, typeof content === 'function' ? content(close) : content);
+    ent.box = box; ent.close = close;
+    if (opts.theme && opts.theme.c) { box.classList.add('themed'); box.style.setProperty('--th', opts.theme.c); box.style.setProperty('--th2', opts.theme.c2 || opts.theme.c); } // v53: 대회 테마 조명
     const doX = () => { if (shut) return; if (typeof close.x === 'function') return close.x(); const mc = box.querySelector('.mclose'); if (mc) return mc.click(); close(); };
     if (!opts.noX) { box.prepend(h('div', { class: 'ovxw' }, h('button', { class: 'ovx', type: 'button', 'aria-label': '닫기', title: '닫기 (Esc)', onclick: e => { e.stopPropagation(); doX(); } }, svg('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>')))); box.classList.add('hasx'); }
     ov.append(box); document.body.append(ov);
@@ -391,6 +410,7 @@ U.stay = function () {
   if (Math.abs(scrollY - y) > 1) scrollTo(0, y);
 };
 U.go = (s, t) => { if (s === 'settings' && scr !== 'settings') prevScr = scr; scr = s; if (t) tab = t; U._keepY = null; render(); scrollTo(0, 0); };
+U.inGame = () => scr === 'game' && !!S;
 U.back = () => U.go(prevScr === 'settings' ? 'home' : prevScr);
 U.loadSave = async o => { delete o.viewOnly; await purgeMx(S); if (o.w) { o.w.mxKeys = []; o.w.txKeys = []; } if (o.ds === 'tm' && !(await U.dsPrep('tm'))) return; if (C.TM) C.TM.apply(o.ds === 'tm'); repairSave(o); U.dsAfter(o); S = o; S.w.ps = S.w.ps || {}; if (S.w.cal) S.w.cal.dirty = 1; chKeys = null; await flushCal(S, true); await flushArch(S, true); await kvSet('save', GM.serialize(S) || JSON.stringify(o)); await kvSet('ps', JSON.stringify(S.w.ps)); hasSave = true; U.go('game', S.mode === 'world' ? 'wsim' : 'career'); };
 U.clearSave = async () => { await purgeMx(S); S = null; await kvDel('save'); await kvDel('ps'); hasSave = false; U.go('home'); };
@@ -547,17 +567,17 @@ const ICO = {
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01', play: 'M8 5v14l11-7z', coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 4v10m-3-7h4.5a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3H15',
   cup: 'M8 21h8m-4-4v4M6 4h12v5a6 6 0 0 1-12 0zM6 6H3v2a3 3 0 0 0 3 3m12-5h3v2a3 3 0 0 1-3 3', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
   plus: 'M12 5v14M5 12h14', news: 'M4 5h13v14H6a2 2 0 0 1-2-2zm13 3h3v9a2 2 0 0 1-2 2M8 9h5m-5 4h5', cal: 'M4 6h16v14H4zM4 10h16M9 3v5m6-5v5',
-  swap: 'M7 7h12l-3-3m3 13H5l3 3', award: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zm-3.5 4L7 22l5-2 5 2-1.5-3', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3l-4.5-4.5', menu: 'M4 7h16M4 12h16M4 17h16'
+  swap: 'M7 7h12l-3-3m3 13H5l3 3', chart: 'M4 4v16h16M8 15l3-4 3 2 5-6', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', award: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zm-3.5 4L7 22l5-2 5 2-1.5-3', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3l-4.5-4.5', menu: 'M4 7h16M4 12h16M4 17h16'
 };
 const ico = (k, sz = 18) => svg(`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICO[k]}"/></svg>`);
 function navGroups() {
   if (S && S.mode === 'world') return [
     ['관전', [['wsim', '홈', 'home'], ['sched', '일정', 'cal'], ['news', '뉴스', 'news']]],
-    ['세계 축구', [['table', '대회', 'cup'], ['rank', '파워랭킹', 'bars'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['mfind', '경기 탐색', 'play'], ['db', '선수·팀', 'search']]]];
+    ['세계 축구', [['table', '대회', 'cup'], ['dc', '데이터센터', 'chart'], ['rank', '파워랭킹', 'bars'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['mfind', '경기 탐색', 'play'], ['db', '선수·팀', 'search']]]];
   return [
-    S && S.wc ? ['내 커리어', [['career', '홈', 'home'], ['profile', '내 선수', 'user'], ['mx', '내 경기', 'play']]] :
+    S && S.wc ? ['내 커리어', [['career', '홈', 'home'], ['profile', '내 선수', 'user'], ['club', '내 구단', 'shield'], ['mx', '내 경기', 'play']]] :
     ['내 커리어', [['career', '홈', 'home'], ['profile', '선수 프로필', 'user'], ['attrs', '능력치', 'bars'], ['records', '시즌 기록', 'list'], ['mx', '내 경기', 'play'], ['value', '이적·가치', 'coin'], ['trophies', '트로피', 'cup'], ['ach', '도전과제', 'star'], ['inj', '부상', 'plus']]],
-    ['세계 축구', [['news', '뉴스', 'news'], ['sched', '일정', 'cal'], ['table', '대회', 'cup'], ['rank', '파워랭킹', 'bars'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['mfind', '경기 탐색', 'play'], ['db', '선수·팀', 'search']]]];
+    ['세계 축구', [['news', '뉴스', 'news'], ['sched', '일정', 'cal'], ['table', '대회', 'cup'], ['dc', '데이터센터', 'chart'], ['rank', '파워랭킹', 'bars'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['mfind', '경기 탐색', 'play'], ['db', '선수·팀', 'search']]]];
 }
 U.navGroups = navGroups;
 const TABNAME = () => { const m = {}; for (const [, l] of navGroups()) for (const [k, n] of l) m[k] = n; return m; };
@@ -1180,7 +1200,7 @@ function careerCal(today, end, fx) {
   const sel = st.calSel != null && st.calSel <= today ? st.calSel : null;
   const grid = U.calGrid({ y, m, days, today, sel, cell, tip,
     canPick: d => d <= end - 1 && d >= ss.start,
-    pick: d => { if (d > today) { st.calSel = null; runTo(Math.min(d, end - 1)); } else { st.calSel = d; render(); } },
+    pick: d => { if (d > today) { st.calSel = null; runTo(Math.min(d, end - 1), true); } else { st.calSel = d; render(); } },
     nav: dl => { if (!dl) { const [a, b] = C.ymd(today); st.calM = [a, b]; } else { let mm = m + dl, yy = y; if (mm > 12) { mm = 1; yy++; } if (mm < 1) { mm = 12; yy--; } st.calM = [yy, mm]; } render(); },
     jump: (yy, mm) => { st.calM = [yy, mm]; render(); }, minY: C.ymd(ss.start)[0], maxY: C.ymd(end - 1)[0], maxD: end - 1,
     mark: x => x.d === end - 1 ? 'send' : '',
@@ -1239,9 +1259,19 @@ function matchCard(m) {
     m.injury ? h('div', { class: 'chip bad', style: { justifySelf: 'center' } }, `부상 · ${m.injury.days}일 결장`) : null,
     s.red ? h('div', { class: 'chip bad', style: { justifySelf: 'center' } }, '퇴장') : null);
 }
-async function runTo(target) {
+async function runTo(target, exact) {
   if (busy) return;
   { const c = S.w.cer, d0 = S.w.cal.d; if (c && !c.seen && c.d > d0 && c.d < target) target = c.d; } // 발롱도르 시상식 날에는 멈춘다
+  // v53: 큰 행사(개막·결승·이적시장 개장·마감)는 그 전날까지만 진행하고 멈춰서 배너 — 날짜를 직접 골라 넘어갈 때는 멈추지 않는다
+  if (U.bigNext) {
+    const d0 = S.w.cal.d;
+    if (exact) U.bigMarkThrough(S, d0, target);
+    else {
+      // 달력의 '오늘'은 이미 치른 날 → 내일 열리는 행사면 바로 배너, 그 뒤 행사면 전날까지만
+      const now = U.bigNext(S, d0, d0 + 1); if (now) { busy = true; try { await U.bigBanner(S, now); } finally { busy = false; } }
+      const e = U.bigNext(S, d0 + 1, target); if (e && e.d - 1 > d0) target = Math.min(target, e.d - 1);
+    }
+  }
   busy = true;
   const btn = $('#runBtn'); if (btn) btn.style.display = 'none';
   const cw = $('#calWrap'); if (cw) cw.style.display = 'none';
@@ -1306,11 +1336,11 @@ async function runTo(target) {
   busy = false; st.simming = false; st.simNodes = null; st.calM = null;
   if (S.newsQ && S.newsQ.length) { const big = S.newsQ.filter(x => x.big); S.newsQ = []; for (const x of big.slice(0, 3)) toast(x.t); }
   if (S.phase === 'endSeason') { await sleep(300); finishSeasonFlow(); }
-  else { U.save(); render(); }
+  else { U.save(); render(); if (!exact && U.bigNext && !stopped) { const e = U.bigNext(S, S.w.cal.d, S.w.cal.d + 1); if (e) setTimeout(() => U.bigBanner(S, e), 250); } }
 }
 function teamRankBox(tr, when) {
   return h('div', { class: 'trank' }, h('div', null, h('div', { class: 'lbl' }, `${when} 팀 내 평점`), h('div', { class: 'num', style: { fontSize: '22px', fontWeight: 800 } }, `${tr.n}명 중 ${tr.rank}위`), h('div', { class: 'mute', style: { fontSize: '12px' } }, `내 평균 평점 ${tr.myR.toFixed(2)}`)),
-    h('div', { class: 'tlist' }, ...tr.top.map((x, i) => h('div', { class: x.me ? 'me' : '' }, h('span', { class: 'mute' }, i + 1), h('span', { class: 'tpos' }, x.pos), h('span', { class: x.pid || x.me ? 'lnk' : '', title: x.pid ? '선수 정보 보기' : null, onclick: x.pid && U.openPlayer ? () => U.openPlayer(x.pid) : x.me ? () => { if (S.wc) U.st.wcpt = 'pf'; U.setTab('profile'); } : null }, x.me ? `${x.n} (나)` : x.n), rt2(x.r)))), tr.basis ? h('div', { class: 'mute', style: { fontSize: '11px', gridColumn: '1 / -1' } }, `기준: ${tr.basis}`) : null);
+    h('div', { class: 'tlist' }, ...tr.top.map((x, i) => h('div', { class: x.me ? 'me' : '' }, h('span', { class: 'mute' }, i + 1), h('span', { class: 'tpos' }, x.pos), h('span', { class: x.pid || x.me ? 'lnk' : '', title: x.pid ? '선수 정보 보기' : null, onclick: x.pid && U.openPlayer ? () => U.openPlayer(x.pid) : x.me ? () => { U.openMe(); } : null }, x.me ? `${x.n} (나)` : x.n), rt2(x.r)))), tr.basis ? h('div', { class: 'mute', style: { fontSize: '11px', gridColumn: '1 / -1' } }, `기준: ${tr.basis}`) : null);
 }
 U.teamRankBox = teamRankBox;
 function midBlock() {

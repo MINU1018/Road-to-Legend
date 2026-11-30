@@ -17,12 +17,12 @@ U.bootIcon = (size = 14) => { const sv = document.createElementNS(NS, 'svg'); sv
 function pname(id, close, mine) {
   const n = nameOf(id) + (id === 'ME' ? ' (나)' : '');
   const linkable = id && id !== 'ME' && id[0] !== '~';
-  return h('span', { class: (linkable ? 'lnk ' : '') + (id === 'ME' ? 'meName' : ''), onclick: linkable ? () => { close(); U.openPlayer(id); } : id === 'ME' ? () => { close(); U.setTab('profile'); } : null }, n);
+  return h('span', { class: (linkable ? 'lnk ' : '') + (id === 'ME' ? 'meName' : ''), onclick: linkable ? () => { U.openPlayer(id); } : id === 'ME' ? () => { U.openMe(); } : null }, n);
 }
 function teamHead(w, id, nat, size, close) {
-  if (nat) return h('span', { class: 'cc lnk', onclick: () => { close(); U.openNat(id); } }, U.natCrest(id, size), h('b', null, C.natName(id)));
+  if (nat) return h('span', { class: 'cc lnk', onclick: () => { U.openNat(id); } }, U.natCrest(id, size), h('b', null, C.natName(id)));
   const c = w.clubs[id];
-  return h('span', { class: 'cc' + (c ? ' lnk' : ''), onclick: c ? () => { close(); U.openClub(id); } : null }, crest(c || null, size), h('b', null, c ? c.name : String(id).startsWith('OPP') ? '가상 상대' : '해체된 구단'));
+  return h('span', { class: 'cc' + (c ? ' lnk' : ''), onclick: c ? () => { U.openClub(id); } : null }, crest(c || null, size), h('b', null, c ? c.name : String(id).startsWith('OPP') ? '가상 상대' : '해체된 구단'));
 }
 // ===================== 경기 상세 팝업 (FotMob 스타일 탭) =====================
 // 승부차기 재현: 이긴 쪽(win)이 이기도록, 시드 난수로 키커 순서·성공 여부를 정한다
@@ -606,7 +606,7 @@ U.showMatch = function (o) {
     const wrap = h('div', null, tabs, body);
     render();
     return [head, wrap];
-  }, { clickClose: true, reopen: o._re || (o._re = () => U.showMatch(o)) });
+  }, { clickClose: true, reopen: o._re || (o._re = () => U.showMatch(o)), theme: U.compTheme ? U.compTheme(o.title, (o.ctx && (o.ctx.key || o.ctx.stage)) || (o.nat ? 'A매치' : '')) : null });
 };
 const ATKR = new Set(['ST', 'W', 'AM']);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));

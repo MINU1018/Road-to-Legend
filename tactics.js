@@ -82,14 +82,19 @@ C.pickLineup = function (sq, opt) {
   const base = new Map(src.map(x => [x.id, norm(x.pos) === 'GK' ? (x.id === gk2 ? 30 : 0) - (opt.fat ? opt.fat(x) * .3 : 0) + (K && prev ? (prev.get(x.id) || 0) * 2.5 : 0) : (opt.noise == null ? N(0, sd) : opt.noise) + extra(x) - (opt.fat ? opt.fat(x) * (.6 + rot * .9) : 0) + (x.yb || 0) * rot * 2.2 - (top.includes(x.id) && R() < restP ? 7 : 0)]));
   const used = new Set(), xi = new Array(S.length);
   const order = S.map((s, i) => i).sort((a, b) => SLOTORD.indexOf(S[a][0]) - SLOTORD.indexOf(S[b][0]));
+  // v53: 골키퍼 자리는 골키퍼만, 필드 자리에는 골키퍼를 쓰지 않는다. 같은 계열(수비·미드·공격) 선수가 남아 있으면 다른 계열은 쓰지 않는다
+  const GRP = p => { p = norm(p); return p === 'GK' ? 'G' : /^(CB|LB|RB|LWB|RWB)$/.test(p) ? 'D' : /^(CDM|CM|CAM|LM|RM)$/.test(p) ? 'M' : 'A'; };
+  const near = { D: ['D', 'M', 'A'], M: ['M', 'D', 'A'], A: ['A', 'M', 'D'] };
   for (const i of order) {
-    const slot = S[i][0]; let best = null, bs = -1e9;
-    for (const x of src) { if (used.has(x.id)) continue; const v = eff(x, slot) + base.get(x.id); if (v > bs) { bs = v; best = x; } }
+    const slot = S[i][0], sg = GRP(slot); let best = null, bs = -1e9;
+    const pool = sg === 'G' ? (src.some(x => !used.has(x.id) && GRP(x.pos) === 'G') ? src.filter(x => GRP(x.pos) === 'G') : src)
+      : (() => { const of = src.filter(x => !used.has(x.id) && GRP(x.pos) !== 'G'); if (!of.length) return src; for (const g of near[sg]) { const c = of.filter(x => GRP(x.pos) === g || posSet(x).has(slot)); if (c.length) return c; } return of; })();
+    for (const x of pool) { if (used.has(x.id)) continue; const v = eff(x, slot) + base.get(x.id); if (v > bs) { bs = v; best = x; } }
     if (best) { used.add(best.id); xi[i] = { x: best, slot, i }; }
   }
   // 맞바꾸기로 다듬기: 두 선수 자리를 바꿔 합이 나아지면 바꾼다
   for (let it = 0; it < 2; it++) for (let a = 1; a < xi.length; a++) for (let b = a + 1; b < xi.length; b++) {
-    const A = xi[a], B = xi[b]; if (!A || !B) continue;
+    const A = xi[a], B = xi[b]; if (!A || !B || A.slot === 'GK' || B.slot === 'GK' || GRP(A.x.pos) === 'G' || GRP(B.x.pos) === 'G') continue;
     if (eff(A.x, B.slot) + eff(B.x, A.slot) > eff(A.x, A.slot) + eff(B.x, B.slot) + .5) { const t = A.x; A.x = B.x; B.x = t; }
   }
   const bench = src.filter(x => !used.has(x.id)).sort((a, b) => (b.ovr + base.get(b.id)) - (a.ovr + base.get(a.id)));

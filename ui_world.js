@@ -10,6 +10,7 @@ const wv = () => (st.wv = st.wv || { mode: 'league' });
 const rerender = () => U.stay();
 // 대회 페이지로 바로 가기 (검색 결과 등): o = { k: 'lg'|'cup'|'cont'|'intl', id, nat }
 U.openComp = function (o) {
+  if (U.navPush) U.navPush();
   const v = wv();
   if (o.k === 'lg') { const l = S().w.lg[o.id]; v.mode = 'league'; v.nat = l ? l.nation : v.nat; v.lg = o.id; v.season = null; v.lsub = 'table'; }
   else if (o.k === 'cup') { v.mode = 'cup'; v.cnat = o.nat; v.cseason = null; }
@@ -91,7 +92,7 @@ function leaders(s, list, kind) {
   const w = s.w;
   if (!list || !list.length) return h('div', { class: 'empty', style: { padding: '14px 0' } }, '기록 없음');
   return h('table', { class: 'ltable' }, h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, '선수'), h('th', null, kind === 'g' ? '골' : '도움'))),
-    h('tbody', null, ...list.map((x, i) => h('tr', { class: x[4] ? 'me' : '' }, h('td', null, i + 1), h('td', null, h('div', { style: { display: 'grid', gap: '1px' } }, h('b', { class: x[5] ? 'lnk' : '', style: { fontWeight: x[4] ? 800 : 600 }, onclick: x[5] ? () => U.openPlayer(x[5]) : x[4] ? () => U.setTab('profile') : null }, x[0] + (x[4] ? ' (나)' : '')), h('span', { class: 'mute', style: { fontSize: '11px' } }, clubCell(w, x[1], 14)))), h('td', null, h('b', null, x[2]), h('span', { class: 'mute', style: { fontSize: '11px', marginLeft: '4px' } }, kind === 'g' ? `${x[3]}도움` : `${x[3]}골`))))));
+    h('tbody', null, ...list.map((x, i) => h('tr', { class: x[4] ? 'me' : '' }, h('td', null, i + 1), h('td', null, h('div', { style: { display: 'grid', gap: '1px' } }, h('b', { class: x[5] ? 'lnk' : '', style: { fontWeight: x[4] ? 800 : 600 }, onclick: x[5] ? () => U.openPlayer(x[5]) : x[4] ? () => U.openMe() : null }, x[0] + (x[4] ? ' (나)' : '')), h('span', { class: 'mute', style: { fontSize: '11px' } }, clubCell(w, x[1], 14)))), h('td', null, h('b', null, x[2]), h('span', { class: 'mute', style: { fontSize: '11px', marginLeft: '4px' } }, kind === 'g' ? `${x[3]}도움` : `${x[3]}골`))))));
 }
 // FC27+TFMKT: 게임 이전 리그 자료 — 2025/26 최종 순위와 역대 우승 (첫 시즌이 끝나기 전에도 볼 수 있게)
 function preLeague(s, root, lg) {
@@ -142,7 +143,7 @@ function leagueView(s, root) {
     if (rows.length > 3 && !(data && data.slim)) {
       const most = rows.slice().sort((a, b) => b[5] - a[5])[0], least = rows.slice().sort((a, b) => a[6] - b[6])[0];
       const chips = [['1위', clubCell(w, rows[0][0], 16)], ['최다 득점', h('span', null, clubCell(w, most[0], 16), ` ${most[5]}골`)], ['최소 실점', h('span', null, clubCell(w, least[0], 16), ` ${least[6]}실점`)]];
-      if (data && data.sc && data.sc[0]) chips.push(['득점왕', h('span', null, h('b', { class: data.sc[0][5] || data.sc[0][4] ? 'lnk' : '', onclick: data.sc[0][5] ? () => U.openPlayer(data.sc[0][5]) : data.sc[0][4] ? () => U.setTab('profile') : null }, data.sc[0][0]), ` ${data.sc[0][2]}골`)]);
+      if (data && data.sc && data.sc[0]) chips.push(['득점왕', h('span', null, h('b', { class: data.sc[0][5] || data.sc[0][4] ? 'lnk' : '', onclick: data.sc[0][5] ? () => U.openPlayer(data.sc[0][5]) : data.sc[0][4] ? () => U.openMe() : null }, data.sc[0][0]), ` ${data.sc[0][2]}골`)]);
       if (data && data.as && data.as[0]) chips.push(['도움왕', h('span', null, h('b', { class: data.as[0][5] || data.as[0][4] ? 'lnk' : '', onclick: data.as[0][5] ? () => U.openPlayer(data.as[0][5]) : data.as[0][4] ? () => U.setTab('profile') : null }, data.as[0][0]), ` ${data.as[0][2]}도움`)]);
       root.append(h('div', { class: 'wsum' }, ...chips.map(([k, v2]) => h('div', null, h('div', { class: 'lbl' }, k), h('div', null, v2)))));
     }
@@ -209,7 +210,7 @@ function playerStatsSec(s, root, lg, label, live, table) {
   root.append(h('div', { class: 'sec' }, h('h3', null, `선수 기록 ${f.length}명`, h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` 이 리그 경기만 · 머리글을 누르면 정렬 · 평점은 ${live ? '' : ''}일정 경기 수 이상만 순위`)), h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc pst', style: { minWidth: '760px' } },
     h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, '선수'), h('th', null, '팀'), h('th', null, '포지션'), th('apps', '경기'), th('min', '출전시간'), th('g', '골'), th('a', '도움'), th('ga', '공격P'), live ? th('y', '경고') : null, th('cs', '클린시트'), th('rt', '평점'))),
     h('tbody', null, ...f.slice(0, 150).map((x, i) => h('tr', { class: x.pid === 'ME' ? 'me' : '' }, h('td', null, i + 1),
-      h('td', null, h('b', { class: 'lnk', onclick: () => x.pid === 'ME' ? U.setTab('profile') : U.openPlayer(x.pid) }, x.pid === 'ME' ? `${s.p.name} (나)` : C.MD.nameOf(x.pid))), h('td', null, clubCell(w, x.club, 14, true)), h('td', null, h('span', { class: 'tpos' }, posOf(x.pid))),
+      h('td', null, h('b', { class: 'lnk', onclick: () => x.pid === 'ME' ? U.openMe() : U.openPlayer(x.pid) }, x.pid === 'ME' ? `${s.p.name} (나)` : C.MD.nameOf(x.pid))), h('td', null, clubCell(w, x.club, 14, true)), h('td', null, h('span', { class: 'tpos' }, posOf(x.pid))),
       h('td', null, x.st != null ? `${x.apps} (${x.st})` : x.apps), h('td', { class: 'mute' }, x.min != null ? `${x.min.toLocaleString()}'` : '-'), h('td', null, h('b', null, x.g)), h('td', null, x.a), h('td', null, x.g + x.a), live ? h('td', null, x.y ? `${x.y}${x.r ? ` · 퇴장 ${x.r}` : ''}` : (x.r ? `퇴장 ${x.r}` : '')) : null, h('td', null, x.cs || ''), h('td', null, U.rt2 ? U.rt2(x.rt) : x.rt.toFixed(2)))))))));
 }
 // ---------- 경기 결과 (라운드별·팀별) ----------
@@ -361,7 +362,7 @@ function compRecSec(s, root, label, rowsOf, nat, ck, note) {
   const A = compAgg(st, rows, nat, ck);
   const pn = id => id === 'ME' ? s.p.name + ' (나)' : C.MD.nameOf(id, s);
   const team = id => nat ? h('span', { class: 'cc' }, natCrest(id, 14), h('span', null, C.natName(id))) : clubCell(w, id, 14);
-  const pcell = q => h('div', { style: { display: 'grid', gap: '1px' } }, h('b', { class: q.id === 'ME' ? '' : 'lnk', onclick: q.id === 'ME' ? () => U.setTab('profile') : () => U.openPlayer(q.id) }, pn(q.id)), h('span', { class: 'mute', style: { fontSize: '11px' } }, team(q.team)));
+  const pcell = q => h('div', { style: { display: 'grid', gap: '1px' } }, h('b', { class: q.id === 'ME' ? '' : 'lnk', onclick: q.id === 'ME' ? () => U.openMe() : () => U.openPlayer(q.id) }, pn(q.id)), h('span', { class: 'mute', style: { fontSize: '11px' } }, team(q.team)));
   const KS = [['g', '득점'], ['a', '도움'], ['ga', '공격포인트'], ['rt', '평점'], ['apps', '출전'], ['card', '경고·퇴장']];
   if (!KS.some(k => k[0] === v.crk)) v.crk = 'g';
   const maxApps = Math.max(1, ...A.P.map(q => q.apps));

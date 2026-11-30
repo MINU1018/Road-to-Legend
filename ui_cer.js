@@ -29,7 +29,7 @@ U.cerBanner = function (s, compact) {
 U.cerNominees = function (s, y) {
   const w = s.w, b = histOf(w, 'bd', y); if (!b) return null;
   const l = b.top.slice().sort((a, z) => a[0].localeCompare(z[0]));
-  return h('div', { class: 'nomgrid' }, ...l.map(x => h('div', { class: 'nom' + (x[3] ? ' me' : '') }, x[10] ? flag(x[10], 16) : null, h('span', { class: x[2] || x[3] ? 'lnk' : '', onclick: x[2] ? () => U.openPlayer(x[2]) : x[3] ? () => { const s = U.S(); if (s && s.wc) U.st.wcpt = 'pf'; U.setTab('profile'); } : null }, x[0] + (x[3] ? ' (나)' : '')), h('span', { class: 'mute cc' }, crest(w.clubs[x[1]] || null, 14), (w.clubs[x[1]] || {}).short || ''))));
+  return h('div', { class: 'nomgrid' }, ...l.map(x => h('div', { class: 'nom' + (x[3] ? ' me' : '') }, x[10] ? flag(x[10], 16) : null, h('span', { class: x[2] || x[3] ? 'lnk' : '', onclick: x[2] ? () => U.openPlayer(x[2]) : x[3] ? () => { U.openMe(); } : null }, x[0] + (x[3] ? ' (나)' : '')), h('span', { class: 'mute cc' }, crest(w.clubs[x[1]] || null, 14), (w.clubs[x[1]] || {}).short || ''))));
 };
 
 // ---------- 시상식 연출 ----------

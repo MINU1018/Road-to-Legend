@@ -161,7 +161,7 @@ function topScorers(s, agg, nat, n = 5) {
   const w = s.w, l = [];
   for (const pid in agg || {}) { const a = agg[pid]; if (a[4] > 0) l.push([pid, a[4], a[5], a[1], a[0]]); }
   l.sort((x, z) => z[1] - x[1] || z[2] - x[2] || x[3] - z[3]);
-  return l.slice(0, n).map(([pid, g, as, ap, t]) => h('div', { class: 'hsc' }, h('span', { class: 'lnk', onclick: () => pid !== 'ME' && pid[0] !== '~' ? U.openPlayer(pid) : U.setTab('profile') }, pid === 'ME' ? `${s.p.name} (나)` : C.MD.nameOf(pid)), h('span', { class: 'mute' }, nat ? C.natName(t) : (w.clubs[C.cidOf(w, t)] || {}).short || ''), h('b', null, `${g}골`), h('span', { class: 'mute' }, `${as}도움`)));
+  return l.slice(0, n).map(([pid, g, as, ap, t]) => h('div', { class: 'hsc' }, h('span', { class: 'lnk', onclick: () => pid !== 'ME' && pid[0] !== '~' ? U.openPlayer(pid) : U.openMe() }, pid === 'ME' ? `${s.p.name} (나)` : C.MD.nameOf(pid)), h('span', { class: 'mute' }, nat ? C.natName(t) : (w.clubs[C.cidOf(w, t)] || {}).short || ''), h('b', null, `${g}골`), h('span', { class: 'mute' }, `${as}도움`)));
 }
 U.tourHero = function (s, compact) {
   const w = s.w; if (!w.cal) return null;

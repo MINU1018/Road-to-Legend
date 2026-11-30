@@ -1454,6 +1454,71 @@ button.rpbtn:hover{border-color:var(--gold,#f2c14e);color:var(--gold,#f2c14e)}
 .lfres{min-height:22px;font-size:12.5px;font-weight:600;color:var(--text,#e9eef5);padding:6px 4px 0;font-variant-numeric:tabular-nums}
 .lfres:empty{min-height:0;padding:0}
 @media (max-width:700px){.lfwrap{aspect-ratio:76/113;max-height:72vh;margin:0 auto}.rpstage{aspect-ratio:76/113;max-height:68vh;margin:0 auto}}
+/* v53 위쪽 막대: 좁은 화면에서 종 아이콘 자리 */
+@media (max-width:430px){.top .tdate{display:none}}
+/* v53 내 구단 */
+.clubhd{background:radial-gradient(120% 120% at 0% 0%,color-mix(in srgb,var(--th) 16%,transparent),transparent 60%),var(--panel)}
+.clubhd .in{display:grid;gap:12px}
+.cqgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.cqbtn{text-align:left}.cqbtn[disabled]{opacity:.55;cursor:default}.cqbtn .chip{font-size:10.5px;padding:1px 6px}
+.cqlog{display:grid;gap:6px}.cqlr{display:grid;grid-template-columns:80px 1fr auto;gap:10px;align-items:start;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}.cqlr:first-child{border-top:0}
+.cqdepth{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.cqdg{display:grid;gap:4px;align-content:start;padding:10px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.cqdh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.cqdp{display:grid;grid-template-columns:44px 1fr auto 30px auto;gap:6px;align-items:center;font-size:13px}.cqdp.me{color:#ffd76a}.cqdp b{text-align:right}
+.result.pos{border-color:rgba(25,158,112,.5)}.result.neg{border-color:rgba(217,89,38,.5)}
+/* v53 데이터센터 */
+.dcbar{flex-wrap:wrap;gap:8px;min-width:0}.dcbar>select{flex:1 1 150px;min-width:0;max-width:100%}.dctabs{flex:1 1 100%;min-width:0;max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.dctabs button{flex:0 0 auto}
+.dcgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}
+.dccard .in{display:grid;gap:10px}
+.dcsvg{width:100%;height:auto;display:block;overflow:visible}.dcsc{max-width:660px;margin:0 auto;width:100%}
+.dcrad{display:grid;gap:6px;justify-items:center}.dcrad .dcsvg{max-width:380px}
+.dclg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:#c3c8d2;align-items:center}.dclg.col{display:grid;gap:5px}
+.dclg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}.dclg i.dash{background:none;border-top:2px dashed #8b94a3;height:0;width:14px;border-radius:0}
+.dctip{position:fixed;z-index:200;pointer-events:none;background:#0d1016f2;border:1px solid #2c323d;border-radius:8px;padding:7px 10px;font-size:12px;line-height:1.5;color:#e8edf5;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:260px;display:none}
+.dchb{display:grid;gap:5px}.dchr{display:grid;grid-template-columns:18px minmax(90px,1.2fr) 2fr auto;gap:8px;align-items:center;font-size:13px}
+.dchr.hl .dchl{color:#ffd76a;font-weight:700}.dchi{font-size:11px;text-align:right}.dchl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dchbar{height:10px;border-radius:0 4px 4px 0;background:rgba(255,255,255,.04);position:relative}.dchbar i{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0}.dchv{font-size:12.5px;text-align:right;min-width:48px}
+.dcdnw{display:grid;grid-template-columns:minmax(140px,190px) 1fr;gap:12px;align-items:center}.dcdn{max-width:190px}
+@media (max-width:520px){.dcdnw{grid-template-columns:1fr}.dcdn{margin:auto}}
+.dcrc{display:grid;gap:4px;font-size:12.5px}.dcrcr{display:grid;grid-template-columns:1.4fr .6fr .8fr .7fr;gap:6px;align-items:center}.dcrcr i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.dcsmw{display:grid;gap:6px}.dcsm{max-width:420px;margin:auto}
+.dcmrs{display:grid;gap:7px}.dcmr{display:grid;grid-template-columns:minmax(120px,1.4fr) .7fr .8fr 1.4fr 40px;gap:8px;align-items:center;font-size:13px}
+.dcml{min-width:0}.dcpb{height:8px;border-radius:4px;background:rgba(255,255,255,.06);position:relative;overflow:hidden}.dcpb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}.dcrk{font-size:12px;text-align:right;color:#c3c8d2}
+@media (max-width:560px){.dcmr{grid-template-columns:1fr auto 40px}.dcmr>.mute{display:none}.dcmr .dcpb{grid-column:1 / -1;grid-row:2}}
+.dchead .in{display:grid;gap:12px}.dcht{display:flex;gap:12px;align-items:center}
+.dckpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.dckpi>div{display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}.dckpi b{font-size:17px}
+.dcform{display:flex;gap:3px;align-items:center;flex-wrap:wrap}.dcform i{font-style:normal;font-size:11px;font-weight:700;width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center}
+.dcform .fW{background:rgba(25,158,112,.22);color:#5fd3a4}.dcform .fD{background:rgba(255,255,255,.08);color:var(--mute)}.dcform .fL{background:rgba(217,89,38,.22);color:#f0936b}
+.dccm{display:grid;gap:8px}.dccmr{display:grid;grid-template-columns:16px 40px 1fr;gap:8px;font-size:13px;line-height:1.5;align-items:start}.dccs{font-size:11px;padding-top:3px}.dccmr.t1 .dccs{color:#5fd3a4}.dccmr.t-1 .dccs{color:#f0936b}.dccmr.t0 .dccs{color:#8b94a3}.dccsec{font-size:11px;padding-top:2px}
+.dcpt td.on,.dclt td.on{font-weight:700}.dcpt tr.hlr td{background:rgba(57,135,229,.08)}.dclt td.heat{text-align:center}
+.dcload{display:grid;gap:8px;padding:26px}
+/* v53 대회 테마 조명 · 큰 행사 배너 */
+.ovbox.themed{position:relative;border-color:color-mix(in srgb,var(--th) 45%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--th) 30%,transparent),0 30px 90px -24px color-mix(in srgb,var(--th) 55%,transparent),0 24px 60px rgba(0,0,0,.5);background:radial-gradient(130% 55% at 50% -12%,color-mix(in srgb,var(--th) 24%,transparent),transparent 62%),radial-gradient(60% 40% at 100% 0%,color-mix(in srgb,var(--th2) 10%,transparent),transparent 70%),var(--panel)}
+.ovbox.themed::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--th) 20%,var(--th2) 50%,var(--th) 80%,transparent);opacity:.9;pointer-events:none}
+.ovbox.themed .mhead .lbl,.ovbox.themed .head .lbl{color:color-mix(in srgb,var(--th2) 75%,#fff)}
+.ovbox.themed .mtabs button.on{border-color:var(--th);color:#fff;box-shadow:inset 0 -2px 0 var(--th)}
+.bbbox{max-width:560px!important;padding:0!important;overflow:hidden;background:transparent!important;border:0!important;box-shadow:none!important}
+.bigban{position:relative;border-radius:20px;overflow:hidden;min-height:340px;display:grid;place-items:center;text-align:center;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--th) 55%,#0b0f17),#070a10 72%);border:1px solid color-mix(in srgb,var(--th) 50%,transparent);box-shadow:0 30px 120px -20px color-mix(in srgb,var(--th) 70%,transparent);animation:bbIn .6s cubic-bezier(.2,.9,.2,1) both}
+.bigban::after{content:'';position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 42%,color-mix(in srgb,var(--th2) 45%,transparent) 50%,transparent 58%);animation:bbSweep 2.8s ease-in-out .3s infinite;pointer-events:none}
+.bbin{position:relative;z-index:2;display:grid;gap:10px;padding:38px 28px 26px;justify-items:center}
+.bbkk{font:800 12px/1 system-ui,sans-serif;letter-spacing:.32em;color:var(--th2);opacity:.95;animation:bbUp .7s .15s both}
+.bbd{font-size:12px;color:rgba(255,255,255,.6);animation:bbUp .7s .25s both}
+.bbt{font-size:clamp(26px,6vw,40px);font-weight:900;letter-spacing:-.02em;line-height:1.12;color:#fff;text-shadow:0 4px 30px color-mix(in srgb,var(--th) 80%,transparent);animation:bbUp .8s .3s both}
+.bbs{font-size:14px;color:rgba(255,255,255,.78);max-width:420px;animation:bbUp .8s .45s both}
+.bbbtn{display:flex;gap:8px;margin-top:12px;animation:bbUp .8s .6s both}
+.bbclock{font:800 46px/1 ui-monospace,monospace;color:#fff;letter-spacing:.06em;padding:6px 16px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid color-mix(in srgb,var(--th) 60%,transparent);animation:bbBlink 1s steps(2) infinite}
+.bbfx{position:absolute;inset:0;z-index:1;pointer-events:none}
+.bbfx i{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--th2);box-shadow:0 0 12px var(--th2);opacity:0;animation:bbTw 2.6s ease-in-out infinite}
+.bbfx.fx-stars i{clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);width:12px;height:12px;border-radius:0;background:#fff}
+.bbfx.fx-gold i{background:#f7e3a1;box-shadow:0 0 14px #d4af37;border-radius:2px;width:5px;height:10px}
+.bigban.k-final{min-height:380px}
+@keyframes bbIn{from{opacity:0;transform:scale(.94) translateY(10px)}to{opacity:1;transform:none}}
+@keyframes bbUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes bbSweep{0%{transform:translateX(-60%)}60%,100%{transform:translateX(60%)}}
+@keyframes bbTw{0%,100%{opacity:0;transform:translateY(6px) scale(.6)}45%{opacity:1}70%{opacity:.6;transform:translateY(-10px) scale(1)}}
+@keyframes bbBlink{0%{opacity:1}50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.bigban,.bigban::after,.bbfx i,.bbkk,.bbd,.bbt,.bbs,.bbbtn,.bbclock{animation:none!important}}
 /* v52 링크 */
 .lvpill{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:130;padding:11px 18px;border-radius:999px;background:var(--gold);color:#1b1404;font-weight:700;border:0;box-shadow:0 10px 30px rgba(0,0,0,.45);white-space:nowrap}.lvpill small{font-weight:500;opacity:.75}
 .wsfd.click,.wsh2r,.wsnt .click{cursor:pointer}.wsfd.click:hover,.wsh2r:hover{background:rgba(255,255,255,.04)}
@@ -1530,6 +1595,7 @@ kbd{display:inline-block;min-width:64px;text-align:center;padding:3px 8px;border
 <script src="legends.js"></script>
 <script src="tm.js"></script>
 <script src="matchstats.js"></script>
+<script src="dc.js"></script>
 <script src="calendar.js"></script>
 <script src="wnews.js"></script>
 <script src="events.js"></script>
@@ -1575,4 +1641,6 @@ kbd{display:inline-block;min-width:64px;text-align:center;padding:3px 8px;border
 <script src="ui_wclife.js"></script>
 <script src="ui_wcstory.js"></script>
 <script src="ui_conv.js"></script>
+<script src="ui_dc.js"></script>
+<script src="ui_club.js"></script>
 <script>TCUI.boot();</script>

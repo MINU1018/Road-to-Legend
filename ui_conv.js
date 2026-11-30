@@ -111,6 +111,8 @@ function bellTodo(s) {
   const of = (s.offers || []).length; if (of && s.phase === 'window') t.push([`이적 제안 ${of}건`, '홈에서 결정', () => U.setTab('career')]);
   if (s.ss && s.ss.inj > 0) t.push(['부상 중', `복귀까지 약 ${s.ss.inj}일`, () => { U.st.wcpm = 'inj'; U.st.wcpt = 'pf'; U.setTab('profile'); }]);
   if (s.ss && s.ss.susp > 0) t.push(['출장 정지', `${s.ss.susp}경기 남음`, null]);
+  { const of = U.clubOffers ? U.clubOffers() : []; if (of.length) t.push([`재계약 제안 ${of.length}건`, '내 구단에서 답하기', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }]); }
+  { const q = s.wc.req, pe = q ? q.log.filter(x => x.st === 'pend').length : 0; if (pe) t.push([`검토 중인 요청 ${pe}건`, '내 구단', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }]); }
   return t;
 }
 U.bellCount = () => { const s = S(); if (!s || !s.wc) return 0; const seen = s.wc.nSeen || 0; return bellItems(s).filter(x => x.n > seen).length; };
@@ -261,4 +263,75 @@ document.addEventListener('keydown', e => {
     if (visible(b)) { e.preventDefault(); b.click(); }
   }
 });
+})(window);
+// ================= 대회 테마 · 큰 행사 연출 (v53) =================
+(function (G) {
+const C = G.TC, U = G.TCUI, h = U.h;
+// 대회별 테마 색 (팝업 조명·행사 배너). kk = 위쪽 영문 표기
+const TH = {
+  UCL: { c: '#3d6bff', c2: '#a9bcff', kk: 'UEFA CHAMPIONS LEAGUE', fx: 'stars' }, UEL: { c: '#ff7a1a', c2: '#ffc08a', kk: 'UEFA EUROPA LEAGUE', fx: 'sweep' },
+  UECL: { c: '#22c47a', c2: '#9ff0c8', kk: 'UEFA CONFERENCE LEAGUE', fx: 'sweep' }, LIB: { c: '#d9a93b', c2: '#f5dc9b', kk: 'CONMEBOL LIBERTADORES', fx: 'sweep' },
+  SUD: { c: '#3d8bff', c2: '#a8ccff', kk: 'CONMEBOL SUDAMERICANA', fx: 'sweep' }, ACL: { c: '#e4b03c', c2: '#f7dc9a', kk: 'AFC CHAMPIONS LEAGUE', fx: 'sweep' }, CCC: { c: '#4fb2ff', c2: '#b8e0ff', kk: 'CONCACAF CHAMPIONS CUP', fx: 'sweep' },
+  WC: { c: '#d4af37', c2: '#f7e3a1', kk: 'FIFA WORLD CUP', fx: 'gold' }, EURO: { c: '#3a66ff', c2: '#b0c2ff', kk: 'UEFA EURO', fx: 'sweep' }, COPA: { c: '#e2453a', c2: '#ffb3ad', kk: 'COPA AMÉRICA', fx: 'sweep' },
+  ASIA: { c: '#18a88f', c2: '#9be8da', kk: 'AFC ASIAN CUP', fx: 'sweep' }, AFCON: { c: '#2fa84f', c2: '#a9e5b8', kk: 'AFRICA CUP OF NATIONS', fx: 'sweep' }, GOLD: { c: '#e3b341', c2: '#f6dfa0', kk: 'CONCACAF GOLD CUP', fx: 'sweep' },
+  UNL: { c: '#5b7cfa', c2: '#c2cdff', kk: 'NATIONS LEAGUE', fx: 'sweep' }, NT: { c: '#d6453d', c2: '#ffb1ab', kk: 'INTERNATIONAL', fx: 'sweep' },
+  CUP: { c: '#22a35a', c2: '#a8e6c0', kk: 'DOMESTIC CUP', fx: 'sweep' }, LCUP: { c: '#13958f', c2: '#9fe3df', kk: 'LEAGUE CUP', fx: 'sweep' }, LG: { c: '#2f6fd6', c2: '#a9c4f5', kk: 'LEAGUE', fx: 'sweep' },
+  YTH: { c: '#7b8494', c2: '#c9ced7', kk: 'YOUTH', fx: 'sweep' }, TW: { c: '#e5484d', c2: '#ffb0b2', kk: 'TRANSFER WINDOW', fx: 'clock' }
+};
+U.THEMES = TH;
+// 글자(대회 이름·경기 제목)로 테마 고르기
+U.compTheme = function (txt, hint) {
+  const t = String(txt || '') + ' ' + String(hint || '');
+  const k = /챔피언스리그 엘리트|AFC 챔피언스/.test(t) ? 'ACL' : /챔피언스리그|UCL/.test(t) ? 'UCL' : /유로파/.test(t) ? 'UEL' : /컨퍼런스/.test(t) ? 'UECL' : /리베르타도레스/.test(t) ? 'LIB' : /수다메리카나/.test(t) ? 'SUD' : /CONCACAF 챔피언스/.test(t) ? 'CCC'
+    : /월드컵/.test(t) ? 'WC' : /UEFA 유로|EURO|유로 20\d\d/.test(t) ? 'EURO' : /코파 아메리카/.test(t) ? 'COPA' : /아시안컵/.test(t) ? 'ASIA' : /아프리카 네이션스/.test(t) ? 'AFCON' : /골드컵/.test(t) ? 'GOLD' : /네이션스리그/.test(t) ? 'UNL'
+    : /A매치|친선|대표/.test(t) ? 'NT' : /유스|U\d\d/.test(t) ? 'YTH' : /리그컵|EFL컵|카라바오|쿠프 드 라 리그/.test(t) ? 'LCUP' : /컵|코파 델 레이|포칼|코파 이탈리아|쿠프 드 프랑스|FA컵|토너먼트/.test(t) ? 'CUP' : 'LG';
+  return Object.assign({ k }, TH[k]);
+};
+U.themeStyle = th => th ? { '--th': th.c, '--th2': th.c2 } : null;
+// ---- 큰 행사: 이적시장 개장·마감 · 리그 개막·최종 라운드 · 대륙 클럽 대회 개막·결승 · 국가대항전 개막·결승 ----
+const inT = (T, nat) => (T.g || []).some(g => (Array.isArray(g) ? g : (g && (g.t || g.teams)) || []).includes(nat));
+U.bigEvents = function (S, a, b) {
+  const w = S.w, cal = w.cal, out = []; if (!cal) return out;
+  const add = (d, key, o) => { if (d > a && d <= b) out.push(Object.assign({ d, key }, o)); };
+  // 이적시장
+  for (let d = a + 1; d <= b; d++) { const tw = C.txWindowAt(d); if (!tw) continue; const nm = tw.kind === 'summer' ? '여름 이적시장' : '겨울 이적시장';
+    if (d === tw.d0) add(d, 'tw0|' + d, { th: 'TW', title: `${nm} 개장`, sub: `${C.fmtDateY(tw.d0)} ~ ${C.fmtDateY(tw.d1)} · 구단들이 움직이기 시작합니다`, kind: 'open' });
+    if (d === tw.d1) add(d, 'tw1|' + d, { th: 'TW', title: `${nm} 마감일`, sub: '이날 자정에 문이 닫힙니다 · 마지막 거래를 지켜보세요', kind: 'deadline' }); }
+  // 내 리그
+  const lg = C.leagueOf ? C.leagueOf(S) : null, LS = lg && cal.lg && cal.lg[lg.id];
+  if (LS && LS.dates && LS.dates.length) { const n = w.lg[lg.id] ? w.lg[lg.id].name : lg.name;
+    add(LS.dates[0], 'lg0|' + lg.id + '|' + LS.dates[0], { th: 'LG', kk: (n || 'LEAGUE').toUpperCase(), title: `${n} 개막`, sub: `${S.ss ? S.ss.label + ' 시즌 ' : ''}첫 라운드`, kind: 'open', lg: lg.id });
+    add(LS.dates[LS.dates.length - 1], 'lg1|' + lg.id + '|' + LS.dates[LS.dates.length - 1], { th: 'LG', kk: (n || 'LEAGUE').toUpperCase(), title: `${n} 최종 라운드`, sub: '마지막 경기 · 우승·대륙 대회·강등이 이날 결정됩니다', kind: 'final', lg: lg.id }); }
+  // 대륙 클럽 대회: UCL·UEL 은 늘, 나머지는 내 구단이 나갈 때
+  for (const k in cal.cont || {}) { const cs = cal.cont[k], code = cs.k || k.split(':')[0]; if (!cs.dates || !cs.dates.length) continue;
+    const mine = S.ss && S.ss.cont === code; if (!(code === 'UCL' || code === 'UEL' || mine)) continue;
+    const nm = (C.COMPS[code] || {}).name || cs.name || code;
+    add(cs.dates[0], 'ct0|' + k, { th: TH[code] ? code : 'UCL', title: `${nm} 개막`, sub: mine ? '우리 팀도 출전합니다' : '유럽 최고의 무대가 열립니다', kind: 'open', ck: code });
+    add(cs.dates[cs.dates.length - 1], 'ct1|' + k, { th: TH[code] ? code : 'UCL', title: `${nm} 결승`, sub: '빅이어의 주인이 가려집니다'.replace('빅이어', code === 'UCL' ? '빅이어' : '트로피'), kind: 'final', ck: code }); }
+  // 국가대항전: 월드컵·유로·코파는 늘, 다른 대륙 대회는 우리 나라가 나갈 때
+  const nat = S.p && S.p.nat;
+  for (const k in cal.intl || {}) { const T = cal.intl[k]; if (!T || !T.dates || !T.dates.length || !C.TDEF[T.k]) continue;
+    const mine = nat && inT(T, nat); if (!(['WC', 'EURO', 'COPA'].includes(T.k) || mine)) continue;
+    add(T.dates[0], 'it0|' + T.key, { th: T.k, title: `${T.y} ${T.n} 개막`, sub: mine ? `${C.natName(nat)}도 나섭니다` : `${T.size}개국이 모입니다`, kind: 'open', ik: T.k });
+    add(T.dates[T.dates.length - 1], 'it1|' + T.key, { th: T.k, title: `${T.y} ${T.n} 결승`, sub: '세계가 지켜보는 마지막 경기', kind: 'final', ik: T.k }); }
+  out.sort((x, y) => x.d - y.d);
+  return out;
+};
+const seenOf = S => S.bigSeen || (S.bigSeen = {});
+U.bigNext = (S, a, b) => { const sn = seenOf(S); return U.bigEvents(S, a, b).find(e => !sn[e.key]) || null; };
+U.bigMarkThrough = (S, a, b) => { const sn = seenOf(S); for (const e of U.bigEvents(S, a, b)) sn[e.key] = 1; const ks = Object.keys(sn); if (ks.length > 120) for (const k of ks.slice(0, ks.length - 120)) delete sn[k]; };
+// 배너 연출
+U.bigBanner = function (S, e) {
+  seenOf(S)[e.key] = 1; U.save && U.save();
+  const th = Object.assign({}, TH[e.th] || TH.LG); if (e.kk) th.kk = e.kk;
+  const fx = h('div', { class: 'bbfx fx-' + (e.kind === 'deadline' ? 'clock' : th.fx) });
+  if (th.fx === 'stars' || th.fx === 'gold' || e.kind === 'final') for (let i = 0; i < 26; i++) fx.append(h('i', { style: { left: (Math.random() * 100) + '%', top: (Math.random() * 100) + '%', animationDelay: (Math.random() * 2.4).toFixed(2) + 's', transform: `scale(${(.5 + Math.random()).toFixed(2)})` } }));
+  const go = e.lg ? () => U.openComp({ k: 'lg', id: e.lg }) : e.ck ? () => U.openComp({ k: 'cont', id: e.ck }) : e.ik ? () => U.openComp({ k: 'intl', id: e.ik }) : e.th === 'TW' ? () => U.setTab('txm') : null;
+  return U.overlay(close => [h('div', { class: 'bigban k-' + e.kind, style: U.themeStyle(th) }, fx,
+    h('div', { class: 'bbin' },
+      h('div', { class: 'bbkk' }, th.kk), h('div', { class: 'bbd' }, C.fmtDateY(e.d) + (S.w.cal && S.w.cal.d + 1 === e.d ? ' · 내일' : S.w.cal && S.w.cal.d === e.d ? ' · 오늘' : '')),
+      h('div', { class: 'bbt' }, e.title), h('div', { class: 'bbs' }, e.sub || ''),
+      e.kind === 'deadline' ? h('div', { class: 'bbclock' }, '23:59') : null,
+      h('div', { class: 'bbbtn' }, go ? h('button', { class: 'btn ghost', onclick: () => { close(); setTimeout(go, 60); } }, e.th === 'TW' ? '이적시장 보기' : '대회 보기') : null, h('button', { class: 'btn', onclick: () => close() }, '계속'))))], { cls: 'bbbox', clickClose: true });
+};
 })(window);

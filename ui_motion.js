@@ -480,7 +480,7 @@ function draw(cv, F, info, opt) {
   const P = (px, py) => [ox + px * sc, oy + py * sc];
   drawPitch(x, W, H, P, sc);
   if (!F) return;
-  const R = Math.max(4, sc * 1.25), own = F[22 * 3 + 3];
+  const R = Math.max(4, sc * 1.0), own = F[22 * 3 + 3];
   const lbl = [];
   for (let i = 0; i < 22; i++) {
     const px = F[i * 3]; if (px < -50) continue;

@@ -803,8 +803,10 @@ C.curValue = curValue;
 C.curValueLive = function (S) {
   const ss = S.ss, last = S.hist[S.hist.length - 1];
   if (!ss || !ss.matches) return curValue(S);
-  const pro = ss.matches.filter(m => !['youth', 'nt', 'ntY'].includes(m.comp)), rated = pro.filter(m => m.played && m.rating);
-  const k = clamp(pro.length / 30, 0, .85);
+  // v53: 지난 경기(오늘 이전)만 센다. 예전엔 남은 일정까지 넣어 시즌 초 출전 비중이 바닥으로 떨어지고, 두세 경기 평점이 85%를 차지해 그래프가 튀었다
+  const today = S.w.cal ? S.w.cal.d : 1e9;
+  const pro = ss.matches.filter(m => !['youth', 'nt', 'ntY'].includes(m.comp) && m.d <= today), rated = pro.filter(m => m.played && m.rating);
+  const k = clamp((pro.length - 3) / 34, 0, .8);
   const curR = rated.length ? rated.reduce((a, m) => a + m.rating, 0) / rated.length : null, curMS = pro.length ? pro.reduce((a, m) => a + (m.played ? m.min || 0 : 0), 0) / (pro.length * 90) : 0;
   const lastR = last && last.total && last.total.rated >= 8 ? last.rating : null, lastMS = last ? last.minShare : .5;
   const rating = curR != null && rated.length >= 3 ? (lastR != null ? lastR * (1 - k) + curR * k : curR) : lastR;

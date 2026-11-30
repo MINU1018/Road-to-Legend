@@ -65,7 +65,7 @@ const fwd = (T, x) => x * T.dir;
 function settle(M, n) { const X = EN()._d; for (let k = 0; k < (n || 3); k++) { X.computeTargets(M); for (const p of M.pidList) if (!p.off && p !== M.ball.owner) { p.x = p.tx; p.y = p.ty; p.vx = p.vy = 0; } } for (const p of M.pidList) p.face = p.team.dir > 0 ? 0 : Math.PI; }
 function give(M, p, x, y) { const b = M.ball; p.x = x; p.y = y; p.vx = p.vy = 0; b.owner = p; b.held = false; b.flight = null; b.x = x + p.team.dir * .55; b.y = y; b.z = .11; b.vx = b.vy = b.vz = 0; b.last = p; p.gainT = M.t - 1; p.decT = .5 + M.rng() * .5; p.face = p.team.dir > 0 ? 0 : Math.PI; }
 
-function attempt(spec, seed) {
+function attempt(spec, seed, tryN) {
   const E = EN(), X = E._d;
   const M = newMatch(spec, seed), A = spec.atk, T = M.teams[A], O = M.teams[1 - A], r = M.rng;
   const scorer = findP(T, spec.scorer) || T.players.filter(p => p.code === 'ST' || p.code === 'LW' || p.code === 'RW')[0] || T.players[T.players.length - 1];
@@ -76,7 +76,7 @@ function attempt(spec, seed) {
   const P = [T.dir * (HL - dx), dy * T.dir]; // 슈팅 지점 (경기장 좌표)
   const sit = pen ? 'pen' : want === 'red' || want === 'yellow' ? 'red' : (pk === 'fk' || (spec.sit === '세트피스' && dx > 17)) ? 'fk' : spec.sit === '코너킥' ? 'corner' : spec.sit === '세트피스' ? 'setp' : spec.sit === '역습' ? 'counter' : pk === 'solo' ? 'solo' : 'open';
   const counter = sit === 'counter';
-  const minPass = counter ? 1 : sit === 'red' ? 1 : sit === 'solo' ? 1 : 2 + Math.floor(r() * 2);
+  let minPass = counter ? 1 : sit === 'red' ? 1 : sit === 'solo' ? 1 : 2 + Math.floor(r() * 2);
   const p0 = () => T.st.passes;
   let passes0 = 0, t0 = 0, live = false, shotAt = null, endAt = null, fail = null, fouled = false;
   const S = { M, scorer, ast, P, sit, aux: [], A };
@@ -101,6 +101,8 @@ function attempt(spec, seed) {
     if (sit === 'solo') { c0 = scorer; bx = T.dir * clamp(HL - dx - 22 - r() * 10, -5, 30); by = clamp(dy * 1.3 + (r() - .5) * 10, -26, 26) * T.dir; }
     else if (counter) { c0 = pick(p => /DM|CM|CB/.test(p.code)); bx = T.dir * (-22 + r() * 14); by = (r() - .5) * 36; }
     else { c0 = pick(p => /CB|DM|LB|RB/.test(p.code)); bx = T.dir * (-30 + r() * 14); by = (r() - .5) * 38; }
+    // v53: 도움 선수가 있으면 절반은 그 선수가 공을 잡은 상태에서 시작 (마지막 패스를 확실히 그 선수가)
+    if (ast && sit !== 'solo' && r() < ((tryN || 0) > 24 ? .92 : counter ? .45 : .6)) { c0 = ast; bx = T.dir * clamp(HL - dx - 22 - r() * 14, -2, 34); by = clamp(dy * 1.6 + (r() - .5) * 22, -28, 28) * T.dir; minPass = 1; }
     if (counter) {
       // 상대가 공격하다가 빼앗긴 상황: 상대는 높이 올라와 있고 우리는 내려앉아 있다
       const o0 = O.players.filter(p => p.code === 'AM' || p.code === 'CM' || p.code === 'ST')[0] || O.players[5];
@@ -111,17 +113,20 @@ function attempt(spec, seed) {
   passes0 = p0(); t0 = M.t;
   // ---- 엔진 판단에 가중치 ----
   const astSpot = head ? [T.dir * clamp(HL - dx - 8, HL - 24, HL - 4), (dy >= 0 ? 1 : -1) * T.dir * (HW - 4)] : null;
+  const setp = sit === 'corner' || sit === 'setp' || sit === 'pen' || sit === 'fk';
   M.dirAdj = (M2, p, opts, dGoal) => {
     if (p.team !== T) return;
     const n = p0() - passes0, el = M2.t - t0, ready = n >= minPass, isS = p === scorer, isA = p === ast, b = M2.ball;
     const dP = hyp(b.x - P[0], b.y - P[1]), urge = el > 12 ? 1.8 : 1;
     for (const o of opts) {
-      if (o.k === 'shoot') { if (!isS || (!ready && sit !== 'solo') || (dP > 6.5 && dGoal > dx + 3.5)) o.u = -9; else o.u += 2; }
+      // v53: 도움 기록이 있으면 그 선수에게서 받은 직후에만 슈팅 (다른 선수의 패스로 넣는 장면 방지)
+      const fromAst = !ast || setp || (M2.assist && M2.assist.p === ast && M2.t - M2.assist.t < 9);
+      if (o.k === 'shoot') { if (!isS || !fromAst || (!ready && sit !== 'solo') || (dP > 6.5 && dGoal > dx + 3.5)) o.u = -9; else o.u += 2; }
       else if (o.k === 'clear') o.u = -9;
       else if (o.k === 'pass') {
         const q = o.q;
-        if (q === scorer) o.u += ast ? (isA ? (ready ? .05 : .004) : (ready ? -.002 : -.03)) : (ready ? .03 : -.02);
-        else if (q === ast) o.u += ready ? .02 * urge : n >= minPass - 1 ? .008 : -.006;
+        if (q === scorer) o.u += ast ? (isA ? (ready ? .06 : .004) : -.04) : (ready ? .03 : -.02);
+        else if (q === ast) o.u += ready ? (isS ? .05 : .025) * urge : n >= minPass - 1 ? .01 : -.006;
         if (isS && ready && dP < 14) o.u -= .03; // 득점자는 마무리
         if (q.code === 'GK') o.u -= .03;
         o.u += Math.max(-.01, (fwd(T, o.cx) - fwd(T, b.x)) / 105) * .02 * urge;
@@ -190,13 +195,15 @@ function make(spec) {
   if (!EN() || !D()) return null;
   const base = (spec.seed >>> 0) || 1, t0 = (G.performance || Date).now();
   let best = null, tries = 0;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 90; i++) {
     tries++;
-    let S; try { S = attempt(spec, base + i * 7919); } catch (e) { console.error(e); return best; }
+    let S; try { S = attempt(spec, base + i * 7919, i); } catch (e) { console.error(e); return best; }
     if (S && !S.fail) { if (S.astOk) { S.tries = tries; return S; } if (!best) best = S; }
-    if (((G.performance || Date).now() - t0) > 1800) break;
+    if (((G.performance || Date).now() - t0) > 2600) break;
   }
   if (best) best.tries = tries;
+  // 도움이 맞지 않는 장면은 쓰지 않는다 (v53) → 호출한 쪽이 단순 재현으로 대신
+  if (best && !best.astOk) return null;
   return best;
 }
 

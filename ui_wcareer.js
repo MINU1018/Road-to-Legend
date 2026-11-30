@@ -147,7 +147,7 @@ function wcCard() {
       h('div', { class: 'ovr ' + (o >= 85 ? 'g4' : o >= 75 ? 'g3' : o >= 65 ? 'g2' : 'g1'), id: 'ovrTile' }, h('div', { class: 'l' }, 'OVR'), h('div', { class: 'v', id: 'ovrVal' }, o), e !== o ? h('div', { class: 'l', style: { fontSize: '10px', color: e < o ? '#ffb0b2' : '#a8f0c6' } }, `컨디션 ${e > o ? '+' : ''}${e - o}`) : null),
       h('div', { style: { minWidth: 0 } },
         h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } }, flag(p.nat, 18), h('span', { class: 'chip', style: { background: '#7a1d3a', color: '#ffd5e0' } }, `#${p.num} ${p.pos}`), h('span', { class: 'chip blue' }, stage), role ? U.ROLECHIP(role) : null),
-        h('div', { class: 'wcname lnk', title: '내 선수 프로필', onclick: () => { U.st.wcpt = 'pf'; U.setTab('profile'); } }, p.name), h('div', { class: 'mute', style: { fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' } }, c ? h('span', { class: 'cc lnk', onclick: () => U.openClub(c.id) }, crest(c, 18), c.name) : '무소속', ` · ${p.age}세 · ${C.fmtEUR(s.value || 0)}`)), U.avatar ? U.avatar(64, { edit: true, cls: 'wcav' }) : null),
+        h('div', { class: 'wcname lnk', title: '내 선수 프로필', onclick: () => { U.openMe(); } }, p.name), h('div', { class: 'mute', style: { fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' } }, c ? h('span', { class: 'cc lnk', onclick: () => U.openClub(c.id) }, crest(c, 18), c.name) : '무소속', ` · ${p.age}세 · ${C.fmtEUR(s.value || 0)}`)), U.avatar ? U.avatar(64, { edit: true, cls: 'wcav' }) : null),
     sixBars(p),
     perChips(s),
     h('div', { class: 'wcmgr' }, h('span', { class: 'lbl' }, '감독'), M ? h('span', null, h('b', { class: 'lnk', onclick: () => U.openMgr && U.openMgr(M.n) }, M.n), M.ct || ((s.w.mgr || {})[s.car.club] || {}).ct ? h('span', { class: 'mute' }, ' (대행)') : null, ' · ', WC().mgrText(M.v)) : h('span', { class: 'mute' }, '-'), s.wc.sel.length ? selDots(s.wc.sel) : null));
@@ -399,7 +399,10 @@ function wcProfile() {
   main.append(tag(infoCard(s), 'ov'), tag(sixCard(s), 'ov'));
   // 이적 가치 그래프: 일반 선수와 같은 그림 (시즌마다 기록한 가치 + 지금)
   if (U.pfValueChart) { try { const now = w.cal ? C.ymd(w.cal.d) : [w.year, 8];
-    const vp = (s.vh || []).map(x => ({ x: x.y + 7 / 12, v: Math.max(10000, x.v || 0), cid: x.club })).concat((s.vm || []).map(x => { const [yy, mm] = C.ymd(x.d); return { x: yy + (mm - 1) / 12, v: Math.max(10000, x.v || 0), cid: x.club }; })).sort((a, b) => a.x - b.x).filter((x, i, A) => !i || x.x - A[i - 1].x > .02).concat([{ x: now[0] + (now[1] - 1) / 12, v: Math.max(10000, s.value || 0), cid: s.car.club, now: 1 }]);
+    // v53: 시즌 끝 가치는 그 시즌 끝(다음 해 7월)에 찍고, 매달 기록이 있는 구간에는 매달 기록만 쓴다
+    const vmP = (s.vm || []).map(x => { const [yy, mm] = C.ymd(x.d); return { x: yy + (mm - 1) / 12, v: Math.max(10000, x.v || 0), cid: x.club }; });
+    const covered = t => vmP.some(q => Math.abs(q.x - t) < 1.6 / 12);
+    const vp = (s.vh || []).map(x => ({ x: x.y + 1 + 6 / 12, v: Math.max(10000, x.v || 0), cid: x.club })).filter(q => !covered(q.x)).concat(vmP).sort((a, b) => a.x - b.x).filter((x, i, A) => !i || x.x - A[i - 1].x > .02).concat([{ x: now[0] + (now[1] - 1) / 12, v: Math.max(10000, s.value || 0), cid: s.car.club, now: 1 }]);
     const vc = U.pfValueChart(s, 'ME', null, c, Object.assign({ vpts: vp }, P)); if (vc) main.append(tag(vc, 'ov')); } catch (e) { console.error(e); } }
   if (U.pfSeason && seasons.length) { try { const blk = U.pfSeason(s, 'ME', null, c, P, seasons.filter(sn => sn.items.some(it => !it.youth)).map(sn => Object.assign({}, sn, { items: sn.items.filter(it => !it.youth) }))); main.append(...blk.main.map(x => tag(x, 'st'))); side.append(...blk.side.map(x => tag(x, 'st'))); } catch (e) { console.error(e); } }
   main.append(tag(seasonTable(s, seasons), 'car'));
@@ -472,7 +475,7 @@ U.wcNeg = function (i) {
     };
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '이적 협상'), h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, crest(c, 32), h('div', null, h('h2', { style: { margin: 0 } }, c.name), h('div', { class: 'mute', style: { fontSize: '12.5px' } }, `${(s.w.lg[c.lg] || {}).name || ''} · 구단 제시: ${termTxt({ role: ng.r0 === o.role ? o.role : o.role, wage: base, years: ng.y0 })}`)))),
       h('div', { class: 'body' }, box.el, h('p', { class: 'mute', style: { margin: 0, fontSize: '12px' } }, NEGNOTE), h('div', { style: { display: 'flex', gap: '8px' } }, h('button', { class: 'btn', onclick: send }, '조건 제시'), h('button', { class: 'btn ghost', onclick: () => close() }, '닫기')), res)];
-  }, { cls: 'wcev' });
+  }, { cls: 'wcev', keep: true });
 };
 function clubSource(w, q) {
   q = (U.fold ? U.fold(q) : q.toLowerCase()); if (q.length < 1) return [];
@@ -506,7 +509,7 @@ U.wcDirect = function () {
     const ac = U.acInput ? U.acInput({ placeholder: '구단 이름 (영문도 가능)', source: q => clubSource(w, q), onPick: x => pickC(x.id), onCommit: () => {} }) : h('div', { class: 'mute' }, '검색을 쓸 수 없습니다.');
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, `구단에 직접 제안 · 남은 횟수 ${WC().directLeft(s)}번`), h('h2', null, '어느 구단에 가고 싶나요?')),
       h('div', { class: 'body' }, ac, card, h('p', { class: 'mute', style: { margin: 0, fontSize: '12px' } }, NEGNOTE + ' 직접 제안을 보내면 지금 구단도 그 사실을 알게 됩니다.'), res)];
-  }, { cls: 'wcev' });
+  }, { cls: 'wcev', keep: true });
 };
 function supPanel(s) {
   const W = s.wc, SUP = WC().SUP, U0 = W.sup || {};
@@ -542,6 +545,7 @@ U.wcAnnot = function (m) {
   m.evm = (o.d.ev || []).filter(e => e.p === 'ME' || e.a === 'ME').map(e => [e.m, e.p === 'ME' ? (e.k === '2' ? 'r' : e.k) : 'a']).filter(x => 'gpayro'.includes(x[1]));
 };
 U.wcOnDay = async function (d, stop) {
+  if (U.clubReqDay) { try { U.clubReqDay(d); } catch (e) { console.error(e); } }
   if (S().ss) for (const m of S().ss.matches) if (m.d === d && m.played && !m.evm) { try { U.wcAnnot(m); } catch (e) { console.error(e); } }
   if (pend.watch) { const m = pend.watch; pend.watch = null; let r = null; try { r = await U.wcLive(m); } catch (e) { console.error(e); } if (r === 'stop') stop(); }
   while (pend.ev.length) { const b = pend.ev.shift(); let r = null; try { r = await U.wcEvent(b); } catch (e) { console.error(e); } if (r === 'stop') stop(); }
@@ -569,7 +573,7 @@ U.wcEvent = function (b) {
         h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, h('button', { class: 'btn sm', onclick: () => close('go') }, '계속 진행'), h('button', { class: 'btn ghost sm', onclick: () => close('stop') }, '여기서 멈추기'))));
     };
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, `${fmtD(s.w.cal.d)} · ${(s.w.clubs[s.car.club] || {}).name || ''}`), h('h2', null, b.title)), body];
-  }, { cls: 'wcev' });
+  }, { cls: 'wcev', keep: true });
 };
 
 // ----- 라이브 중계 (FotMob식: 시계·이벤트·실시간 통계·내 평점) -----
@@ -734,9 +738,9 @@ U.wcLive = async function (m) {
     const openScene = x => { if (playing) { playing = false; clearTimeout(timer); ctl(); } U.scenePopup({ teams: RT, nameOf, key: o.key || '', title: '장면 다시보기', sub: `${tnm(0)} vs ${tnm(1)} · ${U.fmtMin ? U.fmtMin(x.m) : x.m + "'"}`, ev: Object.assign({}, x.kev, { score: score(x.m - .01), clock: U.fmtMin ? U.fmtMin(x.m) : x.m + "'" }) }); };
     // v52: 중계 안의 이름·팀 링크 → 중계를 잠시 접고(일시정지) 그 화면으로. 아래 '중계로 돌아가기'로 다시 펼친다
     let pill = null;
-    const restore = () => { if (!pill) return; pill.remove(); pill = null; const ovEl = feed.closest('.ov'); if (ovEl) ovEl.style.display = ''; };
-    const peek = go => { if (playing) { playing = false; clearTimeout(timer); ctl(); } const ovEl = feed.closest('.ov'); if (ovEl && !pill) { ovEl.style.display = 'none'; pill = h('button', { class: 'lvpill', onclick: restore }, '◀ 중계로 돌아가기', h('small', null, ' 일시정지됨')); document.body.append(pill); } try { go(); } catch (e) { console.error(e); } };
-    const pLink = (id, txt) => { if (id == null || id === '') return txt; if (id === 'ME') return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => { U.st.wcpt = 'pf'; U.setTab('profile'); }); } }, txt); if (String(id)[0] === '~') return txt; return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => U.openPlayer(id)); } }, txt); };
+    const restore = () => { if (!pill) return; pill.remove(); pill = null; const ovEl = feed.closest('.ov'); if (ovEl) ovEl.style.display = ''; if (U.ovHide) U.ovHide(feed, false); };
+    const peek = go => { if (playing) { playing = false; clearTimeout(timer); ctl(); } const ovEl = feed.closest('.ov'); if (ovEl && !pill) { ovEl.style.display = 'none'; if (U.ovHide) U.ovHide(feed, true, restore); pill = h('button', { class: 'lvpill', onclick: restore }, '◀ 중계로 돌아가기', h('small', null, ' 일시정지됨')); document.body.append(pill); } try { go(); } catch (e) { console.error(e); } };
+    const pLink = (id, txt) => { if (id == null || id === '') return txt; if (id === 'ME') return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => { U.openMe(); }); } }, txt); if (String(id)[0] === '~') return txt; return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => U.openPlayer(id)); } }, txt); };
     const tLink = (sd, txt) => { const id = sd ? o.b : o.a; return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => o.nat ? U.openNat(id) : U.openClub(id)); } }, txt); };
     const shut0 = shut;
     close.x = () => { if (pill) { restore(); return; } shut0('go'); }; // X·Esc·뒤로 = '나가기' (진행은 계속). 접혀 있으면 다시 펼치기
@@ -784,7 +788,7 @@ U.wcLive = async function (m) {
     paint(); ctl();
     setTimeout(step, 400);
     return [head, h('div', { class: 'body lvbody' }, me, h('div', { class: 'lvgrid' }, feed, stats), ctlBox)];
-  }, { cls: 'wclive' });
+  }, { cls: 'wclive', keep: true, theme: U.compTheme ? U.compTheme(o.title, m.compName || (m.comp === 'nt' ? 'A매치' : m.comp === 'cup' ? '컵' : m.comp === 'lcup' ? '리그컵' : '')) : null });
 };
 const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
 })(window);

@@ -8,10 +8,16 @@ const st = U.st;
 const db = () => (st.db = st.db || { view: 'home', q: '' });
 // 화면 이동 기록: 선수·구단·국가대표 화면을 열 때 지금 화면(탭, 하위 화면, 필터, 스크롤, 열려 있던 팝업)을 쌓아 두고 '뒤로'로 그대로 되돌린다
 const NAV = [];
-const snap = () => { const d = db(); const ov = U._ov || (U._ovClosed && Date.now() - U._ovClosed.t < 1500 ? U._ovClosed.fn : null);
+const snap = () => { const d = db(); const ovs = U.ovSnap ? U.ovSnap() : []; const ov = ovs.length ? ovs : (U._ov || (U._ovClosed && Date.now() - U._ovClosed.t < 1500 ? U._ovClosed.fn : null));
   return { tab: U.curTab(), view: d.view, id: d.id, q: d.q, wv: st.wv ? Object.assign({}, st.wv) : null, wsv: st.wsv ? Object.assign({}, st.wsv) : null, nv: st.nv ? Object.assign({}, st.nv) : null, y: scrollY, ov }; };
-const go = (view, id) => { const d = db(); const cur = snap(); if (!(cur.tab === 'db' && d.view === view && d.id === id)) NAV.push(cur); if (NAV.length > 40) NAV.shift(); d.view = view; d.id = id; U._ovClosed = null; U.setTab('db'); };
-const reopen = f => { const l = []; for (let x = f; x && l.length < 4; x = x.parent) l.unshift(x); l.forEach(x => x()); };
+// v53: 지금 화면(열린 팝업 포함)을 기록하고 팝업을 닫은 뒤 이동 — 뒤로 가기(버튼·브라우저·휴대폰)로 그대로 돌아온다
+const navPush = (same) => { const cur = snap(); if (!same) NAV.push(cur); if (NAV.length > 40) NAV.shift(); if (U.ovCloseSoft) U.ovCloseSoft(); U._ovClosed = null; U._ov = null; if (U.histArm) U.histArm(); };
+U.navPush = () => navPush(false);
+const go = (view, id) => { const d = db(); navPush(U.curTab() === 'db' && d.view === view && d.id === id && !(U.ovSnap && U.ovSnap().length)); d.view = view; d.id = id; U.setTab('db'); };
+const reopen = f => {
+  if (Array.isArray(f)) { f.forEach((x, i) => setTimeout(() => { try { x.fn(); } catch (e) { console.error(e); } if (x.y) setTimeout(() => { const b = [...document.querySelectorAll('.ov .ovbox')].pop(); if (b) b.scrollTop = x.y; }, 60); }, i * 40)); return; }
+  const l = []; for (let x = f; x && l.length < 4; x = x.parent) l.unshift(x); l.forEach(x => x()); };
+U.openMe = () => { navPush(false); const s = U.S(); if (s && s.wc) st.wcpt = 'pf'; U.setTab('profile'); };
 U.navBack = () => {
   const e = NAV.pop(), d = db();
   if (!e) { d.view = 'home'; d.id = null; U.setTab('db'); return; }
@@ -68,7 +74,7 @@ U.linkify = function (text) {
   if (p < t.length) out.push(t.slice(p));
   return out;
 };
-U.meLnk = txt => h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); const s = U.S(); if (s && s.wc) U.st.wcpt = 'pf'; U.setTab('profile'); } }, txt || U.S().p.name);
+U.meLnk = txt => h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); U.openMe(); } }, txt || U.S().p.name);
 U.natLnk = (nat, txt) => nat ? h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); U.openNat(nat); } }, txt || C.natName(nat)) : null;
 function nameLink(n, pid, cls) { return pid ? h('span', { class: 'lnk ' + (cls || ''), onclick: ev => { ev.stopPropagation(); U.openPlayer(pid); } }, n) : h('span', { class: cls || '' }, n); }
 function clubLink(w, id, size = 18) { const c = w.clubs[id];
@@ -240,7 +246,7 @@ function compMatches(s, pid, label, it) {
         return h('tr', { class: 'click', onclick: () => { close(); setTimeout(() => U.showMatch({ title: `${x.title} (${label === 'live' ? '진행 중' : label})`, a: x.a, b: x.b, ga: x.ga, gb: x.gb, pw: x.pw, d: x.d, nat: x.nat, key: x.key, sa: x.sa, sb: x.sb, ctx: x.ctx }), 200); } },
           h('td', { class: 'mute', style: { fontSize: '12px' } }, x.title.replace(it.name, '').replace(/^ · /, '').trim()), h('td', null, nm(opp, x.nat), h('span', { class: 'mute', style: { fontSize: '11px' } }, x.nat ? '' : x.side ? ' (원정)' : ' (홈)')), h('td', null, h('span', { class: 'res ' + res, style: { padding: '1px 6px', borderRadius: '5px' } }, `${f}-${ag}${x.pw ? ' PK' : ''}`)),
           h('td', null, x.me.start ? (x.me.off < 90 ? `선발 ${x.me.off}'` : "선발 90'") : `교체 ${90 - x.me.on}'`), h('td', null, x.g || ''), h('td', null, x.as || ''), h('td', null, x.red ? '퇴장' : x.y ? '경고' : ''), h('td', null, U.rt1(x.me.rt))); })))),
-      h('div', { style: { textAlign: 'right', marginTop: '10px' } }, h('button', { class: 'btn ghost', onclick: () => close() }, '닫기')))], { clickClose: true, reopen: () => compMatches(s, pid, label, it) });
+      h('div', { style: { textAlign: 'right', marginTop: '10px' } }, h('button', { class: 'btn ghost', onclick: () => close() }, '닫기')))], { clickClose: true, theme: U.compTheme ? U.compTheme(it.name || '', it.cat === 'league' ? '' : it.cat) : null, reopen: () => compMatches(s, pid, label, it) });
 }
 const MDname = (pid, s) => C.MD.nameOf(pid, s);
 function playerView(s, root, pid) {
@@ -441,7 +447,7 @@ function txTable(s, rows, side) {
   const cto = r => r[3] === 'loan' ? '1년 임대' : r[8] && side && !['lret'].includes(r[3]) ? `${r[8]}년` : '';
   return h('table', { class: 'ltable lc', style: { minWidth: '640px' } }, h('thead', null, h('tr', null, ...['선수', '나이', 'OVR', side ? '보낸 구단' : '간 구단', '형태', '이적료', side ? '계약' : '', side ? C.wageUnit() : ''].map(x => h('th', null, x)))),
     h('tbody', null, ...rows.map(r => { const other = side ? r[1] : r[2];
-      return h('tr', { class: r[0] === 'ME' ? 'me' : '' }, h('td', null, r[0] === 'ME' ? h('span', { class: 'lnk', onclick: () => U.setTab('profile') }, `${s.p.name} (나)`) : nameLink(C.MD.nameOf(r[0]), r[0])), h('td', null, r[6] != null ? r[6] : ''), h('td', null, r[5] != null ? r[5] : ''),
+      return h('tr', { class: r[0] === 'ME' ? 'me' : '' }, h('td', null, r[0] === 'ME' ? h('span', { class: 'lnk', onclick: () => U.openMe() }, `${s.p.name} (나)`) : nameLink(C.MD.nameOf(r[0]), r[0])), h('td', null, r[6] != null ? r[6] : ''), h('td', null, r[5] != null ? r[5] : ''),
         h('td', null, other && w.clubs[other] ? clubLink(w, other, 16) : h('span', { class: 'mute' }, r[3] === 'yth' ? '유스' : r[3] === 'new' ? '외부 (기록 밖 구단)' : r[3] === 'ret' ? '은퇴' : '무소속')),
         h('td', null, h('span', { class: 'chip ' + (r[3] === 'buy' ? 'gold' : r[3] === 'loan' || r[3] === 'lret' ? 'blue' : '') }, (TXK[r[3]] || [r[3], r[3]])[side ? 1 : 0] || r[3])), h('td', null, r[4] ? h('b', null, C.fmtEUR(r[4] * 1e4)) : h('span', { class: 'mute' }, '-'), U.txTags(r)),
         h('td', { class: 'mute', style: { fontSize: '12px' } }, side ? cto(r) : ''), h('td', null, side && r[7] ? C.fmtWage(r[7], true) : '')); })));
@@ -887,7 +893,7 @@ function clubSquad(s, root, id, d) {
   const th = (k, l) => k ? h('th', { class: 'lnk' + (d.sqs === k ? ' on' : ''), onclick: () => { d.sqs = k; stay(); } }, l) : h('th', null, l);
   root.append(h('div', { class: 'sec' }, h('h3', null, sqY.length ? `1군 ${sqA.length + (meHere ? 1 : 0)}명 · 유스 ${sqY.length}명` : `스쿼드 ${sq.length + (meHere ? 1 : 0)}명`, h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, c.lite ? ' 하부 리그 구단은 대략적인 명단입니다' : ` ${unit} 총액 ${C.fmtWage(bill)} · 열 제목을 누르면 정렬`)),
     h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc', style: { minWidth: '640px' } }, h('thead', null, h('tr', null, th('pos', '포지션'), th(null, '이름'), th('age', '나이'), th(null, '국적'), th('ovr', 'OVR'), th(null, '역할'), th('ct', '계약'), th('wage', unit))),
-      h('tbody', null, ...(meHere ? [h('tr', { class: 'me' }, h('td', null, s.p.pos), h('td', null, h('span', { class: 'lnk', onclick: () => U.setTab('profile') }, `${s.p.name} (나)`)), h('td', null, s.p.age), h('td', null, flag(s.p.nat, 18)), h('td', null, C.ovrOf(s.p)), h('td'), h('td', { class: 'mute', style: { fontSize: '12px' } }, s.car.status === 'loan' ? '임대' : s.car.contract ? `${s.car.contract + 1}.6` : ''), h('td', null, s.car.wage ? C.fmtWage(s.car.wage, true) : ''))] : []),
+      h('tbody', null, ...(meHere ? [h('tr', { class: 'me' }, h('td', null, s.p.pos), h('td', null, h('span', { class: 'lnk', onclick: () => U.openMe() }, `${s.p.name} (나)`)), h('td', null, s.p.age), h('td', null, flag(s.p.nat, 18)), h('td', null, C.ovrOf(s.p)), h('td'), h('td', { class: 'mute', style: { fontSize: '12px' } }, s.car.status === 'loan' ? '임대' : s.car.contract ? `${s.car.contract + 1}.6` : ''), h('td', null, s.car.wage ? C.fmtWage(s.car.wage, true) : ''))] : []),
         ...sqA.map(rowF),
         ...(sqY.length ? [h('tr', { class: 'grp' }, h('td', { colspan: 8 }, `유스 (U19) ${sqY.length}명`, h('span', { class: 'mute', style: { fontWeight: 400 } }, ' 1군 명단 밖에서 뛰는 아카데미 선수')))].concat(sqY.map(rowF)) : []),
         // 임대 보낸 선수 (원소속팀: 빨간 이름 · 임대 중 표시)
@@ -1073,7 +1079,7 @@ function natView(s, root, nat) {
   ntSq.sort((a, b) => (PO[a.pos] ?? 2) - (PO[b.pos] ?? 2) || b.ovr - a.ovr);
   const meIn = s.p && s.mode !== 'world' && s.p.nat === nat, nFake = ntSq.filter(x => x.fake).length;
   if (ntSq.length || meIn) root.append(h('div', { class: 'sec' }, h('h3', null, '대표팀 명단', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, nFake ? ` 게임 리그 밖 선수 ${nFake}명은 소속 없이 OVR만 표시` : ' 국제 대회·A매치에 나서는 명단 (OVR 상위 26명)')), h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc' }, h('thead', null, h('tr', null, ...['포지션', '이름', '나이', '소속', 'OVR'].map(x => h('th', null, x)))),
-    h('tbody', null, ...(meIn ? [h('tr', { class: 'me' }, h('td', null, h('span', { class: 'tpos' }, s.p.pos)), h('td', null, h('span', { class: 'lnk', onclick: () => U.setTab('profile') }, `${s.p.name} (나)`)), h('td', null, s.p.age), h('td', null, s.car && s.car.club ? clubLink(w, s.car.club, 16) : '무소속'), h('td', null, C.ovrOf(s.p)))] : []),
+    h('tbody', null, ...(meIn ? [h('tr', { class: 'me' }, h('td', null, h('span', { class: 'tpos' }, s.p.pos)), h('td', null, h('span', { class: 'lnk', onclick: () => U.openMe() }, `${s.p.name} (나)`)), h('td', null, s.p.age), h('td', null, s.car && s.car.club ? clubLink(w, s.car.club, 16) : '무소속'), h('td', null, C.ovrOf(s.p)))] : []),
       ...ntSq.map(x => { const e = ent.get(x.id), c = where.get(x.id); return h('tr', null, h('td', null, h('span', { class: 'tpos' }, x.pos)), h('td', null, e ? nameLink(x.n, x.id) : h('span', null, x.n)), h('td', null, e ? e[3] : x.age != null ? x.age : ''), h('td', null, c ? clubLink(w, c.id, 16) : h('span', { class: 'mute' }, '-')), h('td', null, x.ovr)); }))))));
   // 국제 대회 성적
   const res = [];

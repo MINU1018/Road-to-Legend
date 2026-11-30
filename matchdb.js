@@ -54,13 +54,28 @@ MD.callUps = (w, cid, d) => {
   for (const [n, pos, ovr, age] of c.acad.p) out.push({ id: '~' + cid + '~' + n, n, pos, ovr, age, yb: 0 });
   return out;
 };
+const PGRP = p => { p = String(p || ''); return p === 'GK' ? 'G' : /^(CB|LB|RB|LWB|RWB)$/.test(p) ? 'D' : /^(CDM|CM|CAM|LM|RM)$/.test(p) ? 'M' : 'A'; };
+MD.posGroup = PGRP;
+MD.balance = (list, n) => {
+  const need = { G: 3, D: 9, M: 8, A: 6 }, out = [], used = new Set();
+  for (const g of ['G', 'D', 'M', 'A']) { let k = 0; for (const e of list) { if (k >= need[g]) break; if (!used.has(e) && PGRP(e[1]) === g) { out.push(e); used.add(e); k++; } } }
+  for (const e of list) { if (out.length >= n) break; if (!used.has(e) && PGRP(e[1]) !== 'G') { out.push(e); used.add(e); } }
+  return out.slice(0, n);
+};
 MD.natSide = (w, nat, pools, y) => {
   const pl = pools && pools[nat];
-  let sq = pl ? pl.all.slice().sort((a, b) => b[2] - a[2]).slice(0, 26).map(e => ({ id: String(e[0]), n: C.pName(w, e), pos: e[1], ovr: e[2] })) : [];
+  // v53: 포지션 균형 명단 — 골키퍼 3 · 수비 9 · 미드 8 · 공격 6을 먼저 채우고 나머지는 실력 순 (예전: OVR 상위 26명이라 골키퍼가 빠지기도 했다)
+  let sq = pl ? MD.balance(pl.all.slice().sort((a, b) => b[2] - a[2]), 26).map(e => ({ id: String(e[0]), n: C.pName(w, e), pos: e[1], ovr: e[2] })) : [];
   if (sq.length < 16) { // 명단 데이터가 적은 나라: 그 나라 이름의 가상 선수로 채움 (시드 고정, 실력은 FIFA 랭킹 기준)
     const rk = C.rankOf ? C.rankOf(w, nat) : null, st = rk ? clamp(Math.round(80 - Math.log(rk.rank) * 5.2), 50, 76) : 58;
     const fake = C.squadOf(w, { id: 'NT_' + nat, nat, str: st, lite: true }, y).map(x => ({ id: '~NT_' + nat + '~' + x.n, n: x.n, pos: x.pos, ovr: Math.round(x.ovr), age: x.age, fake: 1 }));
     sq = sq.concat(fake.slice(0, 18 - sq.length));
+  }
+  // 골키퍼가 2명 미만이면 가상 골키퍼로 채운다
+  if (sq.filter(x => x.pos === 'GK').length < 2) {
+    const rk = C.rankOf ? C.rankOf(w, nat) : null, st = rk ? clamp(Math.round(78 - Math.log(rk.rank) * 5.2), 50, 74) : 58;
+    const gk = C.squadOf(w, { id: 'NT_' + nat, nat, str: st, lite: true }, y).filter(x => x.pos === 'GK').map(x => ({ id: '~NT_' + nat + '~' + x.n, n: x.n, pos: 'GK', ovr: Math.round(x.ovr), age: x.age, fake: 1 }));
+    for (const g of gk) { if (sq.filter(x => x.pos === 'GK').length >= 2) break; if (!sq.some(x => x.id === g.id)) sq.push(g); }
   }
   return { key: nat, sq };
 };

@@ -42,8 +42,8 @@ class Render2D {
     }
     { const q = P(0, 0); x.beginPath(); x.arc(q[0], q[1], 9.15 * sc, 0, 7); x.stroke(); }
     // 선수
-    const R = Math.max(9 * (this.dpr || 1), sc * 1.8); // v49: 원을 조금 더 크게 (작은 화면에서도 최소 크기)
-    const order = F.players.map((p, i) => i).filter(i => !F.players[i].hidden);
+    const D = this.dpr || 1, R = Math.max(5.5 * D, sc * 1.0); // v53: 실제 비율에 가깝게 작게 (경기장 전체가 읽히도록)
+    const order = F.players.map((p, i) => i).filter(i => !F.players[i].hidden), labs = [];
     for (const i of order) {
       const p = F.players[i]; const inf = info(p.pid); if (!inf) continue;
       const [sx, sy] = P(p.x, p.y);
@@ -51,6 +51,8 @@ class Render2D {
       const body = inf.gk ? inf.gkColor : inf.c1;
       x.fillStyle = body; x.beginPath(); x.arc(sx, sy, R, 0, 7); x.fill();
       x.lineWidth = Math.max(1.5, R * .18); x.strokeStyle = inf.c2; x.stroke();
+      if (opt.carrier === p.pid) { x.lineWidth = 1.6 * D; x.strokeStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.arc(sx, sy, R + 2.5 * D, 0, 7); x.stroke(); }
+      else if (opt.recv === p.pid) { x.save(); x.setLineDash([3 * D, 3 * D]); x.lineWidth = 1.3 * D; x.strokeStyle = 'rgba(255,240,170,.9)'; x.beginPath(); x.arc(sx, sy, R + 2.5 * D, 0, 7); x.stroke(); x.restore(); }
       if (opt.selected === p.pid) { x.lineWidth = 2.5; x.strokeStyle = '#f2b33d'; x.beginPath(); x.arc(sx, sy, R + 4, 0, 7); x.stroke(); }
       // 방향 표시
       const fa = vertical ? -p.face - Math.PI / 2 : -p.face; // 화면 각도
@@ -58,19 +60,24 @@ class Render2D {
       x.fillStyle = inf.c2; x.beginPath(); x.arc(sx + Math.cos(ang) * R * .78, sy + Math.sin(ang) * R * .78, R * .2, 0, 7); x.fill();
       const im = inf.img; // v51: 내 프로필 사진 (원 안에)
       if (im && im.complete && im.naturalWidth) { x.save(); x.beginPath(); x.arc(sx, sy, R * .84, 0, 7); x.clip(); x.drawImage(im, sx - R * .84, sy - R * .84, R * 1.68, R * 1.68); x.restore(); }
-      else { x.fillStyle = inf.textColor; x.font = `600 ${Math.round(R * 1.0)}px "Barlow Condensed", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      else if (R >= 6.5 * D) { x.fillStyle = inf.textColor; x.font = `600 ${Math.round(R * 1.05)}px "Barlow Condensed", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillText(inf.num, sx, sy + R * .05); }
-      if (opt.names === 'all' || (opt.names === 'carrier' && (opt.carrier === p.pid || opt.recv === p.pid)) || opt.selected === p.pid) {
-        x.font = `500 ${Math.max(10, Math.round(R * .85))}px "IBM Plex Sans KR", system-ui, sans-serif`;
-        const nm = inf.short; const tw = x.measureText(nm).width;
-        x.fillStyle = 'rgba(8,14,11,.72)'; x.fillRect(sx - tw / 2 - 4, sy + R + 2, tw + 8, R * 1.1);
-        x.fillStyle = '#e8efe9'; x.fillText(nm, sx, sy + R + 2 + R * .55);
+      if (opt.names === 'all' || (opt.names === 'carrier' && (opt.carrier === p.pid || opt.recv === p.pid)) || opt.selected === p.pid || inf.always) labs.push([sx, sy, inf, p.pid]);
+    }
+    // v53: 이름표는 모든 원을 그린 뒤 맨 위에
+    for (const [sx, sy, inf, pid] of labs) {
+      {
+        const fs = Math.round(10.5 * D); x.font = `600 ${fs}px "IBM Plex Sans KR", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+        const nm = inf.short; const tw = x.measureText(nm).width, bh = fs + 5 * D, by0 = sy + R + 3 * D;
+        x.fillStyle = opt.carrier === pid ? 'rgba(8,14,11,.86)' : 'rgba(8,14,11,.66)'; x.fillRect(sx - tw / 2 - 4 * D, by0, tw + 8 * D, bh);
+        x.fillStyle = inf.me ? '#ffd76a' : '#eef3ef'; x.fillText(nm, sx, by0 + bh / 2 + .5);
       }
     }
     // 공
     const b = F.ball; const [bx, by] = P(b.x, b.y); const z = Math.max(0, b.z - .11);
-    const br = Math.max(4, sc * .42) * (1 + z * .06);
+    const br = Math.max(3.6 * (this.dpr || 1), sc * .5) * (1 + z * .06);
     x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.arc(bx + z * sc * .25, by + z * sc * .35, br * .9, 0, 7); x.fill();
+    { const gl = x.createRadialGradient(bx, by - z * sc * .15, br * .6, bx, by - z * sc * .15, br * 3.2); gl.addColorStop(0, 'rgba(255,236,140,.55)'); gl.addColorStop(1, 'rgba(255,236,140,0)'); x.fillStyle = gl; x.beginPath(); x.arc(bx, by - z * sc * .15, br * 3.2, 0, 7); x.fill(); } // v53: 공 위치가 잘 보이게
     x.fillStyle = '#ffffff'; x.beginPath(); x.arc(bx, by - z * sc * .15, br, 0, 7); x.fill();
     x.lineWidth = 1.2; x.strokeStyle = '#1b2420'; x.stroke();
   }
