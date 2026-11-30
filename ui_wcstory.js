@@ -8,7 +8,7 @@ const sec = (title, sub, ...body) => h('div', { class: 'sec' }, h('h3', null, ti
 const fd = d => C.fmtDate ? C.fmtDate(d) : C.fmtDateY(d);
 function feedRow(x) {
   return h('div', { class: 'wsfd ' + (x.k === 'fan' ? 'fan' : 'med') + (x.s > 0 ? ' pos' : x.s < 0 ? ' neg' : '') + (x.big ? ' big' : '') },
-    h('span', { class: 'wsfk' }, x.k === 'fan' ? '팬' : '언론'),
+    x.big && x.k !== 'fan' && U.avatar && U.myPhoto && U.myPhoto() ? U.avatar(30, { cls: 'wsfav' }) : h('span', { class: 'wsfk' }, x.k === 'fan' ? '팬' : '언론'),
     h('div', null, h('div', { class: 'wsft' }, x.t), h('small', { class: 'mute' }, `${x.src} · ${fd(x.d)}`)));
 }
 U.wcFeedRow = feedRow;
@@ -18,7 +18,7 @@ function rivalSec(s) {
   const n = ST().rvNow(s) || {}, c = n.c, L = n.live, me = s.ss ? ST().meLg(s) : {}, H2 = R0.h2h;
   const cmp = (lab, a, b, base) => { const b0 = base || 0, A = Math.max(0, (+a || 0) - b0), B = Math.max(0, (+b || 0) - b0), mx = Math.max(A, B) || 1; a = a == null ? null : a; const A0 = +a || 0, B0 = +b || 0; return h('div', { class: 'wsrv' }, h('b', { class: A0 >= B0 && A0 ? 'up' : '' }, a == null ? '-' : a), h('div', { class: 'wsbar' }, h('i', { style: { width: (A / mx * 100) + '%' } })), h('span', { class: 'mute' }, lab), h('div', { class: 'wsbar r' }, h('i', { style: { width: (B / mx * 100) + '%' } })), h('b', { class: B0 > A0 ? 'up' : '' }, b == null ? '-' : b)); };
   const head = h('div', { class: 'wsrvh' },
-    h('div', null, flag(s.p.nat, 20), h('b', null, s.p.name), h('small', { class: 'mute' }, `${s.p.pos} · ${s.p.age}세 · OVR ${C.ovrOf(s.p)}`)),
+    h('div', null, h('span', { style: { display: 'inline-flex', gap: '8px', alignItems: 'center' } }, U.avatar ? U.avatar(30, { only: true }) : null, flag(s.p.nat, 20)), h('b', null, s.p.name), h('small', { class: 'mute' }, `${s.p.pos} · ${s.p.age}세 · OVR ${C.ovrOf(s.p)}`)),
     h('span', { class: 'wsvs' }, 'VS'),
     h('div', { class: 'r' }, flag(R0.nat, 20), h('b', { class: c ? 'lnk' : '', onclick: () => { if (U.openPlayer) U.openPlayer(R0.id); } }, R0.n), h('small', { class: 'mute' }, c ? `${R0.pos} · ${n.age}세 · OVR ${n.ovr} · ${c.name}` : '은퇴·행방 불명')));
   const body = [head];
@@ -49,7 +49,7 @@ U.wcStoryTab = function (s) {
   const list = F.filter(x => f === 'all' || (f === 'fan' ? x.k === 'fan' : x.k !== 'fan'));
   const seg = U.wcSeg ? U.wcSeg([['all', '전체'], ['med', '언론'], ['fan', '팬']], f, k => { U.st.wsF = k; U.stay(); }) : null;
   const feedS = sec('미디어·팬 반응', `${F.length}건`, seg, list.length ? h('div', { class: 'wsfds' }, ...list.slice(0, 40).map(feedRow)) : h('div', { class: 'empty' }, '경기를 뛰면 기사와 팬 반응이 쌓입니다.'));
-  return [h('div', { class: 'wclg' }, h('div', { class: 'wclcol' }, rivalSec(s), ntSec(s)), h('div', { class: 'wclcol' }, feedS))];
+  return [h('div', { class: 'wclg' }, h('div', { class: 'wclcol' }, U.wcFavSec ? U.wcFavSec(s) : null, rivalSec(s), ntSec(s)), h('div', { class: 'wclcol' }, feedS))];
 };
 U.wcStoryMini = function (s) {
   if (!C.WCS || !s.wc) return null;

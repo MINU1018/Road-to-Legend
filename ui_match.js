@@ -296,7 +296,8 @@ U.showMatch = function (o) {
           h('span', null, pname(x.vr.p, close), h('span', { class: 'mute' }, ` · 골 취소 (VAR · ${x.vr.why})`)))
           : h('div', { class: 'mev ' + (x.s ? 'r' : 'l'), style: { '--tc': col[x.s] } }, h('span', { class: 'mm' }, U.fmtMin(x.m)), h('span', { class: 'mi k' + x.e.k }, ICON[x.e.k]),
             h('span', null, pname(x.e.p, close), h('span', { class: 'mute' }, ` · ${KIND[x.e.k]}`), x.e.a ? h('span', { class: 'mute evast' }, ' · ', U.bootIcon(14), ' ', pname(x.e.a, close)) : null),
-            hasLn && U.goalReplay && 'gpo'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '골 장면 다시보기', onclick: ev => { ev.stopPropagation(); replay(x.e); } }, '▶') : null));
+            hasLn && U.goalReplay && 'gpo'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '골 장면 다시보기', onclick: ev => { ev.stopPropagation(); replay(x.e); } }, '▶')
+            : hasLn && U.openMatchScene && 'yr2'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '장면 다시보기', onclick: ev => { ev.stopPropagation(); U.openMatchScene(o, { m: x.m, e: x.e }); } }, '▶') : null));
         if (ht > 0) rows.splice(ht, 0, h('div', { class: 'mht' }, '하프타임'));
         const nG = d.ev.filter(e => 'gpo'.includes(e.k)).length;
         B.append(h('div', { class: 'msec' }, h('h4', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, '경기 이벤트', hasLn && U.goalReplay && nG ? h('button', { class: 'btn ghost sm', style: { marginLeft: 'auto' }, onclick: () => replay(null) }, `▶ 골 장면 모아보기 (${nG})`) : null), h('div', { class: 'mtl' }, ...rows)));

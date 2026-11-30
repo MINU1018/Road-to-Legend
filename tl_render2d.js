@@ -56,8 +56,10 @@ class Render2D {
       const fa = vertical ? -p.face - Math.PI / 2 : -p.face; // 화면 각도
       const ang = vertical ? Math.atan2(-Math.cos(p.face), -Math.sin(p.face)) : Math.atan2(-Math.sin(p.face), Math.cos(p.face)); void fa;
       x.fillStyle = inf.c2; x.beginPath(); x.arc(sx + Math.cos(ang) * R * .78, sy + Math.sin(ang) * R * .78, R * .2, 0, 7); x.fill();
-      x.fillStyle = inf.textColor; x.font = `600 ${Math.round(R * 1.0)}px "Barlow Condensed", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText(inf.num, sx, sy + R * .05);
+      const im = inf.img; // v51: 내 프로필 사진 (원 안에)
+      if (im && im.complete && im.naturalWidth) { x.save(); x.beginPath(); x.arc(sx, sy, R * .84, 0, 7); x.clip(); x.drawImage(im, sx - R * .84, sy - R * .84, R * 1.68, R * 1.68); x.restore(); }
+      else { x.fillStyle = inf.textColor; x.font = `600 ${Math.round(R * 1.0)}px "Barlow Condensed", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(inf.num, sx, sy + R * .05); }
       if (opt.names === 'all' || (opt.names === 'carrier' && (opt.carrier === p.pid || opt.recv === p.pid)) || opt.selected === p.pid) {
         x.font = `500 ${Math.max(10, Math.round(R * .85))}px "IBM Plex Sans KR", system-ui, sans-serif`;
         const nm = inf.short; const tw = x.measureText(nm).width;

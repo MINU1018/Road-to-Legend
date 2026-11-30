@@ -46,6 +46,7 @@ U.pages.mx = function () {
   if (f.cnx == null) f.cnx = '';
   if (f.group === 'cn') f.group = 'cnx';
   const root = h('div', { class: 'wrap prof screen', style: { maxWidth: '1100px' } });
+  if (s.wc && U.wcReelBar) { const rb = U.wcReelBar(); if (rb) root.append(h('div', { class: 'sec' }, h('div', { class: 'in' }, rb))); }
   const all = allMatches(s);
   const seasons = [...new Set(all.map(m => m.season))].reverse();
   const clubs = [...new Set(all.map(m => m.club))];

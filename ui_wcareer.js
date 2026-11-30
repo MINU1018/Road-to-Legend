@@ -143,11 +143,11 @@ function wcCard() {
   const s = S(), p = s.p, c = s.w.clubs[s.car.club], o = C.ovrOf(p), e = C.effOvr(p), M = s.wc.rel.mgr;
   const stage = WC().stageOf(p.age, s.car.status), role = s.ss && s.ss.role;
   const card = h('div', { class: 'panel card wccard', style: c ? U.tintStyle(c, .35) : null }, c ? U.watermark(c, 150, 'wm-card') : null,
-    h('div', { class: 'wcid' },
+    h('div', { class: 'wcid' + (U.avatar ? ' hasav' : '') },
       h('div', { class: 'ovr ' + (o >= 85 ? 'g4' : o >= 75 ? 'g3' : o >= 65 ? 'g2' : 'g1'), id: 'ovrTile' }, h('div', { class: 'l' }, 'OVR'), h('div', { class: 'v', id: 'ovrVal' }, o), e !== o ? h('div', { class: 'l', style: { fontSize: '10px', color: e < o ? '#ffb0b2' : '#a8f0c6' } }, `컨디션 ${e > o ? '+' : ''}${e - o}`) : null),
       h('div', { style: { minWidth: 0 } },
         h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } }, flag(p.nat, 18), h('span', { class: 'chip', style: { background: '#7a1d3a', color: '#ffd5e0' } }, `#${p.num} ${p.pos}`), h('span', { class: 'chip blue' }, stage), role ? U.ROLECHIP(role) : null),
-        h('div', { class: 'wcname' }, p.name), h('div', { class: 'mute', style: { fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' } }, c ? crest(c, 18) : null, c ? c.name : '무소속', ` · ${p.age}세 · ${C.fmtEUR(s.value || 0)}`))),
+        h('div', { class: 'wcname' }, p.name), h('div', { class: 'mute', style: { fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' } }, c ? crest(c, 18) : null, c ? c.name : '무소속', ` · ${p.age}세 · ${C.fmtEUR(s.value || 0)}`)), U.avatar ? U.avatar(64, { edit: true, cls: 'wcav' }) : null),
     sixBars(p),
     perChips(s),
     h('div', { class: 'wcmgr' }, h('span', { class: 'lbl' }, '감독'), M ? h('span', null, h('b', { class: 'lnk', onclick: () => U.openMgr && U.openMgr(M.n) }, M.n), M.ct || ((s.w.mgr || {})[s.car.club] || {}).ct ? h('span', { class: 'mute' }, ' (대행)') : null, ' · ', WC().mgrText(M.v)) : h('span', { class: 'mute' }, '-'), s.wc.sel.length ? selDots(s.wc.sel) : null));
@@ -204,6 +204,7 @@ U.wcHub = function () {
   const right = h('div', { style: { display: 'grid', gap: '16px', minWidth: 0, alignContent: 'start' } });
   left.dataset.dz = 'wcL'; right.dataset.dz = 'wcR'; // 홈 상자 순서 바꾸기 (ui_boxes.js)
   // 상자마다 고정 열쇠(data-box): 제목이 없거나 날마다 바뀌는 상자도 배치가 유지된다
+  { let bf = null; try { bf = U.wcBrief ? U.wcBrief(s) : null; } catch (e) { console.error(e); } if (bf) right.append(B(bf, 'brief')); }
   { const mp = myPanel(); if (mp) right.append(B(mp, 'mine')); }
   { const yp = s.car.status === 'youth' || (s.ss && s.ss.ylg && s.ss.matches.some(m => m.comp === 'youth' && m.played)) ? youthPanel(s) : null; if (yp) right.append(B(yp, 'youth')); }
   const hero = (s.phase === 'h1' || s.phase === 'h2') && w.cal && U.tourHero ? U.tourHero(s) : null;
@@ -376,7 +377,7 @@ function logTab(s) {
 function wcProfile() {
   const s = S(), w = s.w, p = s.p, c = w.clubs[s.car.club], v = U.st.wcpt = U.st.wcpt || 'pf';
   const root = h('div', { class: 'wrap prof screen wcprof' });
-  root.append(h('div', { class: 'sec ehead' }, h('div', { class: 'in dbhead' }, flag(p.nat, 36),
+  root.append(h('div', { class: 'sec ehead' }, h('div', { class: 'in dbhead' }, U.avatar ? h('span', { class: 'pfavw' }, U.avatar(64, { edit: true }), h('span', { class: 'pfavf' }, flag(p.nat, 20))) : flag(p.nat, 36),
     h('div', null, h('h2', { style: { margin: 0 } }, p.name), h('div', { class: 'mute' }, [C.natName(p.nat), p.pos, `${p.age}세`, s.car.status === 'free' ? '무소속' : s.phase === 'retired' ? '은퇴' : `계약 ${s.car.contract + 1}년 6월까지`].join(' · '))),
     h('div', { class: 'dbstat' }, h('div', { class: 'lbl' }, 'OVR'), h('b', null, C.ovrOf(p))),
     c ? h('div', { class: 'dbclub' }, h('span', { class: 'cc lnk', onclick: () => U.openClub(c.id) }, crest(c, 26), h('b', null, c.name)), h('div', { class: 'mute', style: { fontSize: '12px' } }, (w.lg[c.lg] || {}).name || '')) : h('div', { class: 'dbclub' }, h('span', { class: 'fachip' }, s.phase === 'retired' ? '은퇴' : '무소속')))));
@@ -596,16 +597,64 @@ function findNt(s, m) {
   if (st && st.INTL) for (const k in st.INTL) { const x = hit(st.INTL[k], (C.TDEF && C.TDEF[k] && C.TDEF[k].name) || k, 'S|' + k); if (x) return x; }
   return null;
 }
-function findMatch(s, m) {
+function findMatch(s, m, cache) {
   if (m && m.comp === 'nt') { try { return findNt(s, m); } catch (e) { console.error(e); return null; } }
   if (!U.clubFx || !s.ss) return null;
-  const items = U.clubFx(s, s.ss.club, 'live') || [];
+  const items = (cache && cache.fx) || U.clubFx(s, s.ss.club, 'live') || []; if (cache) cache.fx = items;
   const it = items.filter(x => !x.pend && x.open && x.d === m.d && (x.a === m.opp || x.b === m.opp))[0];
   if (!it) return null;
   let o = null; const orig = U.showMatch; U.showMatch = x => { o = x; };
   try { it.open(); } catch (e) { console.error(e); } finally { U.showMatch = orig; }
   return o;
 }
+// 장면 재현 준비 (v51): 팀 색·이름·출전 명단과, 기록 항목 → 장면 인자 변환. 중계·하이라이트 모음·명장면이 같이 쓴다
+function sceneCtx(s, o, ms) {
+  const w = s.w;
+  const tnm = sd => { if (o.nat) return C.natName(sd ? o.b : o.a); const c = w.clubs[sd ? o.b : o.a] || {}; return c.short || c.name || ''; };
+  const col = [U.teamColor ? U.teamColor(o.a, o.nat, 0) : '#4a8', U.teamColor ? U.teamColor(o.b, o.nat, 1) : '#a48'];
+  { const rgb = x => { const c = String(x || '#888').replace('#', '').padEnd(6, '0'); return [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16) || 0); }, dist = (a, b) => { const A = rgb(a), B = rgb(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+    if (dist(col[0], col[1]) < 90) col[1] = dist(col[0], '#5fa8ff') > 90 ? '#5fa8ff' : '#e9ecf1'; }
+  const RT = ms && ms.PL && U.scenePopup ? [0, 1].map(sd => ({ col: col[sd], name: tnm(sd), fm: ms.fm && ms.fm[sd], ln: ms.PL[sd].map(p => ({ id: p.id, pos: p.pos, role: p.role, sl: p.sl, on: p.on, off: p.off })) })) : null;
+  const shots = ms && ms.shots ? ms.shots : [];
+  const RES = { '선방': 'save', '빗나감': 'miss', '골대': 'post', '막힘': 'block' };
+  const kev = x => {
+    if (!RT) return null;
+    if (x.k === 'goal' && x.e) { const e = x.e, sh = shots.find(z => z.s === e.s && z.m === e.m && z.p === e.p && z.res === '골'); return { m: x.m, atk: e.s, cap: { p: e.p, a: e.a, k: e.k }, args: U.sceneArgs({ m: e.m, p: e.p, a: e.a, k: e.k, sh: sh ? { dx: sh.dx, dy: sh.dy, sit: sh.sit, type: sh.type } : null }, e.s) }; }
+    if (x.k === 'r' && x.e) return { m: x.m, atk: 1 - x.e.s, cap: { p: x.e.p }, args: { kind: 'red', foul: x.e.p } };
+    if (x.k === 'y' && x.e) return { m: x.m, atk: 1 - x.e.s, cap: { p: x.e.p }, args: { kind: 'yellow', foul: x.e.p } };
+    if (x.k === 'chance' && x.sh && x.sh.p) { const z = x.sh; return { m: z.m, atk: z.s, res: RES[z.res] || 'miss', cap: { p: z.p }, args: U.sceneArgs({ m: z.m, p: z.p, a: z.as, k: 'g', res: z.res, sh: { dx: z.dx, dy: z.dy, sit: z.sit, type: z.type } }, z.s) }; }
+    return null;
+  };
+  const score = (t, ev) => { let a = 0, b = 0; for (const e of ev || []) if ('gpo'.includes(e.k) && e.m <= t) { if (e.s === 0) a++; else b++; } return [a, b]; };
+  return { tnm, col, RT, kev, score, shots };
+}
+// 한 경기의 내 장면 목록 (골·도움·결정적 기회·내 슈팅·카드) → 팝업 재생 목록 항목
+U.wcMyScenes = function (m, opt) {
+  const s = S(); opt = opt || {};
+  const o = findMatch(s, m, opt.cache); if (!o || !o.d) return [];
+  let ms = null; try { ms = U.matchMs(o); } catch (e) { console.error(e); return []; }
+  const CX = sceneCtx(s, o, ms); if (!CX.RT) return [];
+  const nameOf = id => C.MD && C.MD.nameOf ? C.MD.nameOf(id, s) : String(id), d = o.d, out = [];
+  const vs = `${CX.tnm(0)} ${o.ga != null ? o.ga : ''}${o.ga != null ? '–' : 'vs'}${o.gb != null ? o.gb : ''} ${CX.tnm(1)}`.replace(/\s+/g, ' ');
+  const add = (x, lab) => { const k = CX.kev(x); if (!k) return; const clock = U.fmtMin ? U.fmtMin(x.m) : x.m + "'"; out.push({ m: x.m, kind: lab, teams: CX.RT, key: o.key || '', title: `${C.fmtDateY ? C.fmtDateY(m.d) : m.d} · ${vs}`, sub: `${clock} ${lab}`, ev: Object.assign(k, { score: CX.score(x.m - .01, d.ev), clock }), date: m.d, opp: m.opp }); };
+  for (const e of d.ev || []) {
+    if ('gpo'.includes(e.k) && (e.p === 'ME' || e.a === 'ME') && e.k !== 'o') add({ m: e.m, k: 'goal', e }, e.p === 'ME' ? (e.k === 'p' ? 'PK 골' : '골') : '도움');
+    else if (opt.cards && (e.k === 'r' || e.k === '2') && e.p === 'ME') add({ m: e.m, k: 'r', e }, '퇴장');
+  }
+  if (opt.chances !== false) for (const z of CX.shots) if (z.p === 'ME' && z.res !== '골' && (z.big || z.res === '골대')) add({ m: z.m, k: 'chance', sh: z }, z.res === '골대' ? '골대' : '결정적 기회');
+  out.sort((a, b) => a.m - b.m);
+  return out;
+};
+U.wcFindMatch = (m) => findMatch(S(), m);
+// 경기 기록 화면의 이벤트 줄 ▶ (경고·퇴장 등): 그 장면 하나를 팝업으로
+U.openMatchScene = function (o, x) {
+  const s = S(); let ms = null; try { ms = U.matchMs(o); } catch (e) { console.error(e); return; }
+  const CX = sceneCtx(s, o, ms); if (!CX.RT) return;
+  const k = x.e && (x.e.k === 'r' || x.e.k === '2') ? 'r' : x.e && x.e.k === 'y' ? 'y' : x.k;
+  const ev = CX.kev(Object.assign({}, x, { k })); if (!ev) return;
+  const clock = U.fmtMin ? U.fmtMin(x.m) : x.m + "'";
+  U.scenePopup({ teams: CX.RT, key: o.key || '', nameOf: id => C.MD && C.MD.nameOf ? C.MD.nameOf(id, s) : String(id), title: '장면 다시보기', sub: `${CX.tnm(0)} vs ${CX.tnm(1)} · ${clock}`, ev: Object.assign(ev, { score: CX.score(x.m - .01, o.d && o.d.ev), clock }) });
+};
 const SPD = [[1, '×1'], [2, '×2'], [4, '×4'], [8, '×8']];
 U.wcLive = async function (m) {
   const s = S(), w = s.w;
@@ -619,7 +668,7 @@ U.wcLive = async function (m) {
   const T = [];
   for (const e of d.ev || []) {
     if ('gpo'.includes(e.k)) T.push({ m: e.m, s: e.s, k: 'goal', e, t: e.k === 'o' ? `자책골 · ${nameOf(e.p)}` : `${nameOf(e.p)}${e.k === 'p' ? ' (PK)' : ''}`, sub: e.a ? `도움 ${nameOf(e.a)}` : '', me: e.p === 'ME' || e.a === 'ME' });
-    else if (e.k === 'y') T.push({ m: e.m, s: e.s, k: 'y', t: nameOf(e.p), sub: '경고', me: e.p === 'ME' });
+    else if (e.k === 'y') T.push({ m: e.m, s: e.s, k: 'y', e, t: nameOf(e.p), sub: '경고', me: e.p === 'ME' });
     else if (e.k === 'r' || e.k === '2') T.push({ m: e.m, s: e.s, k: 'r', e, t: nameOf(e.p), sub: e.k === '2' ? '경고 누적 퇴장' : '퇴장', me: e.p === 'ME' });
   }
   if (d.ln) for (let sd = 0; sd < 2; sd++) for (const x of d.ln[sd] || []) if (!x.start && x.on > 0) T.push({ m: x.on, s: sd, k: 'sub', t: nameOf(x.id), sub: '교체 투입', me: x.id === 'ME' });
@@ -627,7 +676,7 @@ U.wcLive = async function (m) {
   for (const x of shots) if (x.res !== '골' && (x.big || x.p === 'ME' || x.res === '골대')) T.push({ m: x.m, s: x.s, k: 'chance', sh: x, t: x.p ? nameOf(x.p) : '', sub: x.res === '골대' ? '골대 강타' : x.big ? `결정적 기회 · ${x.res}` : `슈팅 · ${x.res}`, me: x.p === 'ME' });
   T.sort((a, b) => a.m - b.m || (a.k === 'goal') - (b.k === 'goal'));
   // 골 장면 다시보기 (v45)
-  const tnm = sd => { if (o.nat) return C.natName(sd ? o.b : o.a); const c = w.clubs[sd ? o.b : o.a] || {}; return c.short || c.name || ''; };
+  const CX = sceneCtx(s, o, ms), tnm = CX.tnm;
   const rpl = e => { if (!U.goalReplay || !U.replayData || !ms) return; try { const R0 = U.replayData(d, ms, [tnm(0), tnm(1)], [U.teamColor(o.a, o.nat, 0), U.teamColor(o.b, o.nat, 1)]); const i = e ? R0.goals.findIndex(g => g.m === e.m && g.p === e.p && g.s === e.s) : 0; U.goalReplay({ goals: R0.goals, teams: R0.teams, start: Math.max(0, i), auto: !e, key: o.key || '', nameOf, title: o.title || '골 장면', sub: `${tnm(0)} ${o.ga} - ${o.gb} ${tnm(1)}` }); } catch (err) { console.error(err); } };
   const end = Math.max(93, ...T.map(x => x.m + 1));
   // 내 평점: 골·도움은 그 순간에, 나머지는 뛴 시간만큼 고르게
@@ -658,16 +707,10 @@ U.wcLive = async function (m) {
   };
   const cA = o.nat ? null : w.clubs[o.a], cB = o.nat ? null : w.clubs[o.b];
   const tmark = (sd, sz) => o.nat ? flag(sd ? o.b : o.a, sz) : crest(sd ? cB : cA, sz);
-  const col = [U.teamColor ? U.teamColor(o.a, o.nat, 0) : '#4a8', U.teamColor ? U.teamColor(o.b, o.nat, 1) : '#a48'];
-  { const rgb = x => { const c = String(x || '#888').replace('#', '').padEnd(6, '0'); return [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16) || 0); }, dist = (a, b) => { const A = rgb(a), B = rgb(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
-    if (dist(col[0], col[1]) < 90) col[1] = dist(col[0], '#5fa8ff') > 90 ? '#5fa8ff' : '#e9ecf1'; }
+  const col = CX.col;
   // 장면 다시보기 (v50): 이벤트 줄의 ▶ → 팝업에서 터치라인 엔진으로 그 장면 재현 (골·자책골·퇴장·결정적 기회·내 슈팅)
-  const RT = ms && ms.PL && U.scenePopup ? [0, 1].map(sd => ({ col: col[sd], name: tnm(sd), fm: ms.fm && ms.fm[sd], ln: ms.PL[sd].map(p => ({ id: p.id, pos: p.pos, role: p.role, sl: p.sl, on: p.on, off: p.off })) })) : null;
-  if (RT) for (const x of T) {
-    if (x.k === 'goal' && x.e) { const e = x.e, sh = shots.find(z => z.s === e.s && z.m === e.m && z.p === e.p && z.res === '골'); x.kev = { m: x.m, atk: e.s, cap: { p: e.p, a: e.a, k: e.k }, args: U.sceneArgs({ m: e.m, p: e.p, a: e.a, k: e.k, sh: sh ? { dx: sh.dx, dy: sh.dy, sit: sh.sit, type: sh.type } : null }, e.s) }; }
-    else if (x.k === 'r' && x.e) x.kev = { m: x.m, atk: 1 - x.e.s, cap: { p: x.e.p }, args: { kind: 'red', foul: x.e.p } };
-    else if (x.k === 'chance' && x.sh && x.sh.p) { const z = x.sh; x.kev = { m: z.m, atk: z.s, res: { '선방': 'save', '빗나감': 'miss', '골대': 'post', '막힘': 'block' }[z.res] || 'miss', cap: { p: z.p }, args: U.sceneArgs({ m: z.m, p: z.p, a: z.as, k: 'g', res: z.res, sh: { dx: z.dx, dy: z.dy, sit: z.sit, type: z.type } }, z.s) }; }
-  }
+  const RT = CX.RT;
+  if (RT) for (const x of T) x.kev = CX.kev(x);
   return overlay(close => {
     let t = 0, spd = s.wc.speed || 2, playing = true, done = false, timer = null;
     const shut = r => { clearTimeout(timer); close(r); };
@@ -692,7 +735,7 @@ U.wcLive = async function (m) {
       const on = meIn && t >= on0 && t <= off0;
       // 상태: 벤치에 있는 동안은 투입 여부를 미리 알리지 않는다
       const stTxt = !meIn ? (meBench ? (done ? '벤치 · 출전하지 않음' : '벤치 대기') : (m.why || '명단 제외')) : t < on0 ? '벤치 대기' : on ? (meIn.start ? '선발 출전 중' : `${on0}분 교체 투입 · 출전 중`) : `${meIn.start ? '선발' : on0 + '분 투입'} · ${Math.min(off0, 90)}분까지`;
-      me.replaceChildren(h('div', { class: 'lvmeh' }, ...[h('span', { class: 'lbl' }, '내 선수'), h('b', null, s.p.name), h('span', { class: 'mute' }, stTxt), r ? (U.rt1 ? U.rt1(Math.round(r * 10) / 10) : h('b', null, r.toFixed(1))) : null].filter(Boolean)), ...[myLine(t)].filter(Boolean));
+      me.replaceChildren(h('div', { class: 'lvmeh' }, ...[h('span', { class: 'lbl' }, '내 선수'), U.avatar ? U.avatar(24, { only: true }) : null, h('b', null, s.p.name), h('span', { class: 'mute' }, stTxt), r ? (U.rt1 ? U.rt1(Math.round(r * 10) / 10) : h('b', null, r.toFixed(1))) : null].filter(Boolean)), ...[myLine(t)].filter(Boolean));
     };
     const step = () => {
       if (!playing || done) return;

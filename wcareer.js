@@ -216,7 +216,7 @@ function fansV(S, dv, club) {
 WC.fansV = fansV;
 function ntV(S, dv) { rel(S).nt = clamp((rel(S).nt || 0) + dv, -1, 1); }
 // 메모: 관계 변화 기록 (화면의 '최근 일' 목록)
-WC.note = function (S, t, s) { const L = S.wc.log; L.unshift({ d: S.w.cal ? S.w.cal.d : 0, t, s: s || 0 }); if (L.length > 30) L.length = 30; };
+WC.note = function (S, t, s) { const L = S.wc.log; L.unshift({ d: S.w.cal ? S.w.cal.d : 0, t, s: s || 0, n: (S.wc.nN = (S.wc.nN || 0) + 1) }); if (L.length > 30) L.length = 30; };
 // 감독 스타일과 내 강점의 궁합
 const BUILDP = { '직선적': { PAC: .6, PHY: .4, SHO: .3 }, '측면 공략': { PAC: .4, PAS: .4, DRI: .3 }, '역습': { PAC: .7, SHO: .3, PHY: .2 }, '점유율': { PAS: .7, DRI: .5 }, '중앙 침투': { DRI: .5, PAS: .5, SHO: .3 } };
 const DEFP = { '전방 압박': { PHY: .5, PAC: .3, DEF: .3 }, '낮은 블록': { DEF: .6, PHY: .3 }, '중간 블록': { DEF: .3, PAS: .2 } };

@@ -578,6 +578,7 @@ U.openNav = openNav; U.closeNav = closeNav;
 function sideNav(drawer) {
   const groups = navGroups(), need = S && S.mode !== 'world' && needsAction();
   return h('nav', { class: 'side' + (drawer ? ' drawer' : '') },
+    S && S.wc && U.sideMe ? U.sideMe() : null,
     ...groups.map(([g, items]) => h('div', { class: 'sgrp' }, h('div', { class: 'sgl' }, g),
       ...items.map(([k, l, ic]) => h('button', { class: 'sitem' + (tab === k ? ' on' : ''), 'data-tab': k, onclick: () => { if (busy && !st.simming) return; closeNav(); scr = 'game'; U.setTab(k); } }, ico(ic), h('span', null, l), k === 'career' && need && tab !== 'career' ? h('span', { class: 'dot' }) : null)))),
     S && S.mode !== 'world' && S.p ? h('div', { class: 'sfoot' }, h('div', null, h('span', { class: 'lbl' }, '시즌'), h('b', null, seasonLabel())), h('div', null, h('span', { class: 'lbl' }, '재산'), h('b', null, C.fmtEUR(Math.max(0, S.p.money))))) : null);
@@ -625,6 +626,7 @@ function topbar(inGame) {
     inGame && today != null ? h('span', { class: 'tdate' }, `${C.fmtDateY(today)} (${'일월화수목금토'[C.toDate(today).getUTCDay()]})`) : null,
     inGame ? topSearch() : null,
     cont,
+    inGame && S && S.wc && U.bellBtn ? U.bellBtn() : null,
     h('button', { class: 'gear', title: '설정', 'aria-label': '설정', onclick: () => { if (!busy) U.go('settings'); } }, svg('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'))));
 }
 // 모든 최상위 화면의 머리: 제목 · 설명 · 오른쪽 동작
@@ -1339,7 +1341,8 @@ async function finishSeasonFlow() {
 function reviewBlock() {
   const r = S.hist[S.hist.length - 1], ss = S.lastSeason, out = [];
   const anim = S.reviewAnim || { shown: true };
-  out.push(h('div', null, h('div', { class: 'lbl' }, `${r.label} 시즌 결산 · ${r.age}세`), h('h2', { style: { marginTop: '2px' } }, r.clubName)));
+  out.push(h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, S.wc && U.avatar ? U.avatar(48, { only: true }) : null, h('div', null, h('div', { class: 'lbl' }, `${r.label} 시즌 결산 · ${r.age}세`), h('h2', { style: { marginTop: '2px' } }, r.clubName))));
+  if (S.wc && U.wcReel && S.ss) out.push(h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } }, h('button', { class: 'btn sm', onclick: () => U.wcReel({}) }, '▶ 시즌 하이라이트 (골·도움)'), h('button', { class: 'btn ghost sm', onclick: () => U.wcReel({ chances: true }) }, '결정적 기회 포함')));
   out.push(h('div', { class: 'statline' }, ...[['경기', r.total.apps]].concat(U.pcols(r.pos || S.p.pos, 'short').map(([l, f]) => [l, f(r.total)]), [['평점', r.rating ? r.rating.toFixed(2) : '-']]).map(([l, v]) => h('div', null, h('div', { class: 'lbl' }, l), h('div', { class: 'v', 'data-cu': typeof v === 'number' ? v : '' }, anim.shown ? v : (typeof v === 'number' ? '0' : v))))));
   if (r.youth && r.youth.apps) out.push(h('div', { class: 'result', style: { padding: '10px 12px' } }, h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' } }, h('span', null, h('span', { class: 'chip blue' }, r.youthLabel || 'U18'), ' 유스 리그'), h('span', { class: 'num' }, `${r.youth.apps}경기 ${r.youth.goals}골 ${r.youth.assists}도움 `, r.youthRating ? rt2(r.youthRating) : ''))));
   const res = [];

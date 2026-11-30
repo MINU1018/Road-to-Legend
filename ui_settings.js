@@ -61,10 +61,14 @@ U.viewSettings = function () {
   root.append(logoCard());
   root.append(saveCard());
   if (U.cloud) root.append(cloudCard());
+  if (U.keyHelp) root.append(card('PC 단축키', 'Space 다음 경기 · ←/→ 달력 달 넘기기 · Esc 닫기 · ? 도움말. 장면 팝업에서는 ←/→로 이전·다음 장면, Space로 다시 보기.', h('div', null, h('button', { class: 'btn ghost sm', onclick: () => U.keyHelp() }, '단축키 모두 보기'))));
   if (U.boxesReset) { const bs = U.boxesState();
     root.append(card('화면 상자', '상자 머리의 ▾로 접고 펴며, 홈 화면에서는 ⋮⋮ 손잡이를 끌어 순서를 바꿉니다. 이 브라우저에 기억합니다.', h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       h('button', { class: 'btn ghost sm', onclick: () => { U.boxesReset('fold'); toast('접은 상자를 모두 펼쳤습니다.'); } }, `접은 상자 모두 펼치기 (${bs.folds})`),
-      h('button', { class: 'btn ghost sm', onclick: () => { U.boxesReset('ord'); toast('홈 화면 상자 순서를 처음대로 되돌렸습니다.'); } }, '홈 상자 순서 되돌리기')))); }
+      h('button', { class: 'btn ghost sm', onclick: () => { U.boxesReset('ord'); toast('홈 화면 상자 순서를 처음대로 되돌렸습니다.'); } }, '홈 상자 순서 되돌리기')),
+      U.boxesPreset ? h('div', { style: { display: 'grid', gap: '6px', marginTop: '10px' } }, h('div', { class: 'lbl' }, '홈 배치 프리셋 (월드 커리어)'),
+        h('div', { class: 'seg' }, ...U.BOX_PRESETS.map(([k, l]) => { const cur = (bs.preset || 'base').replace(/\*$/, ''); return h('button', { class: cur === k ? 'on' : '', onclick: () => { U.boxesPreset(k); toast(`홈 배치: ${l}`); U.stay ? U.stay() : null; } }, l + (cur === k && /\*$/.test(bs.preset || '') ? ' (수정됨)' : '')); })),
+        h('div', { class: 'mute', style: { fontSize: '12px' } }, '경기 위주: 진행·경기 전 브리핑·내 경기를 왼쪽 위로. 이적 위주: 이적시장·관계·생활을 왼쪽 위로.')) : null)); }
   root.append(h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, h('button', { class: 'btn ghost sm', onclick: async () => { C.setCfg(null); await saveCfg(); toast('설정을 기본값으로 되돌렸습니다.'); U.render(); } }, '설정 기본값으로')));
   return root;
 };

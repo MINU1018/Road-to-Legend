@@ -46,6 +46,7 @@ U.hlOvr = id => { try { const S0 = U.S && U.S(); if (!S0) return 65; if (id === 
 U.hlCaption = (kind, x) => { const nm = x.nameOf || (v => v); const who = x.p != null ? nm(x.p) : ''; const t = x.clock ? x.clock + ' ' : '';
   if (kind === 'goal') return x.k === 'o' ? `${t}자책골 · ${who}` : `${t}골 · ${who}${x.a ? ` (도움 ${nm(x.a)})` : ''}`;
   if (kind === 'red') return `${t}퇴장 · ${who}`;
+  if (kind === 'yellow') return `${t}경고 · ${who}`;
   return `${t}${{ save: '선방', miss: '빗나감', post: '골대', block: '막힘' }[kind] || '슈팅'} · ${who}`; };
 U.playFrames = playFrames;
 // 기록 → 장면 인자
@@ -160,37 +161,72 @@ U.liveField = function (o) {
   };
 };
 })(window);
-// ================= 장면 다시보기 팝업 (v50) =================
+// ================= 장면 다시보기 팝업 (v50 · v51 재생 목록) =================
 // 중계·경기 기록에서 ▶를 누르면 그 장면 하나를 터치라인 엔진으로 재현해 팝업으로 보여 준다
 // o: { teams:[{col,name,fm,ln:[{id,pos,role,sl,on,off}]}], nameOf, key, ev:{ m, atk, args, cap, res, score:[a,b], clock }, title, sub, onClose }
+// 재생 목록: o.list = [{ teams, key, title, sub, ev, names? }], o.start, o.auto(연속 재생)
 (function (G) {
 const U = G.TCUI, h = U.h;
+const onAtOf = (teams, m) => sd => (teams[sd].ln || []).filter(p => (p.on || 0) <= m && (p.off == null || p.off > m || (p.off >= 90 && m >= 90))).sort((a, b) => (b.role === 'GK') - (a.role === 'GK')).slice(0, 11);
+// 명장면 저장 (v51): 그 순간 그라운드에 있던 22명과 이름만 담아 둔다 (최대 30개)
+U.favKey = it => (it.key || '') + '|' + it.ev.m + '|' + it.ev.atk + '|' + (it.ev.res || (it.ev.args && it.ev.args.kind) || 'g');
+U.favHas = it => { const s = U.S && U.S(); const f = s && s.wc && s.wc.fav; return !!(f && f.some(x => x.fk === U.favKey(it))); };
+U.favToggle = (it, nameOf) => {
+  const s = U.S && U.S(); if (!s || !s.wc) return false;
+  const f = s.wc.fav || (s.wc.fav = []), fk = U.favKey(it), i = f.findIndex(x => x.fk === fk);
+  if (i >= 0) { f.splice(i, 1); U.save && U.save(); return false; }
+  const on = onAtOf(it.teams, it.ev.m), names = {};
+  const teams = [0, 1].map(sd => { const ln = on(sd).map(p => ({ id: p.id, pos: p.pos, role: p.role, sl: p.sl })); for (const p of ln) names[p.id] = nameOf ? nameOf(p.id) : String(p.id); return { col: it.teams[sd].col, name: it.teams[sd].name, fm: it.teams[sd].fm, ln }; });
+  for (const k of [it.ev.cap && it.ev.cap.p, it.ev.cap && it.ev.cap.a]) if (k != null && names[k] == null && nameOf) names[k] = nameOf(k);
+  f.unshift({ fk, key: it.key || '', title: it.title || '', sub: it.sub || '', ev: JSON.parse(JSON.stringify(it.ev)), teams, names, d: s.w && s.w.date, age: s.p && s.p.age });
+  if (f.length > 30) f.length = 30;
+  U.save && U.save(); return true;
+};
 U.scenePopup = function (o) {
-  const ev = o.ev, m = ev.m, half = m > 45 ? 2 : 1;
-  const onAt = sd => (o.teams[sd].ln || []).filter(p => (p.on || 0) <= m && (p.off == null || p.off > m || (p.off >= 90 && m >= 90))).sort((a, b) => (b.role === 'GK') - (a.role === 'GK')).slice(0, 11);
-  U.overlay(close => {
-    const cv = h('canvas', { class: 'rpcv' }), SB = U.scoreboard(o.teams.map(t => t.name), o.teams.map(t => t.col));
-    const stage = h('div', { class: 'rpstage' }, cv, SB.el), res = h('div', { class: 'lfres' }), bar = h('i'), prog = h('div', { class: 'rpbar' }, bar);
-    let stopF = null, spd = 1, clip = null, tried = false;
-    const seed = U.MOT ? U.MOT.hash((o.key || '') + '|' + m + '|' + ev.atk + '|' + (ev.res || 'g')) : 7;
+  const list = o.list || [{ teams: o.teams, key: o.key, title: o.title, sub: o.sub, ev: o.ev, names: o.names }];
+  let idx = Math.max(0, Math.min(list.length - 1, o.start || 0)), auto = !!o.auto && list.length > 1;
+  const nameFor = it => it.names ? (id => it.names[id] != null ? it.names[id] : (o.nameOf ? o.nameOf(id) : String(id))) : (o.nameOf || (id => String(id)));
+  return U.overlay(close => {
+    const cv = h('canvas', { class: 'rpcv' });
+    let SB = null;
+    const sbw = h('div', { class: 'rpsbw' });
+    const stage = h('div', { class: 'rpstage' }, cv, sbw), res = h('div', { class: 'lfres' }), bar = h('i'), prog = h('div', { class: 'rpbar' }, bar);
+    const ttl = h('div', { class: 'lbl' }), sub = h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }), cnt = h('span', { class: 'mute rpcnt' });
+    let stopF = null, spd = 1, clips = {}, nextT = null;
+    const favB = h('button', { class: 'btn ghost sm rpfav', title: '명장면으로 저장 (프로필 › 스토리에서 다시 볼 수 있음)', onclick: () => { const it = list[idx]; const on = U.favToggle(it, nameFor(it)); favB.classList.toggle('on', on); favB.textContent = on ? '★ 저장됨' : '☆ 명장면 저장'; if (U.toast) U.toast(on ? '명장면에 저장했습니다' : '명장면에서 뺐습니다', 1400); } }, '☆ 명장면 저장');
     const run = () => {
-      if (stopF) stopF(); stopF = null; res.textContent = '';
-      const sc = (ev.score || [0, 0]).slice(); SB.set(sc[0], sc[1], ev.clock || (U.fmtMin ? U.fmtMin(m) : m + "'"));
-      const onRes = k => { if (k === 'goal') { sc[ev.atk]++; SB.set(sc[0], sc[1]); } if (ev.cap) res.textContent = U.hlCaption(k === 'goal' || k === 'red' ? k : (ev.res || k), Object.assign({ nameOf: o.nameOf, clock: ev.clock || (U.fmtMin ? U.fmtMin(m) : m + "'") }, ev.cap)); };
-      const teams = [0, 1].map(sd => ({ name: o.teams[sd].name, short: o.teams[sd].name, col: o.teams[sd].col, fm: o.teams[sd].fm, ln: onAt(sd) }));
-      if (!tried && U.HLX) { tried = true; try { clip = U.HLX.make(Object.assign({}, ev.args, { atk: ev.atk, half, seed, nameOf: o.nameOf, ovrOf: U.hlOvr, teams })); } catch (e) { console.error(e); clip = null; } }
+      if (stopF) stopF(); stopF = null; clearTimeout(nextT); res.textContent = '';
+      const it = list[idx], ev = it.ev, m = ev.m, half = m > 45 ? 2 : 1, nm = nameFor(it), onAt = onAtOf(it.teams, m);
+      ttl.textContent = it.title || o.title || '장면 다시보기'; sub.textContent = it.sub || o.sub || '';
+      cnt.textContent = list.length > 1 ? `${idx + 1} / ${list.length}` : '';
+      const fv = U.favHas(it); favB.classList.toggle('on', fv); favB.textContent = fv ? '★ 저장됨' : '☆ 명장면 저장'; favB.style.display = o.noFav ? 'none' : '';
+      SB = U.scoreboard(it.teams.map(t => t.name), it.teams.map(t => t.col)); sbw.replaceChildren(SB.el);
+      const clock = ev.clock || (U.fmtMin ? U.fmtMin(m) : m + "'");
+      const sc = (ev.score || [0, 0]).slice(); SB.set(sc[0], sc[1], clock);
+      const kindOf = k => k === 'goal' || k === 'red' || k === 'yellow' ? k : (ev.res || k);
+      const onRes = k => { if (k === 'goal') { sc[ev.atk]++; SB.set(sc[0], sc[1]); } if (ev.cap) res.textContent = U.hlCaption(kindOf(k), Object.assign({ nameOf: nm, clock }, ev.cap)); };
+      const fin = () => { if (auto && idx < list.length - 1) nextT = setTimeout(() => { idx++; run(); }, 1600); };
+      const teams = [0, 1].map(sd => ({ name: it.teams[sd].name, short: it.teams[sd].name, col: it.teams[sd].col, fm: it.teams[sd].fm, ln: onAt(sd) }));
+      const seed = U.MOT ? U.MOT.hash((it.key || '') + '|' + m + '|' + ev.atk + '|' + (ev.res || 'g')) : 7;
+      if (!(idx in clips) && U.HLX) { try { clips[idx] = U.HLX.make(Object.assign({}, ev.args, { atk: ev.atk, half, seed, nameOf: nm, ovrOf: U.hlOvr, teams })); } catch (e) { console.error(e); clips[idx] = null; } }
+      const clip = clips[idx];
       const prg = x => { bar.style.width = Math.max(0, Math.min(1, x)) * 100 + '%'; };
-      if (clip) { stopF = U.HLX.play(cv, clip, { speed: () => spd, meId: 'ME', onEvent: onRes, onT: prg }); return; }
+      if (clip) { stopF = U.HLX.play(cv, clip, { speed: () => spd, meId: 'ME', onEvent: onRes, onT: prg, done: fin }); return; }
       if (!U.MOT) return;
       const S0 = U.MOT.mkState(teams.map(t => ({ col: t.col, fm: t.fm, ln: t.ln })), half === 1 ? [1, -1] : [-1, 1], seed);
       const fr = U.MOT.scene(S0, Object.assign({}, ev.args, { atk: ev.atk }));
-      stopF = U.playFrames(cv, fr, U.motionInfo(S0, teams, [], o.nameOf), { speed: () => spd, onT: prg, onLabel: l => { if (l === 'goal' || l === 'red') onRes(l); else if (l === 'shot') setTimeout(() => onRes(ev.res || 'miss'), 900); } });
+      stopF = U.playFrames(cv, fr, U.motionInfo(S0, teams, [], nm), { speed: () => spd, onT: prg, done: fin, onLabel: l => { if (l === 'goal') onRes(l); else if (l === 'red') onRes(ev.args && ev.args.kind === 'yellow' ? 'yellow' : 'red'); else if (l === 'shot') setTimeout(() => onRes(ev.res || 'miss'), 900); } });
     };
+    const go = d => { const j = idx + d; if (j < 0 || j >= list.length) return; idx = j; run(); };
     const spdB = h('button', { class: 'btn ghost sm', onclick: e => { spd = spd === 1 ? .5 : spd === .5 ? 2 : 1; e.currentTarget.textContent = `속도 ${spd}x`; } }, '속도 1x');
-    close.x = () => { if (stopF) stopF(); close(); if (o.onClose) o.onClose(); };
+    const autoB = list.length > 1 ? h('button', { class: 'btn ghost sm' + (auto ? ' on' : ''), title: '끝나면 다음 장면으로', onclick: e => { auto = !auto; e.currentTarget.classList.toggle('on', auto); e.currentTarget.textContent = auto ? '연속 재생 켬' : '연속 재생 끔'; if (!auto) clearTimeout(nextT); } }, auto ? '연속 재생 켬' : '연속 재생 끔') : null;
+    const nav = list.length > 1 ? [h('button', { class: 'btn ghost sm', onclick: () => go(-1) }, '◀ 이전'), h('button', { class: 'btn ghost sm', onclick: () => go(1) }, '다음 ▶')] : [];
+    const key = e => { if (e.key === 'ArrowLeft' && list.length > 1) { e.preventDefault(); e.stopPropagation(); go(-1); } else if (e.key === 'ArrowRight' && list.length > 1) { e.preventDefault(); e.stopPropagation(); go(1); } else if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); run(); } };
+    document.addEventListener('keydown', key, true);
+    close.x = () => { if (stopF) stopF(); clearTimeout(nextT); document.removeEventListener('keydown', key, true); close(); if (o.onClose) o.onClose(); };
     setTimeout(run, 60);
-    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, o.title || '장면 다시보기'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, o.sub || '')),
-      h('div', { class: 'body' }, stage, prog, res, h('div', { class: 'rpctl' }, h('button', { class: 'btn sm', onclick: () => run() }, '다시 보기'), spdB, h('button', { class: 'btn ghost sm', onclick: () => close.x() }, '닫기')))];
+    return [h('div', { class: 'head' }, h('div', { class: 'rphd' }, ttl, cnt), sub),
+      h('div', { class: 'body' }, stage, prog, res, h('div', { class: 'rpctl' }, ...nav, h('button', { class: 'btn sm', onclick: () => run() }, '다시 보기'), spdB, autoB, favB, h('button', { class: 'btn ghost sm', onclick: () => close.x() }, '닫기')))];
   }, { cls: 'rpbox' });
 };
 })(window);

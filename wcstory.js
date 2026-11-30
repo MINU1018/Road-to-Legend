@@ -22,7 +22,7 @@ const FANS = ['팬 커뮤니티', 'SNS', '서포터즈', '팬 게시판'];
 function feed(S, k, txt, s, src, big) {
   const F = S.wc.feed = S.wc.feed || [];
   if (F.slice(0, 8).some(x => x.t === txt)) return; // 같은 문장이 연달아 쌓이지 않게
-  F.unshift({ d: S.w.cal ? S.w.cal.d : 0, k, t: txt, s: s || 0, src: src || pick(k === 'fan' ? FANS : MEDIA), big: big ? 1 : 0 });
+  F.unshift({ d: S.w.cal ? S.w.cal.d : 0, k, t: txt, s: s || 0, src: src || pick(k === 'fan' ? FANS : MEDIA), big: big ? 1 : 0, n: (S.wc.nN = (S.wc.nN || 0) + 1) });
   if (F.length > 60) F.length = 60;
 }
 ST.feed = feed;

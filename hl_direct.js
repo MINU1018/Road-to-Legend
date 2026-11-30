@@ -74,7 +74,7 @@ function attempt(spec, seed) {
   const pen = spec.k === 'p' || spec.sit === '페널티킥', head = spec.type === '헤더' && !pk;
   const dx = pen ? 11 : clamp(spec.dx != null ? spec.dx : 10 + r() * 8, 3, 60), dy = clamp(spec.dy != null ? spec.dy : (r() - .5) * 14, -24, 24);
   const P = [T.dir * (HL - dx), dy * T.dir]; // 슈팅 지점 (경기장 좌표)
-  const sit = pen ? 'pen' : want === 'red' ? 'red' : (pk === 'fk' || (spec.sit === '세트피스' && dx > 17)) ? 'fk' : spec.sit === '코너킥' ? 'corner' : spec.sit === '세트피스' ? 'setp' : spec.sit === '역습' ? 'counter' : pk === 'solo' ? 'solo' : 'open';
+  const sit = pen ? 'pen' : want === 'red' || want === 'yellow' ? 'red' : (pk === 'fk' || (spec.sit === '세트피스' && dx > 17)) ? 'fk' : spec.sit === '코너킥' ? 'corner' : spec.sit === '세트피스' ? 'setp' : spec.sit === '역습' ? 'counter' : pk === 'solo' ? 'solo' : 'open';
   const counter = sit === 'counter';
   const minPass = counter ? 1 : sit === 'red' ? 1 : sit === 'solo' ? 1 : 2 + Math.floor(r() * 2);
   const p0 = () => T.st.passes;
@@ -139,7 +139,7 @@ function attempt(spec, seed) {
     if (astSpot && ast && own === ast) { ast.tx = astSpot[0]; ast.ty = astSpot[1]; ast.urg = 1; ast.dribbling = true; }
     if (sit === 'red' && !fouled && own && own.team === T && M2.t - t0 > 3.5) {
       const fd = findP(O, spec.foul) || O.players.filter(p => p.code !== 'GK' && !p.off).sort((a, c) => hyp(a.x - own.x, a.y - own.y) - hyp(c.x - own.x, c.y - own.y))[0];
-      if (fd) { fd.tx = own.x; fd.ty = own.y; fd.urg = 1; if (hyp(fd.x - own.x, fd.y - own.y) < 1.4 || M2.t - t0 > 9) { fouled = true; M2.dirSafe = null; X.foul(M2, fd, own, true); if (!fd.off) X.card(M2, fd, 2); endAt = M2.t + 3.2; } }
+      if (fd) { fd.tx = own.x; fd.ty = own.y; fd.urg = 1; if (hyp(fd.x - own.x, fd.y - own.y) < 1.4 || M2.t - t0 > 9) { fouled = true; M2.dirSafe = null; X.foul(M2, fd, own, true); if (!fd.off) { if (want !== 'yellow') X.card(M2, fd, 2); else if (!fd.yc) X.card(M2, fd, 1); } endAt = M2.t + 3.2; } }
     }
   };
   M.dirAerial = (M2, p) => p === scorer ? 30 : p.team === T ? 4 : 0;
@@ -178,8 +178,9 @@ function attempt(spec, seed) {
   const g = M.events.find(e => e.type === 'goal');
   if (want === 'goal' && !g) return { fail: 'nogoal' };
   if (want !== 'goal' && g) return { fail: 'extra-goal' };
+  if (want === 'yellow' && M.events.some(e => e.type === 'red')) return { fail: 'card' };
   S.astOk = !ast || sit === 'corner' || sit === 'setp' ? true : (g ? M._astId === ast.d.id : true);
-  S.events = M.events.filter(e => e.type === 'goal' || e.type === 'red' || e.type === 'save' || e.type === 'shot');
+  S.events = M.events.filter(e => e.type === 'goal' || e.type === 'red' || e.type === 'yellow' || e.type === 'save' || e.type === 'shot');
   S.n = M.rec.n; S.dur = S.n * DTF;
   return S;
 }
@@ -223,6 +224,7 @@ function play(cv, S, opt) {
   const info = new Map();
   for (const p of M.pidList) { const T = M.teams[p.side], c1 = T.color1 || '#888', gk = p.code === 'GK'; info.set(p.pid, { pid: p.pid, num: p.num, short: shortN(p.name), gk, c1, c2: T.color2 || '#111', gkColor: gk ? GKC[p.side][hexDark(c1) === '#16202a' ? 1 : 0] : c1, textColor: gk ? ink(GKC[p.side][hexDark(c1) === '#16202a' ? 1 : 0]) : ink(c1) }); }
   const me = opt.meId != null ? (M.pidList.find(p => p.d.id === String(opt.meId)) || {}).pid : null;
+  { const im = me != null && U.myPhotoImg ? U.myPhotoImg() : null; if (im && info.get(me)) info.get(me).img = im; }
   const fa = { players: [], ball: {} }, fb = { players: [], ball: {} }, fi = { players: [], ball: {} };
   let el = 0, prev = null, raf = 0, stop = false, sized = false;
   const shotF = S.shot ? S.shot.f : null;
@@ -240,7 +242,7 @@ function play(cv, S, opt) {
     const ax = S.aux[i] || [-1, -1];
     R.draw(F, pid => info.get(pid), { names: 'carrier', carrier: ax[0] >= 0 ? ax[0] : null, recv: ax[1] >= 0 ? ax[1] : null, selected: me, cam2d: 'full' });
     // 결과가 나오는 순간에만 알림 (골·퇴장·슈팅 결과)
-    for (const e of M.events) { if (fire.has(e) || e.frame > i || e.frame < st0) continue; if (e.type === 'goal' || e.type === 'red') { fire.add(e); if (opt.onEvent) opt.onEvent(e.type, e); } }
+    for (const e of M.events) { if (fire.has(e) || e.frame > i || e.frame < st0) continue; if (e.type === 'goal' || e.type === 'red' || e.type === 'yellow') { fire.add(e); if (opt.onEvent) opt.onEvent(e.type, e); } }
     if (shotF != null && !fire.has('shot') && S.shot.out !== 'goal' && i >= shotF + 4) { fire.add('shot'); if (opt.onEvent) opt.onEvent(S.shot.out, null); }
     if (opt.onT) opt.onT((ph - st0) / Math.max(1, S.n - 1 - st0));
     if (ph >= S.n - 1) { if (opt.done) opt.done(); return; }

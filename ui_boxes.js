@@ -108,7 +108,7 @@ function startDrag(e, item, grip) {
     live.forEach(z => z.classList.remove('dzon')); zones.forEach(z => z.classList.remove('dzon'));
     for (const z of live) ST.ord[z.dataset.dz] = [...z.children].filter(x => x.nodeType === 1 && !x.classList.contains('dragph')).map(x => x.dataset.bk || itemKey(x)).filter(k => k !== key);
     const L = ST.ord[dz] = ST.ord[dz] || []; const at = nextKey ? L.indexOf(nextKey) : -1; L.splice(at < 0 ? L.length : at, 0, key);
-    save(); drag = null;
+    if (ST.preset) ST.preset = ST.preset.replace(/\*$/, '') + '*'; save(); drag = null;
     enhance();
   };
   addEventListener('pointermove', mv, { passive: true }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -133,6 +133,18 @@ const mo = new MutationObserver(() => { if (busy || drag || pend) return; pend =
 const boot = () => { const app = document.getElementById('app'); if (!app) return setTimeout(boot, 200); mo.observe(app, { childList: true, subtree: true }); enhance(); };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 // 설정: 접은 상자 모두 펼치기 · 홈 순서 되돌리기
-U.boxesReset = what => { if (what !== 'ord') ST.fold = {}; if (what !== 'fold') ST.ord = {}; save(); document.querySelectorAll('.folded').forEach(x => x.classList.remove('folded')); };
-U.boxesState = () => ({ folds: Object.keys(ST.fold).length, ords: Object.keys(ST.ord).length });
+U.boxesReset = what => { if (what !== 'ord') ST.fold = {}; if (what !== 'fold') { ST.ord = {}; ST.preset = null; } save(); document.querySelectorAll('.folded').forEach(x => x.classList.remove('folded')); };
+U.boxesState = () => ({ folds: Object.keys(ST.fold).length, ords: Object.keys(ST.ord).length, preset: ST.preset || null });
+// 홈 배치 프리셋 (v51): 기본 · 경기 위주 · 이적 위주. 고른 뒤에도 손잡이로 더 옮길 수 있다
+const PRESETS = {
+  base: null,
+  match: { wcL: ['card', 'act', 'brief', 'mine', 'hero', 'youth'], wcR: ['day', 'two', 'story', 'rel', 'set', 'cer', 'life', 'follow', 'tx'] },
+  tx: { wcL: ['card', 'act', 'tx', 'rel', 'life', 'cer'], wcR: ['brief', 'mine', 'two', 'story', 'day', 'hero', 'youth', 'set', 'follow'] }
+};
+U.BOX_PRESETS = [['base', '기본'], ['match', '경기 위주'], ['tx', '이적 위주']];
+U.boxesPreset = name => {
+  const P = PRESETS[name]; delete ST.ord.wcL; delete ST.ord.wcR;
+  if (P) for (const z in P) ST.ord[z] = P[z].slice();
+  ST.preset = name === 'base' ? null : name; save();
+};
 })(window);

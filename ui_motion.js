@@ -247,7 +247,7 @@ function scene(S, o) {
   const gy = o.kind === 'post' ? 34 + (r() < .5 ? 1 : -1) * POST : o.kind === 'miss' ? 34 + (r() < .5 ? 1 : -1) * (POST + .6 + r() * 3) : 34 + clamp(dyv * .1 + (r() < .5 ? -1 : 1) * (.8 + r() * 2.4), -3.3, 3.3);
   const GL = W(o.kind === 'miss' ? PL + 2.5 : PL + .1, gy);
   const shotZ = pk === 'chip' ? 3.2 : pk === 'half' ? 6 : o.kind === 'miss' && r() < .5 ? 2.9 : head ? .9 : .25 + r() * 1.2;
-  const sit = pen ? 'pen' : o.kind === 'red' ? 'red' : pk === 'fk' || (o.sit === '세트피스' && dx > 17) ? 'fk' : o.sit === '코너킥' ? 'corner' : o.sit === '세트피스' ? 'setp' : pk === 'solo' ? 'solo' : o.sit === '역습' ? 'counter' : 'open';
+  const sit = pen ? 'pen' : o.kind === 'red' || o.kind === 'yellow' ? 'red' : pk === 'fk' || (o.sit === '세트피스' && dx > 17) ? 'fk' : o.sit === '코너킥' ? 'corner' : o.sit === '세트피스' ? 'setp' : pk === 'solo' ? 'solo' : o.sit === '역습' ? 'counter' : 'open';
   const counter = sit === 'counter';
   const frames = []; frames.meta = { scorer: scorer && scorer.id, ast: ast && ast.id, P, sit, kind: o.kind, labels: [] };
   const lab = t => frames.meta.labels.push([frames.length, t]);
