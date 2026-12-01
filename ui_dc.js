@@ -5,7 +5,7 @@
 const C = G.TC, U = G.TCUI, h = U.h;
 const S = () => U.S();
 const DC = () => C.DC;
-const PAL = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181']; // 검증한 범주 색 (어두운 배경)
+const PAL = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#8a7fd6']; // 검증한 범주 색 (어두운 배경)
 const HL = '#3987e5', DIM = '#4b5363', AVG = '#8b94a3';
 const NS = 'http://www.w3.org/2000/svg';
 const sv = (tag, a, ...kids) => { const e = document.createElementNS(NS, tag); if (a) for (const k in a) { if (a[k] == null) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), a[k]); else e.setAttribute(k, a[k]); } for (const c of kids.flat()) if (c != null) e.append(typeof c === 'string' ? document.createTextNode(c) : c); return e; };

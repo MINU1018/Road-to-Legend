@@ -726,32 +726,56 @@ WC.AGENTS = [
   { id: 'sup', n: '빅토르 레예스', t: '슈퍼 에이전트', d: '빅클럽 이적을 여럿 성사시켰다. 거의 모든 면에서 강하지만 비싸고 구단과 자주 부딪힌다.', base: 260000, pct: .1, a: { neg: 3, net: 3, med: 2, rel: -1 }, rep: 55 }
 ];
 WC.AGK = [['neg', '협상'], ['net', '인맥'], ['med', '미디어'], ['rel', '구단 관계']];
-WC.agOf = S => { const W = S.wc; if (!W || !W.sup || !W.sup.agent) return null; return WC.AGENTS.find(x => x.id === W.agId) || WC.AGENTS.find(x => x.id === 'net'); };
+WC.agOf = S => { const W = S.wc; if (!W || !W.sup || !W.sup.agent) return null; if (!W.agC || W.agC.until <= dayNow(S)) { WC.agExpire(S); if (!W.sup.agent) return null; } return WC.AGENTS.find(x => x.id === W.agId) || WC.AGENTS.find(x => x.id === 'net'); };
 WC.agA = (S, k) => { const a = WC.agOf(S); return a ? a.a[k] || 0 : 0; };
 WC.agCost = (S, a) => a.base + Math.round((S.car.wage || 0) * 52 * a.pct);
-WC.supCost = (S, k) => k === 'agent' ? (WC.agOf(S) ? WC.agCost(S, WC.agOf(S)) : SUP.agent[2] + Math.round((S.car.wage || 0) * 52 * .08)) : SUP[k][2];
-// 에이전트 계약·교체·해지 (교체하면 새 에이전트 한 시즌 비용을 낸다, 남은 비용은 돌려받지 못한다)
-WC.agSet = function (S, id) {
-  const W = S.wc, U0 = W.sup = W.sup || {};
-  if (!id) { if (!U0.agent) return { ok: 1 }; const a = WC.agOf(S); U0.agent = 0; W.agId = null; WC.note(S, `에이전트 ${a ? a.n : ''}와 계약 종료`, 0); return { ok: 1 }; }
-  const a = WC.AGENTS.find(x => x.id === id); if (!a) return { no: 1, why: '없는 에이전트입니다.' };
-  if (U0.agent && W.agId === id) return { ok: 1 };
-  if ((S.p.rep || 0) < a.rep) return { no: 1, why: `${a.n}은(는) 명성 ${a.rep} 이상인 선수만 맡습니다.` };
-  const cost = WC.agCost(S, a); if ((S.p.money || 0) < cost) return { no: 1, why: '재산이 부족합니다.' };
-  S.p.money -= cost; const old = WC.agOf(S); U0.agent = 1; W.agId = id;
-  if (a.a.rel < 0) mgrV(S, -.03);
-  WC.note(S, old ? `에이전트를 ${old.n}에서 ${a.n}(${a.t})(으)로 바꿨다` : `에이전트 ${a.n}(${a.t})와 계약`, 0);
-  return { ok: 1 };
+WC.supCost = (S, k) => k === 'agent' ? (WC.agOf(S) ? (S.wc.agC ? S.wc.agC.yr : WC.agCost(S, WC.agOf(S))) : SUP.agent[2] + Math.round((S.car.wage || 0) * 52 * .08)) : SUP[k][2];
+// v55 에이전트 계약: 기간(6개월~3시즌)을 정해 그 기간 비용을 계약할 때 한꺼번에 낸다. 길게 맺을수록 할인
+// 도중 해지·교체는 가능하지만 낸 비용은 돌려받지 못한다. 같은 에이전트와 기간 안에 다시 맺으면 추가 비용 없음
+WC.AGTERM = [{ k: 'h', l: '6개월', days: 182, m: .55 }, { k: '1', l: '1시즌', days: 365, m: 1 }, { k: '2', l: '2시즌', days: 730, m: 1.9 }, { k: '3', l: '3시즌', days: 1095, m: 2.7 }];
+const dayNow = S => S.w.cal ? S.w.cal.d : 0;
+WC.agQuote = function (S, a, termK, pctAdj) { const t = WC.AGTERM.find(x => x.k === termK) || WC.AGTERM[1]; const pct = Math.max(a.pct * .5, a.pct + (pctAdj || 0)); const yr = a.base + Math.round((S.car.wage || 0) * 52 * pct); return { t, pct, yr, total: Math.round(yr * t.m / 1000) * 1000, disc: Math.round((1 - t.m / (t.days / 365)) * 100) }; };
+// 수수료 깎기: 명성이 높을수록, 길게 맺을수록 잘 받아들인다. 두 번 거절하면 30일 동안 협상 불가
+WC.agHaggle = function (S, a, termK, st) {
+  const W = S.wc, ban = W.agBan = W.agBan || {}; if ((ban[a.id] || -1) > dayNow(S)) return { no: 1, why: `${a.n}이(가) 당분간 협상을 원하지 않습니다.` };
+  if (st.tries >= 3) return { no: 1, why: '더 깎기는 어렵습니다.' };
+  const t = WC.AGTERM.find(x => x.k === termK) || WC.AGTERM[1];
+  const p = clamp(.3 + ((S.p.rep || 0) - a.rep) / 90 + (t.days / 365 - 1) * .1 - (a.id === 'sup' ? .15 : 0) - st.tries * .1, .05, .85);
+  st.tries++;
+  if (R() < p) { st.adj = (st.adj || 0) - .01; return { ok: 1, why: `${a.n}: "좋습니다, 수수료를 1%p 낮추죠."` }; }
+  st.fail = (st.fail || 0) + 1; if (st.fail >= 2) { ban[a.id] = dayNow(S) + 30; return { gone: 1, why: `${a.n}: "이 조건이면 같이 일하기 어렵겠네요." (30일 동안 협상 불가)` }; }
+  return { no: 1, why: `${a.n}: "그 수수료는 받아들일 수 없습니다."` };
 };
+WC.agSet = function (S, id, termK, pctAdj) {
+  const W = S.wc, U0 = W.sup = W.sup || {};
+  if (!id) { if (!U0.agent) return { ok: 1 }; const a = WC.agOf(S); U0.agent = 0; W.agId = null; if (W.agC) W.agC.end = dayNow(S); WC.note(S, `에이전트 ${a ? a.n : ''}와 계약 해지 (낸 비용은 돌려받지 못함)`, 0); return { ok: 1 }; }
+  const a = WC.AGENTS.find(x => x.id === id); if (!a) return { no: 1, why: '없는 에이전트입니다.' };
+  if (U0.agent && W.agId === id && !termK) return { ok: 1 };
+  if ((S.p.rep || 0) < a.rep) return { no: 1, why: `${a.n}은(는) 명성 ${a.rep} 이상인 선수만 맡습니다.` };
+  if ((W.agBan || {})[id] > dayNow(S)) return { no: 1, why: `${a.n}이(가) 당분간 협상을 원하지 않습니다.` };
+  // 같은 에이전트, 아직 계약 기간 안 (해지했다가 다시): 추가 비용 없이 복귀
+  const C0 = W.agC; if (C0 && C0.id === id && C0.until > dayNow(S) && !termK) { U0.agent = 1; W.agId = id; C0.end = null; WC.note(S, `에이전트 ${a.n}와 다시 함께 (남은 계약 기간 ${Math.round((C0.until - dayNow(S)) / 30)}개월)`, 0); return { ok: 1 }; }
+  const q = WC.agQuote(S, a, termK || '1', pctAdj); if ((S.p.money || 0) < q.total) return { no: 1, why: '재산이 부족합니다.' };
+  const old = U0.agent ? WC.agOf(S) : null;
+  // 같은 에이전트 연장: 남은 기간 뒤에 이어 붙인다
+  const from = C0 && C0.id === id && C0.until > dayNow(S) && U0.agent ? C0.until : dayNow(S);
+  S.p.money -= q.total; U0.agent = 1; W.agId = id; W.agC = { id, from: dayNow(S), until: from + q.t.days, pct: q.pct, yr: q.yr, paid: q.total, term: q.t.k };
+  if (a.a.rel < 0 && !(old && old.id === id)) mgrV(S, -.03);
+  WC.note(S, old && old.id !== id ? `에이전트를 ${old.n}에서 ${a.n}(${a.t})(으)로 바꿨다 · ${q.t.l}` : old ? `에이전트 ${a.n}와 계약 연장 · ${q.t.l}` : `에이전트 ${a.n}(${a.t})와 ${q.t.l} 계약`, 0);
+  return { ok: 1, q };
+};
+// 계약 만료 (에이전트 정보·효과를 쓸 때마다 확인)
+WC.agExpire = function (S) { const W = S.wc; if (!W || !W.sup || !W.sup.agent) return; if (!W.agC) { const a = WC.AGENTS.find(x => x.id === W.agId) || WC.AGENTS.find(x => x.id === 'net'); W.agId = a.id; W.agC = { id: a.id, from: dayNow(S), until: dayNow(S) + 182, pct: a.pct, yr: WC.agCost(S, a), paid: 0, term: 'h', legacy: 1 }; return; }
+  if (W.agC.until <= dayNow(S)) { const a = WC.AGENTS.find(x => x.id === W.agId); W.sup.agent = 0; W.agId = null; W.agC.end = dayNow(S); WC.note(S, `에이전트 ${a ? a.n : ''}와의 계약 기간이 끝났다`, 0); if (C.news) C.news(S, `${S.p.name}, 에이전트 계약 만료`, 'info', false); } };
 WC.supSet = function (S, k, on) {
-  const U0 = S.wc.sup = S.wc.sup || {}; if (!!U0[k] === !!on) return { ok: 1 };
-  if (on) { const cost = WC.supCost(S, k); if ((S.p.money || 0) < cost) return { no: 1, why: '재산이 부족합니다.' }; S.p.money -= cost; U0[k] = 1; if (k === 'med') S.p.hid.inj = clamp(S.p.hid.inj * .85, .3, 2.5); WC.note(S, `${SUP[k][0]} 계약`, 0); }
-  else { U0[k] = 0; if (k === 'med') S.p.hid.inj = clamp(S.p.hid.inj / .85, .3, 2.5); WC.note(S, `${SUP[k][0]} 계약 종료`, 0); }
+  const U0 = S.wc.sup = S.wc.sup || {}, PD = S.wc.supPd = S.wc.supPd || {}; if (!!U0[k] === !!on) return { ok: 1 };
+  if (on) { const paid = !!PD[k], cost = paid ? 0 : WC.supCost(S, k); if ((S.p.money || 0) < cost) return { no: 1, why: '재산이 부족합니다.' }; S.p.money -= cost; PD[k] = 1; U0[k] = 1; if (k === 'med') S.p.hid.inj = clamp(S.p.hid.inj * .85, .3, 2.5); WC.note(S, paid ? `${SUP[k][0]} 다시 시작 (이번 시즌 비용은 이미 냄)` : `${SUP[k][0]} 계약`, 0); }
+  else { U0[k] = 0; if (k === 'med') S.p.hid.inj = clamp(S.p.hid.inj / .85, .3, 2.5); WC.note(S, `${SUP[k][0]} 중단 (이번 시즌 안에 다시 시작하면 추가 비용 없음)`, 0); }
   return { ok: 1 };
 };
 function supRenew(S) {
-  const U0 = S.wc.sup || {}; let tot = 0;
-  for (const k in U0) if (U0[k]) { const cost = WC.supCost(S, k); if ((S.p.money || 0) >= cost) { S.p.money -= cost; tot += cost; } else WC.supSet(S, k, false); }
+  const U0 = S.wc.sup || {}; let tot = 0; S.wc.supPd = {};
+  for (const k in U0) if (U0[k] && k !== 'agent') { const cost = WC.supCost(S, k); if ((S.p.money || 0) >= cost) { S.p.money -= cost; tot += cost; S.wc.supPd[k] = 1; } else WC.supSet(S, k, false); }
   return tot;
 }
 // ---------- 은퇴 · 관전 모드로 ----------

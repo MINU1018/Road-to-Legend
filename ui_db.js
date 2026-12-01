@@ -686,7 +686,7 @@ function clubFx(s, id, src) {
     if (src === 'live') { const LS = w.cal.lg[lid]; if (LS && !LS.done) for (let i = LS.ri; i < LS.dates.length; i++) for (const [a, b] of LS.R[i] || []) { const A = C.cidOf(w, a), B = C.cidOf(w, b); if (A === id || B === id) push({ k: 'L', comp: lgName, lid, stage: `${i + 1}라운드`, a: A, b: B, d: LS.dates[i], pend: 1 }); } }
   }
   const rowsOf = (grp, kind) => { for (const key in grp || {}) for (const r of grp[key] || []) { if (r[1] !== cix && r[2] !== cix) continue; const A = C.cidOf(w, r[1]), B = C.cidOf(w, r[2]); const nm = kind === 'C' ? cupName(w, key) : (C.COMPS[key] ? C.COMPS[key].name : key);
-    push({ k: kind, comp: nm, ck: key, stage: r[0], a: A, b: B, ga: r[3], gb: r[4], pw: r[7] != null ? C.cidOf(w, r[7]) : null, d: r[8], open: () => U.showMatch({ title: `${nm} · ${r[0]} · ${C.fmtDateY(r[8])}`, a: A, b: B, ga: r[3], gb: r[4], pw: r[7] != null ? C.cidOf(w, r[7]) : null, d: C.MD.decode(st, r), key: kind + key + src + r[1] + r[2] + r[0], ctx: { st, grp: kind === 'C' ? 'CUP' : 'CONT', key, stage: r[0], date: r[8] } }) }); } };
+    push({ k: kind, comp: nm, ck: key, stage: r[0], a: A, b: B, ga: r[3], gb: r[4], pw: r[7] != null ? C.cidOf(w, r[7]) : null, et: r[9] ? 1 : 0, d: r[8], open: () => U.showMatch({ title: `${nm} · ${r[0]} · ${C.fmtDateY(r[8])}`, a: A, b: B, ga: r[3], gb: r[4], pw: r[7] != null ? C.cidOf(w, r[7]) : null, d: C.MD.decode(st, r), key: kind + key + src + r[1] + r[2] + r[0], ctx: { st, grp: kind === 'C' ? 'CUP' : 'CONT', key, stage: r[0], date: r[8] } }) }); } };
   rowsOf(st.CUP, 'C'); rowsOf(st.CONT, 'E');
   if (src === 'live') for (const k in w.cal.cont) { const cs = w.cal.cont[k]; if (!cs.teams.includes(id)) continue;
     for (let i = cs.di; i < cs.dates.length; i++) { if (i < cs.phaseN) { for (const [a, b] of cs.md[i] || []) if (a === id || b === id) push({ k: 'E', comp: cs.name, ck: cs.k, stage: `리그 페이즈 ${i + 1}차전`, a, b, d: cs.dates[i], pend: 1 }); }
@@ -707,7 +707,7 @@ function fxItem(s, x, id) {
   return h('div', { class: 'cfx' + (x.pend ? ' pend' : ' click'), onclick: x.pend || !x.open ? null : x.open },
     h('span', { class: 'mute cfd' }, x.d != null ? C.fmtDate(x.d) : ''), h('span', { class: 'cfc mute' }, x.comp, h('small', null, ` ${x.stage}`)),
     h('span', { class: 'cfo' }, h('span', { class: 'ha' }, x.home ? 'H' : 'A'), h('span', { class: oc ? 'cc lnk' : 'cc', onclick: oc ? e => { e.stopPropagation(); U.openClub(oc.id); } : null }, crest(oc || null, 16), h('span', null, oc ? oc.name : '-'))),
-    h('b', { class: 'cfs' }, x.pend ? 'vs' : `${x.gf} - ${x.gag}${x.pw ? ' PK' : ''}`), x.pend ? h('span') : h('span', { class: 'res ' + x.res }, RESK[x.res]));
+    h('b', { class: 'cfs' }, x.pend ? 'vs' : `${x.gf} - ${x.gag}`, x.pw ? U.pkB() : null, x.et ? U.etB() : null), x.pend ? h('span') : h('span', { class: 'res ' + x.res }, RESK[x.res]));
 }
 function clubFixtures(s, root, id, d) {
   const w = s.w, opts = clubSeasonsOpt(s, id);

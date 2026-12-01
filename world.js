@@ -449,8 +449,16 @@ function worldTransfers(w, winter) {
       if (kind) market.push([e, c, kind, flag]);
     }
   }
+  // v55: 팔거나 임대 보낼 때 그 포지션이 바닥나지 않게 (골키퍼 2·수비 6·미드 5·공격 4명은 남긴다). 계약 만료·바이아웃·본인 요청은 예외
+  { const MINP = { GK: 2, D: 6, M: 5, A: 4 }, cnt = new Map();
+    const cOf = c => { let m = cnt.get(c); if (!m) { m = { GK: 0, D: 0, M: 0, A: 0 }; for (const x of c.sq) m[GRP[x[1]] || 'M']++; cnt.set(c, m); } return m; };
+    for (let i = market.length - 1; i >= 0; i--) { const [e, c, kind, fl] = market[i]; if (kind === 'free' || (fl && (fl.bo || fl.req)) || c.parent) continue;
+      const m = cOf(c), g = GRP[e[1]] || 'M'; if (m[g] - 1 < MINP[g]) { market.splice(i, 1); continue; } m[g]--; } }
   for (const [e, c] of market) { const i = c.sq.indexOf(e); if (i >= 0) { c.sq.splice(i, 1); c.wb -= e[8] || 0; } }
-  const need = (d, pos) => { let n = 0, g = GRP[pos] || 'M'; for (const x of d.sq) if ((GRP[x[1]] || 'M') === g) n++; const want = { GK: 3, D: 8, M: 7, A: 7 }[g]; return n < want ? 2.2 : n < want + 2 ? 1 : .35; };
+  // v55 선수층: 그 포지션 인원 + 주전 수준 (주전보다 나은 선수면 보강, 벤치 수준이 이미 넘치면 덜 산다)
+  const NSTART = { GK: 1, D: 4, M: 3, A: 3 };
+  const need = (d, pos, o) => { let n = 0; const g = GRP[pos] || 'M', ov = []; for (const x of d.sq) if ((GRP[x[1]] || 'M') === g) { n++; ov.push(x[2]); } const want = { GK: 3, D: 8, M: 7, A: 7 }[g];
+    let k = n < want ? 2.2 : n < want + 2 ? 1 : .35; if (o != null) { ov.sort((a, b) => b - a); const ws = ov[NSTART[g] - 1], bk = ov[Math.min(ov.length - 1, NSTART[g] * 2 - 1)]; if (ws == null || o >= ws + 1) k *= 1.6; else if (bk != null && o < bk - 2 && n >= want) k *= .5; } return k; };
   // 나라별 1부 리그 수준 (상위 6개 구단 평균): 전성기 스타는 더 약한 리그로 잘 가지 않는다
   const natLv = {}; { const by = {}; for (const c of clubs) { const L = w.lg[c.lg]; if (L && L.tier === 1) (by[L.nation] = by[L.nation] || []).push(c.str); } for (const n in by) { const a = by[n].sort((x, y) => y - x).slice(0, 6); natLv[n] = a.reduce((x, y) => x + y, 0) / a.length; } }
   const lvOf = c => natLv[natOf(w, c)] || 65;
@@ -463,7 +471,7 @@ function worldTransfers(w, winter) {
     const cand = range.filter(c => c !== from && c.id !== back && c.id !== lr && (!c.parent || e[3] <= 21) && C.sqN(c) < 31 && (!fee || c.cash >= fee * (fee >= 2e7 ? .55 : 1)) && (kind === 'loan' || wageRoom(c, wk(c))) && (!MK || (MK.canJoin(w, e, from, c, kind) && MK.bigGate(w, e, c, kind) && MK.starGate(w, e, from, c, kind))) && !C.rivalBlock(w, e, from, c, kind));
     if (!cand.length) return null;
     const nat = e[5], age = e[3], o = e[2];
-    return wpick(cand, c => Math.exp((c.str - lo) * (kind === 'loan' ? .05 : .12)) * (MK ? MK.appeal(w, e, from, c, kind) : 1) * (c.str >= topS - .6 ? .4 : c.str >= topS - 1.6 ? .7 : 1) * (c.nat === nat ? 2 : 1) * (from && c.nat === from.nat ? 1.5 : 1) * need(c, e[1]) * (c.sq.length < 25 ? 1.4 : c.sq.length > 28 ? .5 : 1)
+    return wpick(cand, c => Math.exp((c.str - lo) * (kind === 'loan' ? .05 : .12)) * (MK ? MK.appeal(w, e, from, c, kind) : 1) * (c.str >= topS - .6 ? .4 : c.str >= topS - 1.6 ? .7 : 1) * (c.nat === nat ? 2 : 1) * (from && c.nat === from.nat ? 1.5 : 1) * need(c, e[1], e[2]) * (c.sq.length < 25 ? 1.4 : c.sq.length > 28 ? .5 : 1)
       * (age >= 30 && o >= 72 ? (RETIRE_LG[c.nat] || 1) : 1) * (kind === 'loan' && from && c.nat === from.nat ? 1.6 : 1)
       * (kind !== 'loan' && o >= 76 && age <= 30 && from ? Math.exp(clamp(lvOf(c) - lvOf(from), -12, 4) * .25) : 1) * (MK ? MK.weight(w, e, c) : 1));
   };
@@ -722,6 +730,18 @@ function quickMatch(sA, sB, home) {
 C.qmSwap = r => { if (!r || !r.tl) return r; const o = [r[1], r[0]]; o.tl = { mins: [r.tl.mins[1], r.tl.mins[0]], reds: r.tl.reds.map(([s, m]) => [1 - s, m]) }; return o; };
 function koWinner(sA, sB, ga, gb) { if (ga !== gb) return ga > gb ? 0 : 1; return R() < 1 / (1 + Math.exp(-(sA - sB) * .05)) ? 0 : 1; }
 C.quickMatch = quickMatch; C.koWinner = koWinner;
+// v55 연장전·승부차기: 비기면(2차전은 합계) 연장 30분(골은 정규 시간의 1/3 남짓) → 그래도 같으면 승부차기
+// 반환 { ea, eb: 연장 골, et: 연장 여부, pens: 승부차기 여부, winA: A(첫째 팀)가 올라가는가 }
+C.koFinish = function (sA, sB, ga, gb, opt) {
+  opt = opt || {}; const agg = opt.agg || [ga, gb];
+  if (agg[0] !== agg[1]) return { ea: 0, eb: 0, et: 0, pens: 0, winA: agg[0] > agg[1] };
+  let ea = 0, eb = 0, et = 0;
+  if (!opt.noET) { et = 1; const d = Math.max(-1.2, Math.min(1.2, (sA - sB) * .035)), po = l => { let k = 0, t = Math.exp(-l), p = 1; while (k < 6) { p *= R(); if (p < t) break; k++; } return k; }; ea = po(.32 * Math.exp(d)); eb = po(.32 * Math.exp(-d)); }
+  if (ea !== eb) return { ea, eb, et, pens: 0, winA: ea > eb };
+  return { ea, eb, et, pens: 1, winA: koWinner(sA, sB, 0, 0) === 0 };
+};
+// 내 경기 기록에 연장 반영 (연장 골은 동료·상대가 넣는다, 끝까지 뛰었으면 출전 시간 +30)
+C.recET = function (rec, k, meFirst) { if (!rec || !k || !k.et) return; const f = meFirst ? k.ea : k.eb, a = meFirst ? k.eb : k.ea; rec.gf += f; rec.ga += a; rec.et = 1; if (rec.played && (rec.min || 0) >= 85 || (rec.played && !rec.start)) rec.min = (rec.min || 0) + 30; };
 // 경기 당일 전력: 스쿼드 전력 + 시즌 폼(감독·분위기, 달마다 조금씩 변함) + 부상자 공백
 // v43: + 흐름(c.mo, 숨은 값) — 기대 이상 성적이 이어지면 오르고, 기대 이하가 이어지면 내려간다
 C.mstr = (w, id) => { const c = typeof id === 'object' ? id : w.clubs[id]; return c ? (c.str || 60) + (c.fm || 0) + (c.injd || 0) + (c.tac || 0) + (c.mo || 0) : 60; };

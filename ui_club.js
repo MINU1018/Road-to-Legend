@@ -157,7 +157,14 @@ function trySign(s) {
 }
 // 날마다 (진행 중): 검토가 끝난 요청에 답하고, 보강 영입을 시도한다
 U.clubReqDay = function (d) {
-  const s = S(); if (!s || !s.wc || !s.wc.req) return;
+  const s = S(); if (!s || !s.wc) return;
+  // v55: 스쿼드 외로 거의 뛰지 못하면, 이적시장이 열렸을 때 구단이 임대를 추진한다
+  { const ss = s.ss, tw = C.txWindowAt ? C.txWindowAt(d) : null;
+    if (ss && tw && ss.role === 'reserve' && s.car.status === 'first' && !s.flags.loanReq && s.wc.loanPush !== ss.label + tw.kind) {
+      const done = ss.matches.filter(m => m.d != null && m.d <= d && !['nt', 'ntY', 'youth'].includes(m.comp)), apps = done.filter(m => m.played).length;
+      if (done.length >= 8 && apps / done.length < .2) { s.wc.loanPush = ss.label + tw.kind; s.flags.loanReq = 1; if (C.WC && C.WC.note) C.WC.note(s, '구단이 출전 기회를 위해 임대 이적을 추진한다', 0); if (C.news) C.news(s, `${s.w.clubs[s.car.club].name}, ${s.p.name}의 임대 이적 추진`, 'info', true); try { const wn = tw.kind === 'winter', L = (C.genOffers(s, wn ? 'winter' : 'summer') || []).filter(o => o.type === 'loan').slice(0, 2); if (L.length) { if (wn) { s.winterOffers = (s.winterOffers || []).concat(L.filter(o => !(s.winterOffers || []).some(y => y.club === o.club))); C.WC.markOffers(s, s.winterOffers, 'winter'); } else { s.offers = (s.offers || []).concat(L.filter(o => !(s.offers || []).some(y => y.club === o.club))); C.WC.markOffers(s, s.offers, 'summer'); } } } catch (e) { console.error(e); }
+        toast('구단이 임대 이적을 추진합니다. 임대 제안을 확인해 보세요.', 3200); } } }
+  if (!s.wc.req) return;
   const q = s.wc.req;
   for (const it of q.log) {
     if (it.st === 'pend' && it.due != null && d >= it.due) {

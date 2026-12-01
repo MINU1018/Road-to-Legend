@@ -65,7 +65,8 @@ MD.balance = (list, n) => {
 MD.natSide = (w, nat, pools, y) => {
   const pl = pools && pools[nat];
   // v53: 포지션 균형 명단 — 골키퍼 3 · 수비 9 · 미드 8 · 공격 6을 먼저 채우고 나머지는 실력 순 (예전: OVR 상위 26명이라 골키퍼가 빠지기도 했다)
-  let sq = pl ? MD.balance(pl.all.slice().sort((a, b) => b[2] - a[2]), 26).map(e => ({ id: String(e[0]), n: C.pName(w, e), pos: e[1], ovr: e[2] })) : [];
+  const fm = e => e[2] + (MD.moOf && w ? clamp(MD.moOf(w, String(e[0])) || 0, -4, 4) * .9 : 0); // v55: 최근 흐름(폼)도 반영
+  let sq = pl ? MD.balance(pl.all.slice().sort((a, b) => fm(b) - fm(a)), 26).map(e => ({ id: String(e[0]), n: C.pName(w, e), pos: e[1], ovr: e[2] })) : [];
   if (sq.length < 16) { // 명단 데이터가 적은 나라: 그 나라 이름의 가상 선수로 채움 (시드 고정, 실력은 FIFA 랭킹 기준)
     const rk = C.rankOf ? C.rankOf(w, nat) : null, st = rk ? clamp(Math.round(80 - Math.log(rk.rank) * 5.2), 50, 76) : 58;
     const fake = C.squadOf(w, { id: 'NT_' + nat, nat, str: st, lite: true }, y).map(x => ({ id: '~NT_' + nat + '~' + x.n, n: x.n, pos: x.pos, ovr: Math.round(x.ovr), age: x.age, fake: 1 }));
@@ -168,8 +169,8 @@ MD.ctx = null;
 const BANK = { lg: ['dom', 'lg'], cup: ['dom'], cont: ['cont'], intl: [], am: [] };
 // 교체 명단 인원 (대회 규정): EPL·분데스리가·리그 1 9명, 라리가 12명, 세리에 A 15명, UEFA 대회 12명, 월드컵·대륙 대회 본선 15명, A매치 12명, 하부 리그 7명
 const BENCH = { ENG: 9, ESP: 12, ITA: 15, GER: 9, FRA: 9, BRA: 12, POR: 9, NED: 9 };
-MD.benchN = (w, kind, key) => {
-  if (kind === 'intl') return 15; if (kind === 'am') return 12;
+MD.benchN = (w, kind, key, ck) => {
+  if (kind === 'intl') return C.ntMd26 && ck && !C.ntMd26(String(ck).replace(/^I:/, '')) ? 12 : 15; // 월드컵·유로 26명(교체 15), 그 밖 23명(교체 12) if (kind === 'am') return 12;
   const c = w && w.clubs[key]; if (!c) return 12;
   if (kind === 'cont') return 12;
   const L = c.lg && w.lg[c.lg], nat = L ? L.nation : c.nat, tier = L ? L.tier || 1 : 1;
@@ -255,7 +256,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
   const formOf = sd => { const w = CX ? CX.w : C._w; if (opt && opt.nat) return C.seeded('nf|' + sd.key)() < .5 ? '4-3-3' : '4-2-3-1'; const M = w && C.mgrOf ? C.mgrOf(w, sd.key) : null; if (M) { C.mgrStyle(M, (w.clubs[sd.key] || {}).nat); return C.formFor(w, sd.key, M, sd.sq); } return '4-2-3-1'; };
   const QT = C._qm && C._qm[0] === ga && C._qm[1] === gb ? C._qm.tl : null; C._qm = null; // 결과와 함께 정해진 골 시간·퇴장 (world.js quickMatch)
   const W0 = CX ? CX.w : null, flowOn = !!(W0 && W0.clubs && (kind === 'lg' || kind === 'cup' || kind === 'cont'));
-  const Ls = sides.map(sd => { const cx = CX ? discCx(CX, sd, kind) : { ban: null, fat: null }; cx.imp = CX && CX.imp != null ? (Array.isArray(CX.imp) ? CX.imp[sides.indexOf(sd)] : CX.imp) : null; cx.nb = MD.benchN(CX ? CX.w : C._w, kind, sd.key); if (CX && CX.w) cx.call = () => MD.callUps(CX.w, sd.key, CX.d);
+  const Ls = sides.map(sd => { const cx = CX ? discCx(CX, sd, kind) : { ban: null, fat: null }; cx.imp = CX && CX.imp != null ? (Array.isArray(CX.imp) ? CX.imp[sides.indexOf(sd)] : CX.imp) : null; cx.nb = MD.benchN(CX ? CX.w : C._w, kind, sd.key, CX && CX.ck); if (CX && CX.w) cx.call = () => MD.callUps(CX.w, sd.key, CX.d);
     if (flowOn && W0.clubs[sd.key]) { cx.kind = kind; cx.prev = MD.prevXI(W0, sd.key); cx.mo = id => MD.moOf(W0, id); const yy = W0.year; cx.pref = id => MD.prefOf(sd.key, id, yy); }
     return lineup(sd.sq, null, cup, cx, formOf(sd)); });
   const avg = Ls.map(L => L.xi.length ? L.xi.reduce((a, x) => a + x.ovr, 0) / L.xi.length : 60);
@@ -307,6 +308,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     const moA = id => flowOn ? MD.moOf(W0, id) : 0;
     for (const x of xi) { const o0 = x.id === 'ME' ? x.ovr : Math.round(C.posEff ? C.posEff(x, x.sp || x.pos) : x.ovr); P[s].push({ id: x.id, pos: x.sp || x.pos, bp: x.pos, sl: x.sl, ovr: x.id === 'ME' ? o0 : Math.round(o0 + moA(x.id)), ovr0: o0, on: 0, off: 90, start: 1, g: 0, a: 0, y: 0, r: 0 }); }
     Ls[s].xiP = P[s].slice();
+    if (me) { const mp = P[s].find(x => x.id === 'ME'); if (mp && mp.pos) me.pp = mp.pos; } // v55: 내가 실제로 선 자리 (포지션 숙련도)
     // 교체: 특별한 일이 없으면 5명을 거의 다 쓴다. 경기 중 교체 타이밍은 3번(+하프타임)이라 두세 명씩 묶어서 들어간다
     // 교체 인원 (유럽 4대 리그 실측: 5명 54.9% · 4명 25.1% · 3명 13.0% · 2명 6.4% · 1명 0.6%)
     // 점수 차가 크면 체력 안배로 더 쓰고, 접전·벤치가 얇으면 덜 쓴다
@@ -408,6 +410,19 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     for (let k = 0; k < ny; k++) { const m = R() < .07 ? 91 + Math.floor(R() * st9) : 5 + Math.floor(R() * 86); const c = pickW(onAt(s, m).filter(x => x.id !== 'ME' && !x.r), x => CW[C.ROLE[x.pos]] || 1); if (!c) continue; if (c.y) { if (!QT && R() < .5) { c.r = 1; c.rOut = 1; c.off = Math.max(m, lastEv(ev, s, c.id)); ev.push(['2', c.off, s, c.id, null]); } } else { c.y = 1; ev.push(['y', m, s, c.id, null]); } }
     if (nr) { const m = 15 + Math.floor(R() * 75); const c = pickW(onAt(s, m).filter(x => x.id !== 'ME' && !x.r), x => CW[C.ROLE[x.pos]] || 1); if (c) { c.r = 1; c.rOut = 1; c.off = Math.max(m, lastEv(ev, s, c.id)); ev.push(['r', c.off, s, c.id, null]); } }
   }
+  // v55 연장전: 마지막 골들을 91~120분으로 옮기고(저장은 분+100), 끝까지 뛴 선수는 120분까지
+  const ET = MD.nextET; MD.nextET = null;
+  if (ET && (ET[0] || ET[1] || ET.et)) {
+    for (const x of P[0].concat(P[1])) if (x.off >= 90 && !x.r) x.off = 120;
+    for (let s = 0; s < 2; s++) { let k = ET[s] || 0; if (!k) continue;
+      const gl = ev.filter(e => e[2] === s && 'gpo'.includes(e[0]) && e[3] !== 'ME').sort((a, b) => b[1] - a[1]).slice(0, k);
+      const mins = gl.map(() => 91 + Math.floor(R() * 30)).sort((a, b) => a - b);
+      gl.sort((a, b) => a[1] - b[1]).forEach((e, i) => { e[1] = mins[i]; e.et = 1;
+        const sd = e[0] === 'o' ? 1 - s : s, on = P[sd].filter(x => x.off >= 120 && x.id !== 'ME');
+        if (!on.some(x => x.id === e[3]) && on.length) { const old = P[sd].find(x => x.id === e[3]); const nw = e[0] === 'o' ? pickW(on.filter(x => ['CB', 'FB', 'GK', 'DM'].includes(C.ROLE[x.pos])), () => 1) || on[0] : pickW(on.filter(x => C.ROLE[x.pos] !== 'GK'), x => ({ ST: 5, W: 3, AM: 3, CM: 1.5 }[C.ROLE[x.pos]] || .6)) || on[0]; if (e[0] !== 'o') { if (old) old.g = Math.max(0, old.g - 1); nw.g++; } e[3] = nw.id; }
+        if (e[4] != null) { const on2 = P[s].filter(x => x.off >= 120 && x.id !== e[3] && x.id !== 'ME'); if (!on2.some(x => x.id === e[4])) { const oa = P[s].find(x => x.id === e[4]); if (oa) oa.a = Math.max(0, oa.a - 1); const na = on2.length ? on2[Math.floor(R() * on2.length)] : null; if (na) na.a++; e[4] = na ? na.id : null; } } });
+    }
+  }
   ev.sort((a, b) => a[1] - b[1]);
   // 평점 (경기 결과·골·도움·실점·카드 반영). 내 선수는 실제 경기 평점 사용
   // 평점 기준은 이 경기에 나온 두 팀 선발 평균 OVR (리그 수준에 맞춘 상대 평가: 하부 리그도 평균 평점이 1부와 비슷)
@@ -439,7 +454,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     const m = MD.momPick(cands); if (m) m.x.mom = 1; }
   // 압축 저장: 선수 = 사전 번호(62진수), 평점 = 한 글자(4.5~10.0을 0.1 단위), 교체 투입 '+분', 교체 아웃 '-분'
   const enc = id => b62(pix(st, id));
-  const evS = ev.map(e => `${e[0]}${e[1]}.${e[2]}.${enc(e[3])}${e[4] != null ? '.' + enc(e[4]) : ''}`).join('|');
+  const evS = ev.map(e => `${e[0]}${e.et ? e[1] + 100 : e[1]}.${e[2]}.${enc(e[3])}${e[4] != null ? '.' + enc(e[4]) : ''}`).join('|');
   // 실제 선수가 한 명도 없는 하부 구단끼리의 경기는 출전 명단을 남기지 않는다 (득점·카드만)
   const real = sd => sd.sq.some(x => x.id[0] !== '~') || (u && u.rec);
   // 라인업 기록: 맨 앞 '~포메이션번호', 선수마다 끝에 '@슬롯' (포메이션 자리)
@@ -491,7 +506,8 @@ MD.leagueMatch = (st, L, i) => MD.decode(st, [0, 0, 0, 0, 0, L.e ? L.e[i] : '', 
 MD.decode = (st, m) => {
   // m: [라운드/단계, a, b, ga, gb, ev, ln, ...]
   const id = s => st.P[u62(s)];
-  const ev = !m[5] ? [] : m[5].split('|').map(t => { const k = t[0], [mn, sd, p1, p2] = t.slice(1).split('.'); return { k, m: +mn, s: +sd, p: id(p1), a: p2 != null ? id(p2) : null }; });
+  const ev = !m[5] ? [] : m[5].split('|').map(t => { const k = t[0], [mn, sd, p1, p2] = t.slice(1).split('.'); const et = +mn > 150; return { k, m: et ? +mn - 100 : +mn, s: +sd, p: id(p1), a: p2 != null ? id(p2) : null, et: et ? 1 : undefined }; });
+  const isET = !!m[9];
   const fm = [null, null], bn = [[], []];
   const ln = !m[6] ? null : m[6].split('/').map((side, si) => side ? side.split(',').map(t => {
     if (t[0] === '~') { fm[si] = (C.FORMK || [])[+t.slice(1)] || null; return null; }
@@ -500,9 +516,10 @@ MD.decode = (st, m) => {
     const sub = mt[3] && mt[3][0] === '+', v = mt[3] ? +mt[3].slice(1) : 0;
     const o = { id: id(mt[1]), start: !sub, on: sub ? v : 0, off: sub ? (mt[4] ? +mt[4].slice(1) : 90) : (mt[3] ? v : 90), rt: (B62.indexOf(mt[2]) + 45) / 10 };
     if (mt[5]) { o.sl = parseInt(mt[5].slice(1), 36); if (fm[si] && C.FORMS[fm[si]][o.sl]) o.sp = C.FORMS[fm[si]][o.sl][0]; }
+    if (isET && o.off === 90) o.off = 120;
     return o;
   }).filter(Boolean) : []);
-  return { ev, ln, fm, bn };
+  return { ev, ln, fm, bn, et: isET ? 1 : 0 };
 };
 // 경기 통계 (점유율·슈팅): 저장하지 않고 경기 키로 항상 같은 값이 나오게 만든다
 MD.teamStats = (key, sa, sb, ga, gb) => {

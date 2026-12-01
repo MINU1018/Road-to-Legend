@@ -151,8 +151,11 @@ function newPlayer(opt) {
 C.newPlayer = newPlayer;
 const ovrOf = (p, pos) => Math.round(posOvr(p.a, pos || p.pos));
 const modSum = p => (p.mods || []).reduce((s, m) => s + (m.ovr || 0), 0);
-const effOvr = p => ovrOf(p) + modSum(p);
-Object.assign(C, { ovrOf, effOvr, modSum });
+// v55 포지션 숙련도 (내 선수 p.fam: 포지션 → 0~100). 기본 포지션 100, 익숙하지 않은 자리로 바꾸면 적응할 때까지 실력이 덜 나온다
+const famPen = p => { if (!p || !p.fam || p.fam[p.pos] == null) return 0; const f = p.fam[p.pos]; return f >= 80 ? 0 : Math.round((80 - f) / 80 * 6); };
+const effOvr = p => ovrOf(p) + modSum(p) - famPen(p);
+Object.assign(C, { ovrOf, effOvr, modSum, famPen });
+C.FAMLV = f => f >= 80 ? ['능숙', 1] : f >= 50 ? ['익숙', .72] : f >= 20 ? ['미숙', .45] : ['서투름', .3];
 
 // OVR을 d만큼 바꾸도록 능력치 분배 (focus: 추가로 키울 능력치 가중치)
 function applyOvrDelta(p, d, focus, posOverride) {
@@ -337,7 +340,7 @@ C.aiFee = (ovr, age, nation, ct, noise, perf) => {
 const CFG_DEFAULT = {
   currency: 'KRW', rates: { KRW: 1500, USD: 1.08, GBP: .85, JPY: 162 }, wageMode: 'week',
   difficulty: 'normal', moments: 'normal', events: 'normal', injuries: 'normal', showOdds: true,
-  anim: 'full', confetti: true, ceremonies: true, simSpeed: 'auto', autoSave: true,
+  anim: 'full', confetti: true, ceremonies: true, bigBan: true, bigFinal: true, simSpeed: 'auto', autoSave: true,
   dataset: 'fc27' // 새 게임 데이터셋: fc27 / tm (FC27 + Transfermarkt 게임 이전 기록)
 };
 C.CFG_DEFAULT = CFG_DEFAULT;

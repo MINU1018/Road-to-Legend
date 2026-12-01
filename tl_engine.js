@@ -1193,7 +1193,7 @@ function ballContacts(M) {
     // 상대 패스 가로채기
     const intc = E(p, 'interceptions') * .6 + E(p, 'reactions') * .25 + E(p, 'agility') * .15;
     const diff = 48 + sp * 2.1 + (b.z > .5 ? 10 : 0);
-    if (r() < sig((intc - diff) / 13)) {
+    if (!(M.dirSafe != null && pT && pT.side === M.dirSafe && r() < .8) && r() < sig((intc - diff) / 13)) { // Road to Legend v55: 연출 중 공격 팀 패스는 대부분 통과
       if (M.dbg) M.dbg.inter = (M.dbg.inter || 0) + 1;
       if (r() < sig((ctl - 30 - sp * 1.5) / 12)) { p.r.int++; pT.st.inter++; return gain(M, p, false); }
       deflect(M, p, 3 + sp * .25, Math.atan2(-pT.dir * 0 + (b.vy * -.2), pT.dir), 1.2); return;
@@ -1856,5 +1856,5 @@ function applyOp(M, o) {
 function replayToEnd(M, ops, onChunk) { let i = 0; ops = ops || []; let guard = 0; while (!M.ended && guard++ < 90000) { while (i < ops.length && ops[i].t <= M.tick) applyOp(M, ops[i++]); M.halftimePause = false; step(M); } }
 function simulateToEnd(M) { let guard = 0; while (!M.ended && guard++ < 80000) step(M); }
 
-G.FMEngine = { _d: { computeTargets: (...a) => computeTargets(...a), gain: (...a) => gain(...a), setRestart: (...a) => setRestart(...a), foul: (...a) => foul(...a), card: (...a) => card(...a), kickTo: (...a) => kickTo(...a), record: (...a) => record(...a), takeShot: (...a) => takeShot(...a), opp: (...a) => opp(...a) }, WEATHER, PITCH, wxOf, HM_W, HM_H, PI_ALLOWED, applyOp, replayToEnd, summary, ratingOf, _t: { sampleShot: (...a) => sampleShot(...a), shotParams: (...a) => shotParams(...a), RNG }, DT, HL, HW, GW, GH, BR, ROLES, FORMATIONS, SLOT_GROUP, DEFAULT_TACTICS, DEFAULT_INSTR, rolesForSlot, familiarity, famOf, famLevel, posRating, rawRating, penArr, penOf, basePen, levelOfPen, PF_CODES, PFI, allRatings, archsOf, CODE_T, recoverPerDay, fatigue, formRoll, TALKS, applyTalk, SLOT_POS, slotsOf, codeAt, formLabel, refreshCodes, DEFAULT_ROLE, makeSetup, autoPick, createMatch, step, simulateToEnd, substitute, changeFormation, swapSlots, readFrame, liveFrame, finalizeRatings, E, active, minute };
+G.FMEngine = { _d: { offsideLine: (...a) => offsideLine(...a), computeTargets: (...a) => computeTargets(...a), gain: (...a) => gain(...a), setRestart: (...a) => setRestart(...a), foul: (...a) => foul(...a), card: (...a) => card(...a), kickTo: (...a) => kickTo(...a), record: (...a) => record(...a), takeShot: (...a) => takeShot(...a), opp: (...a) => opp(...a) }, WEATHER, PITCH, wxOf, HM_W, HM_H, PI_ALLOWED, applyOp, replayToEnd, summary, ratingOf, _t: { sampleShot: (...a) => sampleShot(...a), shotParams: (...a) => shotParams(...a), RNG }, DT, HL, HW, GW, GH, BR, ROLES, FORMATIONS, SLOT_GROUP, DEFAULT_TACTICS, DEFAULT_INSTR, rolesForSlot, familiarity, famOf, famLevel, posRating, rawRating, penArr, penOf, basePen, levelOfPen, PF_CODES, PFI, allRatings, archsOf, CODE_T, recoverPerDay, fatigue, formRoll, TALKS, applyTalk, SLOT_POS, slotsOf, codeAt, formLabel, refreshCodes, DEFAULT_ROLE, makeSetup, autoPick, createMatch, step, simulateToEnd, substitute, changeFormation, swapSlots, readFrame, liveFrame, finalizeRatings, E, active, minute };
 })(typeof window !== 'undefined' ? window : globalThis);

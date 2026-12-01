@@ -102,11 +102,14 @@ function cupResolve(w, st, u) {
   const rd = st.rounds[st.ri], fin = st.ri === st.rounds.length - 1;
   const ms = [], next = [];
   for (const [a, b] of cur.pairs) {
-    if (u && u.a === a && u.b === b) { ms.push([a, b, u.ga, u.gb, u.ga === u.gb ? u.win : 0, u.ui]); next.push(u.win); continue; }
+    if (u && u.a === a && u.b === b) { ms.push([a, b, u.ga, u.gb, u.ga === u.gb ? u.win : 0, u.ui, u.et || 0]); next.push(u.win); continue; }
     const sa = C.mstr ? C.mstr(w, a) : (w.clubs[a] || {}).str || 60, sb = C.mstr ? C.mstr(w, b) : (w.clubs[b] || {}).str || 60;
-    const [ga, gb] = C.quickMatch(sa, sb, fin ? 0 : 1);
-    const win = C.koWinner(sa, sb, ga, gb) === 0 ? a : b;
-    ms.push([a, b, ga, gb, ga === gb ? win : 0]); next.push(win);
+    let [ga, gb] = C.quickMatch(sa, sb, fin ? 0 : 1);
+    // v55: 비기면 연장 → 승부차기 (리그컵은 결승 전까지 연장 없이 바로 승부차기)
+    const k = C.koFinish ? C.koFinish(sa, sb, ga, gb, { noET: st.kind === 'lcup' && !fin }) : { ea: 0, eb: 0, et: 0, pens: ga === gb, winA: C.koWinner(sa, sb, ga, gb) === 0 };
+    ga += k.ea; gb += k.eb;
+    const win = k.winA ? a : b;
+    ms.push([a, b, ga, gb, k.pens ? win : 0, undefined, k.et ? [k.ea, k.eb] : 0]); next.push(win);
   }
   if (cur.odd) next.push(cur.odd);
   st.res.push({ n: rd.n, m: ms });

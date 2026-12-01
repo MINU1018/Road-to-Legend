@@ -70,23 +70,47 @@ function invSec(s) {
 
 // v54 에이전트 고르기: 능력(협상·인맥·미디어·구단 관계)과 수수료가 다르다
 function agentSec(s) {
-  const WC = C.WC, cur = WC.agOf ? WC.agOf(s) : null, v = U.st.agv || (U.st.agv = { open: !cur });
+  const WC = C.WC, cur = WC.agOf ? WC.agOf(s) : null, v = U.st.agv || (U.st.agv = { open: !cur }), AC = s.wc.agC, today = s.w.cal ? s.w.cal.d : 0;
   const pips = (n) => n < 0 ? h('span', { class: 'agpip bad' }, '마찰') : h('span', { class: 'agpip' }, ...[0, 1, 2].map(i => h('i', { class: i < n ? 'on' : '' })));
-  const card = (a, isCur) => { const lock = (s.p.rep || 0) < a.rep, cost = WC.agCost(s, a);
+  const card = (a, isCur) => { const lock = (s.p.rep || 0) < a.rep, q = WC.agQuote(s, a, '1'), ban = (s.wc.agBan || {})[a.id] > today;
+    const resume = !isCur && AC && AC.id === a.id && AC.until > today;
     return h('div', { class: 'agcard' + (isCur ? ' cur' : '') + (lock ? ' lock' : '') },
       h('div', { class: 'agh' }, h('span', { class: 'agav' }, a.n.slice(0, 1)), h('div', null, h('b', null, a.n), h('small', { class: 'mute' }, a.t)), isCur ? h('span', { class: 'chip good' }, '계약 중') : null),
       h('div', { class: 'mute agd' }, a.d),
       h('div', { class: 'agst' }, ...WC.AGK.map(([k, l]) => h('div', null, h('span', { class: 'mute' }, l), pips(a.a[k])))),
-      h('div', { class: 'agf' }, h('span', null, h('b', null, eur(cost)), h('small', { class: 'mute' }, ` /시즌 (기본 ${eur(a.base)} + 연봉의 ${Math.round(a.pct * 100)}%)`)), lock ? h('small', { class: 'mute' }, `명성 ${a.rep} 이상`) : null),
-      isCur ? h('button', { class: 'btn sm ghost', onclick: () => { WC.agSet(s, null); toast('에이전트와 계약을 끝냈습니다.'); redo(); } }, '계약 해지')
-        : h('button', { class: 'btn sm', disabled: lock || (s.p.money || 0) < cost ? true : null, onclick: () => { const r = WC.agSet(s, a.id); if (r.no) toast(r.why); else { toast(`${a.n}와 계약했습니다.`); v.open = false; } redo(); } }, cur ? '이 에이전트로 바꾸기' : '계약'));
+      isCur && AC ? h('div', { class: 'agf' }, h('span', null, h('b', null, `${C.fmtDateY(AC.until)}까지`), h('small', { class: 'mute' }, ` · 수수료 연봉의 ${Math.round(AC.pct * 100)}%`))) :
+        h('div', { class: 'agf' }, h('span', null, h('b', null, eur(q.yr)), h('small', { class: 'mute' }, ` /시즌 (기본 ${eur(a.base)} + 연봉의 ${Math.round(a.pct * 100)}%)`)), lock ? h('small', { class: 'mute' }, `명성 ${a.rep} 이상`) : ban ? h('small', { class: 'mute' }, '당분간 협상 불가') : null),
+      h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+        isCur ? h('button', { class: 'btn sm', onclick: () => negAgent(s, a, true) }, '계약 연장') : resume ? h('button', { class: 'btn sm', onclick: () => { const r = WC.agSet(s, a.id); if (r.no) toast(r.why); else toast(`${a.n}와 다시 함께합니다.`); redo(); } }, `다시 함께 (${C.fmtDateY(AC.until)}까지 낸 기간)`) : h('button', { class: 'btn sm', disabled: lock || ban ? true : null, onclick: () => negAgent(s, a, false) }, cur ? '이 에이전트와 협상' : '계약 협상'),
+        isCur ? h('button', { class: 'btn sm ghost', onclick: () => { if (!confirmTwice('agx', '한 번 더 누르면 해지합니다. 낸 비용은 돌려받지 못하고, 기간 안에 다시 맺으면 추가 비용 없이 돌아옵니다.')) return; WC.agSet(s, null); toast('에이전트와 계약을 해지했습니다.'); redo(); } }, '해지') : null));
   };
   const what = cur ? [cur.a.net >= 1 ? '주시 단계 구단까지 이름을 알려 줍니다' : '관심 단계 이상 구단만 알려 줍니다', cur.a.net >= 2 ? '이적시장마다 제안을 더 끌어옵니다' : null, cur.a.neg >= 2 ? '주급·재계약 조건을 더 끌어올립니다' : null, cur.a.med >= 2 ? '스폰서 제안과 명성이 빨리 늡니다' : null, cur.a.rel >= 2 ? '문의가 새어 나가 구단과 틀어질 일이 적습니다' : cur.a.rel < 0 ? '구단과 부딪혀 감독 평가가 조금 깎일 수 있습니다' : null].filter(Boolean) : [];
   return h('div', { class: 'sec wclhead' }, h('div', { class: 'in' },
-    h('div', { class: 'wclag' + (cur ? ' on' : '') }, h('b', null, cur ? `에이전트 ${cur.n} · ${cur.t}` : '에이전트 없음'), h('span', { class: 'mute' }, cur ? what.join(' · ') : '관심 구단 일부만 들리고, 협상·제안은 혼자 합니다. 아래에서 에이전트를 고를 수 있습니다.')),
+    h('div', { class: 'wclag' + (cur ? ' on' : '') }, h('b', null, cur ? `에이전트 ${cur.n} · ${cur.t}${AC ? ` · ${C.fmtDateY(AC.until)}까지` : ''}` : '에이전트 없음'), h('span', { class: 'mute' }, cur ? what.join(' · ') : '관심 구단 일부만 들리고, 협상·제안은 혼자 합니다. 아래에서 에이전트를 고를 수 있습니다.')),
     h('button', { class: 'btn ghost sm', style: { marginTop: '8px' }, onclick: () => { v.open = !v.open; U.stay(); } }, v.open ? '에이전트 목록 접기' : cur ? '다른 에이전트 보기' : '에이전트 고르기'),
     v.open ? h('div', { class: 'aggrid' }, ...WC.AGENTS.map(a => card(a, cur && cur.id === a.id))) : null,
-    v.open ? h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '계약할 때 한 시즌 비용을 내고, 시즌이 끝날 때마다 다음 시즌 비용이 나갑니다. 도중에 바꾸면 새 에이전트 비용을 다시 내고, 낸 비용은 돌려받지 못합니다.') : null));
+    v.open ? h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '계약 기간(6개월~3시즌)을 정해 그 기간 비용을 한꺼번에 냅니다. 길게 맺을수록 싸고 수수료를 깎기도 쉽습니다. 도중에 해지·교체하면 낸 비용은 돌려받지 못하고, 같은 에이전트와 기간 안에 다시 맺으면 추가 비용 없이 돌아옵니다.') : null));
+}
+let tw = {}; const confirmTwice = (k, msg) => { const t = Date.now(); if (tw[k] && t - tw[k] < 3000) { tw[k] = 0; return true; } tw[k] = t; toast(msg, 3000); return false; };
+// 에이전트와 계약 조건 협상: 기간 고르기 → 수수료 깎기(최대 3번, 2번 거절당하면 30일 협상 불가) → 계약
+function negAgent(s, a, ext) {
+  const WC = C.WC, st = { tries: 0, fail: 0, adj: 0 }; let term = '1';
+  U.overlay(close => {
+    const body = h('div', { class: 'body', style: { display: 'grid', gap: '12px' } }), msg = h('div', { class: 'mute agmsg' });
+    const draw = () => { const q = WC.agQuote(s, a, term, st.adj), ok = (s.p.money || 0) >= q.total;
+      body.replaceChildren(
+        h('div', { class: 'mute agd' }, a.d),
+        h('div', null, h('div', { class: 'lbl' }, '계약 기간'), h('div', { class: 'seg', style: { marginTop: '6px' } }, ...WC.AGTERM.map(t => { const qq = WC.agQuote(s, a, t.k, st.adj); return h('button', { class: term === t.k ? 'on' : '', onclick: () => { term = t.k; draw(); } }, t.l, qq.disc > 0 ? h('small', { class: 'agdisc' }, ` −${qq.disc}%`) : qq.disc < 0 ? h('small', { class: 'mute' }, ` +${-qq.disc}%`) : null); }))),
+        h('div', { class: 'agq' }, h('div', null, h('span', { class: 'mute' }, '수수료'), h('b', null, `연봉의 ${Math.round(q.pct * 100)}%`)), h('div', null, h('span', { class: 'mute' }, '시즌당'), h('b', null, eur(q.yr))), h('div', null, h('span', { class: 'mute' }, `${q.t.l} 합계`), h('b', null, eur(q.total))), h('div', null, h('span', { class: 'mute' }, ext ? '기간' : '만료'), h('b', null, ext && s.wc.agC ? `${C.fmtDateY(s.wc.agC.until)} → ${C.fmtDateY(s.wc.agC.until + q.t.days)}` : C.fmtDateY((s.w.cal ? s.w.cal.d : 0) + q.t.days)))),
+        msg,
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+          h('button', { class: 'btn sm ghost', disabled: st.tries >= 3 || st.fail >= 2 ? true : null, onclick: () => { const r = WC.agHaggle(s, a, term, st); msg.textContent = r.why; msg.className = 'agmsg ' + (r.ok ? 'good' : 'bad'); U.save(); if (r.gone) { close(); redo(); return; } draw(); } }, `수수료 깎기 (${3 - st.tries}번 남음)`),
+          h('button', { class: 'btn sm', disabled: ok ? null : true, onclick: () => { const r = WC.agSet(s, a.id, term, st.adj); if (r.no) { msg.textContent = r.why; return; } toast(ext ? `${a.n}와 계약을 연장했습니다.` : `${a.n}와 ${q.t.l} 계약했습니다.`); U.st.agv.open = false; close(); redo(); } }, ext ? `연장 (${eur(q.total)})` : `계약 (${eur(q.total)})`),
+          ok ? null : h('small', { class: 'mute' }, '재산이 부족합니다')));
+    };
+    draw();
+    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, `${a.t} · 협상`), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, ext ? `${a.n}와 계약 연장` : `${a.n}와 계약`)), body];
+  }, { cls: 'agbox', clickClose: true });
 }
 U.wcAgentTab = function (s) {
   if (!C.WCL || !s.wc) return [h('div', { class: 'empty' }, '월드 커리어에서만 쓸 수 있습니다.')];

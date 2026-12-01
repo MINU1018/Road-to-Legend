@@ -150,7 +150,7 @@ C.calStore = curStore; C.calArch = curArch;
 const resAdd = (w, id, v) => { const r = w.cal.resAdj || (w.cal.resAdj = {}); r[id] = (r[id] || 0) + v; };
 // 내 선수가 뛰는 중인가 (커리어 모드, 시즌 진행 단계)
 function meClub(S) { const ss = S.ss; return S.mode !== 'world' && ss && ss.on && ss.club ? ss.club : null; }
-function uArg(S, side, rec) { return rec && (rec.played || rec.bench) ? { side, rec, pos: S.p.pos, ovr: C.effOvr(S.p) } : null; } // 벤치(미출전)도 교체 명단에 남긴다
+function uArg(S, side, rec) { if (C.famSync && S.ss) C.famSync(S); return rec && (rec.played || rec.bench) ? { side, rec, pos: S.p.pos, ovr: C.effOvr(S.p) } : null; } // 벤치(미출전)도 교체 명단에 남긴다
 // 선수별 대회 기록 (P.c): "시즌|대회|경기|골|도움|평점×100|출전 분|클린시트;"
 function writeC(w, key, agg) {
   const yOff = w.year - 2000;
@@ -346,21 +346,24 @@ async function cupDay(S, st, d, hooks) {
       const home = pair[0] === me, oid = home ? pair[1] : pair[0], opp = w.clubs[oid];
       const final = st.ri === st.rounds.length - 1, left = st.rounds.length - st.ri;
       urec = await C.userMatch(S, { d, kind: kk, compKey: st.kind, compName: st.n, stage: rd.n, opp: oid, oppName: opp.name, oppStr: C.mstr(w, opp), home: final ? null : home, imp: final ? 3 : left <= 3 ? 2 : opp.str > w.clubs[me].str + 3 ? 1 : 0 }, hooks);
-      let win = urec.gf > urec.ga;
-      if (urec.gf === urec.ga) { win = C.koWinner(w.clubs[me].str, opp.str, 0, 0) === 0; urec.pens = win ? 'W' : 'L'; }
+      let win = urec.gf > urec.ga, et = 0;
+      if (urec.gf === urec.ga) { // v55 연장 → 승부차기
+        const k = C.koFinish(w.clubs[me].str, opp.str, urec.gf, urec.ga, { noET: st.kind === 'lcup' && !final });
+        C.recET(urec, k, true); win = k.winA; if (k.pens) urec.pens = win ? 'W' : 'L'; if (k.et) et = home ? [k.ea, k.eb] : [k.eb, k.ea]; }
       urec.koWin = win;
-      u = { a: pair[0], b: pair[1], ga: home ? urec.gf : urec.ga, gb: home ? urec.ga : urec.gf, win: win ? me : oid };
+      u = { a: pair[0], b: pair[1], ga: home ? urec.gf : urec.ga, gb: home ? urec.ga : urec.gf, win: win ? me : oid, et };
       if (!win) { ss.alive[kk] = false; ss[kk + 'Out'] = rd.n; }
       else if (final) { ss[kk + 'Won'] = true; ss.alive[kk] = false; }
     } else if (me && st.alive.concat(rd.ent).includes(me) && cur.odd === me) { /* 부전승 */ }
     C.cupResolve(w, st, u);
     const res = st.res[st.res.length - 1];
     for (const m of res.m) {
-      const [a, b, ga, gb, pw] = m, isU = u && a === u.a && b === u.b;
+      const [a, b, ga, gb, pw] = m, isU = u && a === u.a && b === u.b, etG = m[6] || null;
       const left = st.rounds.length - st.ri + 1; // 방금 치른 라운드 포함 남은 라운드 수
       C.MD.ctx = { w, d, kind: 'cup', ck: 'C:' + st.nat + ':' + st.kind, sl: st.label, imp: impPair(w, a, b, left <= 1 ? 1 : left === 2 ? .88 : left === 3 ? .7 : st.kind === 'cup' ? .44 : .3, null, 'cup') };
+      C.MD.nextET = etG;
       const r = C.MD.play(dictOf(w), sideOf(w, a), sideOf(w, b), ga, gb, isU ? uArg(S, a === me ? 0 : 1, urec) : null, { cup: true });
-      h.rows.push([rd.n, cx(w, a), cx(w, b), ga, gb, r.ev, r.ln, pw ? cx(w, pw) : null, d]);
+      h.rows.push([rd.n, cx(w, a), cx(w, b), ga, gb, r.ev, r.ln, pw ? cx(w, pw) : null, d].concat(etG ? [1] : []));
       addAgg(h.agg, cx(w, a), r.P[0]); addAgg(h.agg, cx(w, b), r.P[1]);
       if (C.wn) C.wn.match(S, { k: 'C', comp: st.nat + ':' + st.kind, name: st.n, stage: rd.n, a, b, ga, gb, pw, P: r.P, d, fin: st.ri === st.rounds.length, ref: { mk: 'C', sk: st.nat + ':' + st.kind, ri: h.rows.length - 1, d, a: cx(w, a), b: cx(w, b) } });
     }
@@ -377,7 +380,7 @@ function cupFinalize(S, st) {
     const A = curArch(w), store = curStore(w);
     (st.kind === 'cup' ? A.cup : A.lcup)[st.nat] = sum;
     if (C.wn) C.wn.cupEnd(S, st, sum);
-    store.CUP[st.nat + ':' + st.kind] = (h.rows || []).map(r => r.slice(0, 8).concat([r[8]]));
+    store.CUP[st.nat + ':' + st.kind] = (h.rows || []).map(r => r.slice(0, 8).concat([r[8]], r[9] ? [r[9]] : []));
     if (st.kind === 'cup') (w.hist.cup[st.nat] = w.hist.cup[st.nat] || []).push({ y: st.label, c: sum.w });
     if (C.mgrTrophy && sum.w) C.mgrTrophy(w, sum.w, 'cup', st.nat);
     if (C.crTrophy && sum.w) C.crTrophy(w, sum.w, 'cup', st.nat);
@@ -583,12 +586,13 @@ async function contUser(S, cs, oid, home, stage, imp, d, hooks) {
   const w = S.w, oc = w.clubs[oid];
   return C.userMatch(S, { d, kind: 'E', compKey: 'cont', compName: cs.name, stage, opp: oid, oppName: oc.name, oppStr: C.mstr(w, oc), home, imp }, hooks);
 }
-function contRow(S, cs, h, stage, a, b, ga, gb, u, pw, d) {
+function contRow(S, cs, h, stage, a, b, ga, gb, u, pw, d, etG) {
   const w = S.w;
   const ko = /결승|준결승|8강|16강|플레이오프/.test(stage), fin = /^결승/.test(stage);
   C.MD.ctx = { w, d, kind: 'cont', imp: impPair(w, a, b, fin ? 1 : ko ? .9 : .76, null, 'cont'), ck: 'K:' + cs.k, sl: cs.label };
+  C.MD.nextET = etG || null;
   const r = C.MD.play(dictOf(w), sideOf(w, a), sideOf(w, b), ga, gb, u);
-  h.rows.push([stage, cx(w, a), cx(w, b), ga, gb, r.ev, r.ln, pw ? cx(w, pw) : null, d]);
+  h.rows.push([stage, cx(w, a), cx(w, b), ga, gb, r.ev, r.ln, pw ? cx(w, pw) : null, d].concat(etG ? [1] : []));
   addAgg(h.agg, cx(w, a), r.P[0]); addAgg(h.agg, cx(w, b), r.P[1]);
   if (C.wn) C.wn.match(S, { k: 'E', comp: cs.k, name: cs.name, stage, a, b, ga, gb, pw, P: r.P, d, ref: { mk: 'E', sk: cs.k, ri: h.rows.length - 1, d, a: cx(w, a), b: cx(w, b) } });
 }
@@ -676,18 +680,21 @@ async function contDay(S, cs, d, hooks) {
       } else [hg, ag] = C.quickMatch(C.mstr(w, hA), C.mstr(w, aA), final ? 0 : 1);
       t.l = (t.l || []).concat([[hg, ag]]);
       const done = !two || leg === 1;
-      let pw = null;
+      let pw = null, etG = null;
       if (done) {
-        const a0 = t.l.reduce((s, l, j) => s + (j === 0 ? l[0] : l[1]), 0), b0 = t.l.reduce((s, l, j) => s + (j === 0 ? l[1] : l[0]), 0);
-        t.win = C.koWinner(C.mstr(w, t[0]), C.mstr(w, t[1]), a0, b0) === 0 ? t[0] : t[1];
-        t.sc = [a0, b0]; if (a0 === b0) { t.pen = 1; pw = t.win; }
+        let a0 = t.l.reduce((s, l, j) => s + (j === 0 ? l[0] : l[1]), 0), b0 = t.l.reduce((s, l, j) => s + (j === 0 ? l[1] : l[0]), 0);
+        // v55: 합계(단판은 그 경기)가 같으면 연장 → 승부차기. 남미 대회 2차전은 연장 없이 바로 승부차기
+        const k = C.koFinish(C.mstr(w, t[0]), C.mstr(w, t[1]), 0, 0, { agg: [a0, b0], noET: two && ['LIB', 'SUD'].includes(cs.k) });
+        if (k.et) { const eh = hA === t[0] ? k.ea : k.eb, ea2 = hA === t[0] ? k.eb : k.ea; hg += eh; ag += ea2; t.l[t.l.length - 1] = [hg, ag]; a0 += k.ea; b0 += k.eb; etG = [eh, ea2]; if (t.urec) C.recET(t.urec, k, t[0] === me); }
+        t.win = k.winA ? t[0] : t[1];
+        t.sc = [a0, b0]; if (k.pens) { t.pen = 1; pw = t.win; } if (k.et) t.et = 1;
         if (me && (t[0] === me || t[1] === me)) {
-          const rec = t.urec; if (rec) { rec.koWin = t.win === me; if (a0 === b0) rec.pens = t.win === me ? 'W' : 'L'; if (two) rec.agg = t[0] === me ? [a0, b0] : [b0, a0]; }
+          const rec = t.urec; if (rec) { rec.koWin = t.win === me; if (k.pens) rec.pens = t.win === me ? 'W' : 'L'; if (two) rec.agg = t[0] === me ? [a0, b0] : [b0, a0]; }
           if (t.win !== me) { cs.userOut = true; ss.contOut = rd[2]; } else if (final) ss.contWon = true;
         }
         delete t.urec;
       }
-      contRow(S, cs, h, stage, hA, aA, hg, ag, u, pw, d);
+      contRow(S, cs, h, stage, hA, aA, hg, ag, u, pw, d, etG);
     }
     if (final) { cs.done = true; cs.winner = cs.ties[ri][0] && cs.ties[ri][0].win; }
     w.cal.dirty = 1;
@@ -772,14 +779,17 @@ async function intlUser(S, T, opp, stage, d, hooks) {
   const myS = ss.ntStr || T.str[p.nat], oS = T.str[opp];
   const [lamT, lamO] = C.lambdas(myS, oS, 0);
   const rec = { d, comp: 'nt', compName: T.n, stage, opp, oppName: C.natName(opp), home: null, natTeam: C.natName(p.nat), gf: 0, ga: 0, played: false };
-  if (!(ss.inj > 0) && R() < ((ss.nt && ss.nt.start) || .5) + .2) {
-    const minutes = R() < .7 ? 90 : rint(60, 88);
-    const r = C.playerMatch(p, { lamT, lamO, minutes, start: true, sT: myS, sO: oS, penTaker: ss.penTaker });
-    Object.assign(rec, { gf: r.gf, ga: r.ga, st: r.st, shots: r.shots, played: true, start: true, min: minutes });
+  // v55: 대회별 매치데이 명단 (월드컵·유로 26명 전원 / 그 밖 23명), 선발이 아니면 교체로 뛸 수도
+  const outMd = !C.ntMd26(T.k) && ss.nt && ss.nt.md != null && R() > ss.nt.md;
+  const st0 = !outMd && R() < ((ss.nt && ss.nt.start) || .5) + .1, sub = !st0 && !outMd && R() < .55;
+  if (!(ss.inj > 0) && (st0 || sub)) {
+    const minutes = st0 ? (R() < .7 ? 90 : rint(60, 88)) : rint(10, 35);
+    const r = C.playerMatch(p, { lamT, lamO, minutes, start: st0, sT: myS, sO: oS, penTaker: ss.penTaker && st0 });
+    Object.assign(rec, { gf: r.gf, ga: r.ga, st: r.st, shots: r.shots, played: true, start: st0, min: minutes });
     const res = rec.gf > rec.ga ? 1 : rec.gf < rec.ga ? -1 : 0;
     rec.rating = C.matchRating(p, rec.st, res); rec.st.ratingSum = rec.rating; rec.st.rated = 1;
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
-  } else { const [a, b] = C.quickMatch(myS, oS, 0); rec.gf = a; rec.ga = b; rec.why = ss.inj > 0 ? '부상' : '벤치'; }
+  } else { const [a, b] = C.quickMatch(myS, oS, 0); rec.gf = a; rec.ga = b; rec.why = ss.inj > 0 ? '부상' : outMd ? '명단 제외 (23명)' : '벤치'; }
   ss.matches.push(rec); (ss.tmatches = ss.tmatches || []).push(rec);
   if (C.extras) C.extras.onMatch(S, rec);
   if (hooks && hooks.match) await hooks.match(rec);
@@ -787,25 +797,27 @@ async function intlUser(S, T, opp, stage, d, hooks) {
 }
 async function intlDay(S, T, d, hooks) {
   const w = S.w, h = H(w, T.key); if (!h.rows) Object.assign(h, { rows: [], agg: {} });
+  if (S.ss && C.ntReeval && (T.dates || [])[0] === d) C.ntReeval(S, d - 1);
   const ss = S.ss, me = S.mode !== 'world' && ss && ss.on && ss.nt && ss.nt.lvl === 'A' ? S.p.nat : null;
   const amp = x => 72 + (x - 72) * 1.45;
   const pools = T._pools || (T._pools = C.nationPools(w));
   const playOne = async (a, b, ko, stage) => {
     const sa = amp(T.str[a]) + N(0, 1), sb = amp(T.str[b]) + N(0, 1);
-    let ga, gb, pw = 0, win = null, urec = null;
+    let ga, gb, pw = 0, win = null, urec = null, etG = null;
     if (me && (a === me || b === me)) {
       const opp = a === me ? b : a;
       urec = await intlUser(S, T, opp, stage, d, hooks);
       ga = a === me ? urec.gf : urec.ga; gb = a === me ? urec.ga : urec.gf;
-      if (ko) { if (ga === gb) { const won = R() < 1 / (1 + Math.exp(-(T.str[me] - T.str[opp]) * .06)); urec.pens = won ? 'W' : 'L'; win = won ? me : opp; pw = win; } else win = ga > gb ? a : b; urec.koWin = win === me; }
+      if (ko) { const k = C.koFinish(T.str[a], T.str[b], ga, gb); if (k.et) { C.recET(urec, k, a === me); ga += k.ea; gb += k.eb; etG = [k.ea, k.eb]; } win = k.winA ? a : b; if (k.pens) { urec.pens = win === me ? 'W' : 'L'; pw = win; } urec.koWin = win === me; }
     } else {
       [ga, gb] = C.quickMatch(sa, sb, 0);
-      if (ko) { win = C.koWinner(sa, sb, ga, gb) === 0 ? a : b; if (ga === gb) pw = win; }
+      if (ko) { const k = C.koFinish(sa, sb, ga, gb); if (k.et) { ga += k.ea; gb += k.eb; etG = [k.ea, k.eb]; } win = k.winA ? a : b; if (k.pens) pw = win; }
     }
     const u = urec && urec.played ? { side: a === me ? 0 : 1, rec: urec, pos: S.p.pos, ovr: C.effOvr(S.p) } : null;
     C.MD.ctx = { w, d, kind: 'intl', ck: 'I:' + T.k, sl: String(T.y) };
+    C.MD.nextET = etG;
     const r = C.MD.play(dictOf(w), C.MD.natSide(w, a, pools, w.year), C.MD.natSide(w, b, pools, w.year), ga, gb, u);
-    h.rows.push([stage, a, b, ga, gb, r.ev, r.ln, pw || null, d]);
+    h.rows.push([stage, a, b, ga, gb, r.ev, r.ln, pw || null, d].concat(etG ? [1] : []));
     addAgg(h.agg, a, r.P[0]); addAgg(h.agg, b, r.P[1]);
     if (C.rankMatch) C.rankMatch(w, a, b, ga, gb, C.rankImp(T.k, stage), pw, ko);
     if (C.ntRes) { C.ntRes(w, a, ga, gb, d); C.ntRes(w, b, gb, ga, d); }
@@ -971,6 +983,8 @@ function unlAdvance(S, d) {
 const ampS = x => 72 + (x - 72) * 1.45;
 async function amDay(S, d, hooks) {
   const w = S.w, AM = w.cal.am; if (!AM) return;
+  // v55: 내 나라 A매치가 있는 날(기간 첫 경기) 대표팀을 폼까지 넣어 다시 고른다
+  if (S.ss && C.ntReeval && S.mode !== 'world' && S.p && AM.fx && AM.fx.some(f => !f.done && f.d === d && (f.a === S.p.nat || f.b === S.p.nat))) C.ntReeval(S, d);
   if (!AM._pools) Object.defineProperty(AM, '_pools', { value: C.nationPools(w), writable: true, configurable: true });
   const pools = AM._pools, ss = S.ss;
   const me = S.mode !== 'world' && ss && ss.on && ss.nt && ss.nt.lvl === 'A' ? S.p.nat : null;
@@ -987,20 +1001,22 @@ async function amDay(S, d, hooks) {
       if (urec) { ga = home ? urec.gf : urec.ga; gb = home ? urec.ga : urec.gf; if (urec.played) u = { side: home ? 0 : 1, rec: urec, pos: S.p.pos, ovr: C.effOvr(S.p) }; }
     }
     if (ga == null) [ga, gb] = C.quickMatch(sa, sb, f.n ? 0 : 1);
-    // 토너먼트 승자
-    let win = null;
-    if (f.ko) { win = ga > gb ? f.a : gb > ga ? f.b : (C.koWinner(sa, sb, ga, gb) === 0 ? f.a : f.b); if (ga === gb) pw = win; }
+    // 토너먼트 승자 (v55: 비기면 연장 → 승부차기)
+    let win = null, etG = null;
+    const applyK = k => { if (k.et) { ga += k.ea; gb += k.eb; etG = [k.ea, k.eb]; if (urec) C.recET(urec, k, f.a === me); } };
+    if (f.ko) { const k = C.koFinish(sa, sb, ga, gb); applyK(k); win = k.winA ? f.a : f.b; if (k.pens) pw = win; }
     if (f.leg2 && U_ && U_.qf) {
       const q = U_.qf[f.qf], l1 = AM.fx.find(x => x.qf === f.qf && !x.leg2);
-      const aggA = ga + (l1 && l1.r ? l1.r[1] : 0), aggB = gb + (l1 && l1.r ? l1.r[0] : 0);
-      win = aggA > aggB ? f.a : aggB > aggA ? f.b : (C.koWinner(sa, sb, 0, 0) === 0 ? f.a : f.b);
-      if (aggA === aggB) pw = win;
+      let aggA = ga + (l1 && l1.r ? l1.r[1] : 0), aggB = gb + (l1 && l1.r ? l1.r[0] : 0);
+      const k = C.koFinish(sa, sb, 0, 0, { agg: [aggA, aggB] }); applyK(k); aggA += k.ea; aggB += k.eb;
+      win = k.winA ? f.a : f.b; if (k.pens) pw = win;
       q.win = win; q.agg = [aggA, aggB];
     }
     if (urec && (f.ko || f.leg2)) { urec.koWin = win === me; if (pw) urec.pens = win === me ? 'W' : 'L'; }
     C.MD.ctx = { w, d, kind: 'am', ck: 'A:' + f.c, sl: C.wLabel(w.year) };
+    C.MD.nextET = etG;
     const r = C.MD.play(dictOf(w), C.MD.natSide(w, f.a, pools, w.year), C.MD.natSide(w, f.b, pools, w.year), ga, gb, u);
-    h.rows.push([f.stage, f.a, f.b, ga, gb, r.ev, r.ln, pw || null, d]);
+    h.rows.push([f.stage, f.a, f.b, ga, gb, r.ev, r.ln, pw || null, d].concat(etG ? [1] : []));
     addAgg(h.agg, f.a, r.P[0]); addAgg(h.agg, f.b, r.P[1]);
     if (C.rankMatch) C.rankMatch(w, f.a, f.b, ga, gb, C.rankImp(f.c, f.stage), pw, false);
     if (C.ntRes) { C.ntRes(w, f.a, ga, gb, d); C.ntRes(w, f.b, gb, ga, d); }

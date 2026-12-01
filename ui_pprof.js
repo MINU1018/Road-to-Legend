@@ -33,7 +33,7 @@ U.pfInfoCard = function (s, pid, e, c, P) {
   const main = F ? F[2] : pos ? (pos === 'CDM' ? 'DM' : pos === 'CAM' ? 'AM' : pos) : null;
   const others = F ? FAMK.filter((k, i) => (F[3] >> i) & 1 && k !== main) : [];
   const pitch = h('div', { class: 'pfpitch' }, U.svg('<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" fill="none" stroke="rgba(255,255,255,.14)" stroke-width=".8"><rect x="1" y="1" width="98" height="98" rx="3"/><line x1="1" y1="50" x2="99" y2="50"/><circle cx="50" cy="50" r="10"/><rect x="25" y="1" width="50" height="14"/><rect x="25" y="85" width="50" height="14"/></svg>'),
-    ...[main].concat(others).filter(Boolean).map((k, i) => { const xy = PXY[k] || [50, 50]; return h('span', { class: 'pfpm' + (i ? ' alt' : ''), style: { left: xy[0] + '%', top: xy[1] + '%' } }, PSH[k] || k); }));
+    ...[main].concat(others).filter(Boolean).map((k, i) => { const xy = PXY[k] || [50, 50]; return h('span', { class: 'pfpm' + (i ? ' alt' : ''), title: i ? '소화 가능 (익숙)' : '기본 (능숙)', style: { left: xy[0] + '%', top: xy[1] + '%', opacity: i ? .62 : 1 } }, PSH[k] || k); }));
   if (e && c && C.mkt) { const bo = e[24] || (C.mkt && w.lg[c.lg] && w.lg[c.lg].nation === 'ESP' ? C.mkt.buyout(w, e, c) : 0); if (bo) cells.push([C.fmtEUR(bo * 1e4), '바이아웃 조항']); }
   const tags = [];
   if (e && C.mkt) {
@@ -188,7 +188,7 @@ function pMatches(s, pid, label, clubs, nat) {
     if (!r[6]) continue;
     const ck = grp === 'CUP' ? (String(k).split(':')[1] === 'lcup' ? 'lcup:' : 'cup:') + String(k).split(':')[0] : grp === 'CONT' ? 'cont:' + k : 'nt:' + k;
     const nm = grpName(grp, k), pw = r[7] != null ? (grp === 'INTL' ? r[7] : C.cidOf(w, r[7])) : null;
-    push({ ck, comp: nm, stage: r[0], dt: r[8], a: A, b: B, ga: r[3], gb: r[4], pw, nat: grp === 'INTL', title: `${nm} · ${r[0]}${r[8] != null ? ' · ' + C.fmtDateY(r[8]) : ''}`, ctx: { st, grp, key: k, stage: r[0], date: r[8] } }, MD.decode(st, r));
+    push({ ck, comp: nm, stage: r[0], dt: r[8], a: A, b: B, ga: r[3], gb: r[4], pw, et: r[9] ? 1 : 0, nat: grp === 'INTL', title: `${nm} · ${r[0]}${r[8] != null ? ' · ' + C.fmtDateY(r[8]) : ''}`, ctx: { st, grp, key: k, stage: r[0], date: r[8] } }, MD.decode(st, r));
   }
   out.sort((x, y) => (y.dt || 0) - (x.dt || 0));
   U._pm.set(K, out); if (U._pm.size > 30) U._pm.delete(U._pm.keys().next().value);
@@ -296,7 +296,7 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
     const ps = (() => { const M = msOf(s, m), p = M.P.get(pid); return p ? (me.start ? PSH[p.pos] || p.pos : '교체') : ''; })();
     return h('tr', { class: 'click', onclick: () => openM(m) }, h('td', { class: 'mute' }, m.dt != null ? (() => { const [, mm, dd] = C.ymd(m.dt); return `${mm}월 ${dd}일`; })() : ''),
       h('td', { class: 'l' }, h('span', { class: 'pfop' }, m.nat ? U.natCrest(opp, 16) : crest(w.clubs[opp] || null, 16), h('span', null, m.nat ? C.natName(opp) : (w.clubs[opp] || {}).name || opp)), h('small', { class: 'mute pfcomp' }, m.comp)),
-      h('td', null, h('span', { class: 'res ' + res, style: { padding: '1px 6px', borderRadius: '5px', whiteSpace: 'nowrap' } }, `${gf} - ${ga}${m.pw ? ' PK' : ''}`)), h('td', null, mn + "'"), h('td', { class: 'mute' }, ps), h('td', null, g || 0), h('td', null, as || 0), h('td', null, y || 0), h('td', null, r || 0), h('td', null, U.rt1(me.rt)));
+      h('td', null, h('span', { class: 'res ' + res, style: { padding: '1px 6px', borderRadius: '5px', whiteSpace: 'nowrap' } }, `${gf} - ${ga}`, m.pw ? U.pkB() : null, m.et ? U.etB() : null)), h('td', null, mn + "'"), h('td', { class: 'mute' }, ps), h('td', null, g || 0), h('td', null, as || 0), h('td', null, y || 0), h('td', null, r || 0), h('td', null, U.rt1(me.rt)));
   });
   main.push(h('div', { class: 'sec' }, h('div', { class: 'pfmh' }, h('h3', null, '경기 통계'), sel(v.team, teamOpts, x => { v.team = x; v.pg = 0; U.stay(); })),
     tl.length ? h('div', { class: 'in tscroll' }, h('table', { class: 'ltable pfmt' }, h('thead', null, h('tr', null, ...['날짜', '상대', '결과', '출전', '포지션', '골', '도움', '경고', '퇴장', '평점'].map((x, i) => h('th', { class: i === 1 ? 'l' : '' }, x)))), h('tbody', null, ...rowsM))) : h('div', { class: 'empty' }, '출전한 경기가 없습니다.'),
@@ -305,9 +305,9 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
   // 히트맵 + 슈팅 맵
   const hm = U.heatBox(A.heat);
   const SH = A.shots;
-  const FL = [['goal', '득점', x => x.res === '골'], ['open', '일반 플레이', x => x.sit === '일반 플레이' || x.sit === '역습'], ['corner', '코너킥', x => x.sit === '코너킥'], ['set', '세트 피스', x => x.sit === '세트피스'], ['pen', '페널티킥', x => x.sit === '페널티킥'], ['head', '헤더', x => x.type === '헤더'], ['left', '왼발', x => x.type === '왼발'], ['right', '오른발', x => x.type === '오른발'], ['in', '박스 내 슛', x => x.inBox], ['out', '박스 밖 슛', x => !x.inBox]];
+  const FL = [['goal', '득점', x => x.res === '골'], ['open', '일반 플레이', x => x.sit === '일반 플레이' || x.sit === '역습'], ['corner', '코너킥', x => x.sit === '코너킥'], ['set', '세트 피스', x => x.sit === '세트피스' && !x.fk], ['fk', '직접 프리킥', x => !!x.fk], ['crs', '크로스에서', x => /크로스/.test(x.at || '')], ['pen', '페널티킥', x => x.sit === '페널티킥'], ['head', '헤더', x => x.type === '헤더'], ['left', '왼발', x => x.type === '왼발'], ['right', '오른발', x => x.type === '오른발'], ['in', '박스 내 슛', x => x.inBox], ['out', '박스 밖 슛', x => !x.inBox]];
   // 필터는 묶음(결과·상황·슛 유형·위치)마다 하나씩 고르고, 묶음끼리는 함께 적용 (예: 득점 + 오른발 + 박스 밖)
-  const FG = { goal: 'res', open: 'sit', corner: 'sit', set: 'sit', pen: 'sit', head: 'body', left: 'body', right: 'body', in: 'zone', out: 'zone' };
+  const FG = { goal: 'res', open: 'sit', corner: 'sit', set: 'sit', fk: 'sit', crs: 'sit', pen: 'sit', head: 'body', left: 'body', right: 'body', in: 'zone', out: 'zone' };
   if (!v.shf || typeof v.shf !== 'object') v.shf = {};
   const fOf = k => FL.find(f => f[0] === k)[2];
   const applyF = (list, skipG) => list.filter(x => Object.entries(v.shf).every(([g, k]) => g === skipG || !k || fOf(k)(x)));

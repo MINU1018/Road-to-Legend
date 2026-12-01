@@ -253,7 +253,7 @@ U.showMatch = function (o) {
   U.overlay(close => {
     const head = h('div', { class: 'head mhead' },
       h('div', { class: 'lbl' }, o.title || ''),
-      h('div', { class: 'mscore' }, h('div', { class: 'mt' }, teamHead(w, o.a, o.nat, 34, close)), h('div', { class: 'ms' }, `${o.ga} - ${o.gb}`, o.pw ? h('div', { class: 'mute', style: { fontSize: '12px' } }, `승부차기 ${o.nat ? C.natName(o.pw) : (w.clubs[o.pw] || {}).name || ''} 승`) : null, !o.nat && C.derbyOf && C.derbyOf(o.a, o.b) ? h('div', { class: 'mderby' }, C.derbyOf(o.a, o.b)) : null, !o.nat && C.attend && w.clubs[o.a] ? h('div', { class: 'mute', style: { fontSize: '11.5px' } }, `관중 ${C.attend(w, o.a, o.b, C.MD.attKey(o.a, o.b, o.ga, o.gb, ((o.d && o.d.ev) || []).filter(e => 'gpo'.includes(e.k)).map(e => e.m)), /결승/.test(o.title || '')).toLocaleString()}명`) : null), h('div', { class: 'mt r' }, teamHead(w, o.b, o.nat, 34, close))),
+      h('div', { class: 'mscore' }, h('div', { class: 'mt' }, teamHead(w, o.a, o.nat, 34, close)), h('div', { class: 'ms' }, `${o.ga} - ${o.gb}`, (o.et || (o.d && o.d.et)) ? h('div', { class: 'mute', style: { fontSize: '12px' } }, '연장전 끝') : null, o.pw ? h('div', { class: 'mute', style: { fontSize: '12px' } }, U.pkB(), ` 승부차기 ${o.nat ? C.natName(o.pw) : (w.clubs[o.pw] || {}).name || ''} 승`) : null, !o.nat && C.derbyOf && C.derbyOf(o.a, o.b) ? h('div', { class: 'mderby' }, C.derbyOf(o.a, o.b)) : null, !o.nat && C.attend && w.clubs[o.a] ? h('div', { class: 'mute', style: { fontSize: '11.5px' } }, `관중 ${C.attend(w, o.a, o.b, C.MD.attKey(o.a, o.b, o.ga, o.gb, ((o.d && o.d.ev) || []).filter(e => 'gpo'.includes(e.k)).map(e => e.m)), /결승/.test(o.title || '')).toLocaleString()}명`) : null), h('div', { class: 'mt r' }, teamHead(w, o.b, o.nat, 34, close))),
       h('button', { class: 'btn ghost sm mclose', onclick: () => close() }, '닫기'));
     const ctx = o.ctx || null;
     const stLbl = !ctx ? null : ctx.lg ? '순위' : ctx.grp === 'CONT' && /리그 페이즈/.test(ctx.stage || '') ? '순위' : ctx.grp === 'INTL' && /조별/.test(ctx.stage || '') ? '조 순위' : '대진·현황';
@@ -291,24 +291,26 @@ U.showMatch = function (o) {
     function facts(B) {
       if (mom) B.append(h('div', { class: 'mommain' }, h('span', { class: 'momst' }, '★'), h('span', { class: 'lbl' }, 'MOM'), pname(mom, close)));
       const goalsBy = side => d.ev.filter(e => e.s === side && 'gpo'.includes(e.k));
-      B.append(h('div', { class: 'mgoals' }, ...[0, 1].map(side => h('div', { class: side ? 'r' : '' }, ...goalsBy(side).map(e => h('div', null, pname(e.p, close), ' ' + U.fmtMin(e.m), e.k === 'p' ? ' (PK)' : e.k === 'o' ? ' (자책)' : ''))))));
+      const fkOf = e => hasLn && e.k === 'g' && getMs().shots.some(z => z.fk && z.res === '골' && z.m === e.m && z.p === e.p && z.s === e.s);
+      B.append(h('div', { class: 'mgoals' }, ...[0, 1].map(side => h('div', { class: side ? 'r' : '' }, ...goalsBy(side).map(e => h('div', null, pname(e.p, close), ' ' + U.fmtMin(e.m, e.et), e.k === 'p' ? ' (PK)' : e.k === 'o' ? ' (자책)' : fkOf(e) ? ' (프리킥)' : ''))))));
       if (hasLn) {
         const M = getMs(), A = C.MS.team(M, 0, 2), Bt = C.MS.team(M, 1, 2);
         B.append(h('div', { class: 'msec' }, h('h4', null, '주요 통계'), possBar(A.pos), cmpRow('예상 골 (xG)', A.xg, Bt.xg, 2), cmpRow('전체 슛', A.sh, Bt.sh), cmpRow('유효 슈팅', A.sot, Bt.sot), cmpRow('큰 기회', A.bigC, Bt.bigC), cmpRow('정확한 패스', A.passA, Bt.passA, 0, `${A.passA} (${Math.round(A.passA / Math.max(1, A.pass) * 100)}%)`, `${Bt.passA} (${Math.round(Bt.passA / Math.max(1, Bt.pass) * 100)}%)`),
           h('button', { class: 'btn ghost sm', style: { justifySelf: 'center', marginTop: '6px' }, onclick: () => { v.tab = 'stats'; render(); } }, '전체 통계 보기')));
       }
       // 타임라인: 골·골 취소(VAR)·경고·퇴장 (교체는 라인업 탭)
-      const tl = d.ev.map(e => ({ m: e.m, s: e.s, e }));
-      if (hasLn) for (const x of getMs().vars || []) tl.push({ m: x.m, s: x.s, vr: x });
-      tl.sort((a, b) => a.m - b.m);
+      const tl = d.ev.map(e => ({ m: e.m, s: e.s, e, et: e.et, k: (e.et ? 1000 : 0) + e.m }));
+      if (hasLn) for (const x of getMs().vars || []) tl.push({ m: x.m, s: x.s, vr: x, k: x.m });
+      tl.sort((a, b) => a.k - b.k);
       if (tl.length) {
         const ht = tl.findIndex(x => x.m > 45);
-        const rows = tl.map(x => x.vr ? h('div', { class: 'mev var ' + (x.s ? 'r' : 'l'), style: { '--tc': col[x.s] } }, h('span', { class: 'mm' }, U.fmtMin(x.m)), h('span', { class: 'mi kv' }, '⚽'),
+        const rows = tl.map(x => x.vr ? h('div', { class: 'mev var ' + (x.s ? 'r' : 'l'), style: { '--tc': col[x.s] } }, h('span', { class: 'mm' }, U.fmtMin(x.m, x.et)), h('span', { class: 'mi kv' }, '⚽'),
           h('span', null, pname(x.vr.p, close), h('span', { class: 'mute' }, ` · 골 취소 (VAR · ${x.vr.why})`)))
-          : h('div', { class: 'mev ' + (x.s ? 'r' : 'l'), style: { '--tc': col[x.s] } }, h('span', { class: 'mm' }, U.fmtMin(x.m)), h('span', { class: 'mi k' + x.e.k }, ICON[x.e.k]),
-            h('span', null, pname(x.e.p, close), h('span', { class: 'mute' }, ` · ${KIND[x.e.k]}`), x.e.a ? h('span', { class: 'mute evast' }, ' · ', U.bootIcon(14), ' ', pname(x.e.a, close)) : null),
+          : h('div', { class: 'mev ' + (x.s ? 'r' : 'l'), style: { '--tc': col[x.s] } }, h('span', { class: 'mm' }, U.fmtMin(x.m, x.et)), h('span', { class: 'mi k' + x.e.k }, ICON[x.e.k]),
+            h('span', null, pname(x.e.p, close), h('span', { class: 'mute' }, ` · ${KIND[x.e.k]}${fkOf(x.e) ? ' (직접 프리킥)' : ''}`), x.e.a ? h('span', { class: 'mute evast' }, ' · ', U.bootIcon(14), ' ', pname(x.e.a, close)) : null),
             hasLn && U.goalReplay && 'gpo'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '골 장면 다시보기', onclick: ev => { ev.stopPropagation(); replay(x.e); } }, '▶')
             : hasLn && U.openMatchScene && 'yr2'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '장면 다시보기', onclick: ev => { ev.stopPropagation(); U.openMatchScene(o, { m: x.m, e: x.e }); } }, '▶') : null));
+        const etI = tl.findIndex(x => x.et); if (etI >= 0) rows.splice(etI, 0, h('div', { class: 'mht' }, '연장전'));
         if (ht > 0) rows.splice(ht, 0, h('div', { class: 'mht' }, '하프타임'));
         const nG = d.ev.filter(e => 'gpo'.includes(e.k)).length;
         B.append(h('div', { class: 'msec' }, h('h4', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, '경기 이벤트', hasLn && U.goalReplay && nG ? h('button', { class: 'btn ghost sm', style: { marginLeft: 'auto' }, onclick: () => replay(null) }, `▶ 골 장면 모아보기 (${nG})`) : null), h('div', { class: 'mtl' }, ...rows)));
@@ -527,7 +529,7 @@ U.showMatch = function (o) {
       const same = rows.filter(r => r[0] === c.stage);
       const line = r => { const A = idOf(r[1]), Bb = idOf(r[2]), pw = r[7] != null ? idOf(r[7]) : null, hi = [o.a, o.b].includes(A) && [o.a, o.b].includes(Bb);
         return h('div', { class: 'kor' + (hi ? ' hi' : '') + (r[5] || r[6] ? ' click' : ''), onclick: r[5] || r[6] ? () => { const dd = MD.decode(st, r); U.showMatch({ title: `${o.title.split(' · ')[0]} · ${r[0]}`, a: A, b: Bb, ga: r[3], gb: r[4], pw, d: dd, nat: o.nat, key: (o.key || '') + '|' + r[1] + '|' + r[2] + '|' + r[0], ctx: Object.assign({}, c, { stage: r[0], date: r[8] }) }); } : null },
-          h('span', { class: 'r' + (r[3] > r[4] || pw === A ? ' w' : '') }, nm(A)), h('b', null, `${r[3]} - ${r[4]}`, pw ? h('small', { class: 'mute' }, ' PK') : null), h('span', { class: r[4] > r[3] || pw === Bb ? 'w' : '' }, nm(Bb))); };
+          h('span', { class: 'r' + (r[3] > r[4] || pw === A ? ' w' : '') }, pw === A ? U.pkB() : null, nm(A)), h('b', null, `${r[3]} - ${r[4]}`, r[9] ? U.etB() : null), h('span', { class: r[4] > r[3] || pw === Bb ? 'w' : '' }, nm(Bb), pw === Bb ? U.pkB() : null)); };
       B.append(h('div', { class: 'msec' }, h('h4', null, `${c.stage} 대진`), h('div', { class: 'kos' }, ...same.map(line))));
       const stages = []; for (const r of rows) if (!stages.includes(r[0])) stages.push(r[0]);
       const path = id => rows.filter(r => idOf(r[1]) === id || idOf(r[2]) === id);
@@ -573,7 +575,7 @@ U.showMatch = function (o) {
       if (!list.length) { B.append(h('div', { class: 'mute', style: { fontSize: '13px' } }, '기록에 남은 두 팀의 맞대결은 이 경기뿐입니다.')); return; }
       B.append(h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center' } }, `${list.length}경기 · 득점 ${gfa} : ${gfb}`));
       B.append(h('div', { class: 'msec' }, h('h4', null, '맞대결 기록'), h('div', { class: 'kos' }, ...list.map(m => h('div', { class: 'kor h2' + (m.open ? ' click' : '') + (m.self ? ' hi' : ''), onclick: m.open && !m.self ? () => m.open() : null },
-        h('small', { class: 'mute' }, `${m.dt != null ? C.fmtDateY(m.dt) : m.lb} · ${m.comp}`), h('span', { class: 'r' }, m.nat ? C.natName(m.a) : (w.clubs[m.a] || {}).short || (w.clubs[m.a] || {}).name || m.a), h('b', null, `${m.ga} - ${m.gb}`, m.pw ? h('small', { class: 'mute' }, ' PK') : null), h('span', null, m.nat ? C.natName(m.b) : (w.clubs[m.b] || {}).short || (w.clubs[m.b] || {}).name || m.b))))));
+        h('small', { class: 'mute' }, `${m.dt != null ? C.fmtDateY(m.dt) : m.lb} · ${m.comp}`), h('span', { class: 'r' }, m.pw && m.pw === m.a ? U.pkB() : null, m.nat ? C.natName(m.a) : (w.clubs[m.a] || {}).short || (w.clubs[m.a] || {}).name || m.a), h('b', null, `${m.ga} - ${m.gb}`, m.et ? U.etB() : null), h('span', null, m.nat ? C.natName(m.b) : (w.clubs[m.b] || {}).short || (w.clubs[m.b] || {}).name || m.b, m.pw && m.pw === m.b ? U.pkB() : null))))));
     }
     async function h2hScan(A, Bb, nat) {
       const out = [];
@@ -589,7 +591,7 @@ U.showMatch = function (o) {
           const x = nat ? r[1] : C.cidOf(w, r[1]), y = nat ? r[2] : C.cidOf(w, r[2]); if (!both(x, y)) continue;
           const comp = grp === 'CONT' ? ((C.COMPS && C.COMPS[k] && C.COMPS[k].name) || k) : grp === 'INTL' ? ((C.COMPS && C.COMPS[k] && C.COMPS[k].name) || k) : (() => { const [n2, kd] = String(k).split(':'); return kd === 'lcup' ? ((C.LCUPNAME || {})[n2] || `${C.natName(n2)} 리그컵`) : ((C.CUPNAME || {})[n2] || `${C.natName(n2)} 컵`); })();
           const pw = r[7] != null ? (nat ? r[7] : C.cidOf(w, r[7])) : null;
-          out.push({ lb, comp: comp + ' ' + r[0], a: x, b: y, ga: r[3], gb: r[4], pw, dt: r[8], nat, self: sameM(x, y, r[3], r[4], r[8]), open: r[5] || r[6] ? () => U.showMatch({ title: `${comp} · ${r[0]}${r[8] != null ? ' · ' + C.fmtDateY(r[8]) : ''}`, a: x, b: y, ga: r[3], gb: r[4], pw, d: MD.decode(st, r), nat, key: grp + k + lb + r[1] + r[2] + r[0], ctx: { st, grp, key: k, stage: r[0], date: r[8] } }) : null });
+          out.push({ lb, comp: comp + ' ' + r[0], a: x, b: y, ga: r[3], gb: r[4], pw, et: r[9] ? 1 : 0, dt: r[8], nat, self: sameM(x, y, r[3], r[4], r[8]), open: r[5] || r[6] ? () => U.showMatch({ title: `${comp} · ${r[0]}${r[8] != null ? ' · ' + C.fmtDateY(r[8]) : ''}`, a: x, b: y, ga: r[3], gb: r[4], pw, d: MD.decode(st, r), nat, key: grp + k + lb + r[1] + r[2] + r[0], ctx: { st, grp, key: k, stage: r[0], date: r[8] } }) : null });
         }
       }
       const seen = new Set();

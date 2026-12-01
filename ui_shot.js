@@ -123,7 +123,7 @@ U.shotViz = function (opt) {
   }
   function renderInfo(z, c, anim) {
     const nm = opt.nameOf ? opt.nameOf(z.p) : String(z.p || '');
-    navName.replaceChildren(opt.crest ? opt.crest(z) : h('span', { class: 'shcdot', style: { background: c } }), h('span', { class: 'mm' }, (U.fmtMin ? U.fmtMin(z.m) : z.m + "'")), opt.pLink ? opt.pLink(z.p, z) : h('b', null, nm), h('small', { class: 'mute shcnt' }, `${shots.indexOf(z) + 1}/${shots.length}`));
+    navName.replaceChildren(opt.crest ? opt.crest(z) : h('span', { class: 'shcdot', style: { background: c } }), h('span', { class: 'mm' }, (U.fmtMin ? U.fmtMin(z.m, z.et) : z.m + "'")), opt.pLink ? opt.pLink(z.p, z) : h('b', null, nm), h('small', { class: 'mute shcnt' }, `${shots.indexOf(z) + 1}/${shots.length}`));
     const tags = [];
     if (z.one) tags.push(h('span', { class: 'shtag' }, '1대1'));
     if (z.big) tags.push(h('span', { class: 'shtag gold' }, '빅 찬스'));

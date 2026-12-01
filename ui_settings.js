@@ -57,7 +57,9 @@ U.viewSettings = function () {
     row('기본 진행 속도', '단계별: 매 경기 결과 카드를 보고 다음으로 · 자동: 경기가 차례로 흘러감 · 즉시: 바로 결과', seg('spd', U.normSpeed(cfg.simSpeed), U.SPEEDS, v => { cfg.simSpeed = v; U.st.speed = v; saveCfg(); })),
     row('애니메이션', '줄이면 화면 전환·숫자 카운트 연출이 빨라집니다', seg('anim', cfg.anim, [['full', '전체'], ['reduced', '줄이기']], v => { cfg.anim = v; saveCfg(); })),
     row('꽃가루 효과', null, toggle('conf', cfg.confetti, v => { cfg.confetti = v; saveCfg(); })),
-    row('우승·수상 연출', '끄면 시즌 결산 화면에 목록으로만 보입니다', toggle('cer', cfg.ceremonies, v => { cfg.ceremonies = v; saveCfg(); }))));
+    row('우승·수상 연출', '끄면 시즌 결산 화면에 목록으로만 보입니다', toggle('cer', cfg.ceremonies, v => { cfg.ceremonies = v; saveCfg(); })),
+    row('큰 행사 멈춤·배너', "'다음 경기'로 진행할 때 이적시장 개장·마감, 내 리그·팔로우한 리그의 개막·최종 라운드, 내 대회·팔로우한 대회의 개막·결승 전날 멈추고 배너를 띄웁니다", toggle('bigBan', cfg.bigBan !== false, v => { cfg.bigBan = v; saveCfg(); })),
+    row('결승 하이라이트 자동 재생', '위 대회의 결승이 끝나면 경기 상세와 골 장면 모아보기를 바로 엽니다', toggle('bigFinal', cfg.bigFinal !== false, v => { cfg.bigFinal = v; saveCfg(); }))));
   root.append(logoCard());
   root.append(saveCard());
   if (U.cloud) root.append(cloudCard());

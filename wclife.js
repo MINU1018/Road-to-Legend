@@ -24,8 +24,8 @@ const OPT = {
 L.OPT = OPT;
 L.optCost = (S, k) => { const base = OPT[k][2], w = S.car.wage || 0; return k === 'lux' ? Math.max(base, Math.round(w * 52 * .12)) : base; };
 L.optSet = function (S, k, on) {
-  const Lf = life(S); if (!!Lf.opt[k] === !!on) return { ok: 1 };
-  if (on) { const cost = L.optCost(S, k); if ((S.p.money || 0) < cost) return { no: 1, why: '재산이 부족합니다.' }; S.p.money -= cost; Lf.opt[k] = 1; C.WC.note(S, `${OPT[k][0]} 시작`, 0); if (k === 'charity') C.news(S, `${S.p.name}, 자선 재단 설립`, 'info', false); }
+  const Lf = life(S); if (!!Lf.opt[k] === !!on) return { ok: 1 }; const PD = Lf.pd = Lf.pd || {};
+  if (on) { const paid = !!PD[k], cost = paid ? 0 : L.optCost(S, k); if ((S.p.money || 0) < cost) return { no: 1, why: '재산이 부족합니다.' }; S.p.money -= cost; PD[k] = 1; Lf.opt[k] = 1; C.WC.note(S, paid ? `${OPT[k][0]} 다시 시작 (이번 시즌 비용은 이미 냄)` : `${OPT[k][0]} 시작`, 0); if (k === 'charity') C.news(S, `${S.p.name}, 자선 재단 설립`, 'info', false); }
   else { Lf.opt[k] = 0; C.WC.note(S, `${OPT[k][0]} 그만둠`, 0); }
   return { ok: 1 };
 };
@@ -169,7 +169,8 @@ function settle(S) {
   // 투자 수익
   if (Lf.inv > 0) { const r = clamp(C.N(.045, .11), -.3, .4); out.invR = r; out.inv = Math.round(Lf.inv * r); Lf.inv = Math.max(0, Lf.inv + out.inv); }
   // 다음 시즌 생활비
-  for (const k in Lf.opt) if (Lf.opt[k]) { const c = L.optCost(S, k); if (p.money >= c) { p.money -= c; out.cost += c; } else { Lf.opt[k] = 0; out.drop.push(OPT[k][0]); C.WC.note(S, `재산이 모자라 ${OPT[k][0]}을(를) 그만뒀다`, -1); } }
+  Lf.pd = {};
+  for (const k in Lf.opt) if (Lf.opt[k]) { const c = L.optCost(S, k); if (p.money >= c) { p.money -= c; out.cost += c; Lf.pd[k] = 1; } else { Lf.opt[k] = 0; out.drop.push(OPT[k][0]); C.WC.note(S, `재산이 모자라 ${OPT[k][0]}을(를) 그만뒀다`, -1); } }
   out.y = y; Lf.last = out;
   (Lf.hist = Lf.hist || []).push({ y, money: Math.round(p.money), spon: out.spon, cost: out.cost + (S.wc.supPaid || 0), inv: out.inv });
   if (Lf.hist.length > 30) Lf.hist.shift();

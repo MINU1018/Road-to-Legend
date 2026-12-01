@@ -396,7 +396,7 @@ function subTabs(key, list) {
 function bracket(nameOf, rounds, finalWinner, onMatch) {
   return h('div', { class: 'bracket' }, ...rounds.map(r => h('div', { class: 'bcol' }, h('div', { class: 'lbl' }, r.n), h('div', { class: 'bms' }, ...r.m.map(m => {
     const win = m[4] || (m[2] > m[3] ? m[0] : m[2] < m[3] ? m[1] : null);
-    const row = (id, g, other) => h('div', { class: 'bt' + (win === id ? ' w' : '') }, nameOf(id), h('b', null, g), m[4] && m[4] === id ? h('small', null, 'PK') : null);
+    const row = (id, g, other) => h('div', { class: 'bt' + (win === id ? ' w' : '') }, nameOf(id), h('b', null, g), m[4] && m[4] === id ? U.pkB() : null);
     return h('div', { class: 'bm' + (onMatch ? ' click' : ''), title: onMatch ? '경기 상세 보기' : null, onclick: onMatch ? () => onMatch(r, m) : null }, row(m[0], m[2]), row(m[1], m[3]));
   })))), finalWinner ? h('div', { class: 'bcol champ' }, h('div', { class: 'lbl' }, '우승'), h('div', { class: 'bms' }, h('div', { class: 'bm gold' }, h('div', { class: 'bt w' }, nameOf(finalWinner))))) : null);
 }
@@ -451,9 +451,9 @@ function cupView(s, root) {
       h('div', { class: 'seg', style: { flex: '0 0 auto' } }, h('button', { class: !v.cfxT ? 'on' : '', onclick: () => { v.cfxT = ''; rerender(); } }, '라운드별'), h('button', { class: v.cfxT ? 'on' : '', onclick: () => { v.cfxT = v.cfxT || (teams.includes(myId) ? myId : cup.w); rerender(); } }, '팀별')),
       !v.cfxT ? sel(v.cfxR, cup.r.map((r, i) => [i, `${r.n} (${r.m.length}경기)`]), x => { v.cfxR = +x; rerender(); }) : sel(v.cfxT, teams.map(id => [id, clubName(w, id)]), x => { v.cfxT = x; rerender(); }, true)));
     const items = []; cup.r.forEach((r, ri) => r.m.forEach(m => { if (v.cfxT ? (m[0] === v.cfxT || m[1] === v.cfxT) : ri === v.cfxR) items.push([r, m]); }));
-    const tag = (r, m) => v.cfxT ? r.n : (m[4] ? 'PK' : '');
+    const tag = (r, m) => v.cfxT ? r.n : (m[4] ? `P ${clubName(w, m[4])} 승` : '');
     root.append(h('div', { class: 'sec' }, h('h3', null, v.cfxT ? `${clubName(w, v.cfxT)} (${items.length}경기)` : `${cup.r[v.cfxR].n} · ${items.length}경기`, h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' ' + mxNote(v.cseason))),
-      h('div', { class: 'in fxlist' }, ...items.map(([r, m]) => fxRow(w, m[0], m[1], m[2], m[3], tag(r, m) + (v.cfxT && m[4] ? ' PK' : ''), v.cfxT ? (m[2] === m[3] ? (m[4] === v.cfxT ? 'W' : 'L') : resOf({ a: m[0], b: m[1], ga: m[2], gb: m[3] }, v.cfxT)) : '', m[0] === myId || m[1] === myId, on ? () => on(r, m) : null)))));
+      h('div', { class: 'in fxlist' }, ...items.map(([r, m]) => fxRow(w, m[0], m[1], m[2], m[3], tag(r, m) + (v.cfxT && m[4] ? ` · P ${clubName(w, m[4])} 승` : ''), v.cfxT ? (m[2] === m[3] ? (m[4] === v.cfxT ? 'W' : 'L') : resOf({ a: m[0], b: m[1], ga: m[2], gb: m[3] }, v.cfxT)) : '', m[0] === myId || m[1] === myId, on ? () => on(r, m) : null)))));
   } else compRecSec(s, root, v.cseason, x => x.CUP[v.cnat + ':' + cup.k], false, 'cup|' + v.cseason + '|' + v.cnat + cup.k);
   const hist = (w.hist.cup[v.cnat] || []).slice(-12).reverse();
   if (hist.length) root.append(h('div', { class: 'sec' }, h('h3', null, `${C.CUPNAME[v.cnat] || ''} 역대 우승`), h('div', { class: 'in' }, h('table', { class: 'ltable lc' }, h('tbody', null, ...hist.map(x => h('tr', null, h('td', null, x.y), h('td', null, clubCell(w, x.c)))))))));

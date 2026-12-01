@@ -343,7 +343,10 @@ U.trophy = trophy;
 // 경기 시간 표시: 91분 이상은 후반 추가시간 (90+3')
 // 나이: 생년월일이 있는 실제 선수는 오늘 날짜 기준, 없으면 시즌 나이
 U.ageNow = (w, id, fb) => { const F = G.FC27, k = /^\d+$/.test(String(id)) && F && F.P[+id]; if (!k || !w || !w.cal) return fb; const a = Math.floor((w.cal.d - C.dayOf(2000, 1, 1) - k[9]) / 365.25); return a > 10 && a < 50 ? a : fb; };
-U.fmtMin = m => m > 90 ? `90+${m - 90}'` : `${m}'`;
+U.fmtMin = (m, et) => et ? `${m}'` : m > 90 ? `90+${m - 90}'` : `${m}'`;
+// v55 승부차기 승자 'P' 표시 · 연장 표시
+U.pkB = () => h('sup', { class: 'pkb', title: '승부차기 승' }, 'P');
+U.etB = () => h('small', { class: 'etb', title: '연장전' }, '연장');
 const IC = {
   feud: 'M4 5h11v8H8l-4 3zM20 10h-3v5h-5v2l4 3 0-3h4z', pill: 'M7 17 17 7a4 4 0 0 1 6 6L13 23a4 4 0 0 1-6-6zM12 12l6 6', coach: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 22c1-5 4-7 8-7s7 2 8 7M17 3l3 3', mentor: 'M9 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM3 21c0-4 3-6 6-6s6 2 6 6M17 7a2.5 2.5 0 1 1 0 5M17 15c2.5 0 4 2 4 5',
   tactic: 'M3 4h18v16H3zM7 8l3 3M10 8l-3 3M15 14a2 2 0 1 0 0 .1M9 16c2-3 4-4 6-4', sun: 'M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2', party: 'M4 20l5-14 9 9zM14 4l1-2M18 8l3-1M17 4l2-2', phone: 'M7 2h10v20H7zM11 18h2',
@@ -1225,7 +1228,7 @@ function compTag(comp, name, stage) {
 U.compTag = compTag; U.COMPCLS = COMPCLS;
 function tickRow(m) {
   const res = m.gf > m.ga ? 'W' : m.gf < m.ga ? 'L' : 'D';
-  const sc = `${m.gf}-${m.ga}` + (m.pens ? (m.pens === 'W' ? ' (PK승)' : ' (PK패)') : '');
+  const sc = `${m.gf}-${m.ga}` + (m.et ? ' (연장)' : '') + (m.pens ? (m.pens === 'W' ? ' (P 승)' : ' (P 패)') : '');
   const info = m.played ? [m.st.goals ? `${m.st.goals}골` : '', m.st.assists ? `${m.st.assists}도움` : '', m.injury ? `부상 ${m.injury.days}일` : '', m.st.red ? '퇴장' : ''].filter(Boolean).join(' · ') : (m.why || '');
   const oppGo = m.comp === 'nt' || m.comp === 'ntY' ? (m.opp && U.openNat ? () => U.openNat(m.opp) : null) : (m.opp && U.openClub ? () => U.openClub(m.opp) : null);
   return h('div', { class: 'tk tkc-' + (COMPCLS[m.comp] || 'l') + (U.openMine ? ' tkl' : ''), role: U.openMine ? 'button' : null, title: U.openMine ? '경기 상세 보기' : null, onclick: U.openMine ? () => U.openMine(m) : null }, h('span', { class: 'mute' }, C.fmtDate(m.d)), h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, compTag(m.comp, m.compName, m.stage), ' ', h('b', { class: oppGo ? 'lnk' : '', style: { fontWeight: 600 }, onclick: oppGo ? e => { e.stopPropagation(); oppGo(); } : null }, m.oppName), ' ', h('span', { class: 'dim' }, m.compName), info ? h('span', { style: { color: m.injury ? '#ff9a9d' : 'var(--gold)' } }, ' · ' + info) : null), h('span', { class: 'res ' + res }, sc), m.played && m.rating ? rt1(m.rating) : h('span', { class: 'rt r0' }, m.played ? '-' : '–'));
@@ -1250,7 +1253,7 @@ function matchCard(m) {
     h('div', { class: 'mc-h' }, h('span', { class: 'mute' }, C.fmtDate(m.d)), compTag(m.comp, m.compName, m.stage), h('span', { class: 'mute' }, m.compName), m.home == null ? h('span', { class: 'mute' }, '중립') : h('span', { class: 'mute' }, m.home ? '홈' : '원정')),
     h('div', { class: 'mc-sc' },
       h('div', { class: 'mc-t' }, L.crest, h('b', null, L.name)),
-      h('div', { class: 'mc-n' }, h('span', null, gl), h('i', null, ':'), h('span', null, gr), m.pens ? h('small', null, m.pens === 'W' === homeFirst ? 'PK 승' : 'PK 패') : null),
+      h('div', { class: 'mc-n' }, h('span', null, gl), h('i', null, ':'), h('span', null, gr), m.pens ? h('small', null, m.pens === 'W' === homeFirst ? 'P 승' : 'P 패') : m.et ? h('small', null, '연장') : null),
       h('div', { class: 'mc-t' }, Rr.crest, h('b', null, Rr.name))),
     m.played ? h('div', { class: 'mc-me' },
       h('div', { class: 'mc-r' }, h('div', { class: 'lbl' }, '평점'), rt1(m.rating), s.motm ? h('span', { class: 'chip gold', style: { marginTop: '4px' } }, 'POTM') : null),
@@ -1260,7 +1263,7 @@ function matchCard(m) {
     s.red ? h('div', { class: 'chip bad', style: { justifySelf: 'center' } }, '퇴장') : null);
 }
 async function runTo(target, exact) {
-  if (busy) return;
+  if (busy) return; const d0r = S.w.cal.d;
   { const c = S.w.cer, d0 = S.w.cal.d; if (c && !c.seen && c.d > d0 && c.d < target) target = c.d; } // 발롱도르 시상식 날에는 멈춘다
   // v53: 큰 행사(개막·결승·이적시장 개장·마감)는 그 전날까지만 진행하고 멈춰서 배너 — 날짜를 직접 골라 넘어갈 때는 멈추지 않는다
   if (U.bigNext) {
@@ -1336,7 +1339,7 @@ async function runTo(target, exact) {
   busy = false; st.simming = false; st.simNodes = null; st.calM = null;
   if (S.newsQ && S.newsQ.length) { const big = S.newsQ.filter(x => x.big); S.newsQ = []; for (const x of big.slice(0, 3)) toast(x.t); }
   if (S.phase === 'endSeason') { await sleep(300); finishSeasonFlow(); }
-  else { U.save(); render(); if (!exact && U.bigNext && !stopped) { const e = U.bigNext(S, S.w.cal.d, S.w.cal.d + 1); if (e) setTimeout(() => U.bigBanner(S, e), 250); } }
+  else { U.save(); render(); const hl = U.finalHl && !stopped ? U.finalHl(S, d0r, S.w.cal.d) : false; if (!hl && !exact && U.bigNext && !stopped) { const e = U.bigNext(S, S.w.cal.d, S.w.cal.d + 1); if (e) setTimeout(() => U.bigBanner(S, e), 250); } }
 }
 function teamRankBox(tr, when) {
   return h('div', { class: 'trank' }, h('div', null, h('div', { class: 'lbl' }, `${when} 팀 내 평점`), h('div', { class: 'num', style: { fontSize: '22px', fontWeight: 800 } }, `${tr.n}명 중 ${tr.rank}위`), h('div', { class: 'mute', style: { fontSize: '12px' } }, `내 평균 평점 ${tr.myR.toFixed(2)}`)),

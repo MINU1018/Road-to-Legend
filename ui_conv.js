@@ -340,28 +340,30 @@ U.compTheme = function (txt, hint) {
 U.themeStyle = th => th ? { '--th': th.c, '--th2': th.c2 } : null;
 // ---- 큰 행사: 이적시장 개장·마감 · 리그 개막·최종 라운드 · 대륙 클럽 대회 개막·결승 · 국가대항전 개막·결승 ----
 const inT = (T, nat) => (T.g || []).some(g => (Array.isArray(g) ? g : (g && (g.t || g.teams)) || []).includes(nat));
-U.bigEvents = function (S, a, b) {
-  const w = S.w, cal = w.cal, out = []; if (!cal) return out;
+U.bigEvents = function (S, a, b, all) {
+  const w = S.w, cal = w.cal, out = []; if (!cal || (!all && C.cfg && C.cfg.bigBan === false)) return out;
+  const fol = (k, id) => U.isFollow ? U.isFollow(k, id) : false; // v55: 팔로우한 대회·리그만 (내 대회는 늘)
   const add = (d, key, o) => { if (d > a && d <= b) out.push(Object.assign({ d, key }, o)); };
   // 이적시장
   for (let d = a + 1; d <= b; d++) { const tw = C.txWindowAt(d); if (!tw) continue; const nm = tw.kind === 'summer' ? '여름 이적시장' : '겨울 이적시장';
     if (d === tw.d0) add(d, 'tw0|' + d, { th: 'TW', title: `${nm} 개장`, sub: `${C.fmtDateY(tw.d0)} ~ ${C.fmtDateY(tw.d1)} · 구단들이 움직이기 시작합니다`, kind: 'open' });
     if (d === tw.d1) add(d, 'tw1|' + d, { th: 'TW', title: `${nm} 마감일`, sub: '이날 자정에 문이 닫힙니다 · 마지막 거래를 지켜보세요', kind: 'deadline' }); }
   // 내 리그
-  const lg = C.leagueOf ? C.leagueOf(S) : null, LS = lg && cal.lg && cal.lg[lg.id];
+  const lg0 = C.leagueOf ? C.leagueOf(S) : null, lgIds = [...new Set([lg0 && lg0.id].concat(U.follow ? U.follow().lg || [] : []).filter(Boolean))];
+  for (const lid of lgIds) { const lg = w.lg[lid], LS = lg && cal.lg && cal.lg[lid];
   if (LS && LS.dates && LS.dates.length) { const n = w.lg[lg.id] ? w.lg[lg.id].name : lg.name;
     add(LS.dates[0], 'lg0|' + lg.id + '|' + LS.dates[0], { th: 'LG', kk: (n || 'LEAGUE').toUpperCase(), title: `${n} 개막`, sub: `${S.ss ? S.ss.label + ' 시즌 ' : ''}첫 라운드`, kind: 'open', lg: lg.id });
-    add(LS.dates[LS.dates.length - 1], 'lg1|' + lg.id + '|' + LS.dates[LS.dates.length - 1], { th: 'LG', kk: (n || 'LEAGUE').toUpperCase(), title: `${n} 최종 라운드`, sub: '마지막 경기 · 우승·대륙 대회·강등이 이날 결정됩니다', kind: 'final', lg: lg.id }); }
+    add(LS.dates[LS.dates.length - 1], 'lg1|' + lg.id + '|' + LS.dates[LS.dates.length - 1], { th: 'LG', kk: (n || 'LEAGUE').toUpperCase(), title: `${n} 최종 라운드`, sub: '마지막 경기 · 우승·대륙 대회·강등이 이날 결정됩니다', kind: 'final', lg: lg.id }); } }
   // 대륙 클럽 대회: UCL·UEL 은 늘, 나머지는 내 구단이 나갈 때
   for (const k in cal.cont || {}) { const cs = cal.cont[k], code = cs.k || k.split(':')[0]; if (!cs.dates || !cs.dates.length) continue;
-    const mine = S.ss && S.ss.cont === code; if (!(code === 'UCL' || code === 'UEL' || mine)) continue;
+    const mine = S.ss && S.ss.cont === code; if (!(mine || fol('comp', code))) continue;
     const nm = (C.COMPS[code] || {}).name || cs.name || code;
     add(cs.dates[0], 'ct0|' + k, { th: TH[code] ? code : 'UCL', title: `${nm} 개막`, sub: mine ? '우리 팀도 출전합니다' : '유럽 최고의 무대가 열립니다', kind: 'open', ck: code });
     add(cs.dates[cs.dates.length - 1], 'ct1|' + k, { th: TH[code] ? code : 'UCL', title: `${nm} 결승`, sub: '빅이어의 주인이 가려집니다'.replace('빅이어', code === 'UCL' ? '빅이어' : '트로피'), kind: 'final', ck: code }); }
   // 국가대항전: 월드컵·유로·코파는 늘, 다른 대륙 대회는 우리 나라가 나갈 때
   const nat = S.p && S.p.nat;
   for (const k in cal.intl || {}) { const T = cal.intl[k]; if (!T || !T.dates || !T.dates.length || !C.TDEF[T.k]) continue;
-    const mine = nat && inT(T, nat); if (!(['WC', 'EURO', 'COPA'].includes(T.k) || mine)) continue;
+    const mine = nat && inT(T, nat); if (!(mine || fol('comp', T.k))) continue;
     add(T.dates[0], 'it0|' + T.key, { th: T.k, title: `${T.y} ${T.n} 개막`, sub: mine ? `${C.natName(nat)}도 나섭니다` : `${T.size}개국이 모입니다`, kind: 'open', ik: T.k });
     add(T.dates[T.dates.length - 1], 'it1|' + T.key, { th: T.k, title: `${T.y} ${T.n} 결승`, sub: '세계가 지켜보는 마지막 경기', kind: 'final', ik: T.k }); }
   out.sort((x, y) => x.d - y.d);
@@ -369,6 +371,18 @@ U.bigEvents = function (S, a, b) {
 };
 const seenOf = S => S.bigSeen || (S.bigSeen = {});
 U.bigNext = (S, a, b) => { const sn = seenOf(S); return U.bigEvents(S, a, b).find(e => !sn[e.key]) || null; };
+// v55 결승 하이라이트: 배너를 띄우는 대회의 결승이 (a, b] 사이에 끝났으면 경기 상세 + 골 장면 모아보기
+U.finalHl = function (S, a, b) {
+  if (!C.cfg || C.cfg.bigFinal === false || !S.w.cal) return false; const w = S.w, seen = S.bigHl || (S.bigHl = {}), st = U.liveSt ? U.liveSt() : null; if (!st) return false;
+  for (const e of U.bigEvents(S, a - 1, b)) { if (e.kind !== 'final' || seen[e.key] || e.d > b) continue;
+    const k = e.key.slice(4), rows = (w.cal.h[k] || w.cal.h[((w.cal.cont || {})[k] || {}).key] || {}).rows || [];
+    const r = rows.slice().reverse().find(x => /^결승/.test(String(x[0]))); if (!r || r[8] > b) continue; seen[e.key] = 1;
+    const nat = e.key.startsWith('it1'), id = x => nat ? x : C.cidOf(w, x), dd = C.MD.decode(st, r), title = e.title;
+    U.showMatch({ title, a: id(r[1]), b: id(r[2]), ga: r[3], gb: r[4], pw: r[7] != null ? id(r[7]) : null, et: r[9] ? 1 : 0, d: dd, nat, key: title + '|' + r[1] + '|' + r[2], ctx: nat ? { st, grp: 'INTL', key: e.ik, stage: r[0], date: r[8] } : { st, grp: 'CONT', key: e.ck, stage: r[0], date: r[8] }, theme: e.ik || e.ck });
+    if (r[3] + r[4] > 0) setTimeout(() => { const bt = [...document.querySelectorAll('.ov button')].reverse().find(x => /골 장면 모아보기/.test(x.textContent)); if (bt) bt.click(); }, 600);
+    return true; }
+  return false;
+};
 U.bigMarkThrough = (S, a, b) => { const sn = seenOf(S); for (const e of U.bigEvents(S, a, b)) sn[e.key] = 1; const ks = Object.keys(sn); if (ks.length > 120) for (const k of ks.slice(0, ks.length - 120)) delete sn[k]; };
 // 배너 연출
 U.bigBanner = function (S, e) {

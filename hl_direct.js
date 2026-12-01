@@ -138,9 +138,20 @@ function attempt(spec, seed, tryN) {
     }
   };
   // 득점자는 슈팅 지점 쪽으로, 도움 선수는 (헤더면) 측면 깊숙이 · 퇴장: 반칙할 선수가 공 가진 선수에게
+  // v55: 득점자는 슈팅 지점 쪽으로 '서서히' — 공보다 앞서면 오프사이드 라인 안쪽에서 기다렸다가 패스가 나오면 뛰어든다.
+  // 공이 자기에게 날아오는 중이면 엔진(받기 동작)에 맡긴다. 공과 먼 선수도 제자리에 박혀 있지 않게 짧게 움직인다
   M.dirMove = M2 => {
-    const b = M2.ball, own = b.owner;
-    if (own && own.team === T && scorer !== own && !scorer.off) { const n = p0() - passes0, k = n >= minPass - 1 ? .75 : fwd(T, b.x) > -10 ? .45 : .2; scorer.tx = scorer.tx + (P[0] - scorer.tx) * k; scorer.ty = scorer.ty + (P[1] - scorer.ty) * k; if (k > .5) scorer.urg = 1; }
+    const b = M2.ball, own = b.owner, fl = b.flight, ol = X.offsideLine ? X.offsideLine(M2, T) : HL;
+    if (own && own.team === T && scorer !== own && !scorer.off && !(fl && fl.target === scorer)) {
+      const n = p0() - passes0, k = n >= minPass - 1 ? .5 : fwd(T, b.x) > -10 ? .28 : .1;
+      let tx = scorer.tx + (P[0] - scorer.tx) * k, ty = scorer.ty + (P[1] - scorer.ty) * k;
+      if (!setp && fwd(T, tx) > ol - .8) tx = T.dir * (ol - .8);
+      scorer.tx = tx; scorer.ty = ty; if (k >= .5) scorer.urg = .95;
+    }
+    if (!setp) for (const q of M2.pidList) { if (q.off || q === own || q.code === 'GK' || q === scorer || (fl && fl.target === q)) continue;
+      const ph = q.pid * 1.7, d = hyp(q.x - b.x, q.y - b.y), amp = d > 22 ? 1.3 : d > 10 ? .8 : .35;
+      q.tx += Math.sin(M2.t * .75 + ph) * amp; q.ty += Math.cos(M2.t * .6 + ph * 1.3) * amp * 1.2;
+      if (q.team === T && own && own.team === T && fwd(T, q.tx) > ol - .4 && fwd(T, q.x) <= ol) q.tx = T.dir * (ol - .4); }
     if (astSpot && ast && own === ast) { ast.tx = astSpot[0]; ast.ty = astSpot[1]; ast.urg = 1; ast.dribbling = true; }
     if (sit === 'red' && !fouled && own && own.team === T && M2.t - t0 > 3.5) {
       const fd = findP(O, spec.foul) || O.players.filter(p => p.code !== 'GK' && !p.off).sort((a, c) => hyp(a.x - own.x, a.y - own.y) - hyp(c.x - own.x, c.y - own.y))[0];
@@ -195,11 +206,11 @@ function make(spec) {
   if (!EN() || !D()) return null;
   const base = (spec.seed >>> 0) || 1, t0 = (G.performance || Date).now();
   let best = null, tries = 0;
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 180; i++) {
     tries++;
     let S; try { S = attempt(spec, base + i * 7919, i); } catch (e) { console.error(e); return best; }
     if (S && !S.fail) { if (S.astOk) { S.tries = tries; return S; } if (!best) best = S; }
-    if (((G.performance || Date).now() - t0) > 2600) break;
+    if (((G.performance || Date).now() - t0) > 3200) break;
   }
   if (best) best.tries = tries;
   // 도움이 맞지 않는 장면은 쓰지 않는다 (v53) → 호출한 쪽이 단순 재현으로 대신
@@ -236,7 +247,9 @@ function play(cv, S, opt) {
   let el = 0, prev = null, raf = 0, stop = false, sized = false;
   const shotF = S.shot ? S.shot.f : null;
   // 빌드업이 길면 슈팅 14초 전부터 (하이라이트처럼)
-  const st0 = shotF != null ? Math.max(0, shotF - Math.round(14 / DTF)) : 0;
+  // 시작 직후 1초는 모두 제자리에서 막 출발하는 순간이라 건너뛴다 (열린 플레이)
+  const pre = S.sit === 'pen' || S.sit === 'corner' || S.sit === 'fk' || S.sit === 'setp' ? 0 : Math.min(6, shotF != null ? Math.max(0, shotF - 25) : 6);
+  const st0 = shotF != null ? Math.max(pre, shotF - Math.round(14 / DTF)) : pre;
   const fire = new Set();
   function frame(ts) {
     if (stop) return;

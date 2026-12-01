@@ -294,6 +294,8 @@ function updateRole(S) {
     const sr = squadRole(S, S.car.club); ss.role = sr.role; ss.sr = sr;
     // 약속받은 역할이 살아 있으면 그 역할 (입단 직후 서열이 낮게 나와도)
     const P = S.car.prom; if (P && P.club === S.car.club && !P.off && (P.n || 0) < 34 && (!P.lb || P.lb === ss.label || (P.n || 0) < 8) && (RKI[P.role] || 0) > (RKI[ss.role] || 0)) ss.role = P.role;
+    // v55: 데려온 첫 시즌은 최소 '백업' (사 와 놓고 아예 안 쓰는 일 없게). 그 뒤 기대에 못 미치면 스쿼드 외로
+    if (ss.role === 'reserve' && S.car.status !== 'loan' && (S.car.years || 0) === 0 && S.car.joined != null) { ss.role = 'backup'; ss.newGrace = 1; }
   }
 }
 C.updateRole = updateRole;
@@ -326,6 +328,42 @@ function setupNational(S, ss) {
   for (const yy of [y0, y0 + 1]) wins.forEach(([m, d], i) => { const dd = day(yy, m, d); if (dd >= ss.start && dd < ss.end) ss.ufx.push({ d: dd, k: 'N', r: i }); });
 }
 
+// v55 대표팀 재평가: A매치 기간·대회 시작마다 최근 폼(소속팀 평점·출전 비중)을 더해 다시 고른다
+// 매치데이 명단: 월드컵·유로 26명 전원, 아시안컵·코파·네이션스컵·예선·네이션스리그·친선전 23명 (그 밖은 관중석)
+const MD23 = { GK: 3, DEF: 8, MID: 7, ATT: 5 };
+C.ntMd26 = k => ['WC', 'EURO'].includes(k);
+function ntReeval(S, d) {
+  const ss = S.ss, p = S.p; if (!ss || !ss.pools || S.mode === 'world') return;
+  if (ss.ntEvalD != null && Math.abs(d - ss.ntEvalD) < 20) return; ss.ntEvalD = d;
+  const pool = ss.pools[p.nat]; if (!pool) return;
+  const g = C.NTG[p.pos], arr = pool[g] || [], [squadN, startN] = C.NTSLOTS[g];
+  const recent = ss.matches.filter(m => m.d != null && m.d <= d && m.d > d - 80 && !['nt', 'ntY', 'youth'].includes(m.comp));
+  const rated = recent.filter(m => m.played && m.rating), avg = rated.length ? rated.reduce((a, m) => a + m.rating, 0) / rated.length : null;
+  let form = avg == null ? (recent.length >= 4 ? -3 : 0) : clamp((avg - 6.8) * 4.5, -4, 6);
+  if (recent.length >= 4) { const sh = recent.filter(m => m.played).length / recent.length; if (sh < .35) form -= 2.5; else if (sh > .8) form += .8; }
+  const me = C.effOvr(p) + (S.wc && S.wc.rel ? clamp((S.wc.rel.nt || 0) * 2, -2, 2) : 0) + form;
+  const rank = arr.filter(v => v > me).length, was = ss.nt && ss.nt.lvl === 'A';
+  ss.ntForm = Math.round(form * 10) / 10; ss.ntRank = rank;
+  if (rank < squadN && C.effOvr(p) >= 58) { ss.nt = { lvl: 'A', start: rank < startN ? .85 : rank < startN + 2 ? .45 : .18, md: rank < (MD23[g] || 5) ? 1 : .35 };
+    if (!was && C.news) C.news(S, `${p.name}, ${C.natName(p.nat)} 대표팀 발탁${form >= 2 ? ' — 최근 활약을 인정받았다' : ''}`, 'good', true); }
+  else if (was) { ss.nt = null; if (C.news) C.news(S, `${p.name}, ${C.natName(p.nat)} 대표팀 명단 제외${form <= -1.5 ? ' — 최근 폼이 아쉬웠다' : ''}`, 'bad', true); }
+}
+C.ntReeval = ntReeval;
+// v55 포지션 숙련도: 처음엔 기본 포지션 100, 능력치로 소화 가능한 자리 35(미숙), 예전 기본 포지션 85
+C.famOf = function (p) {
+  if (p.fam) { if (p.fam[p.pos] == null) p.fam[p.pos] = 25; return p.fam; }
+  const o = C.ovrOf(p), f = { [p.pos]: 100 };
+  for (const x of C.POS) if (x !== p.pos && C.ovrOf(p, x) >= o - 3) f[x] = 35;
+  if (p.prevPos && p.prevPos !== p.pos) f[p.prevPos] = 85;
+  return (p.fam = f);
+};
+// 경기에서 실제로 선 자리(rec.pp)에서 뛴 시간·평점만큼 익숙해진다 (미숙 → 익숙 → 능숙). 한 시즌 주전이면 대략 미숙 → 능숙
+C.famSync = function (S) {
+  const ss = S.ss, p = S.p; if (!ss || !p) return; const F = C.famOf(p);
+  for (const m of ss.matches) { if (!m.played || m.ppd) continue; m.ppd = 1; const q = m.pp || p.pos; if (!q) continue;
+    const g = (m.min || 0) / 90 * clamp(2.6 + ((m.rating || 6.6) - 6.6) * 2.2, .6, 5.5), old = F[q] || 0; F[q] = Math.min(100, old + g);
+    const L0 = C.FAMLV(old)[0], L1 = C.FAMLV(F[q])[0]; if (L0 !== L1 && F[q] >= 20 && C.news) C.news(S, `${p.name}, ${q} 자리가 ${L1} 단계가 됐다`, 'info', false); }
+};
 // ---------- 시즌 진행 ----------
 // hooks.moment(ctx) → Promise<{goal?, saved?, ok}>  (없으면 자동 처리)
 // untilDay 전날까지 세계 달력을 진행 (내 경기는 달력 안에서 치른다)
@@ -631,20 +669,21 @@ async function doNational(S, fx, hooks) {
   const myS = youth ? ss.ntStr - 14 : ss.ntStr, oS = (youth ? -14 : 0) + (fx.oppStr != null ? fx.oppStr : ss.pools[opp] ? C.nationStrength(ss.pools[opp]) : 60) + N(0, 1.5);
   const label = youth ? `${C.natName(p.nat)} ${ss.nt.lvl}` : C.natName(p.nat);
   const save = ss.role; ss.role = '__nt';
-  const sel0 = { start: R() < ss.nt.start, minutes: 0 };
+  const outMd = !youth && ss.nt.md != null && R() > ss.nt.md; // 23명 매치데이 명단 밖 (관중석)
+  const sel0 = { start: !outMd && R() < ss.nt.start, minutes: 0 };
   ss.role = save;
   // 국가대표는 별도 출전 판정
   const inj = ss.inj > 0;
   const rec = { d: fx.d, comp: youth ? 'ntY' : 'nt', compName: fx.compName || (youth ? `${ss.nt.lvl} 대표팀` : 'A매치'), stage: fx.stage || (youth ? '친선전' : '친선전'), opp, oppName: C.natName(opp) + (youth ? ` ${ss.nt.lvl}` : ''), home: fx.home !== undefined ? fx.home : R() < .5, natTeam: label, gf: 0, ga: 0, played: false };
   const [lamT, lamO] = C.lambdas(myS, oS, rec.home ? 1 : rec.home === null ? 0 : -1);
-  if (!inj && (sel0.start || R() < .55)) {
+  if (!inj && !outMd && (sel0.start || R() < .55)) {
     const minutes = sel0.start ? (R() < .65 ? 90 : rint(60, 88)) : rint(10, 35);
     const r = playerMatch(p, { lamT, lamO, minutes, start: sel0.start, sT: myS, sO: oS, penTaker: ss.penTaker && sel0.start });
     Object.assign(rec, { gf: r.gf, ga: r.ga, st: r.st, shots: r.shots, played: true, start: sel0.start, min: minutes });
     const res = rec.gf > rec.ga ? 1 : rec.gf < rec.ga ? -1 : 0;
     rec.rating = matchRating(p, rec.st, res); rec.st.ratingSum = rec.rating; rec.st.rated = rec.st.min >= 10 ? 1 : 0;
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
-  } else { const [a, b] = C.quickMatch(myS, oS, rec.home ? 1 : -1); rec.gf = a; rec.ga = b; rec.why = inj ? '부상' : '미출전'; }
+  } else { const [a, b] = C.quickMatch(myS, oS, rec.home ? 1 : -1); rec.gf = a; rec.ga = b; rec.why = inj ? '부상' : outMd ? '명단 제외 (23명)' : '미출전'; }
   ss.matches.push(rec);
   if (C.extras) C.extras.onMatch(S, rec);
   if (hooks && hooks.match) await hooks.match(rec);
