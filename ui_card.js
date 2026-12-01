@@ -1,114 +1,202 @@
-// Road to Legend — 선수 카드 (v56): 지금 카드 + 시즌마다 카드. 끌거나 터치해 3D로 돌려 보고, 뒤집으면 기록
-// 등급: 브론즈(OVR 64 이하) · 실버(65~74) · 골드(75~81) · 레어 골드(82~86) · 엘리트(87+) · 시즌 베스트(발롱도르 3위 안·리그/대륙 우승·올해의 팀)
+// Road to Legend — 선수 카드 (v57): 입단·이적할 때마다 한 장 발급. 끌거나 터치해 3D로 돌려 보고(두께·베벨·각도에 따른 반사), 뒤집으면 그 구단에서의 기록
+// 등급: 브론즈(OVR 64 이하) · 실버(65~74) · 골드(75~81) · 레어 골드(82~86) · 엘리트(87+) · 레전드 시즌(그 구단에서 리그·대륙 우승, 올해의 팀, 발롱도르 3위 안)
 (function (G) {
 'use strict';
 const U = G.TCUI, C = G.TC, h = U.h;
 const S = () => U.S();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const toast = (m, t) => U.toast && U.toast(m, t);
 const TIERS = {
-  bronze: { l: '브론즈', a: '#7a4a26', b: '#c98f5a', ink: '#2a1607', foil: 0 },
-  silver: { l: '실버', a: '#7d8894', b: '#e2e7ec', ink: '#1b232c', foil: 0 },
-  gold: { l: '골드', a: '#a77b12', b: '#f3d77c', ink: '#2b1d00', foil: .25 },
-  rare: { l: '레어 골드', a: '#8a5a00', b: '#ffe08a', ink: '#241500', foil: .55 },
-  elite: { l: '엘리트', a: '#141922', b: '#3a3f52', ink: '#f4e3b0', foil: .8, dark: 1 },
-  best: { l: '시즌 베스트', a: '#06214a', b: '#2f76d8', ink: '#eaf2ff', foil: 1, dark: 1 }
+  bronze: { l: '브론즈', a: '#6b3f1f', b: '#d39a63', e: '#4a2a12', ink: '#2a1607', foil: .05 },
+  silver: { l: '실버', a: '#6f7a86', b: '#eef2f6', e: '#4a525c', ink: '#18202a', foil: .1 },
+  gold: { l: '골드', a: '#9c720c', b: '#f7de88', e: '#6b4c05', ink: '#2b1d00', foil: .3 },
+  rare: { l: '레어 골드', a: '#7d5000', b: '#ffe596', e: '#5a3900', ink: '#241500', foil: .6 },
+  elite: { l: '엘리트', a: '#0f131b', b: '#3c4258', e: '#06080c', ink: '#f4e3b0', foil: .85, dark: 1 },
+  best: { l: '레전드 시즌', a: '#061a3d', b: '#2f76d8', e: '#030d20', ink: '#eaf2ff', foil: 1, dark: 1 }
 };
 const tierOf = (ovr, best) => best ? 'best' : ovr >= 87 ? 'elite' : ovr >= 82 ? 'rare' : ovr >= 75 ? 'gold' : ovr >= 65 ? 'silver' : 'bronze';
-const SIXL = { PAC: 'PAC', SHO: 'SHO', PAS: 'PAS', DRI: 'DRI', DEF: 'DEF', PHY: 'PHY', DIV: 'DIV', HAN: 'HAN', KIC: 'KIC', REF: 'REF', SPD: 'SPD', POS: 'POS' };
-// 그 시즌에 쓰던 사진 (사진 기록에서 그 나이 이하 중 가장 늦은 것)
-function photoAt(s, age) { const H = (s.p.photoHist || []).filter(e => e.th || e.full); if (!H.length) return s.p.photo || null; if (age == null) return s.p.photo || null; const c = H.filter(e => e.age <= age).pop(); return c ? (c.full || c.th) : (s.p.photo || H[0].th); }
-// 카드 데이터: i = -1 지금, 0.. = 지난 시즌(S.hist)
+const today = s => s.w.cal ? s.w.cal.d : 0;
+const six0 = p => C.WC && C.WC.six ? C.WC.six(p).map(x => [x[0], Math.round(x[2])]) : [];
+// ---------- 카드 목록 (S.wc.cards): 입단·이적할 때 그 순간의 능력치로 발급, 떠날 때 마지막 능력치를 남긴다 ----------
+const snap = (S, o) => { const p = S.p, c = S.w.clubs[o.club] || {};
+  return { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d: today(S), y: S.w.year, club: o.club, clubName: c.name || '', type: o.type || 'transfer', fee: o.fee || 0, age: p.age, ovr: C.ovrOf(p), pos: p.pos, six: six0(p), img: null }; };
+function backfill(S) {
+  const L = [], J = (S.clubsJoined || []).filter(j => S.w.clubs[j.club]);
+  J.forEach((j, i) => { const r = S.hist.find(x => x.y === j.y && x.club === j.club) || S.hist.find(x => x.y === j.y), age = r ? r.age : S.p.age, ov = r ? (r.ovr0 || r.ovr1) : C.ovrOf(S.p);
+    const c = S.w.clubs[j.club]; L.push({ id: 'b' + i, d: j.d || (C.dayOf ? C.dayOf(j.y, 8, 1) : 0), y: j.y, club: j.club, clubName: c.name, type: j.type, fee: j.fee || 0, age, ovr: ov, pos: r ? r.pos : S.p.pos, six: null, img: null, old: 1 }); });
+  for (let i = 0; i < L.length - 1; i++) { const nx = L[i + 1], r = S.hist.filter(x => x.club === L[i].club && x.y < nx.y).pop(); if (r) { L[i].ovr1 = r.ovr1; L[i].age1 = r.age; } }
+  return L;
+}
+C.cards = S => { const W = S && S.wc; if (!W) return []; if (!W.cards) W.cards = backfill(S); return W.cards; };
+C.cardIssue = function (S, o) {
+  if (!S || !S.wc || !o || !o.club) return null;
+  if (!S.wc.cards) { const L0 = backfill(S); if (L0.length > 1 && L0[L0.length - 1].club === o.club) L0.pop(); S.wc.cards = L0; } // 이번 이동은 아래에서 새로 발급
+  const L = C.cards(S), prev = L[L.length - 1];
+  if (prev && prev.club === o.club && today(S) - prev.d < 3) return prev;
+  if (prev && prev.ovr1 == null) { prev.ovr1 = C.ovrOf(S.p); prev.six1 = six0(S.p); prev.age1 = S.p.age; prev.d1 = today(S); }
+  const c = snap(S, o); L.push(c); if (L.length > 40) L.splice(0, L.length - 40);
+  if (C.TX && C.TX.inbox) C.TX.inbox(S, { k: 'card', t: `${c.clubName} ${o.type === 'loan' ? '임대' : '입단'} 카드가 발급됐습니다`, go: 'card', ci: c.id });
+  return c;
+};
+// 그 카드 기간(입단 ~ 다음 카드)의 그 구단 기록
+function stintStats(s, card, next) {
+  const t = { apps: 0, goals: 0, assists: 0, min: 0, rs: 0, rn: 0, motm: 0 }, d0 = card.d || 0, d1 = next ? next.d : 1e9, y0 = card.y, y1 = next ? next.y : 1e9;
+  const add = (x, cl) => { if (!x.p || x.c === 'nt' || x.c === 'ntY' || x.c === 'youth' || cl !== card.club) return; if (x.d != null && (x.d < d0 || x.d >= d1)) return; t.apps++; t.goals += x.g || 0; t.assists += x.a || 0; t.min += x.mi || 0; if (x.r) { t.rs += x.r; t.rn++; } if (x.mo) t.motm++; };
+  for (const r of s.hist) { if (!r.log || r.y < y0 || r.y > y1) continue; for (const x of r.log) add(x, x.cl || r.club); }
+  if (s.ss && !next) for (const m of s.ss.matches) add({ p: m.played, c: m.comp, d: m.d, g: m.played ? m.st.goals : 0, a: m.played ? m.st.assists : 0, mi: m.played ? (m.st.min || m.min || 0) : 0, r: m.rating, mo: m.motm }, m.club || s.ss.club);
+  const tro = [], aw = []; let ballon = 0;
+  for (const r of s.hist) { if (r.y < y0 || r.y > y1 || r.club !== card.club) continue; tro.push(...(r.trophies || [])); aw.push(...(r.awards || [])); if (r.ballon && (!ballon || r.ballon < ballon)) ballon = r.ballon; }
+  t.rating = t.rn ? t.rs / t.rn : 0; return { t, tro, aw, ballon };
+}
+function photoAt(s, age) { const H = (s.p.photoHist || []).filter(e => e.th || e.full); if (!H.length || age == null) return s.p.photo || null; const c = H.filter(e => e.age <= age).pop(); return c ? (c.full || c.th) : (s.p.photo || H[0].th); }
 U.cardData = function (s, i) {
-  const p = s.p, w = s.w, WC = C.WC;
-  if (i == null || i < 0) {
-    const ss = s.ss, cl = w.clubs[s.car.club] || {}, t = ss ? C.totalAgg(ss.matches.filter(m => !['nt', 'ntY', 'youth'].includes(m.comp))) : C.blankStats();
-    const apps = ss ? ss.matches.filter(m => m.played && !['nt', 'ntY', 'youth'].includes(m.comp)).length : 0;
-    const six = WC && WC.six ? WC.six(p) : C.GROUPS.map(([k, l]) => [k, l, 60]);
-    return { now: 1, label: ss ? ss.label : String(w.year), age: p.age, ovr: C.ovrOf(p), pos: p.pos, club: cl.id, clubName: cl.name, c1: cl.c1, c2: cl.c2, six: six.map(x => [x[0], x[2]]), t, apps, rating: t.rated ? C.avgRating(t) : 0, tro: (ss && ss.trophies) || [], best: 0, photo: s.p.photo, value: s.value };
-  }
-  const r = s.hist[i]; if (!r) return null;
-  const sx = ((s.wc && s.wc.sixH) || []).find(x => x.label === r.label), base = WC && WC.six ? WC.six(p) : [];
-  const six = sx ? base.map((x, j) => [x[0], sx.six[j]]) : base.map(x => [x[0], Math.round(x[2] - (C.ovrOf(p) - (r.ovr1 || C.ovrOf(p))))]);
-  const tro = r.trophies || [], aw = r.awards || [], best = (r.ballon && r.ballon <= 3) || tro.some(x => ['league', 'cont', 'nt'].includes(x.k)) || aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) ? 1 : 0;
-  const apps = (r.log || []).filter(m => m.p && !['nt', 'ntY', 'youth'].includes(m.c)).length;
-  return { label: r.label, age: r.age, ovr: r.ovr1, pos: r.pos, club: r.club, clubName: r.clubName, c1: r.c1, c2: r.c2, six, t: r.total || C.blankStats(), apps, rating: r.rating || 0, tro, aw, ballon: r.ballon, best, photo: photoAt(s, r.age), value: (((s.wc && s.wc.sixH) || []).find(x => x.label === r.label) || {}).v, lgPos: r.lgPos, lgName: r.lgName };
+  const L = C.cards(s); if (!L.length) return null; i = i == null || i < 0 ? L.length - 1 : i; const card = L[i]; if (!card) return null;
+  const now = i === L.length - 1 && card.club === s.car.club, next = L[i + 1], st = stintStats(s, card, next), cl = s.w.clubs[card.club] || {};
+  const ovr = now ? C.ovrOf(s.p) : card.ovr1 != null ? card.ovr1 : card.ovr, six = now ? six0(s.p) : card.six1 || card.six || six0(s.p).map(([k, v]) => [k, Math.round(v - (C.ovrOf(s.p) - ovr))]);
+  const best = (st.ballon && st.ballon <= 3) || st.tro.some(x => ['league', 'cont'].includes(x.k)) || st.aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) ? 1 : 0;
+  const ym = C.ymd && card.d ? C.ymd(card.d) : [card.y, 8, 1];
+  return { i, n: L.length, now, card, label: `${ym[0]}.${String(ym[1]).padStart(2, '0')}`, age: now ? s.p.age : card.age1 || card.age, ovr, ovr0: card.ovr, pos: now ? s.p.pos : card.pos, club: card.club, clubName: cl.name || card.clubName, c1: cl.c1, c2: cl.c2, lgName: (s.w.lg[cl.lg] || {}).name || '',
+    six, t: st.t, tro: st.tro, aw: st.aw, ballon: st.ballon, best, type: card.type, fee: card.fee, photo: card.img || (now ? s.p.photo : photoAt(s, card.age1 || card.age)), value: now ? s.value : null };
 };
 const nm = s => String(s.p.name || '').toUpperCase();
 const trTxt = x => typeof x === 'string' ? x : (x.t || x.n || x.name || '');
+// 카드 외곽선(베벨): 바깥은 빛을 받는 쪽이 밝고 반대쪽이 어두운 그라데이션, 안쪽은 얇은 금속선
+const SHAPE = '39.2,0 240.8,0 280,28.3 280,355.5 140,404 0,355.5 0,28.3';
+const INNER = '43,9 237,9 271,33 271,350 140,393 9,350 9,33';
+let gid = 0;
+function frame() {
+  const k = 'pcg' + (++gid);
+  const el = document.createElement('div'); el.className = 'pcframe';
+  el.innerHTML = `<svg viewBox="0 0 280 404" preserveAspectRatio="none" aria-hidden="true"><defs>
+<linearGradient id="${k}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#fff" stop-opacity=".12"/><stop offset=".55" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></linearGradient>
+<linearGradient id="${k}b" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs>
+<polygon points="${SHAPE}" fill="none" stroke="url(#${k}a)" stroke-width="9"/><polygon points="${INNER}" fill="none" stroke="url(#${k}b)" stroke-width="2.2"/><polygon points="${INNER}" fill="none" stroke="var(--pi)" stroke-opacity=".28" stroke-width=".8" transform="translate(140 202) scale(.965) translate(-140 -202)"/></svg>`;
+  return el;
+}
+const layers = () => [h('div', { class: 'pcbg' }), h('div', { class: 'pcglow' }), h('div', { class: 'pcfoil' }), h('div', { class: 'pcglare' }), frame()];
 function front(s, D, T) {
-  const W = s.w, cl = W.clubs[D.club];
-  return h('div', { class: 'pcf pcface' },
-    h('div', { class: 'pcbg' }), h('div', { class: 'pcfoil' }),
-    h('div', { class: 'pctop' }, h('div', { class: 'pcovr' }, h('b', null, String(D.ovr)), h('span', null, D.pos)), h('div', { class: 'pcbadges' }, U.flag ? U.flag(s.p.nat, 22) : null, cl && U.crest ? U.crest(cl, 26) : null)),
+  const cl = s.w.clubs[D.club];
+  return h('div', { class: 'pcf pcface' }, ...layers().slice(0, 2),
     h('div', { class: 'pcph' }, D.photo ? h('img', { src: D.photo, alt: '', draggable: 'false' }) : h('div', { class: 'pcsil' }, String(s.p.name || '?').slice(0, 1))),
+    h('div', { class: 'pcl' }, h('b', { class: 'pcovr' }, String(D.ovr)), h('span', { class: 'pcpos' }, D.pos), h('i', { class: 'pcsep' }),
+      h('span', { class: 'pcflag' }, U.flag ? U.flag(s.p.nat, 38) : null), cl && U.crest ? h('span', { class: 'pccrest' }, U.crest(cl, 42)) : null),
     h('div', { class: 'pcname' }, nm(s)),
-    h('div', { class: 'pcsix' }, ...D.six.map(([k, v]) => h('div', null, h('b', null, String(Math.round(v))), h('span', null, SIXL[k] || k)))),
-    h('div', { class: 'pcfoot' }, h('span', null, T.l), h('span', null, D.label + (D.now ? ' · 현재' : ''))));
+    h('div', { class: 'pcsix' }, ...D.six.map(([k, v]) => h('div', null, h('b', null, String(Math.round(v))), h('span', null, k)))),
+    h('div', { class: 'pcfoot' }, h('span', null, T.l), h('i'), h('span', null, D.now ? '현재' : D.label)),
+    ...layers().slice(2));
 }
 function back(s, D, T) {
-  const t = D.t || {}, rows = [['경기', D.apps], ['골', t.goals || 0], ['도움', t.assists || 0], ['평균 평점', D.rating ? D.rating.toFixed(2) : '-'], ['기대 득점', (t.xg || 0).toFixed(1)], ['기회 창출', t.chances || 0], ['경기 최우수', t.motm || 0], ['나이', `${D.age}세`]];
-  const tro = (D.tro || []).map(trTxt).filter(Boolean).slice(0, 4), aw = (D.aw || []).map(trTxt).filter(Boolean).slice(0, 3);
-  return h('div', { class: 'pcb pcface' }, h('div', { class: 'pcbg' }), h('div', { class: 'pcfoil' }),
-    h('div', { class: 'pcbh' }, h('b', null, D.label), h('span', null, D.clubName || '')),
+  const t = D.t || {}, rows = [['경기', t.apps || 0], ['골', t.goals || 0], ['도움', t.assists || 0], ['평균 평점', t.rating ? t.rating.toFixed(2) : '-'], ['출전 시간', `${(t.min || 0).toLocaleString()}분`], ['경기 최우수', t.motm || 0]];
+  const tro = (D.tro || []).map(trTxt).filter(Boolean), aw = (D.aw || []).map(trTxt).filter(Boolean);
+  const join = `${D.label} ${D.type === 'loan' ? '임대' : D.type === 'youth' ? '유스 입단' : '입단'}${D.fee ? ` · 이적료 ${C.fmtEUR(D.fee)}` : ''}`;
+  return h('div', { class: 'pcb pcface' }, ...layers().slice(0, 2),
+    h('div', { class: 'pcbh' }, cl0(s, D), h('b', null, D.clubName || ''), h('span', null, join)),
     h('div', { class: 'pcbst' }, ...rows.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, String(v))))),
-    h('div', { class: 'pcbx' }, D.lgName ? h('div', null, `${D.lgName}${D.lgPos ? ` ${D.lgPos}위` : ''}`) : null, D.ballon ? h('div', null, `발롱도르 ${D.ballon}위`) : null, ...tro.map(x => h('div', null, '🏆 ' + x)), ...aw.map(x => h('div', null, '★ ' + x)), D.value ? h('div', null, `이적 가치 ${C.fmtEUR(D.value)}`) : null),
-    h('div', { class: 'pcfoot' }, h('span', null, nm(s)), h('span', null, T.l)));
+    h('div', { class: 'pcbx' }, D.ovr !== D.ovr0 ? h('div', null, `입단 OVR ${D.ovr0} → ${D.now ? '현재' : '떠날 때'} ${D.ovr}`) : null, D.ballon ? h('div', null, `발롱도르 ${D.ballon}위`) : null,
+      ...tro.slice(0, 4).map(x => h('div', null, '🏆 ' + x)), tro.length > 4 ? h('div', null, `외 우승 ${tro.length - 4}회`) : null, ...aw.slice(0, 3).map(x => h('div', null, '★ ' + x)), D.value ? h('div', null, `이적 가치 ${C.fmtEUR(D.value)}`) : null),
+    h('div', { class: 'pcfoot' }, h('span', null, nm(s)), h('i'), h('span', null, `${D.i + 1} / ${D.n}`)),
+    ...layers().slice(2));
 }
-// 3D 카드 한 장 (끌기·터치로 회전, 마우스를 올리면 기울기와 빛 반사)
+const cl0 = (s, D) => { const c = s.w.clubs[D.club]; return c && U.crest ? h('span', { class: 'pcbcrest' }, U.crest(c, 44)) : null; };
+// 두께: 같은 모양 판을 앞뒤 사이에 겹쳐 쌓는다
+const EDGE = [-2.4, -1.8, -1.2, -.6, 0, .6, 1.2, 1.8, 2.4];
 U.card3d = function (s, D, opt) {
   opt = opt || {};
-  const T = TIERS[tierOf(D.ovr, D.best)];
-  const card = h('div', { class: 'pc3' + (T.dark ? ' dark' : '') + ' t-' + tierOf(D.ovr, D.best), style: { '--pa': T.a, '--pb': T.b, '--pi': T.ink, '--foil': T.foil, '--cc': D.c1 || '#3987e5' } }, front(s, D, T), back(s, D, T));
+  const tk = tierOf(D.ovr, D.best), T = TIERS[tk];
+  const card = h('div', { class: 'pc3' + (T.dark ? ' dark' : '') + ' t-' + tk, style: { '--pa': T.a, '--pb': T.b, '--pe': T.e, '--pi': T.ink, '--foil': T.foil, '--cc': D.c1 || '#3987e5' } },
+    ...EDGE.map(z => h('div', { class: 'pcedge', style: { transform: `translateZ(${z}px)` } })), front(s, D, T), back(s, D, T));
   const stage = h('div', { class: 'pcstage' }, card);
   let ry = opt.ry || 0, rx = 0, vy = 0, drag = null, raf = 0, hov = null, tgt = ry;
-  const apply = () => { card.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; const a = ((ry % 360) + 360) % 360; card.classList.toggle('flipped', a > 90 && a < 270); const fx = (Math.sin(ry * Math.PI / 180) * 50 + 50), fy = 50 - rx * 1.5; card.style.setProperty('--fx', (hov ? hov[0] : fx) + '%'); card.style.setProperty('--fy', (hov ? hov[1] : fy) + '%'); };
-  // 놓으면 돌던 방향의 앞면/뒷면으로 감속하며 멈춘다 (빠르게 튕기면 한 바퀴 더)
+  const apply = () => {
+    card.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; const a = ((ry % 360) + 360) % 360; card.classList.toggle('flipped', a > 90 && a < 270);
+    // 각도에 따라 빛이 훑고 지나간다: 회전량으로 반사 위치·세기를 정한다
+    const sy = Math.sin(ry * Math.PI / 180), gx = hov ? hov[0] : 50 + sy * 70 - rx * .4, gy = hov ? hov[1] : 40 - rx * 2.2;
+    card.style.setProperty('--fx', gx + '%'); card.style.setProperty('--fy', gy + '%');
+    card.style.setProperty('--gl', (0.25 + Math.min(.75, Math.abs(sy) * .9 + Math.abs(rx) / 40 + (hov ? .35 : 0))).toFixed(3));
+    card.style.setProperty('--sh', `${(-sy * 18 - (hov ? (hov[0] - 50) / 6 : 0)).toFixed(1)}px`);
+  };
   const loop = () => { raf = 0; if (drag) return;
     const trx = hov ? hov[3] : 0, d2 = tgt - ry; ry += d2 * .11; rx += (trx - rx) * .15; apply();
     if (Math.abs(d2) > .08 || Math.abs(rx - trx) > .08) raf = requestAnimationFrame(loop); else { ry = tgt; apply(); } };
   const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
-  stage.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, ry, rx, t: performance.now(), lx: e.clientX }; stage.setPointerCapture(e.pointerId); vy = 0; card.classList.add('drag'); });
+  stage.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, ry, rx, t: performance.now(), lx: e.clientX }; try { stage.setPointerCapture(e.pointerId); } catch (er) { /* */ } vy = 0; card.classList.add('drag'); });
   stage.addEventListener('pointermove', e => {
     const b = stage.getBoundingClientRect(), px = (e.clientX - b.left) / b.width, py = (e.clientY - b.top) / b.height;
-    if (drag) { ry = drag.ry + (e.clientX - drag.x) * .55; rx = clamp(drag.rx - (e.clientY - drag.y) * .3, -30, 30); const now = performance.now(); vy = (e.clientX - drag.lx) * .55 * Math.min(1, 16 / Math.max(1, now - drag.t)); drag.t = now; drag.lx = e.clientX; hov = [px * 100, py * 100, 0, rx]; apply(); return; }
-    if (e.pointerType === 'mouse') { hov = [px * 100, py * 100, 0, (py - .5) * -16]; card.style.setProperty('--tilt', ((px - .5) * 14).toFixed(1)); kick(); }
+    if (drag) { ry = drag.ry + (e.clientX - drag.x) * .55; rx = clamp(drag.rx - (e.clientY - drag.y) * .3, -30, 30); const now = performance.now(); vy = (e.clientX - drag.lx) * .55 * Math.min(1, 16 / Math.max(1, now - drag.t)); drag.t = now; drag.lx = e.clientX; hov = null; apply(); return; }
+    if (e.pointerType === 'mouse') { hov = [px * 100, py * 100, 0, (py - .5) * -18]; tgt = Math.round(ry / 180) * 180 + (px - .5) * 22 * (Math.round(ry / 180) % 2 ? -1 : 1); kick(); }
   });
-  const up = () => { if (!drag) return; drag = null; card.classList.remove('drag'); hov = null; const extra = Math.abs(vy) > 14 ? 360 : 0;
+  const up = () => { if (!drag) return; drag = null; card.classList.remove('drag'); const extra = Math.abs(vy) > 14 ? 360 : 0;
     tgt = Math.abs(vy) > 1.5 ? (vy > 0 ? Math.ceil(ry / 180) * 180 + extra : Math.floor(ry / 180) * 180 - extra) : Math.round(ry / 180) * 180; kick(); };
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-  stage.addEventListener('pointerleave', () => { if (!drag) { hov = null; card.style.setProperty('--tilt', 0); kick(); } });
+  stage.addEventListener('pointerleave', () => { if (!drag) { hov = null; tgt = Math.round(ry / 180) * 180; kick(); } });
   stage.addEventListener('dblclick', () => stage._flip());
   stage._flip = () => { tgt = Math.round(ry / 180) * 180 + 180; kick(); };
   stage._spin = () => { tgt = (Math.floor(ry / 360) + 2) * 360; kick(); };
   apply();
   return stage;
 };
-// 보기 창: ‹ › 로 시즌을 넘기고, 뒤집기·돌리기. opt.reveal 이면 카드팩을 여는 연출부터
+// ---------- 카드 사진 편집 (카드마다 따로): 지금 사진·사진 기록·새 사진 중 고르고, 위치·확대·밝기 맞추기 ----------
+const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+const pickFile = () => new Promise(res => { const inp = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } }); inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return res(null); const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(f); }; document.body.append(inp); inp.click(); setTimeout(() => inp.remove(), 60000); });
+U.cardPhoto = function (ci, after) {
+  const s = S(), L = C.cards(s), card = L[ci]; if (!card) return;
+  const srcs = []; if (s.p.photo) srcs.push(['지금 프로필', s.p.photo]); for (const e of (s.p.photoHist || []).slice().reverse()) if (e.th || e.full) srcs.push([`${e.age}세`, e.full || e.th]);
+  const W = 178, H = 196, K = 2; // 카드 사진 칸 비율
+  let src = card.imgSrc || card.img || srcs.length && srcs[0][1] || null, im = null, z = card.imgZ || 1, ox = card.imgX || 0, oy = card.imgY || 0, br = card.imgB || 100, bw = card.imgG || 0;
+  return U.overlay(close => {
+    const cv = h('canvas', { width: W * K, height: H * K, class: 'pcedcv' }), x = cv.getContext('2d');
+    const draw = () => { x.fillStyle = '#20242c'; x.fillRect(0, 0, cv.width, cv.height); if (!im) return; const base = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * base * z, hh = im.naturalHeight * base * z;
+      x.filter = `brightness(${br}%) grayscale(${bw}%)`; x.imageSmoothingQuality = 'high'; x.drawImage(im, ((W - w) / 2 + ox) * K, ((H - hh) / 2 + oy) * K, w * K, hh * K); x.filter = 'none'; };
+    const use = async u => { src = u; im = u ? await loadImg(u) : null; z = 1; ox = 0; oy = 0; zr.value = 1; draw(); };
+    let dg = null;
+    cv.addEventListener('pointerdown', e => { dg = { x: e.clientX, y: e.clientY, ox, oy }; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* */ } });
+    cv.addEventListener('pointermove', e => { if (!dg) return; const r = cv.getBoundingClientRect(), f = W / r.width; ox = dg.ox + (e.clientX - dg.x) * f; oy = dg.oy + (e.clientY - dg.y) * f; draw(); });
+    cv.addEventListener('pointerup', () => { dg = null; }); cv.addEventListener('pointercancel', () => { dg = null; });
+    const zr = h('input', { type: 'range', min: 1, max: 3, step: .01, value: z, oninput: e => { z = +e.target.value; draw(); } });
+    const brr = h('input', { type: 'range', min: 60, max: 140, step: 1, value: br, oninput: e => { br = +e.target.value; draw(); } });
+    const bwr = h('input', { type: 'range', min: 0, max: 100, step: 1, value: bw, oninput: e => { bw = +e.target.value; draw(); } });
+    const pick = h('div', { class: 'pcedsrc' }, ...srcs.slice(0, 12).map(([l, u]) => h('button', { class: 'pcedth', title: l, onclick: () => use(u) }, h('img', { src: u, alt: '' }), h('small', null, l))),
+      h('button', { class: 'pcedth up', onclick: async () => { const u = await pickFile(); if (u) use(u); } }, h('i', null, '+'), h('small', null, '새 사진')));
+    const save = () => { let url = null; try { url = cv.toDataURL('image/jpeg', .86); } catch (e) { toast('이 사진은 쓸 수 없습니다.'); return; }
+      Object.assign(card, { img: im ? url : null, imgSrc: src && src.length < 400000 ? src : null, imgZ: z, imgX: ox, imgY: oy, imgB: br, imgG: bw }); U.save && U.save(); toast('카드 사진을 바꿨습니다.'); close(); after && after(); };
+    setTimeout(() => use(src).then(() => { z = card.imgZ || 1; ox = card.imgX || 0; oy = card.imgY || 0; zr.value = z; draw(); }), 0);
+    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '카드 사진 편집'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, `${card.clubName} 카드`)),
+      h('div', { class: 'body pcedbody' }, h('div', { class: 'pcedl' }, cv, h('small', { class: 'mute' }, '사진을 끌어 위치를 맞추세요. 이 카드에만 적용됩니다.')),
+        h('div', { class: 'pcedr' }, h('div', { class: 'pcedh' }, '사진 고르기'), pick,
+          h('label', { class: 'pcedrg' }, h('span', null, '확대'), zr), h('label', { class: 'pcedrg' }, h('span', null, '밝기'), brr), h('label', { class: 'pcedrg' }, h('span', null, '흑백'), bwr),
+          h('div', { class: 'pcedact' }, h('button', { class: 'btn sm', onclick: save }, '저장'), card.img ? h('button', { class: 'btn sm ghost', onclick: () => { Object.assign(card, { img: null, imgSrc: null }); U.save && U.save(); close(); after && after(); } }, '기본 사진으로') : null, h('button', { class: 'btn sm ghost', onclick: () => close() }, '취소'))))];
+  }, { cls: 'pcedbox' });
+};
+// ---------- 보기 창: ‹ › 로 카드를 넘기고, 뒤집기·돌리기·사진 편집. opt.reveal 이면 카드팩을 여는 연출부터 ----------
 U.cardView = function (i, opt) {
   const s = S(); if (!s || !s.p) return; opt = opt || {};
-  const idx = [-1].concat(s.hist.map((_, j) => j).filter(j => s.hist[j] && s.hist[j].club).reverse()); // 지금 → 최근 시즌 순
-  let k = Math.max(0, idx.indexOf(i == null ? -1 : i));
+  const L = C.cards(s); if (!L.length) return toast('아직 발급된 카드가 없습니다.');
+  if (typeof i === 'string') i = L.findIndex(x => x.id === i);
+  let k = i == null || i < 0 || i >= L.length ? L.length - 1 : i;
   U.overlay(close => {
-    const holder = h('div', { class: 'pcwrap' }), cap = h('div', { class: 'pccap mute' });
-    const draw = (reveal) => { const D = U.cardData(s, idx[k]); if (!D) return; const st = U.card3d(s, D, { ry: reveal ? 180 : 0 }); holder.replaceChildren(st);
-      const T = TIERS[tierOf(D.ovr, D.best)]; cap.textContent = `${D.label} · ${D.clubName || ''} · ${T.l} · 끌어서 돌리기 · 두 번 누르면 뒤집기`;
-      if (reveal) { holder.classList.add('pack'); const pk = h('div', { class: 'pcpack', style: { '--pa': T.a, '--pb': T.b } }, h('b', null, 'ROAD TO LEGEND'), h('span', null, D.label + ' 시즌 카드'), h('small', null, '눌러서 열기')); holder.append(pk);
-        pk.addEventListener('click', () => { pk.classList.add('open'); setTimeout(() => { pk.remove(); holder.classList.remove('pack'); holder.classList.add('burst'); st._spin(); setTimeout(() => holder.classList.remove('burst'), 1200); }, 520); }, { once: true }); }
-      nav.querySelector('.pcn').textContent = `${k + 1} / ${idx.length}`; };
-    const nav = h('div', { class: 'pcnav' }, h('button', { class: 'shnavb', 'aria-label': '이전 카드', onclick: () => { k = (k + 1) % idx.length; draw(); } }, '‹'), h('span', { class: 'pcn mute' }), h('button', { class: 'shnavb', 'aria-label': '다음 카드', onclick: () => { k = (k - 1 + idx.length) % idx.length; draw(); } }, '›'));
+    const holder = h('div', { class: 'pcwrap' }), cap = h('div', { class: 'pccap mute' }), cnt = h('span', { class: 'pcn mute' });
+    const draw = reveal => { const D = U.cardData(s, k); if (!D) return; const st = U.card3d(s, D, { ry: reveal ? 180 : 0 }); holder.replaceChildren(st);
+      const T = TIERS[tierOf(D.ovr, D.best)]; cap.textContent = `${D.clubName} · ${D.label} ${D.type === 'loan' ? '임대' : '입단'} · ${T.l}`; cnt.textContent = `${k + 1} / ${L.length}`;
+      if (reveal) { holder.classList.add('pack'); const pk = h('div', { class: 'pcpack', style: { '--pa': T.a, '--pb': T.b } }, h('b', null, 'ROAD TO LEGEND'), h('span', null, `${D.clubName} ${D.type === 'loan' ? '임대' : '입단'} 카드`), h('small', null, '눌러서 열기')); holder.append(pk);
+        pk.addEventListener('click', () => { pk.classList.add('open'); setTimeout(() => { pk.remove(); holder.classList.remove('pack'); holder.classList.add('burst'); st._spin(); setTimeout(() => holder.classList.remove('burst'), 1200); }, 520); }, { once: true }); } };
+    const nav = h('div', { class: 'pcnav' }, h('button', { class: 'shnavb', 'aria-label': '이전 카드', onclick: () => { k = (k - 1 + L.length) % L.length; draw(); } }, '‹'), cnt, h('button', { class: 'shnavb', 'aria-label': '다음 카드', onclick: () => { k = (k + 1) % L.length; draw(); } }, '›'));
     setTimeout(() => draw(!!opt.reveal), 0);
+    const st = () => holder.querySelector('.pcstage');
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '선수 카드'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, s.p.name)),
-      h('div', { class: 'body pcbody' }, holder, cap, nav, h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' } },
-        h('button', { class: 'btn sm', onclick: () => { const st = holder.querySelector('.pcstage'); st && st._flip(); } }, '뒤집기'),
-        h('button', { class: 'btn sm ghost', onclick: () => { const st = holder.querySelector('.pcstage'); st && st._spin(); } }, '돌리기'),
-        h('button', { class: 'btn sm ghost', onclick: () => draw(true) }, '카드팩 다시 열기')))];
+      h('div', { class: 'body pcbody' }, holder, cap, nav, h('div', { class: 'pcbtns' },
+        h('button', { class: 'btn sm', onclick: () => st() && st()._flip() }, '뒤집기'),
+        h('button', { class: 'btn sm ghost', onclick: () => st() && st()._spin() }, '돌리기'),
+        h('button', { class: 'btn sm ghost', onclick: () => U.cardPhoto(k, () => draw()) }, '사진 편집'),
+        h('button', { class: 'btn sm ghost', onclick: () => draw(true) }, '카드팩 다시 열기')),
+        h('div', { class: 'mute pchint' }, '끌어서 돌리기 · 두 번 누르면 뒤집기 · 마우스를 올리면 기울어집니다'))];
   }, { cls: 'pcbox', clickClose: true });
 };
-// 내 선수 > 경력: 시즌 카드 모음
+// 내 선수 > 경력: 카드 모음
 U.cardSec = function (s) {
-  if (!s || !s.p) return null; const L = [-1].concat(s.hist.map((_, j) => j).filter(j => s.hist[j] && s.hist[j].club).reverse());
-  return h('div', { class: 'sec' }, h('h3', null, '선수 카드', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, `${L.length}장 · 누르면 3D로 돌려 볼 수 있습니다`)),
-    h('div', { class: 'in' }, h('div', { class: 'pcstrip' }, ...L.map(i => { const D = U.cardData(s, i); if (!D) return null; const t = tierOf(D.ovr, D.best), T = TIERS[t];
-      return h('button', { class: 'pcmini t-' + t + (T.dark ? ' dark' : ''), style: { '--pa': T.a, '--pb': T.b, '--pi': T.ink }, title: `${D.label} · ${T.l}`, onclick: () => U.cardView(i) }, h('b', null, String(D.ovr)), h('span', null, D.pos), D.photo ? h('img', { src: D.photo, alt: '' }) : h('i', null, String(s.p.name || '?').slice(0, 1)), h('small', null, D.label)); }))));
+  if (!s || !s.p || !s.wc) return null; const L = C.cards(s); if (!L.length) return null;
+  return h('div', { class: 'sec' }, h('h3', null, '선수 카드', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, `${L.length}장 · 입단·이적할 때마다 발급`)),
+    h('div', { class: 'in' }, h('div', { class: 'pcstrip' }, ...L.map((_, i) => i).reverse().map(i => { const D = U.cardData(s, i); if (!D) return null; const t = tierOf(D.ovr, D.best), T = TIERS[t];
+      return h('button', { class: 'pcmini t-' + t + (T.dark ? ' dark' : ''), style: { '--pa': T.a, '--pb': T.b, '--pi': T.ink }, title: `${D.clubName} · ${D.label} · ${T.l}`, onclick: () => U.cardView(i) },
+        h('b', null, String(D.ovr)), h('span', null, D.pos), D.photo ? h('img', { src: D.photo, alt: '' }) : h('i', null, String(s.p.name || '?').slice(0, 1)), h('small', null, D.now ? '현재' : D.label), h('em', null, D.clubName)); }))));
 };
 })(window);

@@ -894,15 +894,18 @@ C.clubStance = clubStance;
 const BIG5 = ['ENG', 'ESP', 'ITA', 'GER', 'FRA'];
 function computeAwards(S) {
   const ss = S.ss, p = S.p, w = S.w;
-  const lg = C.leagueOf(S, ss.club);
-  const L = ss.agg.league ? ss.agg.league.st : C.blankStats();
-  const tot = ss.total;
+  // v57: 시즌이 끝난 리그 기준 (승격·강등으로 바뀐 다음 시즌 리그가 아니라), 그 리그에서 뛴 리그 경기만 · 구단 상은 그 구단 경기만
+  const lg = ss.lgId && w.lg[ss.lgId] ? w.lg[ss.lgId] : C.leagueOf(S, ss.club);
+  const lgOfClub = id => { if (!id || id === ss.club) return lg ? lg.id : null; const mv = (ss.mv || []).find(x => x.club === id); return mv ? mv.lgId : (w.clubs[id] || {}).lg; };
+  const lgMs = ss.matches.filter(m => m.comp === 'league' && lgOfClub(m.club) === (lg && lg.id));
+  const L = ss.mv && ss.mv.length ? C.totalAgg(lgMs) : ss.agg.league ? ss.agg.league.st : C.blankStats();
+  const tot = ss.mv && ss.mv.length ? C.totalAgg(ss.matches.filter(m => !['nt', 'ntY', 'youth'].includes(m.comp) && (!m.club || m.club === ss.club))) : ss.total;
   const lr = C.avgRating(L);
   const lgN = ss.lgN || 20, apps = L.apps;
   const big = lg && BIG5.includes(lg.nation) && lg.tier === 1;
   const awards = [];
   const role = C.ROLE[p.pos];
-  if (lg && ss.status !== 'youth') {
+  if (lg && ss.status !== 'youth' && (ss.lgDone || !S.wc)) {
     // 개인상은 같은 리그 경쟁자(시뮬된 득점·도움·평점)와 비교해 정한다
     const A = ss.lgDone && w.arch && w.arch[ss.lgDone.wl] && w.arch[ss.lgDone.wl].lg[ss.lgDone.id];
     const others = (list) => (list || []).filter(x => !x[4]);

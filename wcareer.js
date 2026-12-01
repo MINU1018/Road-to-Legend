@@ -144,7 +144,7 @@ GM.endSeason = function (S) {
   const six0 = WC.six(S.p);
   const bigInj = S.ss && (S.ss.injuries || []).some(x => (x.days || 0) >= 90);
   WC._S = S; WC._bigInj = bigInj;
-  if (C.TX && S.ss) { try { C.TX.seasonPay(S); const rt = (S.ss.matches || []).filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)), av = rt.length ? rt.reduce((a, m) => a + m.rating, 0) / rt.length : null; if (av != null && rt.length >= 8 && S.car.status === 'first') C.TX.ctV(S, clamp((av - 6.85) * 9, -8, 8) + (S.car.years >= 2 ? 1.5 : 0), '시즌 평가'); } catch (e) { console.error(e); } }
+  if (C.TX && S.ss) { try { C.TX.seasonPay(S); const rt = (S.ss.matches || []).filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)), av = rt.length ? rt.reduce((a, m) => a + m.rating, 0) / rt.length : null; if (av != null && rt.length >= 8 && S.car.status === 'first' && S.car.club === S.ss.club) C.TX.ctV(S, clamp((av - 6.85) * 9, -8, 8) + (S.car.years >= 2 ? 1.5 : 0), '시즌 평가'); } catch (e) { console.error(e); } }
   try { const r = es0(S); if (S.wc.lastGrow) S.wc.lastGrow.six0 = six0; seasonRel(S, r);
     S.wc.supPaid = supRenew(S);
     (S.wc.sixH = S.wc.sixH || []).push({ label: r.label, y: r.y, age: r.age, ovr: r.ovr1, six: WC.six(S.p).map(x => x[2]), ev: S.wc.lastGrow ? S.wc.lastGrow.ev : 0, v: S.value }); return r; } finally { WC._S = null; }
@@ -594,7 +594,7 @@ WC.markOffers = function (S, list, win) {
   return list;
 };
 const ow0 = GM.openWindow;
-GM.openWindow = function (S) { ow0(S); if (S.wc) { if (C.TX) { C.TX.toWindow(S); if (C.TX.relFree(S)) { S.stance = Object.assign(S.stance || {}, { release: 1, why: '강등 시 이적 조항' }); for (const o of S.offers || []) { o.free = true; o.fee = 0; } WC.note(S, '강등 시 이적 조항 발동 — 자유롭게 떠날 수 있다', 0); } } WC.markOffers(S, S.offers, 'summer'); WC.mgrCheck(S); if (WC.agOf(S) && R() < .15 + .12 * WC.agA(S, 'net') && S.car.status !== 'youth') { const x = C.requestOffers(S, R() < .5 ? 'up' : 'same'); x.forEach(o => { delete o.req; o.agent = 1; }); S.offers = S.offers.concat(x.filter(o => !S.offers.some(y => y.club === o.club))); WC.markOffers(S, S.offers, 'summer'); }
+GM.openWindow = function (S) { ow0(S); if (S.wc) { if (C.TX) { C.TX.toWindow(S); S.car.relOpen = null; { const rl = C.TX.windowOpen ? C.TX.windowOpen(S) : (C.TX.relFree(S) ? { fee: 0, why: '강등 시 이적 조항' } : null); if (rl && !rl.fee) { S.stance = Object.assign(S.stance || {}, { release: 1, why: rl.why }); for (const o of S.offers || []) { o.free = true; o.fee = 0; } WC.note(S, `${rl.why} 발동 — 자유롭게 떠날 수 있다`, 0); } else if (rl) { S.car.relOpen = { fee: rl.fee, why: rl.why, y: S.w.year }; for (const o of S.offers || []) if (o.fee >= rl.fee) { o.acc = true; o.bo = 1; } WC.note(S, `${rl.why} 발동 — ${C.fmtEUR(rl.fee)} 이상 제의는 구단이 막을 수 없다`, 0); } } } WC.markOffers(S, S.offers, 'summer'); WC.mgrCheck(S); if (C.TX && C.TX.movedIn(S)) { S.offers = (S.offers || []).filter(o => o.type === 'loan' && S.flags.loanReq); } else if (WC.agOf(S) && R() < .15 + .12 * WC.agA(S, 'net') && S.car.status !== 'youth') { const x = C.requestOffers(S, R() < .5 ? 'up' : 'same'); x.forEach(o => { delete o.req; o.agent = 1; }); S.offers = S.offers.concat(x.filter(o => !S.offers.some(y => y.club === o.club))); WC.markOffers(S, S.offers, 'summer'); }
   if (has(S, 'amb') && R() < .3 && S.car.status === 'first') { const x = C.requestOffers(S, 'up'); if (x.length) { x.forEach(o => { delete o.req; }); S.offers = S.offers.concat(x); WC.markOffers(S, S.offers, 'summer'); } } } };
 const rm0 = GM.requestMove;
 GM.requestMove = function (S, mode) { const got = rm0(S, mode); if (S.wc && got) { WC.markOffers(S, got, 'summer'); mgrV(S, -.05 * clamp(1 - .2 * WC.agA(S, 'rel'), .4, 1.2)); fansV(S, -.04); lean(S, 'amb', .3); } return got; };
@@ -624,7 +624,7 @@ GM.decideWindow = function (S, d) {
     if (o && !o.acc && !o.freeA && !o.bo) return { blocked: true, why: '내 구단이 이적료에 합의하지 않았습니다. 이적 요청서나 언론 플레이로 압박할 수 있습니다.' }; // v56: 구단이 거절하면 이적 불가
     if (o) leaveClub(S, o);
     const r = dw0(S, d);
-    if (S.car.club !== before) { rel(S).mgr = null; WC.mgrCheck(S, true); initMates(S); S.wc.rb = (rel(S).mgr || {}).v * 2.2 || 0; S.wc.sel = []; joinTerms(S, o); if (C.TX && o && o.type !== 'loan') C.TX.onJoin(S, o); }
+    if (S.car.club !== before) { rel(S).mgr = null; WC.mgrCheck(S, true); initMates(S); S.wc.rb = (rel(S).mgr || {}).v * 2.2 || 0; S.wc.sel = []; joinTerms(S, o); if (C.TX && o && o.type !== 'loan') C.TX.onJoin(S, o); S.wc.moved = { d: S.w.cal ? S.w.cal.d : 0, club: S.car.club, y: S.w.year, type: o.type }; if (C.cardIssue) C.cardIssue(S, Object.assign({}, o, { club: S.car.club })); }
     return r;
   }
   if (['stay', 'renew', 'extend', 'youth', 'promote', 'back'].includes(d.kind) && !st.expired && !st.release) stayPenalty(S, S.offers);
@@ -641,7 +641,7 @@ GM.winterMove = function (S, i) {
   if (o) leaveClub(S, o);
   const before = S.car.club;
   const r = wm0(S, i);
-  if (S.car.club !== before) { rel(S).mgr = null; WC.mgrCheck(S, true); initMates(S); S.wc.sel = []; if (C.TX && o && o.type !== 'loan') C.TX.onJoin(S, o); }
+  if (S.car.club !== before) { rel(S).mgr = null; WC.mgrCheck(S, true); initMates(S); S.wc.sel = []; if (C.TX && o && o.type !== 'loan') C.TX.onJoin(S, o); S.wc.moved = { d: S.w.cal ? S.w.cal.d : 0, club: S.car.club, y: S.w.year, type: o.type }; if (C.cardIssue) C.cardIssue(S, Object.assign({}, o, { club: S.car.club })); }
   return r;
 };
 WC._leave = (S, o) => leaveClub(S, o);

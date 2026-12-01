@@ -158,18 +158,18 @@ function bellTodo(s) {
   if (U.txTodo) t.push(...U.txTodo(s));
   const sp = (L.spOff || []).length; if (sp) t.push([`스폰서 제안 ${sp}건`, '에이전트 탭에서 답하기', () => { U.st.wcpt = 'agent'; U.setTab('profile'); }]);
   // v54: 관심 구단은 '새로 생기거나 단계가 오른 구단'만 (에이전트 탭을 열면 확인한 것으로)
-  { const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], seen = new Set(s.wc.intSeen || []), nw = vis.filter(x => !seen.has(x.c + ':' + x.lv)).length; if (nw) t.push([`관심 구단 소식 ${nw}건`, '에이전트 탭에서 보기', () => { U.st.wcpt = 'agent'; U.setTab('profile'); }]); }
+  { const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], seen = new Set(s.wc.intSeen || []), nw = vis.filter(x => !seen.has(x.c + ':' + x.lv)).length; if (nw) t.push([`관심 구단 소식 ${nw}건`, '누르면 확인 처리 · 에이전트 탭에서 보기', () => { s.wc.intSeen = vis.map(x => x.c + ':' + x.lv); U.save && U.save(); U.st.wcpt = 'agent'; U.setTab('profile'); }]); }
   const of = (s.offers || []).length; if (of && s.phase === 'window') t.push([`이적 제안 ${of}건`, '홈에서 결정', () => U.setTab('career')]);
-  if (s.ss && s.ss.inj > 0) t.push(['부상 중', `복귀까지 약 ${s.ss.inj}일`, () => { U.st.wcpm = 'inj'; U.st.wcpt = 'pf'; U.setTab('profile'); }]);
-  if (s.ss && s.ss.susp > 0) t.push(['출장 정지', `${s.ss.susp}경기 남음`, null]);
+  if (s.ss && s.ss.inj > 0) t.push(['부상 중', `복귀까지 약 ${s.ss.inj}일`, () => { U.st.wcpm = 'inj'; U.st.wcpt = 'pf'; U.setTab('profile'); }, 1]);
+  if (s.ss && s.ss.susp > 0) t.push(['출장 정지', `${s.ss.susp}경기 남음`, null, 1]);
   { const of = U.clubOffers ? U.clubOffers() : []; if (of.length) t.push([`재계약 제안 ${of.length}건`, '내 구단에서 답하기', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }]); }
-  { const q = s.wc.req, pe = q ? q.log.filter(x => x.st === 'pend').length : 0; if (pe) t.push([`검토 중인 요청 ${pe}건`, '내 구단', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }]); }
+  { const q = s.wc.req, pe = q ? q.log.filter(x => x.st === 'pend').length : 0; if (pe) t.push([`검토 중인 요청 ${pe}건`, '내 구단 · 답이 오면 알려 드립니다', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }, 1]); }
   return t;
 }
-U.bellCount = () => { const s = S(); if (!s || !s.wc) return 0; const seen = s.wc.nSeen || 0; return bellItems(s).filter(x => x.n > seen).length; };
+U.bellCount = () => { const s = S(); if (!s || !s.wc) return 0; const seen = s.wc.nSeen || 0; return bellItems(s).filter(x => x.n > seen).length + (U.inboxNew ? U.inboxNew(s).length : 0); };
 U.bellBtn = () => {
   const s = S(); if (!s || !s.wc) return null;
-  const n = U.bellCount(), todo = bellTodo(s).length;
+  const n = U.bellCount(), todo = bellTodo(s).filter(x => !x[3]).length; // v57: 상태 안내(부상·징계·검토 중)는 ! 표시에서 뺀다
   return h('button', { class: 'gear bell' + (n ? ' has' : ''), title: '알림', 'aria-label': `알림${n ? ` ${n}개 새로 옴` : ''}`, onclick: e => U.openBell(e.currentTarget) },
     U.svg('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>'),
     n || todo ? h('i', { class: 'bdot' }, n ? (n > 9 ? '9+' : String(n)) : '!') : null);
@@ -181,13 +181,14 @@ U.openBell = btn => {
   const go = f => { pop.remove(); if (f) f(); };
   const pop = h('div', { class: 'bellpop', role: 'dialog', 'aria-label': '알림' },
     h('div', { class: 'bph' }, h('b', null, '알림'), h('button', { class: 'btn ghost sm', onclick: () => go(null) }, '닫기')),
-    todo.length ? h('div', { class: 'bptodo' }, ...todo.map(([t, sub, f]) => h('button', { class: 'bpt', onclick: f ? () => go(f) : null, disabled: f ? null : true }, h('b', null, t), h('small', { class: 'mute' }, sub)))) : null,
+    (s.wc.inbox || []).length ? h('div', { class: 'bpin' }, h('div', { class: 'bpsub' }, '받은 소식'), ...(s.wc.inbox || []).slice(0, 12).map(it => h('button', { class: 'bpi' + (it.ack ? '' : ' new'), onclick: () => { pop.remove(); U.inboxGo(it); } }, h('span', { class: 'bpk' }, it.k === 'req' ? '내 구단' : it.k === 'card' ? '카드' : '이적'), h('span', { class: 'bpx' }, h('span', null, it.t), h('small', { class: 'mute' }, `${it.d ? fmtD(it.d) : ''}${it.ack ? '' : ' · 확인 전'}`))))) : null,
+    todo.length ? h('div', { class: 'bptodo' }, h('div', { class: 'bpsub' }, '할 일 · 상태'), ...todo.map(([t, sub, f, st]) => h('button', { class: 'bpt' + (st ? ' st' : ''), onclick: f ? () => go(f) : null, disabled: f ? null : true }, h('b', null, t), h('small', { class: 'mute' }, sub)))) : null,
     items.length ? h('div', { class: 'bplist' }, ...items.map(x => h('button', { class: 'bpi' + (x.n > seen ? ' new' : '') + (x.s > 0 ? ' pos' : x.s < 0 ? ' neg' : ''), onclick: () => go(x.go) },
       h('span', { class: 'bpk' }, x.k), h('span', { class: 'bpx' }, h('span', null, x.t), h('small', { class: 'mute' }, `${x.sub ? x.sub + ' · ' : ''}${x.d ? fmtD(x.d) : ''}`))))) : h('div', { class: 'empty', style: { padding: '18px' } }, '아직 알림이 없습니다.'));
   document.body.append(pop);
   const r = btn.getBoundingClientRect(), W = pop.offsetWidth; pop.style.top = (r.bottom + 8) + 'px'; pop.style.left = Math.max(8, Math.min(r.right + 6 - W, innerWidth - W - 8)) + 'px';
   s.wc.nSeen = s.wc.nN || 0; U.save && U.save();
-  const dot = btn.querySelector('.bdot'); if (dot && !todo.length) dot.remove(); else if (dot) dot.textContent = '!';
+  const act = todo.filter(x => !x[3]).length + (U.inboxNew ? U.inboxNew(s).length : 0), dot = btn.querySelector('.bdot'); if (dot && !act) dot.remove(); else if (dot) dot.textContent = '!';
   btn.classList.remove('has');
   const off = e => { if (!pop.contains(e.target) && !btn.contains(e.target)) { pop.remove(); document.removeEventListener('pointerdown', off, true); } };
   setTimeout(() => document.addEventListener('pointerdown', off, true), 0);

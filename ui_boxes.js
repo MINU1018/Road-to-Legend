@@ -28,10 +28,13 @@ function addFold(box) {
   hd.dataset.fx = '1';
   const fk = tabNow() + '|' + t; box.dataset.fk = fk;
   const btn = h0('button', 'foldb', CHEV, ST.fold[fk] ? '펼치기' : '접기');
-  btn.addEventListener('click', e => { e.stopPropagation(); const on = !box.classList.contains('folded'); box.classList.toggle('folded', on); btn.setAttribute('aria-label', on ? '펼치기' : '접기'); btn.title = on ? '펼치기' : '접기'; if (on) ST.fold[fk] = 1; else delete ST.fold[fk]; save(); });
+  btn.addEventListener('click', e => { e.stopPropagation(); const on = !box.classList.contains('folded'); box.classList.toggle('folded', on); btn.setAttribute('aria-label', on ? '펼치기' : '접기'); btn.title = on ? '펼치기' : '접기'; if (on) ST.fold[fk] = 1; else ST.fold[fk] = 0; save(); });
   hd.append(btn);
-  if (ST.fold[fk]) box.classList.add('folded');
+  if (ST.fold[fk] || (!(fk in ST.fold) && mobFold(t))) box.classList.add('folded');
 }
+// v57: 휴대폰 홈 화면은 보조 상자를 처음에 접어 둔다 (제목만 나열 → 한눈에 구분). 펼치면 그 상태를 기억
+const MOBF = ['관계', '미디어', '진행 설정', '에이전트', '팔로우', '이번 시즌 내 경기', '리그 순위', '최신 뉴스', '경기 전 브리핑', '대회 현황', '오늘의 경기'];
+function mobFold(t) { if (!(innerWidth <= 760) || !U.curTab || U.curTab() !== 'career') return false; return MOBF.some(x => t.indexOf(x) === 0) || /^[월화수목금토일] 경기/.test(t); }
 function h0(tag, cls, svg, label) { const b = document.createElement(tag); b.className = cls; b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(svgEl(svg)); return b; }
 // ---------- 끌어서 순서 바꾸기 ----------
 // 같은 화면의 상자 묶음(왼쪽·오른쪽 칸 등)은 한 무리(data-dz 앞 두 글자)로 보고, 칸을 넘어 어디로든 옮길 수 있다

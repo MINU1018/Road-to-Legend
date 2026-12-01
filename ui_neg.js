@@ -1,0 +1,107 @@
+// Road to Legend — 개인 협상 화면 (v57): 직접 입력 · 현재 계약 / 구단 안 / 내 요구 비교 · 수정안은 빨간색 · 인내심 바 · 합의 후 잠금
+(function (G) {
+'use strict';
+const U = G.TCUI, C = G.TC, h = U.h;
+const S = () => U.S();
+const toast = (m, t) => U.toast && U.toast(m, t);
+const TX = () => C.TX, NEG = () => C.NEG;
+const eur = x => C.fmtEUR ? C.fmtEUR(x || 0) : String(x);
+const cp = t => JSON.parse(JSON.stringify(t));
+// 금액 입력 단위 (표시 통화 기준): 원 → 만원, 엔 → 만엔, 그 밖 → 천 단위
+const MU = () => { const cur = C.cfg.currency || 'EUR', r = cur === 'EUR' ? 1 : (C.cfg.rates[cur] || 1);
+  if (cur === 'KRW') return { f: (C.cfg.rates.KRW || 1500) / 1e4, u: '만원' }; if (cur === 'JPY') return { f: (C.cfg.rates.JPY || 162) / 1e4, u: '만엔' };
+  return { f: r / 1e3, u: ({ EUR: '천 €', USD: '천 $', GBP: '천 £' })[cur] || '천' }; };
+const WM = () => ({ year: ['연봉', 52], month: ['월급', 52 / 12], day: ['일급', 1 / 7], week: ['주급', 1] })[C.cfg.wageMode || 'week'] || ['주급', 1];
+function moneyIn(v, on, opt) {
+  opt = opt || {}; const m = MU(), k = opt.wage ? WM()[1] : 1, f = m.f * k;
+  const inp = h('input', { type: 'number', min: 0, step: 'any', class: 'ngin', value: v ? String(Math.round(v * f * 10) / 10) : '0', inputmode: 'decimal', oninput: e => { const x = Math.max(0, +e.target.value || 0); on(Math.round(x / f)); } });
+  return h('span', { class: 'ngmoney' }, inp, h('small', { class: 'mute' }, opt.wage ? `${m.u} /${({ year: '년', month: '월', day: '일', week: '주' })[C.cfg.wageMode || 'week']}` : m.u));
+}
+const sel = (opts, v, on) => { const el = h('select', { class: 'ngsel', onchange: e => { const o = opts.find(x => String(x[0]) === e.target.value); on(o ? o[0] : e.target.value); } }, ...opts.map(([k, l]) => { const x = h('option', { value: String(k) }, l); if (String(k) === String(v)) x.selected = true; return x; })); return el; };
+const numIn = (v, mn, mx, on, ph) => h('input', { type: 'number', min: mn, max: mx, class: 'ngin sm', value: v ? String(v) : '', placeholder: ph || '없음', oninput: e => { const x = Math.round(+e.target.value || 0); on(Math.max(0, Math.min(mx, x))); } });
+const roleOpts = s => C.WC.ROLES.slice().reverse().map(r => [r, r === 'reserve' && s.p.age <= 21 ? '유망주' : C.ROLELABEL[r]]);
+// 값 → 글자
+function vtxt(s, k, v) {
+  const L = NEG().LBL[k]; if (!L) return String(v);
+  const kind = L[2];
+  if (v == null || v === '' || (kind !== 'role' && kind !== 'sel' && !v) || (kind === 'pair' && !(v.n > 0 && v.v > 0))) return kind === 'bool' ? '아니오' : '없음';
+  if (kind === 'role') return v === 'reserve' && s.p.age <= 21 ? '유망주' : C.ROLELABEL[v] || v;
+  if (kind === 'bool') return v ? '예' : '아니오';
+  if (kind === 'sel') { const o = L[3].find(x => String(x[0]) === String(v)); return o ? o[1] : String(v); }
+  if (kind === 'wage') return C.fmtWage ? C.fmtWage(v) : eur(v);
+  if (kind === 'eur') return eur(v);
+  if (kind === 'pct') return v + '%';
+  if (kind === 'num') return k === 'num' ? `${v}번` : `${v}경기`;
+  if (kind === 'pair') return k === 'sg' ? `${v.n}골 → ${eur(v.v)}` : `${v.n}경기 → +${C.fmtWage ? C.fmtWage(v.v) : eur(v.v)}`;
+  return String(v);
+}
+// 지금 계약 (참고용)
+function curOf(s) {
+  const car = s.car, K = car.ct || {}, ss = s.ss;
+  return { role: ss && ss.role, wage: car.wage, years: car.contract ? Math.max(0, car.contract - s.w.year + 1) : null, num: s.p.num, bo: car.bo || 0, boK: car.boK || 'all', relF: car.relF || 0, npF: car.npF || 0, sellOn: car.sellOn || 0,
+    app: K.app, unused: K.unused, goal: K.goal, ast: K.ast, csb: K.csb, sg: K.sg, toty: K.toty, promo: K.promo, title: K.title, cont: K.cont, rise: K.rise, top: K.top, appsR: K.appsR, promoR: K.promoR, relegC: K.relegC, capsR: K.capsR, optExt: K.optExt, autoApps: K.autoApps, autoPromo: K.autoPromo, coach: K.coach, noSale: K.noSale ? 1 : 0, capt: K.capt, posP: K.posP ? 1 : 0, squad: K.squad };
+}
+const curTxt = (s, k, cur) => { if (k === 'years') return cur.years != null ? `${cur.years}년 남음` : '-'; if (k === 'start' || k === 'loyal' || k === 'agent') return '-'; const v = cur[k]; return v == null ? '-' : vtxt(s, k, v); };
+const patCol = p => `hsl(${Math.round(120 * p / 100)} 70% 45%)`;
+U.txNeg = function (o, after) {
+  const s = S(), c = s.w.clubs[o.club]; if (!c || !TX() || !NEG()) return;
+  const ng = TX().negInit(s, o), cur = curOf(s);
+  const locked = o.negRes === 'deal';
+  let t = cp(locked ? Object.assign(TX().defTerms(s, o), o.terms) : ng.mine || ng.base);
+  return U.overlay(close => {
+    const body = h('div', { class: 'body ngbody' }), res = h('div', { class: 'txres' });
+    const clubT = locked ? Object.assign(TX().defTerms(s, o), o.terms) : ng.club || ng.base, ch = new Set(locked ? [] : ng.ch || []);
+    const input = (k, kind, L) => {
+      const set = v => { t[k] = v; mark(); };
+      if (locked) return h('b', null, vtxt(s, k, t[k]));
+      if (k === 'num' && ng.locks.num) return h('span', { class: 'mute' }, '이미 주인 있음');
+      if (k === 'capt' && ng.locks.capt) return h('span', { class: 'mute' }, '주장단 확정');
+      if (kind === 'role') return sel(roleOpts(s), t.role, set);
+      if (kind === 'bool') return sel([[0, '아니오'], [1, '예']], t[k] ? 1 : 0, v => set(+v));
+      if (kind === 'sel') return sel(L[3], t[k], v => set(isNaN(+v) ? v : +v));
+      if (kind === 'wage') return moneyIn(t.wage, set, { wage: 1 });
+      if (kind === 'eur') return moneyIn(t[k], set);
+      if (kind === 'pct') return h('span', { class: 'ngmoney' }, numIn(t[k], L[3], L[4], set, '0'), h('small', { class: 'mute' }, '%'));
+      if (kind === 'num') return numIn(t[k], L[3], L[4], set, k === 'num' ? '구단 배정' : '없음');
+      if (kind === 'pair') { const v = t[k] = t[k] || { n: 0, v: 0 }; return h('span', { class: 'ngpair' }, numIn(v.n, 0, 60, x => { t[k] = Object.assign({}, t[k], { n: x }); mark(); }, L[3]), h('small', { class: 'mute' }, L[3] + ' →'), moneyIn(v.v, x => { t[k] = Object.assign({}, t[k], { v: x }); mark(); }, { wage: k !== 'sg' })); }
+      return h('span');
+    };
+    const rows = {};
+    const mark = () => { for (const k in rows) rows[k].classList.toggle('mine', JSON.stringify(t[k]) !== JSON.stringify(clubT[k])); };
+    const draw = () => {
+      const grp = NEG().GROUPS.map(([gl, L]) => { const R2 = L.filter(it => NEG().usable(s, o, it[0])); if (!R2.length) return null;
+        return h('div', { class: 'nggrp' }, h('div', { class: 'ngh' }, h('b', null, gl), h('span', { class: 'mute' }, '현재 계약'), h('span', { class: 'mute' }, locked ? '합의' : ng.club ? '구단 수정안' : '구단 제안'), h('span', { class: 'mute' }, locked ? '' : '내 요구')),
+          ...R2.map(it => { const [k, lbl, kind] = it, red = ch.has(k);
+            const el = h('div', { class: 'ngrow' + (red ? ' red' : '') }, h('span', { class: 'ngl' }, lbl), h('span', { class: 'ngc mute' }, curTxt(s, k, cur)),
+              h('span', { class: 'ngk' }, vtxt(s, k, clubT[k]), red && ng.mine ? h('small', null, `요구 ${vtxt(s, k, ng.mine[k])}`) : null), h('span', { class: 'ngm' }, locked ? null : input(k, kind, it)));
+            rows[k] = el; return el; })); }).filter(Boolean);
+      const pat = Math.max(0, ng.pat);
+      body.replaceChildren(
+        locked ? h('div', { class: 'result neu' }, h('b', null, '합의한 계약 — 더 이상 바꿀 수 없습니다'), h('span', { class: 'mute' }, o.stg === 'med' ? `메디컬 테스트 ${C.fmtDateY(o.medD)}` : o.stg === 'reg' ? `메디컬 통과 · ${C.fmtDateY(o.regD)} 공식 발표` : '이적 센터에서 이적 확정(메디컬 일정 잡기)을 누르세요.'))
+          : h('div', { class: 'ngpat' }, h('span', { class: 'mute' }, '구단 인내심'), h('div', { class: 'ngbar' }, h('i', { style: { width: pat + '%', background: patCol(pat) } })), ng.club ? h('span', { class: 'chip bad' }, '수정안 도착') : h('span', { class: 'mute', style: { fontSize: '12px' } }, '구단 기본 협상안')),
+        !locked && ng.club ? h('div', { class: 'mute ngnote' }, '빨간 줄은 구단이 내 요구에서 바꾼 항목입니다. 그대로 받아들이거나, 내 요구를 고쳐 다시 제시할 수 있습니다.') : null,
+        ...grp,
+        !locked ? h('p', { class: 'mute', style: { margin: 0, fontSize: '12px', lineHeight: 1.5 } }, '구단은 재정 상황·같은 포지션 선수층·나를 원하는 정도·남은 인내심을 함께 따집니다. 고정 주급보다 출전·득점 수당 같은 성과급을 덜 부담스러워하고, 낮은 바이아웃·셀온·연간 인상·최고 주급자 대우는 크게 꺼립니다. 구단 측 연장 옵션과 강등 시 삭감은 구단에 유리한 조건입니다.') : null,
+        res,
+        h('div', { class: 'ngact' },
+          !locked ? h('button', { class: 'btn', disabled: ng.pat <= 0 ? true : null, onclick: () => send() }, '조건 제시') : null,
+          !locked && o.cnt2 ? h('button', { class: 'btn ghost', onclick: () => { TX().takeCounter(s, o); U.save(); toast('구단 수정안으로 합의했습니다. 이제 조건을 바꿀 수 없습니다.', 3200); close(); after && after(); } }, '수정안 받아들이기') : null,
+          !locked ? h('button', { class: 'btn ghost', onclick: () => { t = cp(clubT); draw(); } }, '구단 안으로 채우기') : null,
+          h('button', { class: 'btn ghost', onclick: () => close() }, '닫기')));
+      mark();
+    };
+    const send = () => {
+      const r = TX().ask2(s, o, cp(t)); U.save();
+      if (r.no) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '제시할 수 없는 조건'), h('span', { class: 'mute' }, r.why))); return; }
+      if (r.ok) { toast(`${c.name}와 개인 조건에 합의했습니다. 이제 조건을 바꿀 수 없습니다.`, 3200); close(); after && after(); return; }
+      if (r.gone) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '협상 결렬'), h('span', { class: 'mute' }, r.why))); setTimeout(() => { close(); after && after(); }, 1500); return; }
+      close(); U.txNeg(o, after); setTimeout(() => toast(r.why, 3400), 80);
+    };
+    draw();
+    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, o.type === 'loan' ? '임대 협상' : '개인 협상'), h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, U.crest ? U.crest(c, 32) : null, h('div', null, h('h2', { style: { margin: 0 } }, c.name), h('div', { class: 'mute', style: { fontSize: '12.5px' } }, `${(s.w.lg[c.lg] || {}).name || ''} · 이적료 ${eur(o.fee)}`)))), body];
+  }, { cls: 'wcev txbox ngbox', keep: true });
+};
+// 합의 조건 한 줄
+U.txTermTxt = x => { if (!x) return ''; const s = S(); const keys = ['role', 'wage', 'years', 'loyal', 'bo', 'num', 'capt', 'sellOn', 'rise', 'optExt'];
+  return keys.map(k => { const v = x[k]; if (k !== 'role' && k !== 'wage' && k !== 'years' && !v) return ''; return k === 'years' ? `${v}년` : k === 'loyal' ? `계약금 ${eur(v)}` : k === 'bo' ? `바이아웃 ${eur(v)}` : k === 'sellOn' ? `셀온 ${v}%` : k === 'rise' ? `연 ${v}% 인상` : k === 'optExt' ? `구단 옵션 ${v}년` : vtxt(s, k, v); }).filter(Boolean).join(' · '); };
+})(window);

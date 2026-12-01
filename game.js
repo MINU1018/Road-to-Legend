@@ -180,6 +180,7 @@ GM.winterMove = function (S, i) {
   if (i == null || i < 0) { S.phase = 'h2'; return; }
   const o = S.winterOffers[i], w = S.w, car = S.car, ss = S.ss;
   const prevClub = ss.club;
+  (ss.mv = ss.mv || []).push({ club: prevClub, to: o.club, lgId: ss.lgId, type: o.type, d: w.cal ? w.cal.d : 0 });
   if (o.type === 'loan') { car.parent = car.status === 'loan' ? car.parent : car.club; car.status = 'loan'; car.loanUntil = w.year; }
   else { car.parent = null; car.status = 'first'; car.contract = w.year + o.years - 1; car.wage = o.wage; S.feeLog = (S.feeLog || []).concat({ y: w.year, from: car.club, to: o.club, fee: o.fee }); }
   C.materialize(w, w.clubs[o.club]);
@@ -195,6 +196,19 @@ GM.winterMove = function (S, i) {
   S.phase = 'h2';
 };
 
+// v57: 시즌 중 이적이 있었던 시즌 — 구단별 기록 (뛴 순서대로). 이적이 없으면 null
+C.stintsOf = function (S, ss) {
+  const w = S.w, cm = ss.matches.filter(m => !['nt', 'ntY', 'youth'].includes(m.comp));
+  const order = []; for (const x of ss.mv || []) if (!order.includes(x.club)) order.push(x.club);
+  for (const m of cm) if (m.club && !order.includes(m.club)) order.push(m.club);
+  if (!order.includes(ss.club)) order.push(ss.club);
+  if (order.length < 2) return null;
+  const lgOf = id => { const mv = (ss.mv || []).find(x => x.club === id); return id === ss.club ? ss.lgId : mv ? mv.lgId : (w.clubs[id] || {}).lg; };
+  const posIn = (L, id) => { const F = ss.final && ss.final[L]; if (F) { const i = F.findIndex(r => r.id === id); if (i >= 0) return i + 1; } const T = w.cal && w.cal.lg[L] && w.cal.lg[L].tb; if (T && C.sortTable) { const i = C.sortTable(T).findIndex(r => r.id === id); if (i >= 0 && T[id] && T[id].p > 0) return i + 1; } const La = w.last && w.last[L]; if (La && La.indexOf) { const i = La.indexOf(id); if (i >= 0) return i + 1; } return 0; };
+  return order.map(id => { const ms = cm.filter(m => (m.club || ss.club) === id), c = w.clubs[id] || {}, t = C.totalAgg(ms), L = lgOf(id), mv = (ss.mv || []).find(x => x.club === id);
+    return { club: id, clubName: c.name || '', short: c.short || '', c1: c.c1, c2: c.c2, lgId: L || '', lgName: L && w.lg[L] ? w.lg[L].name : '', lgPos: id === ss.club ? ss.lgPos : (mv && mv.lgPos) || posIn(L, id), total: t, rating: C.avgRating(t), apps: t.apps, type: mv ? mv.type : null, d1: mv ? mv.d : null }; })
+    .filter(x => x.apps > 0 || x.club === ss.club);
+};
 // ---------- 시즌 종료 ----------
 GM.endSeason = function (S) {
   const ss = S.ss, p = S.p, w = S.w, car = S.car;
@@ -247,14 +261,15 @@ GM.endSeason = function (S) {
   p.rep = clamp(p.rep + (rating - 6.8) * 4 + ss.trophies.length * 2 + ss.awards.length * 3 + (ss.status === 'youth' ? 0 : 1), 0, 100);
   // 기록 저장
   const lg = ss.lgId ? w.lg[ss.lgId] : null;
+  const stints = C.stintsOf ? C.stintsOf(S, ss) : null;
   const rec = {
     y: ss.year, label: ss.label, age: p.age, club: ss.club, clubName: w.clubs[ss.club].name, short: w.clubs[ss.club].short, c1: w.clubs[ss.club].c1, c2: w.clubs[ss.club].c2,
     status: ss.status, pos: p.pos, ovr0: o0, ovr1: C.ovrOf(p), lgName: lg ? lg.name : '', lgId: lg ? lg.id : '', lgPos: ss.lgPos, lgN: ss.lgN,
     total: ss.total, youth: ss.youthTot, youthLabel: ss.youthLabel, youthRating: yRating, agg: Object.fromEntries(Object.entries(ss.agg).map(([k, v]) => [k, { name: v.name, st: v.st }])), nt: ss.ntAgg, ntLvl: ss.nt ? ss.nt.lvl : null,
     rating, minShare: ss.minShare, trophies: ss.trophies, trophyMiss: ss.trophyMiss || [], awards: ss.awards, ballon: ss.ballon && !(S.w.cer && !S.w.cer.rev && S.w.cer.y === ss.ballon.y) ? ss.ballon.rank : null, ballonTop: ss.ballon && !(S.w.cer && !S.w.cer.rev && S.w.cer.y === ss.ballon.y) ? ss.ballon.top.slice(0, 5).map(x => [x.n, x.club, !!x.me]) : [],
     tourn: ss.tourn ? { name: ss.tourn.name, stage: ss.tourn.stage, won: ss.tourn.won } : null,
-    moments: ss.moments, injuries: ss.injuries || [], winter: ss.winter ? { from: w.clubs[ss.winter.from].name, to: w.clubs[ss.winter.to].name, type: ss.winter.type } : null,
-    log: ss.matches.map(m => ({ ...C.logExtra(m), y: m.comp === 'youth' ? 1 : 0, d: m.d, c: m.comp, cn: m.compName, s: m.stage, o: m.oppName, h: m.home, gf: m.gf, ga: m.ga, p: m.played ? 1 : 0, st: m.start ? 1 : 0, mi: m.min || 0, r: m.rating || 0, g: m.played ? m.st.goals : 0, a: m.played ? m.st.assists : 0, mo: m.motm ? 1 : 0, w: m.why || '', pen: m.pens || '', ko: m.koWin, mm: m.moment ? m.moment.ok : undefined, yc: m.played ? m.st.yellow : 0, rc: m.played ? m.st.red : 0 })),
+    moments: ss.moments, injuries: ss.injuries || [], winter: ss.winter ? { from: w.clubs[ss.winter.from].name, to: w.clubs[ss.winter.to].name, type: ss.winter.type } : null, stints, moves: (ss.mv || []).map(x => ({ from: (w.clubs[x.club] || {}).name || '', to: (w.clubs[x.to] || {}).name || '', type: x.type, d: x.d })),
+    log: ss.matches.map(m => ({ ...C.logExtra(m), cl: m.club || undefined, y: m.comp === 'youth' ? 1 : 0, d: m.d, c: m.comp, cn: m.compName, s: m.stage, o: m.oppName, h: m.home, gf: m.gf, ga: m.ga, p: m.played ? 1 : 0, st: m.start ? 1 : 0, mi: m.min || 0, r: m.rating || 0, g: m.played ? m.st.goals : 0, a: m.played ? m.st.assists : 0, mo: m.motm ? 1 : 0, w: m.why || '', pen: m.pens || '', ko: m.koWin, mm: m.moment ? m.moment.ok : undefined, yc: m.played ? m.st.yellow : 0, rc: m.played ? m.st.red : 0 })),
     shots: ss.matches.filter(m => m.played && m.shots && !['nt', 'ntY', 'youth'].includes(m.comp)).flatMap(m => m.shots).slice(0, 260),
     table: lg && ss.final[lg.id] ? ss.final[lg.id].map(r => [r.id, r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts]) : null,
     cupOut: ss.CWon ? '우승' : ss.COut || '', lcupOut: ss.LCWon ? '우승' : ss.LCOut || '', contOut: ss.contWon ? '우승' : ss.contOut || '', contName: ss.cont ? C.COMPS[ss.cont].name : '', cupName: ss.cupName, lcupName: ss.lcupName,

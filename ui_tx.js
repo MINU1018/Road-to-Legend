@@ -79,11 +79,12 @@ U.txPanel = function (s) {
     const chips = [o.type === 'loan' ? h('span', { class: 'chip blue' }, '임대') : null, o.bo ? h('span', { class: 'chip gold' }, '바이아웃') : null, o.pre ? h('span', { class: 'chip good' }, '사전 계약') : null, o.hijack ? h('span', { class: 'chip' }, `가로채기 (${cname(o.hijack)})`) : null, o.src === 'direct' ? h('span', { class: 'chip' }, '내가 먼저 제의') : null].filter(Boolean);
     return h('div', { class: 'txcard' }, h('div', { class: 'txch' }, U.crest ? U.crest(c, 32) : null, h('div', null, h('b', { class: 'lnk', onclick: () => U.openClub(c.id) }, c.name), h('small', { class: 'mute' }, `${(s.w.lg[c.lg] || {}).name || ''} · 전력 ${c.str.toFixed(1)} · 예상 역할 ${C.ROLELABEL[o.role] || ''}`)), h('div', { class: 'txchips' }, ...chips)),
       U.txClubBox(o, redo),
-      h('div', { class: 'mute txterm' }, o.neg ? '합의한 조건: ' + termTxt(o.terms) : `구단 제시: ${eur(o.wage)} · ${o.years}년${o.exp ? ` · 답변 기한 ${C.fmtDateY(o.exp)}` : ''}`),
+      o.stg ? h('div', { class: 'txstage' }, ...[['합의', 1], ['메디컬', o.stg !== 'med' ? 1 : 0, o.medD], ['공식 발표', o.stg === 'fin' ? 1 : 0, o.regD]].map(([l, ok, dd]) => h('span', { class: 'txst' + (ok ? ' ok' : '') }, l, dd ? h('small', null, C.fmtDateY(dd)) : null))) : null,
+      h('div', { class: 'mute txterm' }, o.neg ? '합의한 조건: ' + U.txTermTxt(o.terms) : `구단 제시: ${eur(o.wage)} · ${o.years}년${o.exp ? ` · 답변 기한 ${C.fmtDateY(o.exp)}` : ''}`),
       h('div', { class: 'txacts' },
-        cs.st === 'ok' ? h('button', { class: 'btn sm ghost', onclick: () => U.txNeg(o, redo) }, o.neg ? '조건 다시 보기' : '개인 협상') : null,
-        cs.st === 'ok' ? h('button', { class: 'btn sm', onclick: () => { const r = TX().finish(s, o); U.save(); if (r.no) toast(r.why || '이적이 무산됐습니다.', 3200); else toast(r.pre ? `${c.name}와 사전 계약을 맺었습니다. 계약이 끝나는 여름에 이적합니다.` : `${c.name} 이적이 확정됐습니다.${r.why ? ' ' + r.why : ''}`, 3600); U.stay(); } }, o.pre ? '사전 계약 서명' : '이적 확정 (메디컬)') : null,
-        h('button', { class: 'btn sm ghost', onclick: () => { o.dead = 1; o.why = '내가 거절'; U.save(); redo(); } }, '거절')));
+        cs.st === 'ok' && !o.stg ? h('button', { class: 'btn sm ghost', onclick: () => U.txNeg(o, redo) }, o.negRes === 'deal' ? '합의 조건 보기' : '개인 협상') : null,
+        cs.st === 'ok' && !o.stg ? h('button', { class: 'btn sm', disabled: o.hold ? true : null, title: o.hold ? '다른 구단과 메디컬·등록이 진행 중입니다' : '', onclick: () => { const r = TX().finish(s, o); U.save(); if (r.no) toast(r.why || '진행할 수 없습니다.', 3200); else toast(`${c.name} 메디컬 일정이 잡혔습니다 — ${C.fmtDateY(o.medD)}`, 3200); U.stay(); } }, o.negRes === 'deal' ? '메디컬 일정 잡기' : '기본 조건으로 합의 · 메디컬') : null,
+        o.stg ? h('span', { class: 'mute', style: { fontSize: '12px' } }, o.stg === 'med' ? `메디컬 테스트 ${C.fmtDateY(o.medD)}` : `메디컬 통과 · ${C.fmtDateY(o.regD)} 공식 발표`) : h('button', { class: 'btn sm ghost', onclick: () => { o.dead = 1; o.why = '내가 거절'; U.save(); redo(); } }, '거절')));
   };
   const sub = tw ? `${tw.kind === 'winter' ? '겨울' : '여름'} 이적시장 · ${C.fmtDateY(tw.d1)} 마감 (${Math.max(0, tw.d1 - d)}일 남음)` : pre ? '계약 만료 6개월 이내 · 사전 계약(자유 이적) 협상 가능' : '이적시장이 닫혀 있습니다 (여름 6/15~9/1 · 겨울 1/1~1/31)';
   return h('div', { class: 'sec' }, h('h3', null, '이적 센터', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, sub)),
@@ -109,7 +110,26 @@ U.txDirect = function () {
   }, { cls: 'wcev', keep: true });
 };
 // 날마다: 새 제의·협상 결과 알림
-U.txDay = function (d) { const s = S(); if (!s || !s.wc || !TX()) return; let msgs = []; try { msgs = TX().day(s, d); } catch (e) { console.error(e); } for (const m of msgs) { if (C.WC && C.WC.note) C.WC.note(s, m, 0); toast(m + ' (내 구단 > 이적)', 3400); } return msgs.length; };
+U.txDay = function (d) { const s = S(); if (!s || !s.wc || !TX()) return; let msgs = []; try { msgs = TX().day(s, d); } catch (e) { console.error(e); } for (const m0 of msgs) { const m = typeof m0 === 'string' ? m0 : m0.t; if (C.WC && C.WC.note) C.WC.note(s, m, 0); TX().inbox(s, { k: 'tx', t: m, go: 'tx', big: m0.big ? 1 : 0 }); } return msgs.length; };
 // 알림 할 일
 U.txTodo = function (s) { if (!TX() || !s.wc || !s.wc.tx) return []; const L = s.wc.tx.deals.filter(o => !o.done && !o.dead && o.cs && (o.cs.st === 'ok' || o.cs.st === 'no')); return L.length ? [[`이적 거래 ${L.length}건 결정 필요`, '내 구단 > 이적', () => { U.st.clubv = Object.assign(U.st.clubv || {}, { tab: 'tx' }); U.setTab('club'); }]] : []; };
+// v57: 받은 소식 — 이동·확인
+U.inboxGo = function (it) { const s = S(); if (it) it.ack = 1; U.save && U.save();
+  if (!it || it.go === 'tx') { U.st.clubv = Object.assign(U.st.clubv || {}, { tab: 'tx' }); U.setTab('club'); }
+  else if (it.go === 'req') { U.st.clubv = { tab: 'req' }; U.setTab('club'); }
+  else if (it.go === 'agent') { U.st.wcpt = 'agent'; U.setTab('profile'); }
+  else if (it.go === 'card') { U.cardView && U.cardView(it.ci || -1, { reveal: true }); } };
+U.inboxNew = s => ((s && s.wc && s.wc.inbox) || []).filter(x => !x.ack);
+// 진행 중에 새 소식이 오면 멈추고 확인을 받는다 (U.wcOnDay에서 기다린다)
+U.inboxAsk = function () {
+  const s = S(), L = U.inboxNew(s).filter(x => !x.shown); if (!L.length) return Promise.resolve(null);
+  L.forEach(x => { x.shown = 1; });
+  return U.overlay(close => {
+    const go = it => { L.forEach(x => { x.ack = 1; }); U.save && U.save(); close('stop'); setTimeout(() => U.inboxGo(it), 60); };
+    close.x = () => { L.forEach(x => { x.ack = 1; }); U.save && U.save(); close(null); };
+    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '새 소식'), h('h2', { style: { margin: '2px 0 0' } }, L.length > 1 ? `${L.length}건의 소식이 도착했습니다` : L[0].k === 'req' ? '재계약 소식' : L[0].k === 'card' ? '새 선수 카드' : '이적 소식')),
+      h('div', { class: 'body', style: { display: 'grid', gap: '8px' } }, ...L.map(it => h('button', { class: 'ibx' + (it.big ? ' big' : ''), onclick: () => go(it) }, h('span', { class: 'chip' + (it.k === 'req' ? ' blue' : it.k === 'card' ? ' good' : ' gold') }, it.k === 'req' ? '내 구단' : it.k === 'card' ? '카드' : '이적'), h('span', null, it.t), h('small', { class: 'mute' }, '열기 ›'))),
+        h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' } }, h('button', { class: 'btn ghost', onclick: () => go(L[0]) }, L[0].k === 'req' ? '내 구단으로 이동' : L[0].k === 'card' ? '카드 열기' : '이적 센터로 이동'), h('button', { class: 'btn', onclick: () => { L.forEach(x => { x.ack = 1; }); U.save && U.save(); close(null); } }, '확인하고 계속')))];
+  }, { cls: 'wcev ibox', keep: true });
+};
 })(window);

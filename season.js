@@ -531,7 +531,7 @@ async function userMatch(S, o, hooks) {
   const myStr = o.myStr != null ? o.myStr : teamStr(S, ss.club, !!(sel && sel.start));
   const home = o.home === null ? 0 : o.home ? 1 : -1;
   let [lamT, lamO] = C.lambdas(myStr, o.oppStr, home);
-  let rec = { d: o.d, comp: o.compKey, compName: o.compName, stage: o.stage || '', opp: o.opp, oppName: o.oppName, home: o.home, gf: 0, ga: 0, played: false };
+  let rec = { d: o.d, comp: o.compKey, compName: o.compName, stage: o.stage || '', opp: o.opp, oppName: o.oppName, home: o.home, gf: 0, ga: 0, played: false, club: S.car.club || ss.club }; // v57: 시즌 중 이적 — 경기마다 뛴 구단
   if (sel && !sel.bench) {
     C._qm = null; // 내가 뛴 경기는 내 경기 결과를 쓴다
     const r = playerMatch(p, { adj: (o.adj || (ss.breakout && ss.role === 'youth' ? 4 : 0)) + (o.kind === 'Y' ? 0 : moOf(S)), lamT, lamO, minutes: sel.minutes, start: sel.start, sT: myStr, sO: o.oppStr, penTaker: ss.penTaker && sel.start, fkTaker: ss.fkTaker && sel.start, comp: o.kind });
@@ -727,7 +727,7 @@ function finishSeason(S) {
   const trophies = [], miss = [];
   const cname = ss.club && w.clubs[ss.club] ? w.clubs[ss.club].name : '';
   // 우승 경력은 대회마다 최소 출전이 있어야 붙는다 (v42): 리그는 경기 수의 15%(최소 3경기), 컵·대륙 대회·국가대표 대회는 1경기 이상
-  const appsIn = f => ss.matches.filter(m => m.played && f(m)).length;
+  const appsIn = f => ss.matches.filter(m => m.played && f(m) && (m.comp === 'nt' || m.comp === 'ntY' || !m.club || m.club === ss.club)).length; // v57: 우승 경력은 우승한 구단에서 뛴 경기만
   const tro = (t, need, have) => { if (have >= need) trophies.push(t); else miss.push(Object.assign({ need, have }, t)); };
   if (lgD && lgD.pos === 1) { const gp = lgD.t && lgD.t[0] ? lgD.t[0][1] : 30; tro({ t: w.lg[lgD.id].name, k: 'league', club: cname, y: lgD.label }, C.lgMinApps(gp), appsIn(m => m.comp === 'league')); }
   if (ss.CWon) tro({ t: ss.cupName, k: 'cup', club: cname, y: ss.label }, 1, appsIn(m => m.comp === 'cup'));

@@ -877,7 +877,8 @@ function careerTable() {
         if (r.status === 'loan') tags.push(tag('임대', 'blue'));
         if (r.status === 'youth' && !r.youth) tags.push(tag('U18'));
         if (r.status === 'youth' && r.youth) tags.push(tag('1군 데뷔', 'good'));
-        if (r.winter) tags.push(tag('겨울 이동', '', `겨울 이적: ${r.winter.from} → ${r.winter.to}`));
+        if (r.moves && r.moves.length) tags.push(tag(`시즌 중 이동 ${r.moves.length}회`, '', r.moves.map(x => `${x.from} → ${x.to}${x.type === 'loan' ? ' (임대)' : ''}`).join(' · ')));
+        else if (r.winter) tags.push(tag('겨울 이동', '', `겨울 이적: ${r.winter.from} → ${r.winter.to}`));
         const tro = (r.trophies || []).map(t => h('span', { title: t.t, style: { display: 'inline-flex' } }, trophy(t.k, 16)));
         const aw = (r.awards || []).filter(x => ['ballon', 'golden', 'goldshoe', 'boot', 'mvp'].includes(x.k)).map(x => h('span', { title: x.t, style: { display: 'inline-flex' } }, trophy(x.k, 16, '#e9eef5')));
         tb.append(rowCells(youthApps ? null : a, bg, h('div', { style: { display: 'flex', alignItems: 'center', gap: '7px' } }, r.club ? crest({ id: r.club, c1: r.c1, c2: r.c2, short: r.short }, 18) : crest(null, 18), h('b', { style: { fontWeight: 600 } }, r.clubName), ...tags, ...tro, ...aw), r.ovr1, r.total, r.rating, go, '', Math.min(i, 12) * 25));
@@ -1383,7 +1384,7 @@ function reviewBlock() {
   const r = S.hist[S.hist.length - 1], ss = S.lastSeason, out = [];
   const anim = S.reviewAnim || { shown: true };
   out.push(h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, S.wc && U.avatar ? U.avatar(48, { only: true }) : null, h('div', null, h('div', { class: 'lbl' }, `${r.label} 시즌 결산 · ${r.age}세`), h('h2', { style: { marginTop: '2px' } }, S.w.clubs[r.club] ? h('span', { class: 'lnk', onclick: () => U.openClub(r.club) }, r.clubName) : r.clubName))));
-  if (U.cardView && r && r.club) out.push(h('div', null, h('button', { class: 'btn sm gold pcopen', onclick: () => U.cardView(S.hist.length - 1, { reveal: true }) }, '시즌 카드 열기')));
+  if (U.cardView && r && r.club) out.push(h('div', null, h('button', { class: 'btn sm gold pcopen', onclick: () => U.cardView(-1) }, '선수 카드 보기')));
   if (S.wc && U.wcReel && S.ss) out.push(h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } }, h('button', { class: 'btn sm', onclick: () => U.wcReel({}) }, '▶ 시즌 하이라이트 (골·도움)'), h('button', { class: 'btn ghost sm', onclick: () => U.wcReel({ chances: true }) }, '결정적 기회 포함')));
   out.push(h('div', { class: 'statline' }, ...[['경기', r.total.apps]].concat(U.pcols(r.pos || S.p.pos, 'short').map(([l, f]) => [l, f(r.total)]), [['평점', r.rating ? r.rating.toFixed(2) : '-']]).map(([l, v]) => h('div', null, h('div', { class: 'lbl' }, l), h('div', { class: 'v', 'data-cu': typeof v === 'number' ? v : '' }, anim.shown ? v : (typeof v === 'number' ? '0' : v))))));
   if (r.youth && r.youth.apps) out.push(h('div', { class: 'result', style: { padding: '10px 12px' } }, h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' } }, h('span', null, h('span', { class: 'chip blue' }, r.youthLabel || 'U18'), ' 유스 리그'), h('span', { class: 'num' }, `${r.youth.apps}경기 ${r.youth.goals}골 ${r.youth.assists}도움 `, r.youthRating ? rt2(r.youthRating) : ''))));
