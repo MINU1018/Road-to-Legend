@@ -44,12 +44,12 @@ const FACE = {
 const ACAT = { accel: 1, sprint: 1, agility: 1, balance: 1, stamina: 1, jumping: 1, gkSpeed: 1, strength: 1.5, reactions: 2.5, vision: 3, composure: 3, attPos: 3, defAware: 3, fkAcc: 3, penalties: 3, gkPos: 3, aggression: 3 };
 
 // ---------- 포지션 ----------
-const POS = ['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST'];
-const POSKO = { GK: '골키퍼', CB: '센터백', LB: '왼쪽 풀백', RB: '오른쪽 풀백', CDM: '수비형 미드필더', CM: '중앙 미드필더', CAM: '공격형 미드필더', LM: '왼쪽 미드필더', RM: '오른쪽 미드필더', LW: '왼쪽 윙어', RW: '오른쪽 윙어', ST: '스트라이커' };
+const POS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST'];
+const POSKO = { GK: '골키퍼', CB: '센터백', LB: '왼쪽 풀백', RB: '오른쪽 풀백', LWB: '왼쪽 윙백', RWB: '오른쪽 윙백', CDM: '수비형 미드필더', CM: '중앙 미드필더', CAM: '공격형 미드필더', LM: '왼쪽 미드필더', RM: '오른쪽 미드필더', LW: '왼쪽 윙어', RW: '오른쪽 윙어', ST: '스트라이커' };
 // 역할 분류 (기록·평점 계산용)
 const ROLE = { GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', LWB: 'FB', RWB: 'FB', CDM: 'DM', DM: 'DM', CM: 'CM', CAM: 'AM', AM: 'AM', LM: 'W', RM: 'W', LW: 'W', RW: 'W', ST: 'ST', CF: 'ST' };
 // 스쿼드 경쟁 그룹 (같은 자리를 두고 다투는 포지션)
-const SLOT = { GK: 'GK', CB: 'CB', LB: 'LB', RB: 'RB', CDM: 'DM', CM: 'CM', CAM: 'AM', LM: 'LW', LW: 'LW', RM: 'RW', RW: 'RW', ST: 'ST' };
+const SLOT = { GK: 'GK', CB: 'CB', LB: 'LB', RB: 'RB', LWB: 'LB', RWB: 'RB', CDM: 'DM', CM: 'CM', CAM: 'AM', LM: 'LW', LW: 'LW', RM: 'RW', RW: 'RW', ST: 'ST' };
 const SLOTN = { GK: 1, CB: 2, LB: 1, RB: 1, DM: 1, CM: 2, AM: 1, LW: 1, RW: 1, ST: 1 };
 const SLOTALT = { GK: [], CB: ['DM'], LB: ['LW'], RB: ['RW'], DM: ['CM', 'CB'], CM: ['DM', 'AM'], AM: ['CM', 'ST'], LW: ['RW', 'AM'], RW: ['LW', 'AM'], ST: ['AM'] };
 const W = {
@@ -59,11 +59,12 @@ const W = {
   CAM: { shortPass: .16, vision: .14, ballControl: .15, dribbling: .13, attPos: .09, finishing: .07, longShots: .05, reactions: .07, agility: .03, accel: .04, longPass: .04, composure: .03 },
   CM: { shortPass: .17, longPass: .13, vision: .13, ballControl: .14, dribbling: .07, reactions: .08, interceptions: .05, standTackle: .05, attPos: .06, longShots: .04, stamina: .06, composure: .02 },
   CDM: { shortPass: .14, longPass: .10, interceptions: .14, defAware: .14, standTackle: .12, slideTackle: .05, ballControl: .10, reactions: .07, vision: .04, stamina: .06, strength: .04 },
+  WB: { sprint: .08, accel: .06, crossing: .12, dribbling: .07, standTackle: .08, slideTackle: .09, interceptions: .09, defAware: .05, ballControl: .08, shortPass: .07, reactions: .07, stamina: .14 },
   FB: { sprint: .07, accel: .05, crossing: .09, standTackle: .11, slideTackle: .14, interceptions: .12, defAware: .08, heading: .04, ballControl: .07, shortPass: .07, reactions: .08, stamina: .08 },
   CB: { defAware: .17, standTackle: .17, slideTackle: .13, interceptions: .13, heading: .10, strength: .10, aggression: .03, reactions: .05, shortPass: .05, ballControl: .04, jumping: .03 },
   GK: { gkDiving: .21, gkHandling: .21, gkKicking: .05, gkReflexes: .21, gkPos: .21, reactions: .11 }
 };
-const POSW = { ST: W.ST, LW: W.W, RW: W.W, LM: W.M, RM: W.M, CAM: W.CAM, CM: W.CM, CDM: W.CDM, LB: W.FB, RB: W.FB, CB: W.CB, GK: W.GK };
+const POSW = { ST: W.ST, LW: W.W, RW: W.W, LM: W.M, RM: W.M, CAM: W.CAM, CM: W.CM, CDM: W.CDM, LB: W.FB, RB: W.FB, LWB: W.WB, RWB: W.WB, CB: W.CB, GK: W.GK };
 function posOvr(a, pos) { const w = POSW[pos]; let s = 0; for (const k in w) s += w[k] * a[k]; return s; }
 function faceStats(a) { const o = {}; for (const g in FACE) { let s = 0; for (const k in FACE[g]) s += FACE[g][k] * a[k]; o[g] = Math.round(s); } return o; }
 Object.assign(C, { ATTRS, AK, ALABEL, AGROUP, GROUPS, GKGROUPS, FACE, POS, POSKO, ROLE, SLOT, SLOTN, SLOTALT, POSW, posOvr, faceStats });
@@ -79,7 +80,7 @@ const STYLES = {
   CB: [['스토퍼', '앞으로 나가서 끊는다', { standTackle: 6, aggression: 6, strength: 4, longPass: -4, composure: -3 }], ['볼 플레잉', '후방 빌드업', { shortPass: 7, longPass: 6, composure: 4, heading: -3, aggression: -4 }], ['공중볼 장악', '헤더와 점프', { heading: 7, jumping: 7, strength: 4, accel: -5, agility: -5 }]],
   GK: [['스위퍼 키퍼', '나와서 공간 정리', { gkSpeed: 7, gkKicking: 6, gkPos: 2, gkHandling: -4 }], ['라인 키퍼', '반사신경과 다이빙', { gkReflexes: 6, gkDiving: 6, gkSpeed: -5, gkKicking: -3 }], ['안정형', '실수 없는 캐칭', { gkHandling: 7, gkPos: 6, gkDiving: -3, gkSpeed: -3 }]]
 };
-const styleKey = pos => ({ GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', CDM: 'DM', CM: 'CM', CAM: 'AM', LM: 'W', RM: 'W', LW: 'W', RW: 'W', ST: 'ST' }[pos]);
+const styleKey = pos => ({ GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', LWB: 'FB', RWB: 'FB', CDM: 'DM', CM: 'CM', CAM: 'AM', LM: 'W', RM: 'W', LW: 'W', RW: 'W', ST: 'ST' }[pos]);
 C.STYLES = STYLES; C.styleKey = styleKey;
 
 // 포지션별 능력치 그룹 오프셋 (기준 레벨 대비)
@@ -152,10 +153,11 @@ C.newPlayer = newPlayer;
 const ovrOf = (p, pos) => Math.round(posOvr(p.a, pos || p.pos));
 const modSum = p => (p.mods || []).reduce((s, m) => s + (m.ovr || 0), 0);
 // v55 포지션 숙련도 (내 선수 p.fam: 포지션 → 0~100). 기본 포지션 100, 익숙하지 않은 자리로 바꾸면 적응할 때까지 실력이 덜 나온다
-const famPen = p => { if (!p || !p.fam || p.fam[p.pos] == null) return 0; const f = p.fam[p.pos]; return f >= 80 ? 0 : Math.round((80 - f) / 80 * 6); };
+const famPen = p => { if (!p || !p.fam || p.fam[p.pos] == null) return 0; const f = p.fam[p.pos]; return f >= 65 ? 0 : Math.round((65 - f) / 65 * 6); };
 const effOvr = p => ovrOf(p) + modSum(p) - famPen(p);
 Object.assign(C, { ovrOf, effOvr, modSum, famPen });
-C.FAMLV = f => f >= 80 ? ['능숙', 1] : f >= 50 ? ['익숙', .72] : f >= 20 ? ['미숙', .45] : ['서투름', .3];
+// v58: 자연스러움(100%) · 능숙(80%) · 가능(60%) · 미숙(40%) · 불가(표시 안 함)
+C.FAMLV = f => f >= 90 ? ['자연스러움', 1] : f >= 65 ? ['능숙', .8] : f >= 40 ? ['가능', .6] : f >= 15 ? ['미숙', .4] : ['불가', 0];
 
 // OVR을 d만큼 바꾸도록 능력치 분배 (focus: 추가로 키울 능력치 가중치)
 function applyOvrDelta(p, d, focus, posOverride) {

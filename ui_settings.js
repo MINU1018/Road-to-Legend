@@ -4,7 +4,10 @@
 const C = G.TC, U = G.TCUI;
 const { h, svg, toast } = U;
 
+U.SKINS = [['base', '차콜', '#13161c', '#f2c14e'], ['navy', '미드나이트', '#111a2b', '#f2c14e'], ['pitch', '피치 그린', '#0f1c16', '#7ee2a8'], ['royal', '로열 퍼플', '#171226', '#c9a7ff'], ['red', '레드', '#1c1214', '#ff7a6b'], ['ice', '아이스 블루', '#0f1a22', '#7fd3ff'], ['oled', 'OLED 블랙', '#0a0a0a', '#f2c14e']];
 U.applyCfg = function () {
+  const de = document.documentElement; de.dataset.skin = C.cfg.skin || 'base'; // v58: 스킨
+  de.style.zoom = C.cfg.uiScale && C.cfg.uiScale !== 100 ? C.cfg.uiScale / 100 : ''; // v58: 화면 크기
   document.documentElement.classList.toggle('reduce', C.cfg.anim === 'reduced');
   U.st.speed = U.normSpeed(C.cfg.simSpeed);
 };
@@ -26,6 +29,8 @@ function toggle(id, value, onch) {
   const b = h('button', { id, class: 'tgl' + (value ? ' on' : ''), role: 'switch', 'aria-checked': value ? 'true' : 'false', onclick: () => { value = !value; b.classList.toggle('on', value); b.setAttribute('aria-checked', value ? 'true' : 'false'); onch(value); } }, h('i'));
   return b;
 }
+// v58: 예전 커리어 모드 전용 설정은 그 저장을 열었을 때만
+const legacyRow = (...a) => { const S0 = U.S(); return S0 && !S0.wc && S0.mode !== 'world' ? row(...a) : null; };
 function row(label, hint, ctrl) {
   return h('div', { class: 'srow' }, h('div', { style: { minWidth: 0 } }, h('div', { style: { fontWeight: 600 } }, label), hint ? h('div', { class: 'mute', style: { fontSize: '12px' } }, hint) : null), ctrl);
 }
@@ -49,12 +54,14 @@ U.viewSettings = function () {
   root.append(card('게임 밸런스', '새 시즌부터 적용됩니다.',
     row('난이도', '커리어를 시작할 때 정하며, 진행 중인 커리어에서는 바꿀 수 없습니다', h('b', null, (() => { const S0 = U.S(); return S0 && S0.diff ? ((C.DIFF[S0.diff] || {}).name || '보통') + ' (현재 커리어)' : '새 커리어 화면에서 선택'; })())),
     row('부상 빈도', null, seg('inj', cfg.injuries, [['low', '적게'], ['normal', '보통'], ['high', '많이']], v => { cfg.injuries = v; saveCfg(); })),
-    row('시즌 이벤트 빈도', '프리시즌·겨울 휴식기마다 나오는 선택지 개수', seg('evf', cfg.events, [['off', '끄기'], ['low', '적게'], ['normal', '보통'], ['high', '많이']], v => { cfg.events = v; saveCfg(); })),
-    row('결정적 순간 빈도', '경기 중 직접 차고 막는 장면', seg('mom', cfg.moments, [['off', '끄기'], ['low', '적게'], ['normal', '보통'], ['high', '많이']], v => { cfg.moments = v; saveCfg(); })),
-    row('선택지 확률 표시', '이벤트 결과 옆에 확률(%)을 보여 줍니다', toggle('odds', cfg.showOdds, v => { cfg.showOdds = v; saveCfg(); }))));
+    legacyRow('시즌 이벤트 빈도', '프리시즌·겨울 휴식기마다 나오는 선택지 개수', seg('evf', cfg.events, [['off', '끄기'], ['low', '적게'], ['normal', '보통'], ['high', '많이']], v => { cfg.events = v; saveCfg(); })),
+    legacyRow('결정적 순간 빈도', '경기 중 직접 차고 막는 장면', seg('mom', cfg.moments, [['off', '끄기'], ['low', '적게'], ['normal', '보통'], ['high', '많이']], v => { cfg.moments = v; saveCfg(); })),
+    legacyRow('선택지 확률 표시', '이벤트 결과 옆에 확률(%)을 보여 줍니다', toggle('odds', cfg.showOdds, v => { cfg.showOdds = v; saveCfg(); }))));
   // 화면·연출
+  root.append(card('스킨·화면 크기', '바로 적용되고 이 브라우저에 기억합니다.',
+    row('스킨', '배경·상자·강조 색', h('div', { class: 'skinsel' }, ...U.SKINS.map(([k, l, bg, ac]) => h('button', { class: 'skinb' + ((cfg.skin || 'base') === k ? ' on' : ''), style: { '--sb': bg, '--sa': ac }, onclick: e => { cfg.skin = k; saveCfg(); e.currentTarget.parentNode.querySelectorAll('.skinb').forEach(b => b.classList.toggle('on', b === e.currentTarget)); } }, h('i'), h('span', null, l))))),
+    row('화면 크기', '글자와 상자를 함께 키우거나 줄입니다', seg('uis', String(cfg.uiScale || 100), [['90', '작게'], ['100', '기본'], ['110', '크게'], ['120', '아주 크게']], v => { cfg.uiScale = +v; saveCfg(); }))));
   root.append(card('화면·연출', null,
-    row('기본 진행 속도', '단계별: 매 경기 결과 카드를 보고 다음으로 · 자동: 경기가 차례로 흘러감 · 즉시: 바로 결과', seg('spd', U.normSpeed(cfg.simSpeed), U.SPEEDS, v => { cfg.simSpeed = v; U.st.speed = v; saveCfg(); })),
     row('애니메이션', '줄이면 화면 전환·숫자 카운트 연출이 빨라집니다', seg('anim', cfg.anim, [['full', '전체'], ['reduced', '줄이기']], v => { cfg.anim = v; saveCfg(); })),
     row('꽃가루 효과', null, toggle('conf', cfg.confetti, v => { cfg.confetti = v; saveCfg(); })),
     row('우승·수상 연출', '끄면 시즌 결산 화면에 목록으로만 보입니다', toggle('cer', cfg.ceremonies, v => { cfg.ceremonies = v; saveCfg(); })),
@@ -63,7 +70,7 @@ U.viewSettings = function () {
   root.append(logoCard());
   root.append(saveCard());
   if (U.cloud) root.append(cloudCard());
-  if (U.keyHelp) root.append(card('PC 단축키', 'Space 다음 경기 · ←/→ 달력 달 넘기기 · Esc 닫기 · ? 도움말. 장면 팝업에서는 ←/→로 이전·다음 장면, Space로 다시 보기.', h('div', null, h('button', { class: 'btn ghost sm', onclick: () => U.keyHelp() }, '단축키 모두 보기'))));
+  if (U.keyHelp) root.append(card('PC 단축키', 'Space 다음 경기 · ←/→ 달력 달 넘기기 · T 이적 센터 · C 선수 카드 · M 알림 · P 내 프로필 · B 데이터센터 · Esc 닫기 · ? 도움말. 장면 팝업에서는 ←/→로 이전·다음 장면, Space로 다시 보기.', h('div', null, h('button', { class: 'btn ghost sm', onclick: () => U.keyHelp() }, '단축키 모두 보기'))));
   if (U.boxesReset) { const bs = U.boxesState();
     root.append(card('화면 상자', '상자 머리의 ▾로 접고 펴며, 홈 화면에서는 ⋮⋮ 손잡이를 끌어 순서를 바꿉니다. 이 브라우저에 기억합니다.', h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       h('button', { class: 'btn ghost sm', onclick: () => { U.boxesReset('fold'); toast('접은 상자를 모두 펼쳤습니다.'); } }, `접은 상자 모두 펼치기 (${bs.folds})`),

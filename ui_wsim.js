@@ -382,7 +382,7 @@ U.pages.rank = function () {
   const REF = { 90: 11, 88: 29, 86: 65, 84: 137, 80: 510 };
   root.append(h('div', { class: 'wsum' }, ...[90, 88, 86, 84, 80].map(t => h('div', null, h('div', { class: 'lbl' }, `OVR ${t} 이상`), h('div', null, h('b', null, `${cnt(t)}명`), h('span', { class: 'mute', style: { fontSize: '12px' } }, ` (FC27 DB ${REF[t]}명)`))))));
   // 필터
-  const GRP = { GK: 'GK', CB: 'DF', LB: 'DF', RB: 'DF', CDM: 'MF', CM: 'MF', CAM: 'MF', LM: 'FW', RM: 'FW', LW: 'FW', RW: 'FW', ST: 'FW' };
+  const GRP = { GK: 'GK', CB: 'DF', LB: 'DF', RB: 'DF', LWB: 'DF', RWB: 'DF', DM: 'MF', AM: 'MF', CDM: 'MF', CM: 'MF', CAM: 'MF', LM: 'FW', RM: 'FW', LW: 'FW', RW: 'FW', ST: 'FW' };
   const f = sv.rk = sv.rk || { pos: 'all', nat: '', lg: '', age: 'all', n: 100 };
   const natOpts = [...new Set(all.map(x => x[0][5]))].filter(Boolean).sort((a, b) => C.natName(a).localeCompare(C.natName(b)));
   const BIG = ['ENG', 'ESP', 'ITA', 'GER', 'FRA'];
@@ -421,7 +421,7 @@ U.pages.txm = function () {
   // 무소속 선수 (이적료 없이 언제든 영입 가능)
   { const fa = (w.fa || []).slice().sort((a, b) => b[2] - a[2]);
     if (fa.length) {
-      const pos = sv.faPos || 'all', GRP = { GK: 'GK', CB: 'DF', LB: 'DF', RB: 'DF', CDM: 'MF', CM: 'MF', CAM: 'MF', LM: 'FW', RM: 'FW', LW: 'FW', RW: 'FW', ST: 'FW' };
+      const pos = sv.faPos || 'all', GRP = { GK: 'GK', CB: 'DF', LB: 'DF', RB: 'DF', LWB: 'DF', RWB: 'DF', DM: 'MF', AM: 'MF', CDM: 'MF', CM: 'MF', CAM: 'MF', LM: 'FW', RM: 'FW', LW: 'FW', RW: 'FW', ST: 'FW' };
       const list = fa.filter(e => pos === 'all' || GRP[e[1]] === pos).slice(0, sv.faN || 25);
       const tb = h('tbody');
       for (const e of list) { const pid = String(e[0]), lc = e[19] && w.clubs[e[19]];
@@ -429,7 +429,7 @@ U.pages.txm = function () {
           h('td', { class: 'mute' }, lc ? lc.name : e[19] || '-'), h('td', { class: 'mute' }, e[18] && w.cal ? `${Math.max(1, w.cal.d - e[18])}일` : '시즌 전부터'))); }
       root.append(h('div', { class: 'sec' }, h('h3', null, `무소속 선수 ${fa.length}명`, h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 계약이 끝나 소속이 없는 선수 · 이적시장 기간이 아니어도 구단이 바로 영입할 수 있습니다')),
         h('div', { class: 'in' }, h('div', { class: 'seg', style: { marginBottom: '8px' } }, ...[['all', '전체'], ['GK', 'GK'], ['DF', '수비'], ['MF', '미드필더'], ['FW', '공격']].map(([k, l]) => h('button', { class: pos === k ? 'on' : '', onclick: () => { sv.faPos = k; U.stay(); } }, l))),
-          h('table', { class: 'ptable' }, h('thead', null, h('tr', null, ...['포지션', '선수', '나이', 'OVR', '직전 구단', '무소속 기간'].map(t => h('th', null, t)))), tb),
+          h('div', { class: 'tscroll' }, h('table', { class: 'ptable' }, h('thead', null, h('tr', null, ...['포지션', '선수', '나이', 'OVR', '직전 구단', '무소속 기간'].map(t => h('th', null, t)))), tb)),
           fa.filter(e => pos === 'all' || GRP[e[1]] === pos).length > list.length ? h('button', { class: 'btn ghost sm', style: { marginTop: '8px' }, onclick: () => { sv.faN = (sv.faN || 25) + 25; U.stay(); } }, '더 보기') : null)));
     } }
   if (U.txView) { try { U.txView(s, root); } catch (e) { console.error(e); } }

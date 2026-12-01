@@ -73,10 +73,10 @@ U.txTermTxt = termTxt;
 // 시즌 중 이적 센터 (내 구단 > 이적)
 U.txPanel = function (s) {
   if (!TX()) return null; const X = TX().st(s), d = s.w.cal ? s.w.cal.d : 0, tw = C.txWindowAt ? C.txWindowAt(d) : null, pre = TX().preOK(s, d);
-  const live = X.deals.filter(o => !o.done && !o.dead), past = X.deals.filter(o => o.done || o.dead).slice(0, 8);
+  const live = X.deals.filter(o => !o.done && !o.dead && !(o.at && o.at > d)), past = X.deals.filter(o => o.done || o.dead).slice(0, 8);
   const redo = () => U.stay();
   const card = o => { const c = s.w.clubs[o.club]; if (!c) return null; const cs = o.cs || {};
-    const chips = [o.type === 'loan' ? h('span', { class: 'chip blue' }, '임대') : null, o.bo ? h('span', { class: 'chip gold' }, '바이아웃') : null, o.pre ? h('span', { class: 'chip good' }, '사전 계약') : null, o.hijack ? h('span', { class: 'chip' }, `가로채기 (${cname(o.hijack)})`) : null, o.src === 'direct' ? h('span', { class: 'chip' }, '내가 먼저 제의') : null].filter(Boolean);
+    const chips = [o.type === 'loan' ? h('span', { class: 'chip blue' }, '임대') : null, o.bo ? h('span', { class: 'chip gold' }, '바이아웃') : null, o.pre ? h('span', { class: 'chip good' }, '사전 계약') : null, o.hijack ? h('span', { class: 'chip' }, `가로채기 (${cname(o.hijack)})`) : null, o.src === 'direct' ? h('span', { class: 'chip' }, '내가 먼저 제의') : null, o.late ? h('span', { class: 'chip bad' }, '마감 직전') : null].filter(Boolean);
     return h('div', { class: 'txcard' }, h('div', { class: 'txch' }, U.crest ? U.crest(c, 32) : null, h('div', null, h('b', { class: 'lnk', onclick: () => U.openClub(c.id) }, c.name), h('small', { class: 'mute' }, `${(s.w.lg[c.lg] || {}).name || ''} · 전력 ${c.str.toFixed(1)} · 예상 역할 ${C.ROLELABEL[o.role] || ''}`)), h('div', { class: 'txchips' }, ...chips)),
       U.txClubBox(o, redo),
       o.stg ? h('div', { class: 'txstage' }, ...[['합의', 1], ['메디컬', o.stg !== 'med' ? 1 : 0, o.medD], ['공식 발표', o.stg === 'fin' ? 1 : 0, o.regD]].map(([l, ok, dd]) => h('span', { class: 'txst' + (ok ? ' ok' : '') }, l, dd ? h('small', null, C.fmtDateY(dd)) : null))) : null,
@@ -112,7 +112,7 @@ U.txDirect = function () {
 // 날마다: 새 제의·협상 결과 알림
 U.txDay = function (d) { const s = S(); if (!s || !s.wc || !TX()) return; let msgs = []; try { msgs = TX().day(s, d); } catch (e) { console.error(e); } for (const m0 of msgs) { const m = typeof m0 === 'string' ? m0 : m0.t; if (C.WC && C.WC.note) C.WC.note(s, m, 0); TX().inbox(s, { k: 'tx', t: m, go: 'tx', big: m0.big ? 1 : 0 }); } return msgs.length; };
 // 알림 할 일
-U.txTodo = function (s) { if (!TX() || !s.wc || !s.wc.tx) return []; const L = s.wc.tx.deals.filter(o => !o.done && !o.dead && o.cs && (o.cs.st === 'ok' || o.cs.st === 'no')); return L.length ? [[`이적 거래 ${L.length}건 결정 필요`, '내 구단 > 이적', () => { U.st.clubv = Object.assign(U.st.clubv || {}, { tab: 'tx' }); U.setTab('club'); }]] : []; };
+U.txTodo = function (s) { if (!TX() || !s.wc || !s.wc.tx) return []; const L = s.wc.tx.deals.filter(o => !o.done && !o.dead && !o.at && o.cs && (o.cs.st === 'ok' || o.cs.st === 'no')); return L.length ? [[`이적 거래 ${L.length}건 결정 필요`, '내 구단 > 이적', () => { U.st.clubv = Object.assign(U.st.clubv || {}, { tab: 'tx' }); U.setTab('club'); }]] : []; };
 // v57: 받은 소식 — 이동·확인
 U.inboxGo = function (it) { const s = S(); if (it) it.ack = 1; U.save && U.save();
   if (!it || it.go === 'tx') { U.st.clubv = Object.assign(U.st.clubv || {}, { tab: 'tx' }); U.setTab('club'); }

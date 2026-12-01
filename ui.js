@@ -503,10 +503,10 @@ function viewHome() {
       h('div', { class: 'tl1' }, 'ROAD TO'), h('div', { class: 'tl2' }, 'LEGEND')),
     cont && S.mode !== 'world' ? homeCard() : null,
     h('div', { class: 'hacts' },
-      cont ? h('button', { class: 'btn gold big', onclick: () => U.go('game', S.mode === 'world' ? 'wsim' : 'career') }, S.mode === 'world' ? `관전 모드 이어하기 · ${S.w.year}/${String(S.w.year + 1).slice(2)} 시즌` : `이어하기 · ${esc(S.p.name)} (${S.p.age}세)${S.wc ? ' · 월드 커리어' : ''}`) : null,
-      h('button', { class: cont ? 'btn ghost big' : 'btn gold big', onclick: () => newCareer() }, '새 커리어'),
-      h('button', { class: 'btn ghost', onclick: () => { rdraft = { q: '', pos: '', diff: 'normal', pick: null }; U.go('real'); } }, '실존 선수로 시작'),
-      U.viewWCNew ? h('button', { class: 'btn ghost wcbtn', title: '관전 모드의 세계에 내 선수를 넣어 커리어를 지켜보는 모드 · 훈련·상점 없음', onclick: () => { U.wcDraft = null; U.go('wcnew'); } }, '월드 커리어', h('span', { class: 'chip gold', style: { marginLeft: '6px', fontSize: '10px' } }, 'NEW')) : null,
+      cont ? h('button', { class: 'btn gold big', onclick: () => U.go('game', S.mode === 'world' ? 'wsim' : 'career') }, S.mode === 'world' ? `관전 모드 이어하기 · ${S.w.year}/${String(S.w.year + 1).slice(2)} 시즌` : `이어하기 · ${esc(S.p.name)} (${S.p.age}세)${S.wc ? '' : ' · 예전 모드'}`) : null,
+      // v58: 예전 커리어 모드(훈련·상점 방식)는 없앴다 — 새 커리어는 월드 커리어 하나 (새 선수 / 실존 선수)
+      h('button', { class: cont ? 'btn ghost big' : 'btn gold big', onclick: () => { U.wcDraft = null; U.go('wcnew'); } }, '새 커리어'),
+      cont && !S.wc && S.mode !== 'world' ? h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center' } }, '이 저장은 예전 커리어 모드입니다. 이어서 할 수는 있지만 새로 시작하는 커리어는 월드 커리어만 지원합니다.') : null,
       h('button', { class: 'btn ghost', onclick: () => U.pickSaveFile && U.pickSaveFile() }, '저장 파일 불러오기'),
       U.cloud && U.cloud.on() ? h('button', { class: 'btn ghost', onclick: () => U.openCloud() }, U.cloud.logged() ? '클라우드 저장' : '클라우드 로그인') : null,
       h('button', { class: 'btn ghost', title: '내 선수 없이 세계 축구만 시즌마다 시뮬레이션', onclick: () => U.startWorld && U.startWorld() }, '관전 모드 (시뮬레이션만)'),
@@ -1001,20 +1001,8 @@ function windowBlock() {
   out.push(h('div', { class: 'lbl', style: { marginTop: '4px' } }, S.offers.length ? `받은 제안 ${S.offers.filter(o => !o.withdrawn).length}건` : '받은 제안 없음'));
   if (!S.offers.length) out.push(h('p', { class: 'mute', style: { margin: 0, fontSize: '13px' } }, S.p.age >= 33 ? '나이가 많아 관심을 보이는 팀이 줄었습니다.' : '이번 여름에는 관심을 보인 팀이 없습니다.'));
   S.offers.forEach((o, i) => { if (!o.withdrawn) out.push(offerRow(o, i)); });
-  // 역제의
-  if (S.car.status !== 'youth' || st0.youthEnd) {
-    if (S.reqY !== S.w.year) {
-      const req = mode => { const got = GM.requestMove(S, mode); toast(got && got.length ? `에이전트가 ${got.length}개 구단의 제안을 받아 왔습니다.` : '에이전트가 연락을 돌렸지만 응답한 구단이 없습니다.'); U.save(); render(); };
-      out.push(h('div', { class: 'reqbox' }, h('div', null, h('b', null, '에이전트에게 이적 추진 요청'), h('div', { class: 'mute', style: { fontSize: '12px' } }, '이번 이적시장에 한 번만 쓸 수 있습니다.')),
-        h('div', { class: 'reqbtns' },
-          h('button', { class: 'btn ghost sm', onclick: () => req('up') }, '상위 구단 도전', h('small', null, '성공률 낮음')),
-          h('button', { class: 'btn ghost sm', onclick: () => req('same') }, '비슷한 수준', h('small', null, '보통')),
-          h('button', { class: 'btn ghost sm', onclick: () => req('down') }, '출전 우선', h('small', null, '하부·주급 삭감 수용')))));
-    } else out.push(h('div', { class: 'mute', style: { fontSize: '12px' } }, '이번 이적시장의 에이전트 요청은 이미 사용했습니다.'));
-  }
-  // 월드 커리어: 내가 고른 구단에 직접 조건을 보낸다
-  if (S.wc && U.wcDirect && S.car.status !== 'youth' || S.wc && U.wcDirect && st0.youthEnd) out.push(h('div', { class: 'reqbox' }, h('div', null, h('b', null, '구단에 직접 제안'), h('div', { class: 'mute', style: { fontSize: '12px' } }, `원하는 구단을 골라 역할·주급·계약 기간을 먼저 제시합니다 · 남은 횟수 ${C.WC.directLeft(S)}번`)),
-    h('div', { class: 'reqbtns' }, h('button', { class: 'btn ghost sm', disabled: C.WC.directLeft(S) <= 0, onclick: () => U.wcDirect() }, '구단 고르기'))));
+  // v58: 에이전트 요청(상위·비슷·하위)과 결정 화면의 직접 제안은 없앴다 — 이적 센터에서 날마다 제의를 받고, 직접 제의도 이적 센터에서
+  if (S.wc && U.txPanel) out.push(h('div', { class: 'mute', style: { fontSize: '12px' } }, '이적시장이 열려 있는 동안 새 제의는 이적 센터(내 구단 > 이적)로 계속 도착합니다.'));
   const fin = h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } });
   const mustLeave = !cur || st0.release || (st0.expired && !st0.renew);
   if (mustLeave && S.offers.some(o => o.type === 'loan')) S.offers = S.offers.filter(o => o.type !== 'loan');
@@ -1131,6 +1119,17 @@ async function pickEvent(i, optsEl) {
   if (log.good > 0) confetti(40);
   busy = false;
 }
+// v58: 다음 고비 — 이적시장 개막·마감 전날, A매치 기간 시작 전날, 큰 대회 개막 전날, 대륙 대회 결승
+function milestones(today, end) {
+  const out = [], add = (d, t, why) => { if (d > today && d < end && !out.some(x => x.d === d)) out.push({ d, t, why }); };
+  for (const e of C.calUpcoming(S, today + 1, Math.max(1, end - today))) {
+    if (e.k === 'tw') { add(e.d, `${e.t} 개막`, '이적시장 첫날까지'); add(e.d2 - 1, `${e.t.replace(' 이적시장', '')} 이적 마감 전날`, '막판 제의를 볼 수 있게 마감 하루 전까지'); }
+    else if (e.k === 'iw') add(e.d - 1, `${e.t} 전`, 'A매치 기간 시작 전날까지');
+    else if (e.k === 'it') add(e.d - 1, `${e.t} 개막 전`, '대회 개막 전날까지');
+    else if (e.k === 'ct') add(e.d - 1, `${e.t} 전`, '결승 전날까지');
+  }
+  return out.sort((a, b) => a.d - b.d).slice(0, 4);
+}
 // ----- 시즌 진행 -----
 function simBlock() {
   const ss = S.ss, half = ss.half, w = S.w;
@@ -1156,15 +1155,15 @@ function simBlock() {
   if (fx.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, `다음 경기 (남은 ${fx.length}경기)`), ...fx.slice(0, 4).map(f => h('div', { class: 'uprow' }, h('span', { class: 'mute' }, C.fmtDateY(f.d)), h('span', { class: 'chip' }, f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k), h('span', null, f.nat ? h('span', null, h('span', { class: 'lnk', onclick: () => U.openNat(f.opp) }, C.natName(f.opp)), ` · ${f.stage || ''}`) : f.opp ? h('span', null, f.home ? '홈 · ' : '원정 · ', h('span', { class: w.clubs[f.opp] ? 'lnk' : '', onclick: w.clubs[f.opp] ? () => U.openClub(f.opp) : null }, (w.clubs[f.opp] || {}).name || '')) : f.stage || ''), h('span', { class: 'mute', style: { fontSize: '11px' } }, f.d - today === 1 ? '내일' : `${f.d - today}일 뒤`)))));
   const big = C.calUpcoming(S, today, 40).filter(e => e.k !== 'lg' || e.nat === ss.nat).slice(0, 4);
   if (big.length) out.push(h('div', { class: 'mute', style: { fontSize: '12px' } }, '다가오는 일정: ', ...big.map(e => h('span', { class: 'chip', style: { marginRight: '4px' } }, e.d <= today && e.d2 ? `${e.t} 진행 중 (~${C.fmtDate(e.d2)})` : `${C.fmtDate(e.d)} ${e.t}`))));
-  st.speed = normSpeed(st.speed);
-  const spd = h('div', { class: 'seg', id: 'spdSeg' }, ...SPEEDS.map(([k, l]) => h('button', { class: st.speed === k ? 'on' : '', 'data-k': k, onclick: e => { st.speed = k; spd.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.currentTarget)); if (st.stepWake && k !== 'step') st.stepWake(); } }, l)));
-  out.push(h('div', { style: { display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '10px', alignItems: 'center' } }, h('span', { class: 'lbl' }, '경기 연출'), spd));
+  st.speed = 'fast'; // v58: 경기 연출(단계별·자동·빠르게·즉시) 선택은 없앴다 — 경기 중계 설정만 쓴다
   // 진행: 기본은 경기 단위, 달력에서 날짜를 누르면 그날까지
   const nf = fx.find(f => f.d <= end - 1);
   const nfTxt = nf ? `${C.fmtDate(nf.d)} (${'일월화수목금토'[C.toDate(nf.d).getUTCDay()]}) ${nf.nat ? `A매치 · ${C.natName(nf.opp)}` : nf.opp ? (nf.home ? '홈 · ' : '원정 · ') + ((w.clubs[nf.opp] || {}).name || '') : (KN[nf.k] || '')}` : '';
   out.push(h('div', { class: 'nextbtn', id: 'runBtn' },
     h('button', { class: 'btn', onclick: () => runTo(Math.min(nf ? nf.d : end - 1, end - 1)) }, nf ? `다음 경기 ▸  ${nfTxt}` : `${endTxt}까지 ▸`),
     nf ? h('button', { class: 'btn ghost sm', onclick: () => runTo(end - 1) }, `${endTxt}까지`) : null));
+  // v58: 이적시장·A매치 기간·큰 대회 기준으로 끊어 진행
+  if (S.wc) { const ms = milestones(today, end); if (ms.length) out.push(h('div', { class: 'msrow' }, h('span', { class: 'lbl' }, '고비까지 진행'), h('div', { class: 'msbtns' }, ...ms.map(x => h('button', { class: 'btn ghost sm', title: x.why, onclick: () => runTo(x.d) }, h('b', null, x.t), h('small', { class: 'mute' }, ` ${C.fmtDate(x.d)}`)))))); }
   // 월드 커리어: 진행 중 화면(내가 뛴 경기)을 버튼 바로 아래, 달력은 그 밑에
   if (S.wc) { out.push(h('div', { id: 'live', style: { display: 'grid', gap: '10px' } })); out.push(h('div', { id: 'calWrap' }, careerCal(today, end, fx))); return out; }
   out.push(h('div', { id: 'calWrap' }, careerCal(today, end, fx)));
@@ -1463,7 +1462,7 @@ function retiredBlock() {
   out.push(h('div', { class: 'chg' }, h('span', { class: 'chip gold' }, `팀 트로피 ${sum.tp}`), h('span', { class: 'chip gold' }, `개인상 ${sum.aw}`), sum.bd ? h('span', { class: 'chip gold' }, `발롱도르 ${sum.bd}회`) : null, h('span', { class: 'chip' }, `A매치 ${sum.nt.apps}경기 ${sum.nt.goals}골`), h('span', { class: 'chip' }, `구단 ${sum.clubs}곳`), h('span', { class: 'chip' }, `최고 가치 ${C.fmtEUR(sum.maxV)}`)));
   if (U.bioBlock) out.push(U.bioBlock(S));
   if (S.wc && !S.viewOnly && C.WC) out.push(h('div', { class: 'result' }, h('b', null, '같은 세계를 계속 지켜볼 수 있습니다'), h('span', { class: 'mute', style: { fontSize: '13px' } }, '은퇴한 뒤에도 이 세계의 리그·대회·이적시장은 계속 돌아갑니다. 관전 모드로 넘어가면 내 선수 없이 날짜 단위로 진행합니다.'), h('button', { class: 'btn', style: { justifySelf: 'start' }, onclick: () => { C.WC.toWorld(S); U.save(); U.go('game', 'wsim'); toast('관전 모드로 전환했습니다.'); } }, '관전 모드로 계속')));
-  out.push(h('div', { style: { display: 'flex', gap: '8px' } }, S.viewOnly ? null : h('button', { class: 'btn gold', onclick: () => newCareer() }, '새 커리어'), h('button', { class: 'btn ghost', onclick: () => U.setTab('records') }, '전체 기록 보기')));
+  out.push(h('div', { style: { display: 'flex', gap: '8px' } }, S.viewOnly ? null : h('button', { class: 'btn gold', onclick: () => { U.wcDraft = null; U.go('wcnew'); } }, '새 커리어'), h('button', { class: 'btn ghost', onclick: () => U.setTab('records') }, '전체 기록 보기')));
   return out;
 }
 })(window);

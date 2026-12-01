@@ -216,10 +216,9 @@ function renderTab(body, D, v, lg, s) {
       return L.length ? hbars(L.map(x => ({ lab: pLink(x.P.id), v: x.v, txt: fmt(m, x.v), hl: x.P.id === 'ME', tip: `<b>${esc(pnm(x.P.id))}</b> · ${esc(x.P.pos)}<br>${esc(m.l)} ${fmt(m, x.v)}<br>${x.P.apps}경기 ${x.P.min}분` }))) : h('div', { class: 'empty' }, '기록이 부족합니다.'); };
     if (cat === 'att') {
       const segs = DC().SIT.map(([k, l], i) => ({ l, v: T.gSit[k] || 0, col: PAL[i], tip: `${l}<br>득점 <b>${T.gSit[k] || 0}</b> · 비중 ${T.gf ? Math.round((T.gSit[k] || 0) / T.gf * 100) : 0}%<br>리그 평균 비중 ${avgShare(D, k)}%` }));
-      const shots = v.smap === 'goal' ? T.shots.filter(x => x.res === '골') : v.smap === 'big' ? T.shots.filter(x => x.xg >= .3) : T.shots;
       body.append(grid(rows,
         card('주요 득점 루트', `${T.gf}골${T.og ? ` (상대 자책골 ${T.og} 포함 안 함)` : ''}`, donut(segs, [String(segs.reduce((a, x) => a + x.v, 0)), '골']), routeCmp(D, T)),
-        card('슈팅 지도', `${shots.length}개`, h('div', { class: 'seg', style: { marginBottom: '8px' } }, ...[['all', '모든 슈팅'], ['big', 'xG 0.3 이상'], ['goal', '골']].map(([k, l]) => h('button', { class: v.smap === k ? 'on' : '', onclick: () => { v.smap = k; U.stay(); } }, l))), shotmap(shots, D, id + '|' + v.smap, false, id)),
+        (() => { const F = U.shotFilt(T.shots, v.shfD, x => { v.shfD = x; U.stay(); }); return card('슈팅 지도', `${F.shown.length}개${F.shown.length !== T.shots.length ? ` / 전체 ${T.shots.length}` : ''} · xG ${F.shown.reduce((t, x) => t + (x.xg || 0), 0).toFixed(1)}`, F.chips, shotmap(F.shown, D, id + '|' + JSON.stringify(v.shfD || {}), false, id)); })(),
         card('시간대별 득점·실점', '15분 단위', bins(T.bins, T.binsA)),
         card('팀 내 득점 순위', '', topP('g', 8)), card('90분당 xG (팀 내, 270분 이상)', '', topP('xg90', 8, null, 270)),
         card('슈팅 수 · 결정력', '경기당 슈팅 (가로) · 슈팅 전환율 (세로)', teamScatter('sh', 'conv', ['많이 쏘고 잘 넣음', '적게 쏘고 잘 넣음', '많이 쏘지만 덜 넣음', '적게 쏘고 덜 넣음']))));
@@ -227,8 +226,7 @@ function renderTab(body, D, v, lg, s) {
       const segs = DC().SIT.map(([k, l], i) => ({ l, v: T.gaSit[k] || 0, col: PAL[i], tip: `${l}<br>실점 <b>${T.gaSit[k] || 0}</b>` }));
       body.append(grid(rows,
         card('실점 경로', `${T.ga}실점`, donut(segs, [String(T.ga), '실점'])),
-        card('허용 슈팅 지도', `${(T.shotsA || []).length}개 · 상대가 우리 골문에 쏜 슈팅`, h('div', { class: 'seg', style: { marginBottom: '8px' } }, ...[['all', '모든 슈팅'], ['big', 'xG 0.3 이상'], ['goal', '실점']].map(([k, l]) => h('button', { class: (v.smapA || 'all') === k ? 'on' : '', onclick: () => { v.smapA = k; U.stay(); } }, l))),
-          shotmap((T.shotsA || []).filter(x => (v.smapA || 'all') === 'goal' ? x.res === '골' : (v.smapA || 'all') === 'big' ? x.xg >= .3 : true), D, id + '|A|' + (v.smapA || 'all'), true, id)),
+        (() => { const SA = T.shotsA || [], F = U.shotFilt(SA, v.shfA, x => { v.shfA = x; U.stay(); }); return card('허용 슈팅 지도', `${F.shown.length}개${F.shown.length !== SA.length ? ` / 전체 ${SA.length}` : ''} · 상대가 우리 골문에 쏜 슈팅`, F.chips, shotmap(F.shown, D, id + '|A|' + JSON.stringify(v.shfA || {}), true, id)); })(),
         card('압박 강도 · 실점 억제', '압박 강도 PPDA (가로, 왼쪽일수록 강한 압박) · 허용 xG (세로, 위로 갈수록 적게 허용)', teamScatter('ppda', 'xga', ['느슨하지만 잘 막음', '강하게 압박·잘 막음', '느슨하고 많이 허용', '압박하지만 많이 허용'], true)),
         card('태클 (팀 내, 90분당)', '', topP('tkl90', 8, null, 270)), card('가로채기 (팀 내, 90분당)', '', topP('int90', 8, null, 270)),
         card('그라운드 경합 성공률 (팀 내, 270분 이상)', '', topP('gdp', 8, null, 270)), card('공중볼 성공률 (팀 내, 270분 이상)', '', topP('adp', 8, null, 270)),

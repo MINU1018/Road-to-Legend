@@ -214,10 +214,13 @@ TX.day = function (S, d) {
   const tw = C.txWindowAt ? C.txWindowAt(d) : null, X = T0(S), out = [];
   const pre = TX.preOK(S, d);
   if (C.NEG) out.push(...C.NEG.step(S, d)); // v57: 메디컬·등록 일정
+  if (C.NEG && C.NEG.spring) out.push(...C.NEG.spring(S, d)); // v58: 계약 마지막 해 봄의 재계약 의사
   if (S.car.relOpen && tw && tw.kind === 'winter') S.car.relOpen = null;
   if (!tw && !pre) { for (const o of X.deals) if (!o.done && !o.dead && !o.pre && !o.stg) { o.dead = 1; o.why = '이적시장이 닫혔다'; } return out; }
   // 진행: 구단 간 협상은 1~3일마다 한 차례
-  for (const o of X.deals) { if (o.done || o.dead) continue;
+  // v58: 도착 예정 제의 (이적시장 결정 화면 대신 날짜를 두고 하나씩 도착)
+  for (const o of X.deals) if (o.at && !o.done && !o.dead && d >= o.at) { o.at = 0; o.d0 = d; o.exp = d + 21; out.push(o.type === 'loan' ? `${cname(S, o.club)}에서 임대 제의가 왔습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다 (내 구단 > 이적)`); }
+  for (const o of X.deals) { if (o.done || o.dead || o.at) continue;
     if (o.cs && o.cs.st === 'talk' && d >= (o.nx || 0)) { const r = TX.clubRound(S, o); o.nx = d + 1 + Math.floor(R() * 3); maybeDefend(S, o);
       if (r === 'ok') out.push(`${cname(S, o.club)}와 내 구단이 이적료에 합의했습니다 — 개인 협상을 할 수 있습니다`); else if (r === 'no') out.push(`내 구단이 ${cname(S, o.club)}의 제의를 거절했습니다`); }
     if (o.stg) continue;
@@ -227,13 +230,14 @@ TX.day = function (S, d) {
   // 하이재킹: 개인 협상 중 다른 구단이 끼어든다
   for (const o of X.deals) if (!o.done && !o.dead && o.cs && o.cs.st === 'ok' && !o.neg && !o.hj && !o.hijack && R() < .015) { o.hj = 1; const c0 = S.w.clubs[o.club]; const cand = Object.values(S.w.clubs).filter(c => c.lg && c.id !== o.club && c.id !== S.car.club && c0 && Math.abs(c.str - c0.str) < 3 && !X.deals.some(x => x.club === c.id && !x.dead)); if (cand.length) { const c = cand[Math.floor(R() * cand.length)]; const nd = mk(S, c.id, { fee: o.fee, hijack: o.club }); if (nd) { nd.wage = Math.round(o.wage * rnd(1.02, 1.12) / 100) * 100; out.push(`${c.name}이(가) ${cname(S, o.club)}의 거래를 가로채려 비슷한 조건으로 제의했습니다`); } } }
   // 새 제의
-  const live = X.deals.filter(o => !o.done && !o.dead).length; if (live >= 5) return out;
+  const live = X.deals.filter(o => !o.done && !o.dead).length; if (live >= 6) return out;
   const r = (S.ss.recent || []), rt = r.length ? r.reduce((a, b) => a + b, 0) / r.length : 6.7, ag = C.WC.agA ? C.WC.agA(S, 'net') : 0;
   const days = tw ? Math.max(10, tw.d1 - tw.d0) : 180;
-  let lam = (tw ? (tw.kind === 'winter' ? .9 : 2.2) : .8) * (1 + clamp((rt - 6.8) * .9, -.6, 1.4)) * (1 + ag * .15) * (S.p.age >= 31 ? .6 : 1) * (S.flags.transferReq ? 1.6 : 1);
+  const hasAg = C.WC.agOf && C.WC.agOf(S) ? 1 : 0; // v58: 에이전트가 있으면 제의가 더 자주 (에이전트 능력 '인맥'만큼 더)
+  let lam = (tw ? (tw.kind === 'winter' ? .9 : 2.2) : .8) * (1 + clamp((rt - 6.8) * .9, -.6, 1.4)) * (1 + hasAg * .35 + ag * .12) * (S.p.age >= 31 ? .6 : 1) * (S.flags.transferReq ? 1.6 : 1);
   if (pre && !tw) lam = 1.2 * (1 + clamp((rt - 6.8) * .9, -.6, 1.4));
-  if (tw && d >= tw.d1 - 3) lam *= 1.8; // 마감일 효과
-  if (R() < lam / days) { const o = pre && (!tw || R() < .5) ? mkPre(S) : mkOffer(S); if (o) out.push(o.bo ? `${cname(S, o.club)}이(가) 바이아웃 금액을 지불하겠다고 제의했습니다` : o.pre ? `${cname(S, o.club)}이(가) 사전 계약(자유 이적)을 제안했습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다`); }
+  const late = tw && d >= tw.d1 - 4; if (late) lam *= 2.4; // 마감일 효과: 막판까지 기다리던 구단이 들어온다
+  if (R() < lam / days) { const o = pre && (!tw || R() < .5) ? mkPre(S) : mkOffer(S, late); if (o) out.push(o.bo ? `${cname(S, o.club)}이(가) 바이아웃 금액을 지불하겠다고 제의했습니다` : o.pre ? `${cname(S, o.club)}이(가) 사전 계약(자유 이적)을 제안했습니다` : (o.late ? `마감 직전 — ${cname(S, o.club)}에서 이적 제의가 왔습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다`)); }
   // 바이아웃: 활약이 좋고 바이아웃이 가치에 가까우면 빅클럽이 그대로 지불하기도
   if (tw && S.car.bo && rt >= 7.2 && TX.val(S) >= S.car.bo * .75 && !X.deals.some(o => o.bo && !o.dead) && R() < .02) { const big = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && c.str >= (S.w.clubs[S.car.club] || { str: 70 }).str + 3).sort((a, b) => b.str - a.str).slice(0, 8); if (big.length) { const c = big[Math.floor(R() * big.length)]; const o = mk(S, c.id, { fee: S.car.bo }); if (o) out.push(`${c.name}이(가) 바이아웃 ${Math.round(S.car.bo / 1e5) / 10}백만을 지불하겠다고 제의했습니다`); } }
   return out;
@@ -251,19 +255,19 @@ function mk(S, cid, x) {
   return o;
 }
 TX.mk = mk;
-function pickClub(S) {
+function pickClub(S, late) {
   // 관심 구단(에이전트 탭의 관심 단계)이 먼저, 그다음 수준이 비슷한 구단
   const L = C.WCL && C.WCL.of ? C.WCL.of(S) : null, X = T0(S), have = new Set(X.deals.filter(o => !o.dead).map(o => o.club));
   const ints = ((L && L.int) || []).filter(z => z.lv >= 2 && !have.has(z.c) && S.w.clubs[z.c] && z.c !== S.car.club);
   if (ints.length && R() < .7) return ints.sort((a, b) => b.lv - a.lv)[0].c;
   // 수준이 비슷하거나 조금 위인 구단 (같은 나라 리그·자국 리그 가중)
-  const pv = C.ovrOf(S.p) + ((S.p.rep || 40) - 45) * .04 + (S.p.age <= 23 ? 1.5 : 0), my = S.w.clubs[S.car.club], myN = my && S.w.lg[my.lg] ? S.w.lg[my.lg].nation : null;
+  const pv = C.ovrOf(S.p) + ((S.p.rep || 40) - 45) * .04 + (S.p.age <= 23 ? 1.5 : 0) + (late ? 2.5 : 0), my = S.w.clubs[S.car.club], myN = my && S.w.lg[my.lg] ? S.w.lg[my.lg].nation : null;
   const cand = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && !have.has(c.id) && S.w.lg[c.lg] && S.w.lg[c.lg].tier <= 2 && Math.abs(c.str - pv) < 6);
   if (!cand.length) return null;
   const wt = c => Math.exp(-Math.pow(c.str - pv - 1, 2) / 18) * ((S.w.lg[c.lg].nation === myN) ? 1.5 : 1) * ((S.w.lg[c.lg].nation === S.p.nat) ? 1.4 : 1);
   let tot = 0; for (const c of cand) tot += wt(c); let x = R() * tot; for (const c of cand) { x -= wt(c); if (x <= 0) return c.id; } return cand[0].id;
 }
-function mkOffer(S) { const cid = pickClub(S); return cid ? mk(S, cid, {}) : null; }
+function mkOffer(S, late) { const cid = pickClub(S, late); const o = cid ? mk(S, cid, {}) : null; if (o && late) o.late = 1; return o; }
 function mkPre(S) { const cid = pickClub(S); return cid ? mk(S, cid, { pre: 1 }) : null; }
 // 내가 먼저 제의 (이적시장 중 언제든, 이적시장마다 3번)
 TX.directLeft = S => { const tw = C.txWindowAt ? C.txWindowAt(today(S)) : null, k = tw ? tw.lbl : 'pre' + S.w.year; return 3 - ((S.wc.dir2 || {})[k] || 0); };

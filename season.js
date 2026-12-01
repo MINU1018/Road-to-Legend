@@ -349,20 +349,46 @@ function ntReeval(S, d) {
   else if (was) { ss.nt = null; if (C.news) C.news(S, `${p.name}, ${C.natName(p.nat)} 대표팀 명단 제외${form <= -1.5 ? ' — 최근 폼이 아쉬웠다' : ''}`, 'bad', true); }
 }
 C.ntReeval = ntReeval;
-// v55 포지션 숙련도: 처음엔 기본 포지션 100, 능력치로 소화 가능한 자리 35(미숙), 예전 기본 포지션 85
+// v58 포지션 숙련도: 보통은 주 포지션 + 2~3개 (주로 뛰는 사이드가 있다). 양발·약발 4성 이상이면 반대편도.
+// 아주 드물게(3%) 골키퍼 말고 거의 다 뛰는 멀티 플레이어. 능력치가 그 자리와 맞지 않으면 한 단계 낮춘다
+const FAMNB = {
+  GK: [], CB: [['CDM', .45, 40, 80], ['FB', .35, 25, 62]],
+  LB: [['LWB', .9, 68, 96], ['LM', .3, 25, 58], ['CB', .3, 22, 55]], RB: [['RWB', .9, 68, 96], ['RM', .3, 25, 58], ['CB', .3, 22, 55]],
+  LWB: [['LB', .9, 65, 93], ['LM', .6, 42, 80], ['LW', .3, 22, 52]], RWB: [['RB', .9, 65, 93], ['RM', .6, 42, 80], ['RW', .3, 22, 52]],
+  CDM: [['CM', .85, 58, 90], ['CB', .45, 28, 66]], CM: [['CDM', .55, 42, 85], ['CAM', .55, 42, 85], ['M', .15, 18, 45]],
+  CAM: [['CM', .5, 40, 80], ['W', .6, 42, 85], ['ST', .3, 22, 58]],
+  LM: [['LW', .85, 60, 92], ['LWB', .3, 22, 55], ['CM', .22, 18, 48]], RM: [['RW', .85, 60, 92], ['RWB', .3, 22, 55], ['CM', .22, 18, 48]],
+  LW: [['LM', .7, 50, 88], ['ST', .35, 28, 65], ['CAM', .35, 28, 65]], RW: [['RM', .7, 50, 88], ['ST', .35, 28, 65], ['CAM', .35, 28, 65]],
+  ST: [['W', .4, 30, 70], ['CAM', .35, 28, 65]]
+};
+const FAMMIR = { LB: 'RB', RB: 'LB', LWB: 'RWB', RWB: 'LWB', LM: 'RM', RM: 'LM', LW: 'RW', RW: 'LW' };
+C.famGen = function (p) {
+  const o = C.ovrOf(p), main = p.pos, f = { [main]: 100 }, rr = Math.random, rn = (a, b) => a + rr() * (b - a);
+  const right = p.foot !== 'L', side = k => k === 'FB' ? (right ? 'RB' : 'LB') : k === 'M' ? (right ? 'RM' : 'LM') : k === 'W' ? ((rr() < .6) === right ? 'RW' : 'LW') : k;
+  const fit = x => { const d = C.ovrOf(p, x) - o; return d < -11 ? null : d < -5 ? -15 : 0; };
+  const put = (x, v) => { if (x === main || !C.POS.includes(x)) return; const g = fit(x); if (g == null) return; v = Math.round(v + g); if (v >= 15) f[x] = Math.max(f[x] || 0, Math.min(97, v)); };
+  if (main !== 'GK' && rr() < .03) { for (const x of C.POS) if (x !== 'GK' && x !== main) put(x, rn(42, 72)); return f; }
+  for (const [k, pr, a, b] of FAMNB[main] || []) if (rr() < pr) put(side(k), rn(a, b));
+  const mir = FAMMIR[main], wk = p.weak || 2;
+  if (mir) { if (wk >= 5 || p.foot === 'B') put(mir, rn(65, 88)); else if (wk >= 4 && rr() < .8) put(mir, rn(40, 66)); else if (rr() < .15) put(mir, rn(15, 40)); }
+  // 보통 2~3개, 많아야 4개
+  const L = Object.entries(f).filter(([x]) => x !== main).sort((a, b) => b[1] - a[1]), cap = rr() < .75 ? 2 : 3; // 주 포지션 포함 보통 2~3개, 많아야 4개
+  for (const [x] of L.slice(cap)) delete f[x];
+  return f;
+};
 C.famOf = function (p) {
-  if (p.fam) { if (p.fam[p.pos] == null) p.fam[p.pos] = 25; return p.fam; }
-  const o = C.ovrOf(p), f = { [p.pos]: 100 };
-  for (const x of C.POS) if (x !== p.pos && C.ovrOf(p, x) >= o - 3) f[x] = 35;
-  if (p.prevPos && p.prevPos !== p.pos) f[p.prevPos] = 85;
-  return (p.fam = f);
+  if (p.fam && p.famV === 58) { if (p.fam[p.pos] == null) p.fam[p.pos] = 25; return p.fam; }
+  const g = C.famGen(p);
+  if (p.fam) for (const x in p.fam) if (p.fam[x] > 36 && x !== p.pos) g[x] = Math.max(g[x] || 0, p.fam[x]); // 예전 저장: 실제로 뛰며 익힌 자리는 남긴다
+  if (p.prevPos && p.prevPos !== p.pos) g[p.prevPos] = Math.max(g[p.prevPos] || 0, 85);
+  p.famV = 58; return (p.fam = g);
 };
 // 경기에서 실제로 선 자리(rec.pp)에서 뛴 시간·평점만큼 익숙해진다 (미숙 → 익숙 → 능숙). 한 시즌 주전이면 대략 미숙 → 능숙
 C.famSync = function (S) {
   const ss = S.ss, p = S.p; if (!ss || !p) return; const F = C.famOf(p);
   for (const m of ss.matches) { if (!m.played || m.ppd) continue; m.ppd = 1; const q = m.pp || p.pos; if (!q) continue;
     const g = (m.min || 0) / 90 * clamp(2.6 + ((m.rating || 6.6) - 6.6) * 2.2, .6, 5.5), old = F[q] || 0; F[q] = Math.min(100, old + g);
-    const L0 = C.FAMLV(old)[0], L1 = C.FAMLV(F[q])[0]; if (L0 !== L1 && F[q] >= 20 && C.news) C.news(S, `${p.name}, ${q} 자리가 ${L1} 단계가 됐다`, 'info', false); }
+    const L0 = C.FAMLV(old)[0], L1 = C.FAMLV(F[q])[0]; if (L0 !== L1 && F[q] >= 15 && C.news) C.news(S, `${p.name}, ${q} 자리가 ${L1} 단계가 됐다`, 'info', false); }
 };
 // ---------- 시즌 진행 ----------
 // hooks.moment(ctx) → Promise<{goal?, saved?, ok}>  (없으면 자동 처리)

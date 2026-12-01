@@ -6,7 +6,7 @@
 const C = G.TC;
 const DC = C.DC = C.DC || {};
 const cache = new Map();
-const SITK = { '오픈 플레이': 'open', '역습': 'counter', '코너킥': 'corner', '세트피스': 'setp', '페널티킥': 'pen' };
+const SITK = { '오픈 플레이': 'open', '일반 플레이': 'open', '역습': 'counter', '코너킥': 'corner', '세트피스': 'setp', '페널티킥': 'pen' };
 DC.SIT = [['open', '오픈 플레이'], ['counter', '역습'], ['corner', '코너킥'], ['setp', '프리킥 크로스 등'], ['fk', '직접 프리킥'], ['pen', '페널티킥']];
 DC.BINS = ["1–15'", "16–30'", "31–45'", "46–60'", "61–75'", "76–90'+"];
 const binOf = m => Math.min(5, Math.floor(Math.max(0, m - 1) / 15));

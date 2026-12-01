@@ -312,15 +312,14 @@ function infoCard(s) {
     [String(o), 'OVR'], [car.wage ? U.wageTxt(car.wage) : '-', '주급'], [`${p.height}cm`, '키']];
   // v55 포지션 숙련도: 진할수록 능숙 (능숙·익숙·미숙), 뛸수록 익숙해진다
   if (C.famSync && s.ss) C.famSync(s); const FAM = C.famOf ? C.famOf(p) : { [p.pos]: 100 };
-  const main = PSHK[p.pos] || p.pos, famL = Object.entries(FAM).filter(([x, f]) => f >= 20 && x !== p.pos).sort((a, b) => b[1] - a[1]), others = famL.map(([x]) => PSHK[x] || x).filter(x => x !== main);
+  const main = PSHK[p.pos] || p.pos, famL = Object.entries(FAM).filter(([x, f]) => f >= 15 && x !== p.pos).sort((a, b) => b[1] - a[1]), others = famL.map(([x]) => PSHK[x] || x).filter(x => x !== main);
   const lvOf = k => { const e = Object.entries(FAM).find(([x]) => (PSHK[x] || x) === k); return C.FAMLV(e ? e[1] : 100); };
   const pitch = h('div', { class: 'pfpitch' }, U.svg('<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" fill="none" stroke="rgba(255,255,255,.14)" stroke-width=".8"><rect x="1" y="1" width="98" height="98" rx="3"/><line x1="1" y1="50" x2="99" y2="50"/><circle cx="50" cy="50" r="10"/><rect x="25" y="1" width="50" height="14"/><rect x="25" y="85" width="50" height="14"/></svg>'),
-    ...[main].concat(others).map((k, i) => { const xy = PXY2[k] || [50, 50], L = i ? lvOf(k) : C.FAMLV(FAM[p.pos] == null ? 100 : FAM[p.pos]); return h('span', { class: 'pfpm' + (i ? ' alt' : ''), title: `${k} · ${L[0]}`, style: { left: xy[0] + '%', top: xy[1] + '%', opacity: L[1] } }, k); }));
-  const grpTxt = ['능숙', '익숙', '미숙'].map(l => [l, famL.filter(([, f]) => C.FAMLV(f)[0] === l).map(([x]) => PSHK[x] || x)]).filter(x => x[1].length);
+    ...[main].concat(others).map((k, i) => { const xy = PXY2[k] || [50, 50], L = i ? lvOf(k) : C.FAMLV(FAM[p.pos] == null ? 100 : FAM[p.pos]); return h('span', { class: 'pfpm' + (i ? ' alt' : ' main'), title: `${k} · ${L[0]}`, style: { left: xy[0] + '%', top: xy[1] + '%', opacity: i ? L[1] : 1 } }, k); }));
   const tags = [h('span', { class: 'chip' }, WC().stageOf(p.age, car.status))].concat(s.wc.per.map(k => h('span', { class: 'chip', title: WC().PER[k][1] }, `성격: ${WC().PER[k][0]}`)));
   if (s.ss && s.ss.role) tags.push(h('span', { class: 'chip' }, `팀 내 역할: ${C.ROLELABEL[s.ss.role] || s.ss.role}`));
   return h('div', { class: 'sec pfinfo' }, h('div', { class: 'pfig' }, ...cells.map(([v, l]) => h('div', null, h('b', null, v), h('small', { class: 'mute' }, l)))), h('div', { class: 'pftags' }, ...tags),
-    h('div', { class: 'pfpos' }, h('div', null, h('div', { class: 'lbl' }, '포지션'), h('div', null, h('small', { class: 'mute' }, '기본'), h('b', null, C.POSKO[p.pos] || p.pos), C.famPen && C.famPen(p) ? h('small', { class: 'mute' }, ` · 적응 중 (OVR −${C.famPen(p)})`) : null), ...grpTxt.map(([l, L]) => h('div', null, h('small', { class: 'mute' }, l), h('div', null, L.join(' · ')))), h('small', { class: 'mute', style: { fontSize: '11px' } }, '진할수록 능숙 · 그 자리에서 뛸수록 익숙해집니다')), pitch));
+    h('div', { class: 'pfpos' }, h('div', null, h('div', { class: 'lbl' }, '포지션'), h('div', null, h('small', { class: 'mute' }, '기본'), h('b', null, C.POSKO[p.pos] || p.pos), C.famPen && C.famPen(p) ? h('small', { class: 'mute' }, ` · 적응 중 (OVR −${C.famPen(p)})`) : null), h('small', { class: 'mute', style: { fontSize: '11px' } }, '진할수록 익숙한 자리 · 뛸수록 익숙해집니다')), pitch));
 }
 function sixCard(s) {
   return h('div', { class: 'sec' }, h('h3', null, '능력치', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, s.p.pos === 'GK' ? ' 골키퍼 6개 대분류' : ' 6개 대분류')), h('div', { class: 'dbstats' }, ...WC().six(s.p).map(([k, l, v]) => h('div', { class: 'dbst' }, h('small', { class: 'mute' }, l), h('b', { style: { color: U.barCol(v) } }, v)))));

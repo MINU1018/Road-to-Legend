@@ -85,6 +85,7 @@ function agentSec(s) {
         isCur ? h('button', { class: 'btn sm ghost', onclick: () => { if (!confirmTwice('agx', '한 번 더 누르면 해지합니다. 낸 비용은 돌려받지 못하고, 기간 안에 다시 맺으면 추가 비용 없이 돌아옵니다.')) return; WC.agSet(s, null); toast('에이전트와 계약을 해지했습니다.'); redo(); } }, '해지') : null));
   };
   const what = cur ? [cur.a.net >= 1 ? '주시 단계 구단까지 이름을 알려 줍니다' : '관심 단계 이상 구단만 알려 줍니다', cur.a.net >= 2 ? '이적시장마다 제안을 더 끌어옵니다' : null, cur.a.neg >= 2 ? '주급·재계약 조건을 더 끌어올립니다' : null, cur.a.med >= 2 ? '스폰서 제안과 명성이 빨리 늡니다' : null, cur.a.rel >= 2 ? '문의가 새어 나가 구단과 틀어질 일이 적습니다' : cur.a.rel < 0 ? '구단과 부딪혀 감독 평가가 조금 깎일 수 있습니다' : null].filter(Boolean) : [];
+  if (cur) what.unshift(`이적 제의 약 ${Math.round(35 + 12 * (cur.a.net || 0))}% 더 · 개인 협상에서 구단이 더 양보하고 더 오래 참음`);
   return h('div', { class: 'sec wclhead' }, h('div', { class: 'in' },
     h('div', { class: 'wclag' + (cur ? ' on' : '') }, h('b', null, cur ? `에이전트 ${cur.n} · ${cur.t}${AC ? ` · ${C.fmtDateY(AC.until)}까지` : ''}` : '에이전트 없음'), h('span', { class: 'mute' }, cur ? what.join(' · ') : '관심 구단 일부만 들리고, 협상·제안은 혼자 합니다. 아래에서 에이전트를 고를 수 있습니다.')),
     h('button', { class: 'btn ghost sm', style: { marginTop: '8px' }, onclick: () => { v.open = !v.open; U.stay(); } }, v.open ? '에이전트 목록 접기' : cur ? '다른 에이전트 보기' : '에이전트 고르기'),

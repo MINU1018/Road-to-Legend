@@ -128,7 +128,7 @@ U.shotViz = function (opt) {
     if (z.one) tags.push(h('span', { class: 'shtag' }, '1대1'));
     if (z.big) tags.push(h('span', { class: 'shtag gold' }, '빅 찬스'));
     if (z.fk) tags.push(h('span', { class: 'shtag' }, '직접 프리킥'));
-    const sitL = z.pk && C.PKT ? ((C.PKT.find(t => t.k === z.pk) || {}).n || z.sit) : z.sit;
+    const sitL = z.pk && C.PKT ? ((C.PKT.find(t => t.k === z.pk) || {}).n || z.sit) : (z.sit === '일반 플레이' ? '오픈 플레이' : z.sit);
     const rows = [['슈팅 유형', z.type], ['상황', sitL], ['결과', RESL[z.res] || z.res], ['수비 압박', prL(z)], ['거리', `${Math.round(Math.hypot(z.dx, z.dy))}m`]];
     const asL = opt.asLink || opt.pLink; if (z.as && asL) rows.push(['키패스', asL(z.as, null)]);
     const g = goalBox(z, c); if (anim) g.classList.add('pop');
@@ -150,4 +150,21 @@ U.shotReplayBtn = function (o, z) {
 U.shotXgHelp = () => h('details', { class: 'mxgq' }, h('summary', null, 'xG·xGOT는 어떻게 계산하나요?'),
   h('div', { class: 'mute' }, '기대 득점(xG): 슈팅 지점에서 골대까지의 거리와 두 골대가 이루는 각도를 기본으로, 발/헤더, 수비 압박, 1대1 여부, 역습·직접 프리킥 같은 상황을 더해 로지스틱 함수로 확률(0~1)을 냅니다. 같은 자리·같은 조건이면 같은 값입니다. 페널티킥은 0.79.'),
   h('div', { class: 'mute', style: { marginTop: '4px' } }, '유효 슈팅 기대 득점(xGOT): 골문 안으로 간 슈팅만 계산합니다. xG에 공이 골문 어디로 갔는지(골대 가까이·구석일수록 높고, 골키퍼 정면 가운데는 낮음)를 더합니다. 빗나간 슈팅은 xGOT가 없습니다.'));
+
+// v58: 슈팅 유형 필터 (공용) — 묶음(결과·상황·부위·위치·xG)마다 하나씩, 묶음끼리는 함께 적용
+U.SHF = [['g', 'res', '득점', x => x.res === '골'], ['ot', 'res', '유효 슈팅', x => x.res === '골' || x.res === '선방'], ['miss', 'res', '빗나감·막힘', x => x.res !== '골' && x.res !== '선방'],
+  ['open', 'sit', '오픈 플레이', x => x.sit === '오픈 플레이' || x.sit === '일반 플레이'], ['ctr', 'sit', '역습', x => x.sit === '역습'], ['corner', 'sit', '코너킥', x => x.sit === '코너킥'], ['set', 'sit', '세트피스', x => x.sit === '세트피스' && !x.fk], ['fk', 'sit', '직접 프리킥', x => !!x.fk], ['pen', 'sit', '페널티킥', x => x.sit === '페널티킥'], ['crs', 'sit', '크로스에서', x => /크로스/.test(x.at || '')],
+  ['head', 'body', '헤더', x => x.type === '헤더'], ['left', 'body', '왼발', x => x.type === '왼발'], ['right', 'body', '오른발', x => x.type === '오른발'],
+  ['in', 'zone', '박스 안', x => x.inBox != null ? x.inBox : x.dx <= 16.5 && Math.abs(x.dy) <= 20.2], ['out', 'zone', '박스 밖', x => !(x.inBox != null ? x.inBox : x.dx <= 16.5 && Math.abs(x.dy) <= 20.2)],
+  ['big', 'xg', 'xG 0.3 이상', x => x.xg >= .3], ['one', 'xg', '1대1', x => !!x.one]];
+U.shotFilt = function (SH, f, onSet, opt) {
+  opt = opt || {}; f = f || {}; const L = U.SHF.filter(x => !(opt.skip || []).includes(x[0]));
+  const ok = (x, skipG) => Object.entries(f).every(([g, k]) => g === skipG || !k || (L.find(e => e[0] === k) || [0, 0, 0, () => true])[3](x));
+  const shown = SH.filter(x => ok(x));
+  const chips = h('div', { class: 'pfchips shfl' }, ...L.map((e, i) => { const [k, g, l, fn] = e, on = f[g] === k, n = SH.filter(x => ok(x, g) && fn(x)).length;
+    const sep = i && L[i - 1][1] !== g ? h('span', { class: 'pfcsep' }) : null;
+    return [sep, n || on ? h('button', { class: 'chip' + (on ? ' gold' : ''), onclick: () => onSet(Object.assign({}, f, { [g]: on ? null : k })) }, `${l} ${n}`) : null]; }).flat().filter(Boolean),
+    Object.values(f).some(Boolean) ? h('button', { class: 'chip', onclick: () => onSet({}) }, '필터 해제') : null);
+  return { shown, chips };
+};
 })(window);

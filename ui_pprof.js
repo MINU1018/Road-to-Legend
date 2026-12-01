@@ -33,7 +33,7 @@ U.pfInfoCard = function (s, pid, e, c, P) {
   const main = F ? F[2] : pos ? (pos === 'CDM' ? 'DM' : pos === 'CAM' ? 'AM' : pos) : null;
   const others = F ? FAMK.filter((k, i) => (F[3] >> i) & 1 && k !== main) : [];
   const pitch = h('div', { class: 'pfpitch' }, U.svg('<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" fill="none" stroke="rgba(255,255,255,.14)" stroke-width=".8"><rect x="1" y="1" width="98" height="98" rx="3"/><line x1="1" y1="50" x2="99" y2="50"/><circle cx="50" cy="50" r="10"/><rect x="25" y="1" width="50" height="14"/><rect x="25" y="85" width="50" height="14"/></svg>'),
-    ...[main].concat(others).filter(Boolean).map((k, i) => { const xy = PXY[k] || [50, 50]; return h('span', { class: 'pfpm' + (i ? ' alt' : ''), title: i ? '소화 가능 (익숙)' : '기본 (능숙)', style: { left: xy[0] + '%', top: xy[1] + '%', opacity: i ? .62 : 1 } }, PSH[k] || k); }));
+    ...[main].concat(others).filter(Boolean).map((k, i) => { const xy = PXY[k] || [50, 50]; return h('span', { class: 'pfpm' + (i ? ' alt' : ' main'), title: i ? '소화 가능' : '주 포지션', style: { left: xy[0] + '%', top: xy[1] + '%', opacity: i ? .6 : 1 } }, PSH[k] || k); }));
   if (e && c && C.mkt) { const bo = e[24] || (C.mkt && w.lg[c.lg] && w.lg[c.lg].nation === 'ESP' ? C.mkt.buyout(w, e, c) : 0); if (bo) cells.push([C.fmtEUR(bo * 1e4), '바이아웃 조항']); }
   const tags = [];
   if (e && C.mkt) {
@@ -305,13 +305,13 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
   // 히트맵 + 슈팅 맵
   const hm = U.heatBox(A.heat);
   const SH = A.shots;
-  const FL = [['goal', '득점', x => x.res === '골'], ['open', '오픈 플레이', x => x.sit === '오픈 플레이' || x.sit === '역습'], ['corner', '코너킥', x => x.sit === '코너킥'], ['set', '세트피스', x => x.sit === '세트피스' && !x.fk], ['fk', '직접 프리킥', x => !!x.fk], ['crs', '크로스에서', x => /크로스/.test(x.at || '')], ['pen', '페널티킥', x => x.sit === '페널티킥'], ['head', '헤더', x => x.type === '헤더'], ['left', '왼발', x => x.type === '왼발'], ['right', '오른발', x => x.type === '오른발'], ['in', '박스 안 슈팅', x => x.inBox], ['out', '박스 밖 슈팅', x => !x.inBox]];
+  const FL = [['goal', '득점', x => x.res === '골'], ['open', '오픈 플레이', x => x.sit === '오픈 플레이' || x.sit === '일반 플레이' || x.sit === '역습'], ['corner', '코너킥', x => x.sit === '코너킥'], ['set', '세트피스', x => x.sit === '세트피스' && !x.fk], ['fk', '직접 프리킥', x => !!x.fk], ['crs', '크로스에서', x => /크로스/.test(x.at || '')], ['pen', '페널티킥', x => x.sit === '페널티킥'], ['head', '헤더', x => x.type === '헤더'], ['left', '왼발', x => x.type === '왼발'], ['right', '오른발', x => x.type === '오른발'], ['in', '박스 안 슈팅', x => x.inBox], ['out', '박스 밖 슈팅', x => !x.inBox]];
   // 필터는 묶음(결과·상황·슛 유형·위치)마다 하나씩 고르고, 묶음끼리는 함께 적용 (예: 득점 + 오른발 + 박스 밖)
   const FG = { goal: 'res', open: 'sit', corner: 'sit', set: 'sit', fk: 'sit', crs: 'sit', pen: 'sit', head: 'body', left: 'body', right: 'body', in: 'zone', out: 'zone' };
   if (!v.shf || typeof v.shf !== 'object') v.shf = {};
   const fOf = k => FL.find(f => f[0] === k)[2];
   const applyF = (list, skipG) => list.filter(x => Object.entries(v.shf).every(([g, k]) => g === skipG || !k || fOf(k)(x)));
-  const shown = applyF(SH);
+  const SF = U.shotFilt(SH, v.shf, x => { v.shf = x; v.shot = null; U.stay(); }), shown = SF.shown;
   // v54: 공용 슈팅 맵 (누르면 경로·골문 위치, ‹ › 앞뒤)
   const mInfo = cur => { const mt = cur.mt, opp = mt.side ? mt.a : mt.b, gf = mt.side ? mt.gb : mt.ga, ga = mt.side ? mt.ga : mt.gb, dt = mt.dt != null ? (() => { const [, mm, dd] = C.ymd(mt.dt); return `${mm}월 ${dd}일`; })() : '';
     return h('div', { class: 'shmt' }, mt.nat ? U.natCrest(opp, 16) : crest(w.clubs[opp] || null, 16), h('span', null, h('span', { class: mt.nat || w.clubs[opp] ? 'lnk' : '', onclick: () => { if (mt.nat) U.openNat(opp); else if (w.clubs[opp]) U.openClub(opp); } }, mt.nat ? C.natName(opp) : (w.clubs[opp] || {}).name || opp), '전 ', h('span', { class: 'lnk', title: '경기 상세 보기', onclick: () => openM(mt) }, `${gf}-${ga}`)), h('small', { class: 'mute' }, `${dt} · ${mt.comp}`), h('button', { class: 'btn ghost sm', onclick: () => openM(mt) }, '경기 상세'), U.shotReplayBtn ? U.shotReplayBtn({ title: mt.title, a: mt.a, b: mt.b, ga: mt.ga, gb: mt.gb, d: mt.d, nat: mt.nat, key: mt.title + '|' + mt.a + '|' + mt.b, ctx: mt.ctx }, Object.assign({}, cur, { s: mt.side })) : null); };
@@ -323,7 +323,7 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
     h('div', { class: 'pfhs' + (SH.length ? '' : ' one') }, h('div', null, h('div', { class: 'lbl' }, `히트맵 · 터치 ${A.touch}`), hm),
       !SH.length ? null : h('div', null, h('div', { class: 'lbl' }, `시즌 슈팅 맵 · 유효 ${SH.length ? Math.round(SH.filter(x => x.res === '골' || x.res === '선방').length / SH.length * 100) : 0}%`), h('div', { class: 'pfshw' }, sv),
         h('div', { class: 'pfshs' }, h('div', null, h('b', null, shown.length), h('small', { class: 'mute' }, '슈팅')), h('div', null, h('b', null, shown.filter(x => x.res === '골').length), h('small', { class: 'mute' }, '득점')), h('div', null, h('b', null, f2(xgS)), h('small', { class: 'mute' }, 'xG'))))),
-    SH.length ? h('div', { class: 'lbl', style: { marginTop: '8px' } }, '필터') : null, h('div', { class: 'pfchips' }, ...FL.map(([k, l, f], i) => { const g = FG[k], on = v.shf[g] === k, n = applyF(SH, g).filter(f).length; const sep = i && FG[FL[i - 1][0]] !== g ? h('span', { class: 'pfcsep' }) : null; return [sep, n || on ? h('button', { class: 'chip' + (on ? ' gold' : ''), onclick: () => { v.shf = Object.assign({}, v.shf, { [g]: on ? null : k }); v.shot = null; U.stay(); } }, `${l} ${n}`) : null]; }).flat(), Object.values(v.shf).some(Boolean) ? h('button', { class: 'chip', onclick: () => { v.shf = {}; v.shot = null; U.stay(); } }, '필터 해제') : null),
+    SH.length ? h('div', { class: 'lbl', style: { marginTop: '8px' } }, '필터') : null, SH.length ? SF.chips : null,
     det));
   // 시즌 성적 (순위)
   const grp = grpOf(A.role);

@@ -50,7 +50,7 @@ function cropper(im) {
     let z = 1, ox = 0, oy = 0;
     const lim = () => { const w = im.naturalWidth * base * z, hh = im.naturalHeight * base * z; ox = Math.max(-(w - V) / 2, Math.min((w - V) / 2, ox)); oy = Math.max(-(hh - V) / 2, Math.min((hh - V) / 2, oy)); };
     const draw = () => { lim(); const k = 2, w = im.naturalWidth * base * z, hh = im.naturalHeight * base * z; x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, V, V); x.drawImage(im, (V - w) / 2 + ox, (V - hh) / 2 + oy, w, hh);
-      x.fillStyle = 'rgba(8,10,14,.55)'; x.beginPath(); x.rect(0, 0, V, V); x.arc(V / 2, V / 2, V / 2 - 2, 0, 7, true); x.fill('evenodd'); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 1.5; x.beginPath(); x.arc(V / 2, V / 2, V / 2 - 2, 0, 7); x.stroke(); };
+      x.fillStyle = 'rgba(8,10,14,.55)'; x.beginPath(); x.rect(0, 0, V, V); x.moveTo(V - 2, V / 2); x.arc(V / 2, V / 2, V / 2 - 2, 0, Math.PI * 2); x.fill('evenodd'); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 1.5; x.beginPath(); x.arc(V / 2, V / 2, V / 2 - 2, 0, Math.PI * 2); x.stroke(); }; // v58: 원 둘레가 잘려 쐐기 모양으로 보이던 문제 (반시계 방향 7라디안)
     let dr = null;
     cv.addEventListener('pointerdown', e => { dr = { x: e.clientX, y: e.clientY, ox, oy }; try { cv.setPointerCapture(e.pointerId); } catch (er) { } });
     cv.addEventListener('pointermove', e => { if (!dr) return; ox = dr.ox + e.clientX - dr.x; oy = dr.oy + e.clientY - dr.y; draw(); });
@@ -58,10 +58,12 @@ function cropper(im) {
     cv.addEventListener('wheel', e => { e.preventDefault(); z = Math.max(1, Math.min(4, z * (e.deltaY < 0 ? 1.08 : 1 / 1.08))); rng.value = z; draw(); }, { passive: false });
     const rng = h('input', { type: 'range', min: '1', max: '4', step: '0.01', value: '1', class: 'avzoom', oninput: e => { z = +e.target.value; draw(); } });
     const ok = () => {
-      const N = 256, out = h('canvas', { width: N, height: N }), o2 = out.getContext('2d'), k = N / V, w = im.naturalWidth * base * z, hh = im.naturalHeight * base * z;
+      const N = 512, out = h('canvas', { width: N, height: N }), o2 = out.getContext('2d'), k = N / V, w = im.naturalWidth * base * z, hh = im.naturalHeight * base * z;
       o2.fillStyle = '#1b2230'; o2.fillRect(0, 0, N, N); o2.imageSmoothingQuality = 'high';
       o2.drawImage(im, ((V - w) / 2 + ox) * k, ((V - hh) / 2 + oy) * k, w * k, hh * k);
-      let url = ''; try { url = out.toDataURL('image/jpeg', .86); } catch (e) { toast('이 사진은 쓸 수 없습니다.'); return close(null); }
+      let url = ''; try { url = out.toDataURL('image/jpeg', .88); } catch (e) { toast('이 사진은 쓸 수 없습니다.'); return close(null); }
+      // v58: 원본도 (긴 변 1400px까지) 보관 → 선수 카드 사진을 고화질로
+      try { const M = 1400, sc = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight)), oc = h('canvas', { width: Math.round(im.naturalWidth * sc), height: Math.round(im.naturalHeight * sc) }), x3 = oc.getContext('2d'); x3.imageSmoothingQuality = 'high'; x3.drawImage(im, 0, 0, oc.width, oc.height); U._lastSrc = oc.toDataURL('image/jpeg', .9); } catch (e) { U._lastSrc = null; }
       close(url);
     };
     setTimeout(draw, 0);
@@ -72,13 +74,14 @@ function cropper(im) {
         h('div', { style: { display: 'flex', gap: '8px' } }, h('button', { class: 'btn sm', onclick: ok }, '이 사진 쓰기'), h('button', { class: 'btn ghost sm', onclick: () => close(null) }, '취소')))];
   }, { cls: 'avbox' });
 }
+U._cropTest = im => cropper(im); // 테스트용
 U.pickPhoto = async () => {
   const im = await pickFile(); if (!im) return false;
   const url = await cropper(im); if (!url) return false;
   return U.setPhoto(url);
 };
 U.setPhoto = async url => { const s = S(); if (!s || !s.p || !url) return false;
-  seedHist(s); s.p.photo = url; await addHist(s, url); U.save && U.save(); toast('프로필 사진을 바꿨습니다.'); U.stay && U.stay(); return true; };
+  seedHist(s); s.p.photo = url; if (U._lastSrc) { s.p.photoSrc = U._lastSrc; U._lastSrc = null; } await addHist(s, url); U.save && U.save(); toast('프로필 사진을 바꿨습니다.'); U.stay && U.stay(); return true; };
 // ---------- v54 사진 기록: 바꿀 때마다 작은 사본(게임 날짜·나이·소속)을 저장 파일에, 로그인돼 있으면 원본을 클라우드에 ----------
 const thumb = (url, N) => new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = N || 112; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); try { res(c.toDataURL('image/jpeg', .82)); } catch (e) { res(null); } }; im.onerror = () => res(null); im.src = url; });
 const cloudOk = () => !!(U.cloud && U.cloud.on && U.cloud.on() && U.cloud.logged && U.cloud.logged());
@@ -289,7 +292,7 @@ U.wcFavSec = function (s) {
 };
 
 // ================= PC 단축키 =================
-const KEYS = [['Space', '다음 경기 진행 (중계 중에는 재생·일시정지, 장면 팝업에서는 다시 보기)'], ['← / →', '달력 이전·다음 달 (장면 팝업에서는 이전·다음 장면)'], ['Esc', '팝업·알림 닫기'], ['?', '이 도움말']];
+const KEYS = [['Space', '다음 경기 진행 (중계 중에는 재생·일시정지, 장면 팝업에서는 다시 보기)'], ['← / →', '달력 이전·다음 달 (장면 팝업에서는 이전·다음 장면)'], ['Esc', '팝업·알림 닫기'], ['T', '이적 센터'], ['C', '선수 카드'], ['M', '알림·받은 소식'], ['P', '내 프로필'], ['B', '데이터센터'], ['?', '이 도움말']];
 U.keyHelp = () => U.overlay(close => [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '도움말'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, 'PC 단축키')),
   h('div', { class: 'body' }, h('div', { class: 'keyh' }, ...KEYS.map(([k, t]) => h('div', { class: 'kvrow' }, h('kbd', null, k), h('span', null, t)))),
     h('div', { class: 'mute', style: { fontSize: '12px', marginTop: '10px' } }, '글자를 입력하는 칸에서는 단축키가 동작하지 않습니다.'),
@@ -309,6 +312,9 @@ document.addEventListener('keydown', e => {
   if (e.key === ' ' && t.tagName !== 'BUTTON' && t.tagName !== 'A') {
     const b = document.querySelector('#runBtn > .btn:not(.ghost)') || document.querySelector('.top .contb');
     if (visible(b)) { e.preventDefault(); b.click(); }
+  } else if (/^[tcmpb]$/i.test(e.key) && U.S() && U.S().wc) { // v58: T 이적 센터 · C 선수 카드 · M 받은 소식 · P 내 프로필 · B 데이터센터
+    const k = e.key.toLowerCase(); e.preventDefault();
+    if (k === 't') { U.st.clubv = { tab: 'tx' }; U.setTab('club'); } else if (k === 'c') { U.cardView && U.cardView(-1); } else if (k === 'm') { const b = document.querySelector('.bell'); if (b) b.click(); } else if (k === 'p') { U.openMe && U.openMe(); } else if (k === 'b') { U.setTab('dc'); }
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     const hd = document.querySelector('#calWrap .calhd') || document.querySelector('.calhd'); if (!hd) return;
     const b = [...hd.querySelectorAll(':scope > button')].find(x => x.textContent.trim() === (e.key === 'ArrowLeft' ? '◂' : '▸'));

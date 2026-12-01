@@ -56,7 +56,7 @@ U.cardData = function (s, i) {
   const best = (st.ballon && st.ballon <= 3) || st.tro.some(x => ['league', 'cont'].includes(x.k)) || st.aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) ? 1 : 0;
   const ym = C.ymd && card.d ? C.ymd(card.d) : [card.y, 8, 1];
   return { i, n: L.length, now, card, label: `${ym[0]}.${String(ym[1]).padStart(2, '0')}`, age: now ? s.p.age : card.age1 || card.age, ovr, ovr0: card.ovr, pos: now ? s.p.pos : card.pos, club: card.club, clubName: cl.name || card.clubName, c1: cl.c1, c2: cl.c2, lgName: (s.w.lg[cl.lg] || {}).name || '',
-    six, t: st.t, tro: st.tro, aw: st.aw, ballon: st.ballon, best, type: card.type, fee: card.fee, photo: card.img || (now ? s.p.photo : photoAt(s, card.age1 || card.age)), value: now ? s.value : null };
+    six, t: st.t, tro: st.tro, aw: st.aw, ballon: st.ballon, best, type: card.type, fee: card.fee, photo: card.img || (now ? (s.p.photoSrc || s.p.photo) : photoAt(s, card.age1 || card.age)), cut: !!(card.img && card.imgCut), value: now ? s.value : null };
 };
 const nm = s => String(s.p.name || '').toUpperCase();
 const trTxt = x => typeof x === 'string' ? x : (x.t || x.n || x.name || '');
@@ -77,7 +77,7 @@ const layers = () => [h('div', { class: 'pcbg' }), h('div', { class: 'pcglow' })
 function front(s, D, T) {
   const cl = s.w.clubs[D.club];
   return h('div', { class: 'pcf pcface' }, ...layers().slice(0, 2),
-    h('div', { class: 'pcph' }, D.photo ? h('img', { src: D.photo, alt: '', draggable: 'false' }) : h('div', { class: 'pcsil' }, String(s.p.name || '?').slice(0, 1))),
+    h('div', { class: 'pcph' + (D.cut ? ' cut' : '') }, D.photo ? h('img', { src: D.photo, alt: '', draggable: 'false' }) : h('div', { class: 'pcsil' }, String(s.p.name || '?').slice(0, 1))),
     h('div', { class: 'pcl' }, h('b', { class: 'pcovr' }, String(D.ovr)), h('span', { class: 'pcpos' }, D.pos), h('i', { class: 'pcsep' }),
       h('span', { class: 'pcflag' }, U.flag ? U.flag(s.p.nat, 38) : null), cl && U.crest ? h('span', { class: 'pccrest' }, U.crest(cl, 42)) : null),
     h('div', { class: 'pcname' }, nm(s)),
@@ -138,31 +138,61 @@ U.card3d = function (s, D, opt) {
 // ---------- 카드 사진 편집 (카드마다 따로): 지금 사진·사진 기록·새 사진 중 고르고, 위치·확대·밝기 맞추기 ----------
 const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 const pickFile = () => new Promise(res => { const inp = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } }); inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return res(null); const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(f); }; document.body.append(inp); inp.click(); setTimeout(() => inp.remove(), 60000); });
+// v58: 흰색·단색 배경 지우기 — 가장자리에서 시작해 배경색과 비슷한 픽셀을 지우고(채우기), 경계는 부드럽게
+function cutBg(im, tol) {
+  const M = 1200, sc = Math.min(1, M / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height)), W = Math.max(1, Math.round((im.naturalWidth || im.width) * sc)), H = Math.max(1, Math.round((im.naturalHeight || im.height) * sc));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H);
+  const D = x.getImageData(0, 0, W, H), P = D.data, N = W * H;
+  // 배경색: 가장자리 픽셀의 중앙값
+  const bd = []; const pushPx = i => bd.push([P[i * 4], P[i * 4 + 1], P[i * 4 + 2]]);
+  for (let X = 0; X < W; X += 2) { pushPx(X); pushPx((H - 1) * W + X); } for (let Y = 0; Y < H; Y += 2) { pushPx(Y * W); pushPx(Y * W + W - 1); }
+  const med = k => { const a = bd.map(c => c[k]).sort((m, n) => m - n); return a[a.length >> 1]; }, bg = [med(0), med(1), med(2)];
+  const dist = i => { const r = P[i * 4] - bg[0], g = P[i * 4 + 1] - bg[1], b = P[i * 4 + 2] - bg[2]; return Math.sqrt(r * r * .3 + g * g * .59 + b * b * .11) * 1.7; };
+  const T = tol || 40, mark = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
+  const seed = i => { if (!mark[i] && dist(i) <= T) { mark[i] = 1; q[qt++] = i; } };
+  for (let X = 0; X < W; X++) { seed(X); seed((H - 1) * W + X); } for (let Y = 0; Y < H; Y++) { seed(Y * W); seed(Y * W + W - 1); }
+  while (qh < qt) { const i = q[qh++], X = i % W, Y = (i / W) | 0; if (X > 0) seed(i - 1); if (X < W - 1) seed(i + 1); if (Y > 0) seed(i - W); if (Y < H - 1) seed(i + W); }
+  let cut = 0;
+  for (let i = 0; i < N; i++) { if (mark[i]) { P[i * 4 + 3] = 0; cut++; continue; }
+    const X = i % W, Y = (i / W) | 0, nb = (X > 0 && mark[i - 1]) || (X < W - 1 && mark[i + 1]) || (Y > 0 && mark[i - W]) || (Y < H - 1 && mark[i + W]);
+    if (nb) { const a = Math.max(0, Math.min(1, (dist(i) - T * .55) / (T * .9))); P[i * 4 + 3] = Math.round(P[i * 4 + 3] * a); } }
+  x.putImageData(D, 0, 0); cv._cut = cut / N; return cv;
+}
 U.cardPhoto = function (ci, after) {
   const s = S(), L = C.cards(s), card = L[ci]; if (!card) return;
-  const srcs = []; if (s.p.photo) srcs.push(['지금 프로필', s.p.photo]); for (const e of (s.p.photoHist || []).slice().reverse()) if (e.th || e.full) srcs.push([`${e.age}세`, e.full || e.th]);
-  const W = 178, H = 196, K = 2; // 카드 사진 칸 비율
-  let src = card.imgSrc || card.img || srcs.length && srcs[0][1] || null, im = null, z = card.imgZ || 1, ox = card.imgX || 0, oy = card.imgY || 0, br = card.imgB || 100, bw = card.imgG || 0;
+  const srcs = []; if (s.p.photoSrc) srcs.push(['원본 사진', s.p.photoSrc]); if (s.p.photo) srcs.push(['프로필 사진', s.p.photo]); for (const e of (s.p.photoHist || []).slice().reverse()) if (e.full || e.th) srcs.push([`${e.age}세`, e.full || e.th]);
+  const W = 178, H = 196, K = 3; // 카드 사진 칸 (고해상도 화면을 위해 3배로 저장)
+  let src = card.imgSrc || (srcs.length ? srcs[0][1] : null), im = null, cutIm = null, z = card.imgZ || 1, ox = card.imgX || 0, oy = card.imgY || 0, br = card.imgB || 100, bw = card.imgG || 0, cut = !!card.imgCut, tol = card.imgT || 40;
   return U.overlay(close => {
-    const cv = h('canvas', { width: W * K, height: H * K, class: 'pcedcv' }), x = cv.getContext('2d');
-    const draw = () => { x.fillStyle = '#20242c'; x.fillRect(0, 0, cv.width, cv.height); if (!im) return; const base = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * base * z, hh = im.naturalHeight * base * z;
-      x.filter = `brightness(${br}%) grayscale(${bw}%)`; x.imageSmoothingQuality = 'high'; x.drawImage(im, ((W - w) / 2 + ox) * K, ((H - hh) / 2 + oy) * K, w * K, hh * K); x.filter = 'none'; };
-    const use = async u => { src = u; im = u ? await loadImg(u) : null; z = 1; ox = 0; oy = 0; zr.value = 1; draw(); };
+    const cv = h('canvas', { width: W * K, height: H * K, class: 'pcedcv' }), x = cv.getContext('2d'), info = h('small', { class: 'mute pcedinfo' });
+    const paint = (ctx, k, show) => { ctx.clearRect(0, 0, W * k, H * k);
+      if (show) { const g = 12 * k; for (let yy = 0; yy < H * k; yy += g) for (let xx = 0; xx < W * k; xx += g) { ctx.fillStyle = ((xx + yy) / g) % 2 ? '#2a303b' : '#20252e'; ctx.fillRect(xx, yy, g, g); } }
+      const I = cut && cutIm ? cutIm : im; if (!I) return; const iw = I.naturalWidth || I.width, ih = I.naturalHeight || I.height, base = Math.max(W / iw, H / ih), w = iw * base * z, hh = ih * base * z;
+      ctx.filter = `brightness(${br}%) grayscale(${bw}%)`; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(I, ((W - w) / 2 + ox) * k, ((H - hh) / 2 + oy) * k, w * k, hh * k); ctx.filter = 'none'; };
+    const draw = () => paint(x, K, true);
+    const mkCut = () => { cutIm = null; if (!cut || !im) { info.textContent = im ? `원본 ${im.naturalWidth}×${im.naturalHeight}px${Math.max(im.naturalWidth, im.naturalHeight) < 500 ? ' · 작은 사진이라 흐릴 수 있습니다' : ''}` : ''; return; }
+      try { cutIm = cutBg(im, tol); info.textContent = `배경 ${Math.round(cutIm._cut * 100)}% 지움${cutIm._cut < .05 ? ' · 배경이 단색이 아니면 잘 지워지지 않습니다' : ''}`; } catch (e) { cutIm = null; info.textContent = '이 사진은 배경을 지울 수 없습니다.'; } };
+    const use = async (u, keep) => { src = u; im = u ? await loadImg(u) : null; if (!keep) { z = 1; ox = 0; oy = 0; zr.value = 1; } mkCut(); draw(); };
     let dg = null;
     cv.addEventListener('pointerdown', e => { dg = { x: e.clientX, y: e.clientY, ox, oy }; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* */ } });
     cv.addEventListener('pointermove', e => { if (!dg) return; const r = cv.getBoundingClientRect(), f = W / r.width; ox = dg.ox + (e.clientX - dg.x) * f; oy = dg.oy + (e.clientY - dg.y) * f; draw(); });
     cv.addEventListener('pointerup', () => { dg = null; }); cv.addEventListener('pointercancel', () => { dg = null; });
-    const zr = h('input', { type: 'range', min: 1, max: 3, step: .01, value: z, oninput: e => { z = +e.target.value; draw(); } });
+    cv.addEventListener('wheel', e => { e.preventDefault(); z = clamp(z * (e.deltaY < 0 ? 1.06 : 1 / 1.06), 1, 4); zr.value = z; draw(); }, { passive: false });
+    const zr = h('input', { type: 'range', min: 1, max: 4, step: .01, value: z, oninput: e => { z = +e.target.value; draw(); } });
     const brr = h('input', { type: 'range', min: 60, max: 140, step: 1, value: br, oninput: e => { br = +e.target.value; draw(); } });
     const bwr = h('input', { type: 'range', min: 0, max: 100, step: 1, value: bw, oninput: e => { bw = +e.target.value; draw(); } });
+    const tr = h('input', { type: 'range', min: 12, max: 90, step: 1, value: tol, disabled: cut ? null : true, onchange: e => { tol = +e.target.value; mkCut(); draw(); } });
+    const cb = h('input', { type: 'checkbox', checked: cut ? true : null, onchange: e => { cut = e.target.checked; tr.disabled = !cut; mkCut(); draw(); } });
     const pick = h('div', { class: 'pcedsrc' }, ...srcs.slice(0, 12).map(([l, u]) => h('button', { class: 'pcedth', title: l, onclick: () => use(u) }, h('img', { src: u, alt: '' }), h('small', null, l))),
       h('button', { class: 'pcedth up', onclick: async () => { const u = await pickFile(); if (u) use(u); } }, h('i', null, '+'), h('small', null, '새 사진')));
-    const save = () => { let url = null; try { url = cv.toDataURL('image/jpeg', .86); } catch (e) { toast('이 사진은 쓸 수 없습니다.'); return; }
-      Object.assign(card, { img: im ? url : null, imgSrc: src && src.length < 400000 ? src : null, imgZ: z, imgX: ox, imgY: oy, imgB: br, imgG: bw }); U.save && U.save(); toast('카드 사진을 바꿨습니다.'); close(); after && after(); };
-    setTimeout(() => use(src).then(() => { z = card.imgZ || 1; ox = card.imgX || 0; oy = card.imgY || 0; zr.value = z; draw(); }), 0);
+    const save = () => { const out = document.createElement('canvas'); out.width = W * K; out.height = H * K; paint(out.getContext('2d'), K, false); let url = null;
+      try { url = cut ? out.toDataURL('image/webp', .92) : out.toDataURL('image/jpeg', .9); if (cut && !/^data:image\/webp/.test(url)) url = out.toDataURL('image/png'); } catch (e) { toast('이 사진은 쓸 수 없습니다.'); return; }
+      Object.assign(card, { img: im ? url : null, imgSrc: src && src.length < 900000 ? src : null, imgZ: z, imgX: ox, imgY: oy, imgB: br, imgG: bw, imgCut: cut ? 1 : 0, imgT: tol }); U.save && U.save(); toast('카드 사진을 바꿨습니다.'); close(); after && after(); };
+    setTimeout(() => use(src, true), 0);
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '카드 사진 편집'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, `${card.clubName} 카드`)),
-      h('div', { class: 'body pcedbody' }, h('div', { class: 'pcedl' }, cv, h('small', { class: 'mute' }, '사진을 끌어 위치를 맞추세요. 이 카드에만 적용됩니다.')),
+      h('div', { class: 'body pcedbody' }, h('div', { class: 'pcedl' }, cv, info, h('small', { class: 'mute' }, '끌어서 위치 · 휠·슬라이더로 확대. 이 카드에만 적용됩니다.')),
         h('div', { class: 'pcedr' }, h('div', { class: 'pcedh' }, '사진 고르기'), pick,
+          h('label', { class: 'pcedck' }, cb, h('span', null, '배경 지우기 (흰색·단색 배경)')), h('label', { class: 'pcedrg' }, h('span', null, '세기'), tr),
           h('label', { class: 'pcedrg' }, h('span', null, '확대'), zr), h('label', { class: 'pcedrg' }, h('span', null, '밝기'), brr), h('label', { class: 'pcedrg' }, h('span', null, '흑백'), bwr),
           h('div', { class: 'pcedact' }, h('button', { class: 'btn sm', onclick: save }, '저장'), card.img ? h('button', { class: 'btn sm ghost', onclick: () => { Object.assign(card, { img: null, imgSrc: null }); U.save && U.save(); close(); after && after(); } }, '기본 사진으로') : null, h('button', { class: 'btn sm ghost', onclick: () => close() }, '취소'))))];
   }, { cls: 'pcedbox' });

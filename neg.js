@@ -103,9 +103,11 @@ TX.negInit = function (S, o) {
   if (R() < .25) locks.num = 1; // 원하는 등번호는 이미 주인이 있다
   if ((c.str || 70) >= 78 && R() < .55) locks.capt = 1; // 주장단은 이미 정해져 있다
   if ((c.str || 70) >= 82 && R() < .35) locks.boMin = r1e4(TX.val(S) * 2.5); // 빅클럽: 바이아웃은 높게만
-  const pat = clamp(Math.round(60 + ag * 8 + rnd(0, 20)), 50, 100);
-  const parts = { head, fin, need, want };
-  return (o.ng2 = { v: 57, w0: ng.w0, r0: ng.r0, head, parts, P: head + 2 + fin + need + want, pat, pat0: pat, locks, n: 0, hist: [], base: cp(TX.defTerms(S, o)), club: null, mine: null });
+  const hasAg = C.WC.agOf && C.WC.agOf(S) ? 1 : 0; // v58: 에이전트가 협상하면 구단이 더 참고, 더 많이 양보한다
+  const pat = clamp(Math.round(60 + hasAg * 10 + ag * 8 + rnd(0, 20)), 50, 100);
+  const agB = hasAg * 3 + ag * 1.5;
+  const parts = { head, fin, need, want, ag: agB };
+  return (o.ng2 = { v: 57, w0: ng.w0, r0: ng.r0, head, parts, P: head + 2 + fin + need + want + agB, pat, pat0: pat, locks, n: 0, hist: [], base: cp(TX.defTerms(S, o)), club: null, mine: null });
 };
 NEG.tol = (S, o) => { const ng = TX.negInit(S, o); return ng.P - (1 - ng.pat / 100) * 4; };
 // 고칠 순서: 부담이 큰 약속·조항부터 구단 기본안 쪽으로 되돌린다
@@ -267,4 +269,58 @@ TX.initClub = function (S, o) {
 };
 // 은퇴 후 코칭스태프 전환
 NEG.retireNote = S => { const K = S.car && S.car.ct; if (K && K.coach) news(S, `${S.p.name}, 은퇴 후 ${cname(S, S.car.club)} 코칭스태프로 합류`, 'info'); };
+
+// ---------- v58: 여름 '커리어 결정' 화면 없이 ----------
+// 시즌이 바뀌는 날, 계약이 남아 있으면 자동으로 잔류하고(임대 복귀·프로 계약도 자동), 그때 남아 있던 제의는 이적시장이 닫힐 때까지
+// 날짜를 두고 하나씩 이적 센터로 도착한다. 결정이 꼭 필요한 경우(계약 만료·방출·무소속)에만 결정 화면이 남는다
+NEG.mustDecide = S => { const st = S.stance || {}; return !S.car.club || S.car.status === 'free' || !!st.release || !!st.expired || !!(st.youthEnd && st.release); };
+const nx0 = GM.nextSeason;
+GM.nextSeason = function (S) {
+  nx0(S);
+  if (!S.wc || S.phase !== 'window' || !C.TX) return;
+  try { NEG.autoWindow(S); } catch (e) { console.error(e); }
+};
+NEG.autoWindow = function (S) {
+  const st = S.stance || {}, X = TX.st(S), d = today(S), tw = C.txWindowAt ? C.txWindowAt(d) : null, end = tw ? tw.d1 - 1 : d + 25;
+  // 사전 계약·이미 합의한 이적은 그대로 진행
+  const ai = (S.offers || []).findIndex(o => o.agreed && !o.withdrawn);
+  if (ai >= 0) { GM.decideWindow(S, { kind: 'offer', i: ai }); if (S.phase === 'window') return; S.offers = []; finishAuto(S); return; }
+  if (NEG.mustDecide(S)) return; // 계약 만료·무소속: 결정 화면
+  // 남은 제의 → 이적 센터 (도착일을 이적시장 기간에 흩어 둔다, 막판 도착도 섞는다)
+  const left = (S.offers || []).filter(o => !o.withdrawn);
+  for (const o of left) {
+    const ex = X.deals.find(x => x.id && x.id === o.id);
+    if (ex) { ex.done = 0; ex.dead = 0; continue; }
+    if (X.deals.some(x => x.club === o.club && !x.dead && !x.done)) continue;
+    const x = TX.mk(S, o.club, { fee: o.fee || 0 }); if (!x) continue;
+    Object.assign(x, { type: o.type || 'transfer', role: o.role || x.role, wage: o.wage || x.wage, years: o.years || x.years });
+    if (o.type === 'loan') { x.fee = 0; x.cs = { st: 'ok', bids: [] }; x.acc = true; }
+    const span = Math.max(1, end - d), late = R() < .25;
+    x.at = late ? Math.max(d + 1, end - Math.floor(R() * 4)) : d + 1 + Math.floor(R() * Math.min(span, 18)); if (late) x.late = 1;
+  }
+  S.offers = [];
+  if (st.extend) { const W = S.wc, RQ = W.req = W.req || { log: [], last: {}, grace: [], sign: null, n: 0 };
+    if (!RQ.log.some(x => x.st === 'offer')) { RQ.log.unshift({ id: (RQ.n = (RQ.n || 0) + 1), k: 'renew', d, rd: d, st: 'offer', res: `${cname(S, S.car.club)}이(가) 계약 연장을 제안했다 · ${st.extend.years}년 · 주급 ${C.fmtEUR ? C.fmtEUR(st.extend.wage) : st.extend.wage}`, offer: { wage: st.extend.wage, years: st.extend.years + (S.car.contract - S.w.year + 1), exp: d + 28 } });
+      TX.inbox(S, { k: 'req', t: `${cname(S, S.car.club)}이(가) 계약 연장을 제안했습니다`, go: 'req' }); } }
+  const kind = st.back ? 'back' : st.promote ? 'promote' : (st.youthEnd && !st.release) ? 'promote' : S.car.status === 'youth' ? 'youth' : 'stay';
+  GM.decideWindow(S, { kind });
+  if (kind === 'back') note(S, `임대가 끝나 ${cname(S, S.car.club)}로 돌아왔다`, 0);
+  if (kind === 'promote') { note(S, `${cname(S, S.car.club)}과 1군 프로 계약을 맺었다`, 1); news(S, `${cname(S, S.car.club)}, ${S.p.name}과 첫 프로 계약`, 'transfer'); }
+  finishAuto(S);
+};
+function finishAuto(S) { if (C.WC && C.WC.tick) C.WC.tick(S); }
+// v58: 계약 마지막 해 봄(2~5월) — 구단이 먼저 재계약 여부를 알려 준다. 재계약을 안 하면 계약이 끝나는 여름에 자유 이적
+NEG.spring = function (S, d) {
+  const car = S.car, W = S.wc; if (!W || car.status !== 'first' || car.contract !== S.w.year || W.rnY === S.w.year) return [];
+  const m = C.ymd(d)[1]; if (m < 2 || m > 5 || R() > 1 / 30) return [];
+  W.rnY = S.w.year; const c = S.w.clubs[car.club]; if (!c || !C.renewDecision) return [];
+  const r = C.renewDecision(S, c), RQ = W.req = W.req || { log: [], last: {}, grace: [], sign: null, n: 0 };
+  if (r && r.renew) { const wage = Math.max(r.wage, car.wage), years = r.years;
+    RQ.log.unshift({ id: (RQ.n = (RQ.n || 0) + 1), k: 'renew', d, rd: d, st: 'offer', res: `계약 만료를 앞두고 ${cname(S, car.club)}이(가) 재계약을 제안했다 · ${years}년 · 주급 ${C.fmtEUR ? C.fmtEUR(wage) : wage}`, offer: { wage, years: years + 1, exp: d + 35 } });
+    TX.inbox(S, { k: 'req', t: `계약 만료를 앞두고 ${cname(S, car.club)}이(가) 재계약을 제안했습니다`, go: 'req', big: 1 });
+    return [`${cname(S, car.club)}이(가) 재계약을 제안했습니다 (내 구단 > 요청·현황)`]; }
+  note(S, `${cname(S, car.club)}은(는) 재계약할 생각이 없다 — 계약이 끝나면 자유 이적`, 0);
+  TX.inbox(S, { k: 'req', t: `${cname(S, car.club)}이(가) 재계약하지 않기로 했습니다. 다른 구단의 사전 계약 제의를 받을 수 있습니다`, go: 'tx' });
+  return [];
+};
 })(window);
