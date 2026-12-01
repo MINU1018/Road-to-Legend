@@ -295,7 +295,7 @@ U.showMatch = function (o) {
       B.append(h('div', { class: 'mgoals' }, ...[0, 1].map(side => h('div', { class: side ? 'r' : '' }, ...goalsBy(side).map(e => h('div', null, pname(e.p, close), ' ' + U.fmtMin(e.m, e.et), e.k === 'p' ? ' (PK)' : e.k === 'o' ? ' (자책)' : fkOf(e) ? ' (프리킥)' : ''))))));
       if (hasLn) {
         const M = getMs(), A = C.MS.team(M, 0, 2), Bt = C.MS.team(M, 1, 2);
-        B.append(h('div', { class: 'msec' }, h('h4', null, '주요 통계'), possBar(A.pos), cmpRow('예상 골 (xG)', A.xg, Bt.xg, 2), cmpRow('전체 슛', A.sh, Bt.sh), cmpRow('유효 슈팅', A.sot, Bt.sot), cmpRow('큰 기회', A.bigC, Bt.bigC), cmpRow('정확한 패스', A.passA, Bt.passA, 0, `${A.passA} (${Math.round(A.passA / Math.max(1, A.pass) * 100)}%)`, `${Bt.passA} (${Math.round(Bt.passA / Math.max(1, Bt.pass) * 100)}%)`),
+        B.append(h('div', { class: 'msec' }, h('h4', null, '주요 통계'), possBar(A.pos), cmpRow('기대 득점 (xG)', A.xg, Bt.xg, 2), cmpRow('슈팅', A.sh, Bt.sh), cmpRow('유효 슈팅', A.sot, Bt.sot), cmpRow('결정적 기회', A.bigC, Bt.bigC), cmpRow('패스 성공', A.passA, Bt.passA, 0, `${A.passA} (${Math.round(A.passA / Math.max(1, A.pass) * 100)}%)`, `${Bt.passA} (${Math.round(Bt.passA / Math.max(1, Bt.pass) * 100)}%)`),
           h('button', { class: 'btn ghost sm', style: { justifySelf: 'center', marginTop: '6px' }, onclick: () => { v.tab = 'stats'; render(); } }, '전체 통계 보기')));
       }
       // 타임라인: 골·골 취소(VAR)·경고·퇴장 (교체는 라인업 탭)
@@ -391,16 +391,16 @@ U.showMatch = function (o) {
       const pc = (a, n) => `${a} (${Math.round(a / Math.max(1, n) * 100)}%)`;
       const sec = (t, ...rows) => h('div', { class: 'msec mst' }, h('h4', null, t), ...rows);
       const gT = A.gdW + Bt.gdW, aT = A.adW + Bt.adW;
-      B.append(sec('주요 통계', possBar(A.pos), cmpRow('예상 골 (xG)', A.xg, Bt.xg, 2), cmpRow('전체 슛', A.sh, Bt.sh), cmpRow('유효 슈팅', A.sot, Bt.sot), cmpRow('상대편 박스 내에서의 터치', A.boxT, Bt.boxT), cmpRow('큰 기회', A.bigC, Bt.bigC), cmpRow('큰 기회 놓침', A.bigMiss, Bt.bigMiss), cmpRow('정확한 패스', A.passA, Bt.passA, 0, pc(A.passA, A.pass), pc(Bt.passA, Bt.pass)), cmpRow('경고', A.y, Bt.y), cmpRow('코너킥', A.corn, Bt.corn)));
+      B.append(sec('주요 통계', possBar(A.pos), cmpRow('기대 득점 (xG)', A.xg, Bt.xg, 2), cmpRow('슈팅', A.sh, Bt.sh), cmpRow('유효 슈팅', A.sot, Bt.sot), cmpRow('상대 박스 안 터치', A.boxT, Bt.boxT), cmpRow('결정적 기회', A.bigC, Bt.bigC), cmpRow('결정적 기회 무산', A.bigMiss, Bt.bigMiss), cmpRow('패스 성공', A.passA, Bt.passA, 0, pc(A.passA, A.pass), pc(Bt.passA, Bt.pass)), cmpRow('경고', A.y, Bt.y), cmpRow('코너킥', A.corn, Bt.corn)));
       B.append(sec('신체 능력', cmpRow('이동 거리', A.km, Bt.km, 1, f1(A.km) + 'km', f1(Bt.km) + 'km'), cmpRow('걷기', A.walk, Bt.walk, 1, f1(A.walk) + 'km', f1(Bt.walk) + 'km'), cmpRow('달리기', A.run, Bt.run, 1, f1(A.run) + 'km', f1(Bt.run) + 'km'), cmpRow('스프린트', A.spr, Bt.spr, 1, f1(A.spr) + 'km', f1(Bt.spr) + 'km'), cmpRow('스프린트 수', A.sprN, Bt.sprN)));
-      B.append(sec('예상 골 (xG)', cmpRow('예상 골 (xG)', A.xg, Bt.xg, 2), cmpRow('xG 오픈 플레이', A.xgOpen, Bt.xgOpen, 2), cmpRow('xG 세트 플레이', A.xgSet, Bt.xgSet, 2), cmpRow('PK 제외 xG', A.npxg, Bt.npxg, 2), cmpRow('xG 유효 슈팅 (xGOT)', A.xgot, Bt.xgot, 2),
-        h('details', { class: 'mxgq' }, h('summary', null, '예상 골(xG)은 무슨 뜻인가요?'), h('div', { class: 'mute' }, '슈팅 위치·각도·슈팅 종류(발/헤더)·상황(일반 플레이/세트피스/역습/페널티킥)으로 그 슈팅이 골이 될 확률을 0~1로 나타낸 값입니다. xGOT는 골문으로 향한 슈팅이 실제로 날아간 위치까지 반영한 값이라, 골키퍼가 막기 어려운 슈팅일수록 높습니다.'))));
-      B.append(sec('슛', cmpRow('전체 슛', A.sh, Bt.sh), cmpRow('빗나간 슈팅', A.shOff, Bt.shOff), cmpRow('유효 슈팅', A.sot, Bt.sot), cmpRow('막힌 슛', A.shBlk, Bt.shBlk), cmpRow('골대에 맞은 슛', A.post, Bt.post), cmpRow('박스 내 슛', A.shIn, Bt.shIn), cmpRow('박스 밖 슛', A.shOut, Bt.shOut)));
+      B.append(sec('기대 득점 (xG)', cmpRow('기대 득점 (xG)', A.xg, Bt.xg, 2), cmpRow('오픈 플레이 xG', A.xgOpen, Bt.xgOpen, 2), cmpRow('세트피스 xG', A.xgSet, Bt.xgSet, 2), cmpRow('PK 제외 xG', A.npxg, Bt.npxg, 2), cmpRow('유효 슈팅 기대 득점 (xGOT)', A.xgot, Bt.xgot, 2),
+        h('details', { class: 'mxgq' }, h('summary', null, '기대 득점(xG)은 무슨 뜻인가요?'), h('div', { class: 'mute' }, '슈팅 위치·각도·슈팅 종류(발/헤더)·상황(오픈 플레이/세트피스/역습/페널티킥)으로 그 슈팅이 골이 될 확률을 0~1로 나타낸 값입니다. xGOT는 골문으로 향한 슈팅이 실제로 날아간 위치까지 반영한 값이라, 골키퍼가 막기 어려운 슈팅일수록 높습니다.'))));
+      B.append(sec('슈팅', cmpRow('슈팅', A.sh, Bt.sh), cmpRow('빗나간 슈팅', A.shOff, Bt.shOff), cmpRow('유효 슈팅', A.sot, Bt.sot), cmpRow('블록된 슈팅', A.shBlk, Bt.shBlk), cmpRow('골대 강타', A.post, Bt.post), cmpRow('박스 안 슈팅', A.shIn, Bt.shIn), cmpRow('박스 밖 슈팅', A.shOut, Bt.shOut)));
       const drA = M.tot[0].drbA ? Math.round(M.tot[0].drbA * (hf === 2 ? 1 : (A.drb / Math.max(1, C.MS.team(M, 0, 2).drb)))) : 0, drB = M.tot[1].drbA ? Math.round(M.tot[1].drbA * (hf === 2 ? 1 : (Bt.drb / Math.max(1, C.MS.team(M, 1, 2).drb)))) : 0;
-      B.append(sec('볼 경합', cmpRow('볼 경합 성공', A.gdW + A.adW, Bt.gdW + Bt.adW), cmpRow('지상 볼 경합 성공', A.gdW, Bt.gdW, 0, pc(A.gdW, gT), pc(Bt.gdW, gT)), cmpRow('공중 볼 경합 성공', A.adW, Bt.adW, 0, pc(A.adW, aT), pc(Bt.adW, aT)), cmpRow('드리블 성공', A.drb, Bt.drb, 0, pc(A.drb, Math.max(A.drb, drA)), pc(Bt.drb, Math.max(Bt.drb, drB)))));
+      B.append(sec('볼 경합', cmpRow('볼 경합 성공', A.gdW + A.adW, Bt.gdW + Bt.adW), cmpRow('그라운드 경합 성공', A.gdW, Bt.gdW, 0, pc(A.gdW, gT), pc(Bt.gdW, gT)), cmpRow('공중볼 경합 성공', A.adW, Bt.adW, 0, pc(A.adW, aT), pc(Bt.adW, aT)), cmpRow('드리블 성공', A.drb, Bt.drb, 0, pc(A.drb, Math.max(A.drb, drA)), pc(Bt.drb, Math.max(Bt.drb, drB)))));
       B.append(sec('반칙', cmpRow('경고', A.y, Bt.y), cmpRow('퇴장', A.r, Bt.r), cmpRow('반칙', A.foul, Bt.foul)));
-      B.append(sec('패스', cmpRow('패스', A.pass, Bt.pass), cmpRow('정확한 패스', A.passA, Bt.passA, 0, pc(A.passA, A.pass), pc(Bt.passA, Bt.pass)), cmpRow('내 팀 진영', A.passOwn, Bt.passOwn), cmpRow('상대 팀 진영', A.passOpp, Bt.passOpp), cmpRow('정확한 긴 패스', A.lngA, Bt.lngA, 0, pc(A.lngA, A.lng), pc(Bt.lngA, Bt.lng)), cmpRow('정확한 크로스', A.crsA, Bt.crsA, 0, pc(A.crsA, A.crs), pc(Bt.crsA, Bt.crs)), cmpRow('던지기', A.thr, Bt.thr), cmpRow('상대편 박스 내에서의 터치', A.boxT, Bt.boxT), cmpRow('오프사이드', A.offs, Bt.offs)));
-      B.append(sec('수비', cmpRow('태클', A.tkl, Bt.tkl), cmpRow('가로채기', A.int, Bt.int), cmpRow('차단', A.blk, Bt.blk), cmpRow('걷어내기', A.clr, Bt.clr), cmpRow('골키퍼 선방', A.sav, Bt.sav)));
+      B.append(sec('패스', cmpRow('패스', A.pass, Bt.pass), cmpRow('패스 성공', A.passA, Bt.passA, 0, pc(A.passA, A.pass), pc(Bt.passA, Bt.pass)), cmpRow('자기 진영', A.passOwn, Bt.passOwn), cmpRow('상대 진영', A.passOpp, Bt.passOpp), cmpRow('롱패스 성공', A.lngA, Bt.lngA, 0, pc(A.lngA, A.lng), pc(Bt.lngA, Bt.lng)), cmpRow('크로스 성공', A.crsA, Bt.crsA, 0, pc(A.crsA, A.crs), pc(Bt.crsA, Bt.crs)), cmpRow('던지기', A.thr, Bt.thr), cmpRow('상대 박스 안 터치', A.boxT, Bt.boxT), cmpRow('오프사이드', A.offs, Bt.offs)));
+      B.append(sec('수비', cmpRow('태클', A.tkl, Bt.tkl), cmpRow('가로채기', A.int, Bt.int), cmpRow('슈팅 블록', A.blk, Bt.blk), cmpRow('걷어내기', A.clr, Bt.clr), cmpRow('골키퍼 선방', A.sav, Bt.sav)));
       const zone = sd => h('div', { class: 'mzone' + (sd ? ' r' : '') }, ...M.tot[sd].zone.map((z, i) => h('div', { class: 'mz', style: { '--a': Math.min(.85, z / 60) } }, h('b', null, z + '%'), h('small', null, ['왼쪽', '중앙', '오른쪽'][i]))));
       B.append(sec('공격 구역', h('div', { class: 'mzones' }, h('div', null, h('div', { class: 'lbl' }, tname(0)), zone(0)), h('div', null, h('div', { class: 'lbl' }, tname(1)), zone(1))), h('div', { class: 'mute', style: { fontSize: '11px' } }, '공격 방향 기준, 각 측면을 통해 진행한 공격 비율')));
       B.append(playerTable(M));
@@ -419,13 +419,13 @@ U.showMatch = function (o) {
       const n = id => nameOf(id);
       const C1 = (l, f, sv) => [l, f, sv || f];
       const DEFS = {
-        main: [C1('평점', p => U.rt1(p.rt), p => p.rt), C1('출전 시간', p => p.min + "'", p => p.min), C1('득점', p => p.st.g), C1('어시스트', p => p.st.a), C1('xG', p => f2(p.st.xg), p => p.st.xg), C1('xA', p => f2(p.st.xa), p => p.st.xa), C1('xG+xA', p => f2(p.st.xg + p.st.xa), p => p.st.xg + p.st.xa), C1('수비적 행동', p => p.st.def)],
-        att: [C1('슈팅', p => p.st.sh), C1('유효 슈팅', p => p.st.sot), C1('xG', p => f2(p.st.xg), p => p.st.xg), C1('xGOT', p => f2(p.st.xgot), p => p.st.xgot), C1('박스 내 터치', p => p.st.boxT), C1('드리블 성공', p => `${p.st.drb}/${p.st.drbT}`, p => p.st.drb), C1('볼 뺏김', p => p.st.disp), C1('오프사이드', p => p.st.offs)],
-        pass: [C1('정확한 패스', p => pctS(p.st.passA, p.st.pass), p => p.st.passA), C1('기회 창출', p => p.st.kp), C1('큰 기회 만듦', p => p.st.bigC), C1('xA', p => f2(p.st.xa), p => p.st.xa), C1('공격 지역 패스', p => p.st.fin3), C1('정확한 긴 패스', p => `${p.st.lngA}/${p.st.lng}`, p => p.st.lngA), C1('정확한 크로스', p => `${p.st.crsA}/${p.st.crs}`, p => p.st.crsA), C1('터치', p => p.st.touch)],
-        def: [C1('수비적 행동', p => p.st.def), C1('태클', p => p.st.tkl), C1('가로채기', p => p.st.int), C1('차단', p => p.st.blk), C1('걷어내기', p => p.st.clr), C1('볼 회수', p => p.st.rec), C1('드리블 돌파 허용', p => p.st.past)],
-        duel: [C1('볼 경합 성공', p => p.st.duelW), C1('지상 볼 경합', p => pctS(p.st.gdW, p.st.gd), p => p.st.gdW), C1('공중 볼 경합', p => pctS(p.st.adW, p.st.ad), p => p.st.adW), C1('당한 파울', p => p.st.fouled), C1('반칙', p => p.st.foul)],
+        main: [C1('평점', p => U.rt1(p.rt), p => p.rt), C1('출전 시간', p => p.min + "'", p => p.min), C1('득점', p => p.st.g), C1('어시스트', p => p.st.a), C1('xG', p => f2(p.st.xg), p => p.st.xg), C1('xA', p => f2(p.st.xa), p => p.st.xa), C1('xG+xA', p => f2(p.st.xg + p.st.xa), p => p.st.xg + p.st.xa), C1('수비 활동', p => p.st.def)],
+        att: [C1('슈팅', p => p.st.sh), C1('유효 슈팅', p => p.st.sot), C1('xG', p => f2(p.st.xg), p => p.st.xg), C1('xGOT', p => f2(p.st.xgot), p => p.st.xgot), C1('박스 내 터치', p => p.st.boxT), C1('드리블 성공', p => `${p.st.drb}/${p.st.drbT}`, p => p.st.drb), C1('볼 소유권 상실', p => p.st.disp), C1('오프사이드', p => p.st.offs)],
+        pass: [C1('패스 성공', p => pctS(p.st.passA, p.st.pass), p => p.st.passA), C1('기회 창출', p => p.st.kp), C1('결정적 기회 창출', p => p.st.bigC), C1('xA', p => f2(p.st.xa), p => p.st.xa), C1('공격 지역 패스', p => p.st.fin3), C1('롱패스 성공', p => `${p.st.lngA}/${p.st.lng}`, p => p.st.lngA), C1('크로스 성공', p => `${p.st.crsA}/${p.st.crs}`, p => p.st.crsA), C1('터치', p => p.st.touch)],
+        def: [C1('수비 활동', p => p.st.def), C1('태클', p => p.st.tkl), C1('가로채기', p => p.st.int), C1('슈팅 블록', p => p.st.blk), C1('걷어내기', p => p.st.clr), C1('볼 회수', p => p.st.rec), C1('드리블 돌파 허용', p => p.st.past)],
+        duel: [C1('볼 경합 성공', p => p.st.duelW), C1('지상 볼 경합', p => pctS(p.st.gdW, p.st.gd), p => p.st.gdW), C1('공중 볼 경합', p => pctS(p.st.adW, p.st.ad), p => p.st.adW), C1('파울 유도', p => p.st.fouled), C1('반칙', p => p.st.foul)],
         phys: [C1('이동 거리', p => f1(p.st.km) + 'km', p => p.st.km), C1('최고 속도', p => f1(p.st.top) + 'km/h', p => p.st.top), C1('걷기', p => f1(p.st.walk) + 'km', p => p.st.walk), C1('조깅', p => f1(p.st.jog) + 'km', p => p.st.jog), C1('달리기', p => f1(p.st.run) + 'km', p => p.st.run), C1('스프린트', p => Math.round(p.st.spr * 1000) + 'm', p => p.st.spr), C1('스프린트 수', p => p.st.sprN)],
-        gk: [C1('선방', p => p.st.sav), C1('실점', p => p.st.conc), C1('상대 xGOT', p => f2(p.st.xgotF), p => p.st.xgotF), C1('득점 차단', p => (p.st.prev >= 0 ? '+' : '') + f2(p.st.prev), p => p.st.prev), C1('다이빙 세이브', p => p.st.dive), C1('박스 내 세이브', p => p.st.savIn), C1('공중에서 잡기', p => p.st.claim || 0), C1('펀칭', p => p.st.punch || 0), C1('스위퍼 처리', p => p.st.sweep || 0), C1('던지기', p => p.st.gkThr || 0)]
+        gk: [C1('선방', p => p.st.sav), C1('실점', p => p.st.conc), C1('상대 xGOT', p => f2(p.st.xgotF), p => p.st.xgotF), C1('실점 방지', p => (p.st.prev >= 0 ? '+' : '') + f2(p.st.prev), p => p.st.prev), C1('다이빙 세이브', p => p.st.dive), C1('박스 안 선방', p => p.st.savIn), C1('공중볼 캐치', p => p.st.claim || 0), C1('펀칭', p => p.st.punch || 0), C1('스위퍼 처리', p => p.st.sweep || 0), C1('던지기', p => p.st.gkThr || 0)]
       };
       const TB = [['main', '주요 통계'], ['att', '공격'], ['pass', '패스'], ['def', '수비'], ['duel', '볼 경합'], ['phys', '신체 능력'], ['gk', '골키핑']];
       const cols = DEFS[v.pt] || DEFS.main;
@@ -459,22 +459,22 @@ U.showMatch = function (o) {
       const tl = [];
       if (!p.start) tl.push([p.on, '↑ 교체 투입']);
       if (gk) for (const x of M.shots.filter(z => z.gk === p.id)) tl.push([x.m, x.res === '골' ? '실점' : '선방', x.res === '골']);
-      else for (const x of M.shots.filter(z => z.p === p.id)) tl.push([x.m, x.res === '골' ? '골' : x.res === '선방' ? '유효 슈팅' : x.res === '막힘' ? '막힌 슛' : x.res === '골대' ? '골대' : '빗나감', x.res === '골']);
+      else for (const x of M.shots.filter(z => z.p === p.id)) tl.push([x.m, x.res === '골' ? '골' : x.res === '선방' ? '유효 슈팅' : x.res === '막힘' ? '블록된 슈팅' : x.res === '골대' ? '골대' : '빗나감', x.res === '골']);
       for (const e of d.ev) { if (e.a === p.id && e.p !== p.id) tl.push([e.m, '도움', true]); if (e.p === p.id && 'yr2'.includes(e.k)) tl.push([e.m, KIND[e.k]]); if (e.p === p.id && e.k === 'o') tl.push([e.m, '자책골']); }
       if (p.start && p.off < 90 && !t.r) tl.push([p.off, '↓ 교체 아웃']);
       tl.sort((a, b) => a[0] - b[0]);
       const rows = (pairs) => h('div', { class: 'pskv' }, ...pairs.filter(Boolean).map(([l, val]) => h('div', null, h('span', null, l), h('b', null, val))));
-      const keyS = gk ? [['출전 시간', p.min + "'"], ['예상 어시스트 (xA)', f2(t.xa)], ['선방', t.sav], ['실점 수', t.conc], ['상대 xGOT', f2(t.xgotF)], ['득점 차단', (t.prev >= 0 ? '+' : '') + f2(t.prev)]]
-        : atk ? [['출전 시간', p.min + "'"], ['득점', t.g], ['어시스트', t.a], ['예상 골 (xG)', f2(t.xg)], ['유효 슈팅 기대 득점 (xGOT)', f2(t.xgot)], ['예상 어시스트 (xA)', f2(t.xa)], ['xG + xA', f2(t.xg + t.xa)], ['최고 속도', f1(t.top) + 'km/h'], ['이동 거리', f1(t.km) + 'km'], ['정확한 패스', pctS(t.passA, t.pass)], ['기회 창출', t.kp], ['큰 기회 만듦', t.bigC], ['유효 슈팅', t.sot], ['빗나간 슈팅', t.shOff], ['막힌 슛', t.shBlk], ['슈팅 정확도', pctS(t.sot, t.sh - t.shBlk)]]
-          : [['출전 시간', p.min + "'"], ['득점', t.g], ['어시스트', t.a], t.sh ? ['예상 골 (xG)', f2(t.xg)] : null, ['예상 어시스트 (xA)', f2(t.xa)], ['xG + xA', f2(t.xg + t.xa)], ['최고 속도', f1(t.top) + 'km/h'], ['이동 거리', f1(t.km) + 'km'], ['정확한 패스', pctS(t.passA, t.pass)], ['기회 창출', t.kp], ['수비적 행동', t.def]];
+      const keyS = gk ? [['출전 시간', p.min + "'"], ['기대 어시스트 (xA)', f2(t.xa)], ['선방', t.sav], ['실점', t.conc], ['상대 xGOT', f2(t.xgotF)], ['실점 방지', (t.prev >= 0 ? '+' : '') + f2(t.prev)]]
+        : atk ? [['출전 시간', p.min + "'"], ['득점', t.g], ['어시스트', t.a], ['기대 득점 (xG)', f2(t.xg)], ['유효 슈팅 기대 득점 (xGOT)', f2(t.xgot)], ['기대 어시스트 (xA)', f2(t.xa)], ['xG + xA', f2(t.xg + t.xa)], ['최고 속도', f1(t.top) + 'km/h'], ['이동 거리', f1(t.km) + 'km'], ['패스 성공', pctS(t.passA, t.pass)], ['기회 창출', t.kp], ['결정적 기회 창출', t.bigC], ['유효 슈팅', t.sot], ['빗나간 슈팅', t.shOff], ['블록된 슈팅', t.shBlk], ['슈팅 정확도', pctS(t.sot, t.sh - t.shBlk)]]
+          : [['출전 시간', p.min + "'"], ['득점', t.g], ['어시스트', t.a], t.sh ? ['기대 득점 (xG)', f2(t.xg)] : null, ['기대 어시스트 (xA)', f2(t.xa)], ['xG + xA', f2(t.xg + t.xa)], ['최고 속도', f1(t.top) + 'km/h'], ['이동 거리', f1(t.km) + 'km'], ['패스 성공', pctS(t.passA, t.pass)], ['기회 창출', t.kp], ['수비 활동', t.def]];
       B.append(h('div', { class: 'msec' }, h('h4', null, '주요 통계'), rows(keyS),
         tl.length ? h('div', { class: 'pstl' }, ...tl.map(([m, l, hi]) => h('span', { class: 'chip' + (hi ? ' hi' : '') }, h('b', null, m + "'"), ' ' + l))) : null));
-      if (gk) B.append(h('div', { class: 'msec' }, h('h4', null, '골키핑'), rows([['정확한 패스', pctS(t.passA, t.pass)], ['정확한 긴 패스', pctS(t.lngA, t.lng)], ['다이빙 세이브', t.dive], ['박스 내 세이브', t.savIn], ['키퍼가 스위퍼로 처리', t.sweep || 0], ['펀칭', t.punch || 0], ['던지기', t.gkThr || 0], ['공중에서 잡기', t.claim || 0], ['볼 회수', t.rec], ['걷어내기', t.clr], ['터치', t.touch]])));
+      if (gk) B.append(h('div', { class: 'msec' }, h('h4', null, '골키핑'), rows([['패스 성공', pctS(t.passA, t.pass)], ['롱패스 성공', pctS(t.lngA, t.lng)], ['다이빙 세이브', t.dive], ['박스 안 선방', t.savIn], ['스위핑', t.sweep || 0], ['펀칭', t.punch || 0], ['던지기', t.gkThr || 0], ['공중볼 캐치', t.claim || 0], ['볼 회수', t.rec], ['걷어내기', t.clr], ['터치', t.touch]])));
       else {
-        B.append(h('div', { class: 'msec' }, h('h4', null, '공격'), rows([['터치', t.touch], ['상대편 박스 내에서의 터치', t.boxT], ['공격 지역 패스', t.fin3], ['라인을 뚫는 패스', t.lineBr], ['정확한 긴 패스', pctS(t.lngA, t.lng)], ['정확한 크로스', pctS(t.crsA, t.crs)], ['드리블 성공', pctS(t.drb, t.drbT)], ['볼 뺏김', t.disp], ['오프사이드', t.offs], ['PK 제외 xG', f2(t.npxg)]])));
-        B.append(h('div', { class: 'msec' }, h('h4', null, '수비'), rows([['수비적 행동', t.def], ['태클', t.tkl], ['차단', t.blk], ['걷어내기', t.clr], ['가로채기', t.int], ['볼 회수', t.rec], ['드리블 돌파 허용', t.past]])));
+        B.append(h('div', { class: 'msec' }, h('h4', null, '공격'), rows([['터치', t.touch], ['상대 박스 안 터치', t.boxT], ['공격 지역 패스', t.fin3], ['라인 브레이킹 패스', t.lineBr], ['롱패스 성공', pctS(t.lngA, t.lng)], ['크로스 성공', pctS(t.crsA, t.crs)], ['드리블 성공', pctS(t.drb, t.drbT)], ['볼 소유권 상실', t.disp], ['오프사이드', t.offs], ['PK 제외 xG', f2(t.npxg)]])));
+        B.append(h('div', { class: 'msec' }, h('h4', null, '수비'), rows([['수비 활동', t.def], ['태클', t.tkl], ['슈팅 블록', t.blk], ['걷어내기', t.clr], ['가로채기', t.int], ['볼 회수', t.rec], ['드리블 돌파 허용', t.past]])));
       }
-      B.append(h('div', { class: 'msec' }, h('h4', null, '볼 경합'), rows([['지상 볼 경합 성공', pctS(t.gdW, t.gd)], ['공중 볼 경합 성공', pctS(t.adW, t.ad)], ['당한 파울', t.fouled], ['반칙', t.foul]])));
+      B.append(h('div', { class: 'msec' }, h('h4', null, '볼 경합'), rows([['그라운드 경합 성공', pctS(t.gdW, t.gd)], ['공중볼 경합 성공', pctS(t.adW, t.ad)], ['파울 유도', t.fouled], ['반칙', t.foul]])));
       const pc = x => t.km ? Math.round(x / t.km * 100) : 0;
       B.append(h('div', { class: 'msec' }, h('h4', null, '신체 능력'), rows([['최고 속도', f1(t.top) + 'km/h'], ['이동 거리', f1(t.km) + 'km'], ['걷기', `${f1(t.walk)}km (${pc(t.walk)}%)`], ['조깅', `${f1(t.jog)}km (${pc(t.jog)}%)`], ['달리기', `${f1(t.run)}km (${pc(t.run)}%)`], ['스프린트', `${Math.round(t.spr * 1000)}m (${pc(t.spr)}%)`], ['스프린트 수', t.sprN]])));
     }
@@ -492,9 +492,9 @@ U.showMatch = function (o) {
       top(q => q.st.km, 9, x => `경기에서 가장 긴 이동 거리(${f1(x)}km)를 기록했다`);
       top(q => q.st.top, 30, x => `경기 최고 속도(${f1(x)}km/h)를 찍었다`);
       top(q => q.st.kp, 2, x => `양 팀 최다 기회 창출(${x}회)`);
-      top(q => q.st.def, 6, x => `양 팀 최다 수비적 행동(${x}회)`);
+      top(q => q.st.def, 6, x => `양 팀 최다 수비 활동(${x}회)`);
       top(q => q.st.duelW, 7, x => `볼 경합 최다 승리(${x}회)`);
-      top(q => q.st.passA, 40, x => `경기 최다 정확한 패스(${x}회)`);
+      top(q => q.st.passA, 40, x => `경기 최다 패스 성공(${x}회)`);
       top(q => q.st.touch, 60, x => `경기 최다 터치(${x}회)`);
       top(q => q.st.xg, .5, x => `경기 최고 xG(${f2(x)})`);
       top(q => q.st.sav, 3, x => `선방 ${x}회로 경기 최다`);

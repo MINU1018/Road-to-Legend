@@ -299,8 +299,8 @@ function updateRole(S) {
   }
 }
 C.updateRole = updateRole;
-function isPenTaker(S) { const a = S.p.a, r = roleOf(S.p); return a.penalties >= (['ST', 'AM', 'W'].includes(r) ? 68 : 80) && ['key', 'starter'].includes(S.ss.role); }
-function isFkTaker(S) { const a = S.p.a; return (a.fkAcc + a.curve) / 2 >= 74 && ['key', 'starter'].includes(S.ss.role); }
+function isPenTaker(S) { if (S.car && S.car.kick >= 1 && S.ss && ['key', 'starter', 'rotation'].includes(S.ss.role)) return true; const a = S.p.a, r = roleOf(S.p); return a.penalties >= (['ST', 'AM', 'W'].includes(r) ? 68 : 80) && ['key', 'starter'].includes(S.ss.role); }
+function isFkTaker(S) { if (S.car && S.car.kick >= 2 && S.ss && ['key', 'starter', 'rotation'].includes(S.ss.role)) return true; const a = S.p.a; return (a.fkAcc + a.curve) / 2 >= 74 && ['key', 'starter'].includes(S.ss.role); }
 
 // 대륙 대회 구성
 // 국가대표 일정

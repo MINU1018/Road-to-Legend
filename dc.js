@@ -6,8 +6,8 @@
 const C = G.TC;
 const DC = C.DC = C.DC || {};
 const cache = new Map();
-const SITK = { '일반 플레이': 'open', '역습': 'counter', '코너킥': 'corner', '세트피스': 'setp', '페널티킥': 'pen' };
-DC.SIT = [['open', '일반 플레이'], ['counter', '역습'], ['corner', '코너킥'], ['setp', '프리킥 크로스 등'], ['fk', '직접 프리킥'], ['pen', '페널티킥']];
+const SITK = { '오픈 플레이': 'open', '역습': 'counter', '코너킥': 'corner', '세트피스': 'setp', '페널티킥': 'pen' };
+DC.SIT = [['open', '오픈 플레이'], ['counter', '역습'], ['corner', '코너킥'], ['setp', '프리킥 크로스 등'], ['fk', '직접 프리킥'], ['pen', '페널티킥']];
 DC.BINS = ["1–15'", "16–30'", "31–45'", "46–60'", "61–75'", "76–90'+"];
 const binOf = m => Math.min(5, Math.floor(Math.max(0, m - 1) / 15));
 const TK = ['crsG', 'crsGo', 'fkG', 'crsSh', 'pass', 'passA', 'touch', 'boxT', 'lng', 'lngA', 'crs', 'crsA', 'tkl', 'int', 'clr', 'gdW', 'adW', 'drb', 'foul', 'offs', 'km', 'spr', 'sprN', 'passOpp', 'passOwn', 'pos', 'corn', 'sh', 'sot', 'shIn', 'shOut', 'bigC', 'bigMiss', 'xg', 'xgOpen', 'xgSet', 'npxg', 'xgot', 'blk', 'sav', 'y', 'r', 'goals'];
@@ -106,7 +106,7 @@ DC.TM = [
   { k: 'sotp', l: '유효 슈팅 비율', c: 'att', b: 1, d: 1, u: '%', f: T => pct(T.sot, T.sh), s: '유효 슈팅 비율' },
   { k: 'conv', l: '슈팅 전환율', c: 'att', b: 1, d: 1, u: '%', f: T => pct(T.gf, T.sh), s: '슈팅 대비 득점' },
   { k: 'fin', l: '마무리 (득점−xG)', c: 'att', b: 1, d: 1, abs: 1, f: T => T.gf - T.xg, s: '기대 득점(xG) 대비 득점' },
-  { k: 'bigC', l: '경기당 빅찬스', c: 'att', b: 1, d: 2, f: T => per(T, 'bigC'), s: '결정적 기회 창출' },
+  { k: 'bigC', l: '경기당 결정적 기회', c: 'att', b: 1, d: 2, f: T => per(T, 'bigC'), s: '결정적 기회 창출' },
   { k: 'boxT', l: '경기당 박스 안 터치', c: 'att', b: 1, d: 1, f: T => per(T, 'boxT'), s: '박스 안 터치' },
   { k: 'shOut', l: '박스 밖 슈팅 비중', c: 'att', b: 0, d: 1, u: '%', f: T => pct(T.shOut, T.sh), s: '중거리 슈팅 비중' },
   { k: 'gCounter', l: '역습 득점 비중', c: 'att', b: 0, d: 1, u: '%', f: T => share(T, ['counter']), s: '역습을 통한 득점 비중' },
@@ -114,7 +114,7 @@ DC.TM = [
   { k: 'gCrs', l: '크로스 득점 비중', c: 'att', b: 0, d: 1, u: '%', f: T => pct(T.crsG, T.gf), s: '크로스로 만든 골 비중 (코너킥·프리킥 크로스 포함)' },
   { k: 'gCrsO', l: '오픈 플레이 크로스 득점', c: 'att', b: 1, d: 0, f: T => T.crsGo, s: '코너·프리킥을 뺀 크로스 득점 수', tot: 1 },
   { k: 'gFk', l: '직접 프리킥 득점', c: 'att', b: 1, d: 0, f: T => T.fkG, s: '직접 프리킥 골 수', tot: 1 },
-  { k: 'crsConv', l: '크로스 → 슈팅 득점률', c: 'att', b: 1, d: 1, u: '%', f: T => pct(T.crsG, T.crsSh), s: '크로스에서 나온 슈팅 중 골이 된 비율' },
+  { k: 'crsConv', l: '크로스 슈팅 득점률', c: 'att', b: 1, d: 1, u: '%', f: T => pct(T.crsG, T.crsSh), s: '크로스에서 나온 슈팅 중 골이 된 비율' },
   { k: 'gHead', l: '헤더 득점 비중', c: 'att', b: 0, d: 1, u: '%', f: T => pct(T.gHead, T.gf), s: '헤더(크로스·세트피스 머리) 득점 비중' },
   { k: 'ga', l: '경기당 실점', c: 'def', b: -1, d: 2, f: T => T.m ? T.ga / T.m : 0, s: '실점' },
   { k: 'xga', l: '경기당 허용 xG', c: 'def', b: -1, d: 2, f: T => T.m ? T.A.xg / T.m : 0, s: '상대에게 허용한 xG' },
@@ -123,7 +123,7 @@ DC.TM = [
   { k: 'tkl', l: '경기당 태클', c: 'def', b: 1, d: 1, f: T => per(T, 'tkl'), s: '태클 수' },
   { k: 'int', l: '경기당 가로채기', c: 'def', b: 1, d: 1, f: T => per(T, 'int'), s: '가로채기' },
   { k: 'clr', l: '경기당 걷어내기', c: 'def', b: 0, d: 1, f: T => per(T, 'clr'), s: '걷어내기' },
-  { k: 'gdp', l: '지상 경합 성공률', c: 'def', b: 1, d: 1, u: '%', f: T => pct(T.gdW, T.gdW + T.gdL), s: '태클·지상 경합 성공률' },
+  { k: 'gdp', l: '그라운드 경합 성공률', c: 'def', b: 1, d: 1, u: '%', f: T => pct(T.gdW, T.gdW + T.gdL), s: '태클·지상 경합 성공률' },
   { k: 'adp', l: '공중볼 경합 성공률', c: 'def', b: 1, d: 1, u: '%', f: T => pct(T.adW, T.adW + T.adL), s: '공중볼 경합 성공률' },
   { k: 'ppda', l: '압박 강도 (PPDA)', c: 'def', b: -1, d: 1, f: T => { const a = T.tkl + T.int + T.foul; return a ? T.A.passOwn / a : 0; }, s: '압박 강도(PPDA, 낮을수록 강함)' },
   { k: 'foul', l: '경기당 파울', c: 'def', b: -1, d: 1, f: T => per(T, 'foul'), s: '파울' },
@@ -148,16 +148,16 @@ DC.PM = [
   { k: 'rt', l: '평균 평점', b: 1, d: 2, f: P => P.rtN ? P.rt / P.rtN : 0 },
   { k: 'g', l: '득점', b: 1, d: 0, f: P => P.g, tot: 1 }, { k: 'a', l: '도움', b: 1, d: 0, f: P => P.a, tot: 1 },
   { k: 'g90', l: '90분당 득점', b: 1, d: 2, f: P => p90(P, 'g') }, { k: 'xg90', l: '90분당 xG', b: 1, d: 2, f: P => p90(P, 'xg') },
-  { k: 'xa90', l: '90분당 xA', b: 1, d: 2, f: P => p90(P, 'xa') }, { k: 'kp90', l: '90분당 키 패스', b: 1, d: 2, f: P => p90(P, 'kp') },
+  { k: 'xa90', l: '90분당 xA', b: 1, d: 2, f: P => p90(P, 'xa') }, { k: 'kp90', l: '90분당 키패스', b: 1, d: 2, f: P => p90(P, 'kp') },
   { k: 'sh90', l: '90분당 슈팅', b: 1, d: 2, f: P => p90(P, 'sh') }, { k: 'drb90', l: '90분당 드리블 성공', b: 1, d: 2, f: P => p90(P, 'drb') },
   { k: 'passp', l: '패스 성공률', b: 1, d: 1, u: '%', f: P => pct(P.passA, P.pass) }, { k: 'pass90', l: '90분당 패스', b: 1, d: 1, f: P => p90(P, 'pass') },
-  { k: 'crs90', l: '90분당 크로스', b: 1, d: 2, f: P => p90(P, 'crs') }, { k: 'crsAs', l: '크로스 도움', b: 1, d: 0, f: P => P.crsAs || 0, tot: 1 }, { k: 'crsKp90', l: '90분당 크로스 키 패스', b: 1, d: 2, f: P => p90(P, 'crsKp') }, { k: 'lb90', l: '90분당 라인 브레이킹 패스', b: 1, d: 2, f: P => p90(P, 'lineBr') },
+  { k: 'crs90', l: '90분당 크로스', b: 1, d: 2, f: P => p90(P, 'crs') }, { k: 'crsAs', l: '크로스 도움', b: 1, d: 0, f: P => P.crsAs || 0, tot: 1 }, { k: 'crsKp90', l: '90분당 크로스 키패스', b: 1, d: 2, f: P => p90(P, 'crsKp') }, { k: 'lb90', l: '90분당 라인 브레이킹 패스', b: 1, d: 2, f: P => p90(P, 'lineBr') },
   { k: 'tkl90', l: '90분당 태클', b: 1, d: 2, f: P => p90(P, 'tkl') }, { k: 'int90', l: '90분당 가로채기', b: 1, d: 2, f: P => p90(P, 'int') },
   { k: 'rec90', l: '90분당 볼 회수', b: 1, d: 2, f: P => p90(P, 'rec') }, { k: 'clr90', l: '90분당 걷어내기', b: 1, d: 2, f: P => p90(P, 'clr') },
-  { k: 'gdp', l: '지상 경합 성공률', b: 1, d: 1, u: '%', f: P => pct(P.gdW, P.gdW + P.gdL) }, { k: 'adp', l: '공중볼 성공률', b: 1, d: 1, u: '%', f: P => pct(P.adW, P.adW + P.adL) },
+  { k: 'gdp', l: '그라운드 경합 성공률', b: 1, d: 1, u: '%', f: P => pct(P.gdW, P.gdW + P.gdL) }, { k: 'adp', l: '공중볼 경합 성공률', b: 1, d: 1, u: '%', f: P => pct(P.adW, P.adW + P.adL) },
   { k: 'km90', l: '90분당 활동량', b: 1, d: 2, u: 'km', f: P => p90(P, 'km') }, { k: 'spr90', l: '90분당 스프린트 횟수', b: 1, d: 1, f: P => p90(P, 'sprN') },
   { k: 'top', l: '최고 속도', b: 1, d: 1, u: 'km/h', f: P => P.top }, { k: 'min', l: '출전 시간', b: 1, d: 0, u: "'", f: P => P.min, tot: 1 },
-  { k: 'sv', l: '세이브 성공률', b: 1, d: 1, u: '%', gk: 1, f: P => pct(P.sav, P.faced) }
+  { k: 'sv', l: '선방률', b: 1, d: 1, u: '%', gk: 1, f: P => pct(P.sav, P.faced) }
 ];
 DC.PMK = Object.fromEntries(DC.PM.map(m => [m.k, m]));
 // 리그 안 순위 (1 = 가장 좋음)와 백분위 (100 = 가장 좋음)

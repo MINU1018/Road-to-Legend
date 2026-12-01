@@ -275,7 +275,7 @@ U.PK = pos => { const r = C.ROLE[pos]; return r === 'GK' ? 'GK' : r === 'CB' || 
 const PC = {
   g: ['골', t => t.goals || 0], a: ['도움', t => t.assists || 0],
   ca: ['실점', t => t.concOn || 0], cs: ['클린시트', t => t.cs || 0], sv: ['선방', t => t.saves || 0], svp: ['선방률', t => pctOf(t.saves || 0, t.sotFaced || 0)],
-  tk: ['태클', t => t.tackles || 0], it: ['가로채기', t => t.ints || 0], cl: ['걷어내기', t => t.clear || 0], bl: ['슛 차단', t => t.blocks || 0], dfa: ['차단', t => (t.tackles || 0) + (t.ints || 0)],
+  tk: ['태클', t => t.tackles || 0], it: ['가로채기', t => t.ints || 0], cl: ['걷어내기', t => t.clear || 0], bl: ['슈팅 블록', t => t.blocks || 0], dfa: ['차단', t => (t.tackles || 0) + (t.ints || 0)],
   ch: ['기회 창출', t => t.chances || 0], pp: ['패스 성공률', t => pctOf(t.passOk || 0, t.passAtt || 0)], sh: ['슈팅', t => t.shots || 0], xg: ['xG', t => (t.xg || 0).toFixed(1)], dr: ['드리블 성공', t => t.dribOk || 0]
 };
 const PSET = {
@@ -1028,16 +1028,20 @@ function stanceRow(c, title, terms, kind, btn, ghost) {
 }
 function offerRow(o, i) {
   const c = club(o.club), lg = S.w.lg[c.lg];
-  const negBtn = S.wc && U.wcNeg ? (o.neg ? h('span', { class: 'chip' }, '협상 완료') : h('button', { class: 'btn ghost sm', onclick: () => U.wcNeg(i) }, '협상')) : o.neg ? h('span', { class: 'chip ' + (o.negRes === 'up' ? 'good' : '') }, o.negRes === 'up' ? '조건 개선' : '조건 동일') : h('button', { class: 'btn ghost sm', title: '50% 조건 개선 · 30% 동일 · 20% 제안 철회', onclick: () => { const r = GM.negotiate(S, i); toast(r.negRes === 'up' ? '연봉이 올랐습니다!' : r.negRes === 'gone' ? `${C.jo(c.name, '이', '가')} 제안을 철회했습니다.` : '조건은 그대로입니다.'); render(); } }, '협상');
+  // v56: 구단 간 협상 상태 → 개인 협상(협상 테이블) → 수락. 내 구단이 거절하면 이적 요청서·언론 플레이로만 압박할 수 있다
+  const TXo = S.wc && C.TX, blocked = TXo && o.acc === false && !o.freeA && !o.bo;
+  const negBtn = S.wc && U.txNeg ? h('button', { class: 'btn ghost sm', disabled: blocked ? true : null, onclick: () => U.txNeg(o, () => render()) }, o.neg ? '조건 다시 보기' : '개인 협상') : S.wc && U.wcNeg ? (o.neg ? h('span', { class: 'chip' }, '협상 완료') : h('button', { class: 'btn ghost sm', onclick: () => U.wcNeg(i) }, '협상')) : null;
   return h('div', { class: 'offer', style: Object.assign(tintStyle(c, .22), { animationDelay: i * 60 + 'ms' }) }, watermark(c), crest(c, 40),
-    h('div', { style: { minWidth: 0 } }, h('div', { class: 'cn' }, h('span', { class: 'lnk', onclick: () => U.openClub(c.id) }, c.name), ' ', o.type === 'loan' ? h('span', { class: 'chip blue' }, '임대') : o.free ? h('span', { class: 'chip good' }, '자유 계약') : null, o.cut ? h('span', { class: 'chip bad' }, `주급 ${o.cut}% 삭감`) : null, o.req ? h('span', { class: 'chip' }, o.req === 'direct' ? '직접 제안' : '역제의') : null, o.agent ? h('span', { class: 'chip' }, '에이전트') : null, S.wc && o.promise ? h('span', { class: 'chip', title: '협상에서 약속받은 역할' }, `약속: ${C.ROLELABEL[o.promise]}`) : null, S.wc && o.acc != null && !o.freeA ? h('span', { class: 'chip ' + (o.acc ? 'good' : 'bad'), title: o.acc ? '현 구단이 이적료 제안을 받아들였습니다. 거절하고 남으면 입지가 흔들릴 수 있습니다.' : '현 구단이 제안을 거절했습니다. 이적을 요청할 수는 있지만 막힐 수 있고, 관계가 상합니다.' }, o.acc ? (o.sell ? '구단 수락 · 정리 대상' : '구단 수락') : '구단 거절') : null, S.wc && o.rival >= 2 ? h('span', { class: 'chip bad', title: '라이벌 구단으로 가면 지금 팬들이 등을 돌립니다' }, '라이벌') : null),
-      h('div', { class: 'terms' }, h('span', null, lg.name), h('span', null, '전력 ', h('b', null, c.str.toFixed(1))), h('span', null, '역할 ', ROLECHIP(o.role)), o.type !== 'loan' ? h('span', null, h('b', null, wageTxt(o.wage)), ` · ${o.years}년`) : h('span', null, '1시즌'), o.fee ? h('span', null, '이적료 ', h('b', null, C.fmtEUR(o.fee))) : null)),
-    h('div', { class: 'btns' }, h('button', { class: 'btn sm' + (S.wc && o.acc === false ? ' ghost' : ''), onclick: () => decide({ kind: 'offer', i }) }, S.wc && o.acc === false ? '이적 요청' : '수락'), o.type !== 'loan' ? negBtn : null));
+    h('div', { style: { minWidth: 0 } }, h('div', { class: 'cn' }, h('span', { class: 'lnk', onclick: () => U.openClub(c.id) }, c.name), ' ', o.type === 'loan' ? h('span', { class: 'chip blue' }, '임대') : o.free ? h('span', { class: 'chip good' }, '자유 계약') : null, o.bo ? h('span', { class: 'chip gold' }, '바이아웃') : null, o.cut ? h('span', { class: 'chip bad' }, `주급 −${o.cut}%`) : null),
+      h('div', { class: 'terms' }, h('span', null, lg.name), h('span', null, '전력 ', h('b', null, c.str.toFixed(1))), h('span', null, '역할 ', ROLECHIP(o.role)), o.type !== 'loan' ? h('span', null, h('b', null, wageTxt(o.wage)), ` · ${o.years}년`) : h('span', null, '1시즌'), o.fee ? h('span', null, '이적료 ', h('b', null, C.fmtEUR(o.fee))) : null),
+      o.neg && o.terms && U.txTermTxt ? h('div', { class: 'mute', style: { fontSize: '12px' } }, '합의: ' + U.txTermTxt(o.terms)) : null,
+      TXo && o.type !== 'loan' && U.txClubBox ? U.txClubBox(o, () => render()) : null),
+    h('div', { class: 'btns' }, h('button', { class: 'btn sm', disabled: blocked ? true : null, onclick: () => decide({ kind: 'offer', i }) }, blocked ? '구단 거절' : '수락'), o.type !== 'loan' ? negBtn : null));
 }
 function decide(d) {
   const prev = S.car.club;
   const res = GM.decideWindow(S, d);
-  if (res && res.blocked) { toast('구단이 이적을 막았습니다. 감독·팬과의 관계가 상했습니다.', 3200); U.save(); render(); return; }
+  if (res && res.blocked) { toast(res.why || '구단이 이적을 막았습니다.', 3200); U.save(); render(); return; }
   if (S.phase === 'retired') { finishRetire(); return; }
   if (S.phase === 'freeYear') { U.save(); render(); return; }
   if (S.car.club !== prev) { U.save(); render(); scrollTo({ top: 0, behavior: 'smooth' }); joinCeremony(club(S.car.club), S.car.status === 'loan' ? '임대 이적' : (S.clubsJoined[S.clubsJoined.length - 1] || {}).fee ? `이적료 ${C.fmtEUR(S.clubsJoined[S.clubsJoined.length - 1].fee)}` : '입단'); return; }
@@ -1258,7 +1262,7 @@ function matchCard(m) {
     m.played ? h('div', { class: 'mc-me' },
       h('div', { class: 'mc-r' }, h('div', { class: 'lbl' }, '평점'), rt1(m.rating), s.motm ? h('span', { class: 'chip gold', style: { marginTop: '4px' } }, 'POTM') : null),
       h('div', { class: 'mc-st' }, ...items.map(([k, v]) => h('div', null, h('div', { class: 'lbl' }, k), h('b', null, v))))) :
-      h('div', { class: 'mute', style: { textAlign: 'center', padding: '6px 0' } }, m.why || '출전하지 않음'),
+      h('div', { class: 'mute', style: { textAlign: 'center', padding: '6px 0' } }, m.why || '미출전'),
     m.injury ? h('div', { class: 'chip bad', style: { justifySelf: 'center' } }, `부상 · ${m.injury.days}일 결장`) : null,
     s.red ? h('div', { class: 'chip bad', style: { justifySelf: 'center' } }, '퇴장') : null);
 }
@@ -1379,6 +1383,7 @@ function reviewBlock() {
   const r = S.hist[S.hist.length - 1], ss = S.lastSeason, out = [];
   const anim = S.reviewAnim || { shown: true };
   out.push(h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, S.wc && U.avatar ? U.avatar(48, { only: true }) : null, h('div', null, h('div', { class: 'lbl' }, `${r.label} 시즌 결산 · ${r.age}세`), h('h2', { style: { marginTop: '2px' } }, S.w.clubs[r.club] ? h('span', { class: 'lnk', onclick: () => U.openClub(r.club) }, r.clubName) : r.clubName))));
+  if (U.cardView && r && r.club) out.push(h('div', null, h('button', { class: 'btn sm gold pcopen', onclick: () => U.cardView(S.hist.length - 1, { reveal: true }) }, '시즌 카드 열기')));
   if (S.wc && U.wcReel && S.ss) out.push(h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } }, h('button', { class: 'btn sm', onclick: () => U.wcReel({}) }, '▶ 시즌 하이라이트 (골·도움)'), h('button', { class: 'btn ghost sm', onclick: () => U.wcReel({ chances: true }) }, '결정적 기회 포함')));
   out.push(h('div', { class: 'statline' }, ...[['경기', r.total.apps]].concat(U.pcols(r.pos || S.p.pos, 'short').map(([l, f]) => [l, f(r.total)]), [['평점', r.rating ? r.rating.toFixed(2) : '-']]).map(([l, v]) => h('div', null, h('div', { class: 'lbl' }, l), h('div', { class: 'v', 'data-cu': typeof v === 'number' ? v : '' }, anim.shown ? v : (typeof v === 'number' ? '0' : v))))));
   if (r.youth && r.youth.apps) out.push(h('div', { class: 'result', style: { padding: '10px 12px' } }, h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' } }, h('span', null, h('span', { class: 'chip blue' }, r.youthLabel || 'U18'), ' 유스 리그'), h('span', { class: 'num' }, `${r.youth.apps}경기 ${r.youth.goals}골 ${r.youth.assists}도움 `, r.youthRating ? rt2(r.youthRating) : ''))));

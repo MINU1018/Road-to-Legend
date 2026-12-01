@@ -206,7 +206,7 @@ function renderTab(body, D, v, lg, s) {
     const cm = DC().comments(D, id, nm(id));
     body.append(grid(card('팀 스타일', '리그 안 백분위 · 꼭짓점에 올리면 값', radar(ax, HL)),
       card('데이터 코멘트', '리그 평균과 비교해 두드러지는 점', cm.length ? h('div', { class: 'dccm' }, ...cm.map(c => h('div', { class: 'dccmr t' + c.tone }, h('span', { class: 'dccs' }, c.tone > 0 ? '▲' : c.tone < 0 ? '▼' : '●'), h('span', { class: 'dccsec mute' }, c.sect), h('span', null, c.t)))) : h('div', { class: 'empty' }, '아직 경기가 적어 뚜렷한 특징이 없습니다.'))),
-      card('공격과 수비', '경기당 xG (가로) · 허용 xG (세로, 위로 갈수록 적게 허용) · 점을 누르면 그 팀', teamScatter('xg', 'xga', ['공수 모두 강함', '수비형', '공격형', '공수 모두 약함'], true)));
+      card('공격 · 수비 xG', '경기당 xG (가로) · 허용 xG (세로, 위로 갈수록 적게 허용) · 점을 누르면 그 팀', teamScatter('xg', 'xga', ['공수 모두 강함', '수비형', '공격형', '공수 모두 약함'], true)));
   } else if (v.tab === 'att' || v.tab === 'def' || v.tab === 'pass' || v.tab === 'phys') {
     const cat = v.tab;
     const ms = TM.filter(m => m.c === cat);
@@ -221,32 +221,32 @@ function renderTab(body, D, v, lg, s) {
         card('주요 득점 루트', `${T.gf}골${T.og ? ` (상대 자책골 ${T.og} 포함 안 함)` : ''}`, donut(segs, [String(segs.reduce((a, x) => a + x.v, 0)), '골']), routeCmp(D, T)),
         card('슈팅 지도', `${shots.length}개`, h('div', { class: 'seg', style: { marginBottom: '8px' } }, ...[['all', '모든 슈팅'], ['big', 'xG 0.3 이상'], ['goal', '골']].map(([k, l]) => h('button', { class: v.smap === k ? 'on' : '', onclick: () => { v.smap = k; U.stay(); } }, l))), shotmap(shots, D, id + '|' + v.smap, false, id)),
         card('시간대별 득점·실점', '15분 단위', bins(T.bins, T.binsA)),
-        card('득점 1~8위 (팀 내)', '', topP('g', 8)), card('90분당 xG (팀 내, 270분 이상)', '', topP('xg90', 8, null, 270)),
-        card('슈팅 수 대비 결정력', '경기당 슈팅 (가로) · 슈팅 전환율 (세로)', teamScatter('sh', 'conv', ['많이 쏘고 잘 넣음', '적게 쏘고 잘 넣음', '많이 쏘지만 덜 넣음', '적게 쏘고 덜 넣음']))));
+        card('팀 내 득점 순위', '', topP('g', 8)), card('90분당 xG (팀 내, 270분 이상)', '', topP('xg90', 8, null, 270)),
+        card('슈팅 수 · 결정력', '경기당 슈팅 (가로) · 슈팅 전환율 (세로)', teamScatter('sh', 'conv', ['많이 쏘고 잘 넣음', '적게 쏘고 잘 넣음', '많이 쏘지만 덜 넣음', '적게 쏘고 덜 넣음']))));
     } else if (cat === 'def') {
       const segs = DC().SIT.map(([k, l], i) => ({ l, v: T.gaSit[k] || 0, col: PAL[i], tip: `${l}<br>실점 <b>${T.gaSit[k] || 0}</b>` }));
       body.append(grid(rows,
         card('실점 경로', `${T.ga}실점`, donut(segs, [String(T.ga), '실점'])),
         card('허용 슈팅 지도', `${(T.shotsA || []).length}개 · 상대가 우리 골문에 쏜 슈팅`, h('div', { class: 'seg', style: { marginBottom: '8px' } }, ...[['all', '모든 슈팅'], ['big', 'xG 0.3 이상'], ['goal', '실점']].map(([k, l]) => h('button', { class: (v.smapA || 'all') === k ? 'on' : '', onclick: () => { v.smapA = k; U.stay(); } }, l))),
           shotmap((T.shotsA || []).filter(x => (v.smapA || 'all') === 'goal' ? x.res === '골' : (v.smapA || 'all') === 'big' ? x.xg >= .3 : true), D, id + '|A|' + (v.smapA || 'all'), true, id)),
-        card('압박과 수비 결과', '압박 강도 PPDA (가로, 왼쪽일수록 강한 압박) · 허용 xG (세로, 위로 갈수록 적게 허용)', teamScatter('ppda', 'xga', ['느슨하지만 잘 막음', '강하게 압박·잘 막음', '느슨하고 많이 허용', '압박하지만 많이 허용'], true)),
+        card('압박 강도 · 실점 억제', '압박 강도 PPDA (가로, 왼쪽일수록 강한 압박) · 허용 xG (세로, 위로 갈수록 적게 허용)', teamScatter('ppda', 'xga', ['느슨하지만 잘 막음', '강하게 압박·잘 막음', '느슨하고 많이 허용', '압박하지만 많이 허용'], true)),
         card('태클 (팀 내, 90분당)', '', topP('tkl90', 8, null, 270)), card('가로채기 (팀 내, 90분당)', '', topP('int90', 8, null, 270)),
-        card('지상 경합 성공률 (팀 내, 270분 이상)', '', topP('gdp', 8, null, 270)), card('공중볼 성공률 (팀 내, 270분 이상)', '', topP('adp', 8, null, 270)),
+        card('그라운드 경합 성공률 (팀 내, 270분 이상)', '', topP('gdp', 8, null, 270)), card('공중볼 성공률 (팀 내, 270분 이상)', '', topP('adp', 8, null, 270)),
         card('시간대별 득점·실점', '', bins(T.bins, T.binsA))));
     } else if (cat === 'pass') {
       body.append(grid(rows,
-        card('점유와 정확도', '점유율 (가로) · 패스 성공률 (세로)', teamScatter('pos', 'passp', ['점유·정확 모두 높음', '적게 갖지만 정확', '많이 갖지만 부정확', '점유·정확 모두 낮음'])),
-        card('키 패스 (팀 내, 90분당)', '', topP('kp90', 8, null, 270)), card('xA (팀 내, 90분당)', '', topP('xa90', 8, null, 270)),
+        card('점유율 · 패스 성공률', '점유율 (가로) · 패스 성공률 (세로)', teamScatter('pos', 'passp', ['점유율·성공률 모두 높음', '점유율 낮음 · 성공률 높음', '점유율 높음 · 성공률 낮음', '점유율·성공률 모두 낮음'])),
+        card('키패스 (팀 내, 90분당)', '', topP('kp90', 8, null, 270)), card('xA (팀 내, 90분당)', '', topP('xa90', 8, null, 270)),
         card('패스 성공률 (팀 내, 270분 이상)', '', topP('passp', 8, null, 270)), card('라인 브레이킹 패스 (팀 내, 90분당)', '', topP('lb90', 8, null, 270)),
         card('드리블 성공 (팀 내, 90분당)', '', topP('drb90', 8, null, 270)), card('크로스 (팀 내, 90분당)', '', topP('crs90', 8, null, 270))));
     } else {
       const P2 = PLs.filter(P => P.min >= 270 && P.role !== 'GK');
       const sc = P2.length >= 3 ? scatter(P2.map(P => ({ x: PMK.km90.f(P), y: PMK.spr90.f(P), lab: pnm(P.id).split(' ').pop(), hl: P.id === 'ME', click: P.id === 'ME' ? () => U.openMe() : P.id[0] !== '~' ? () => U.openPlayer(P.id) : null, tip: `<b>${esc(pnm(P.id))}</b> · ${esc(P.pos)}<br>90분당 ${PMK.km90.f(P).toFixed(2)}km · 스프린트 ${PMK.spr90.f(P).toFixed(1)}회<br>최고 속도 ${P.top.toFixed(1)}km/h` })), { xl: '90분당 활동량 (km)', yl: '90분당 스프린트 횟수', xd: 1, yd: 0, q: ['많이 뛰고 자주 질주', '적게 뛰지만 폭발적', '많이 뛰지만 질주는 적음', '활동량·질주 모두 적음'], nLab: 8 }) : h('div', { class: 'empty' }, '270분 이상 뛴 선수가 부족합니다.');
       body.append(grid(rows,
-        card('누가 가장 많이 뛰나', '90분당 활동량 (270분 이상)', topP('km90', 10, null, 270)), card('누가 가장 빠른가', '시즌 최고 속도', topP('top', 10, null, 90)),
-        card('스프린트 횟수', '90분당 (270분 이상)', topP('spr90', 10, null, 270)),
-        card('활동량과 질주', '팀 선수 · 평균선 기준 사분면 · 점을 누르면 선수', sc),
-        card('리그 활동량 비교', '경기당 활동량 (가로) · 스프린트 횟수 (세로)', teamScatter('km', 'sprN', ['많이 뛰고 자주 질주', '적게 뛰지만 자주 질주', '많이 뛰지만 질주는 적음', '적게 뛰고 질주도 적음']))));
+        card('90분당 활동량', '270분 이상 출전', topP('km90', 10, null, 270)), card('최고 속도', '시즌 최고 기록 (90분 이상 출전)', topP('top', 10, null, 90)),
+        card('90분당 스프린트', '270분 이상 출전', topP('spr90', 10, null, 270)),
+        card('활동량 · 스프린트', '팀 선수 · 평균선 기준 사분면 · 점을 누르면 선수', sc),
+        card('리그 활동량 비교', '경기당 활동량 (가로) · 스프린트 횟수 (세로)', teamScatter('km', 'sprN', ['활동량·스프린트 모두 많음', '활동량 적음 · 스프린트 많음', '활동량 많음 · 스프린트 적음', '활동량·스프린트 모두 적음']))));
     }
   } else if (v.tab === 'pl') {
     const PM = DC().PM, scope = v.psc === 'lg' ? Object.values(D.players) : teamPlayers(D, id);

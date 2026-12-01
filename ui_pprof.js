@@ -221,14 +221,14 @@ function aggOf(s, pid, list) {
 // 지표 정의: [구역, 이름, 값(합계 A), 90분당 환산 여부, 낮을수록 좋음, 형식]
 const pc = (a, b) => b ? a / b * 100 : 0;
 const MET = [
-  ['슈팅', '득점', A => A.g, 1], ['슈팅', '예상 골 (xG)', A => A.xg, 1, 0, 2], ['슈팅', 'xG 유효 슈팅 (xGOT)', A => A.xgot, 1, 0, 2], ['슈팅', 'PK 제외한 xG', A => A.npxg, 1, 0, 2], ['슈팅', '슛', A => A.sh, 1], ['슈팅', '유효 슈팅', A => A.sot, 1], ['슈팅', '헤딩 슈팅', A => A.hdr, 1],
+  ['슈팅', '득점', A => A.g, 1], ['슈팅', '기대 득점 (xG)', A => A.xg, 1, 0, 2], ['슈팅', '유효 슈팅 기대 득점 (xGOT)', A => A.xgot, 1, 0, 2], ['슈팅', 'PK 제외 xG', A => A.npxg, 1, 0, 2], ['슈팅', '슈팅', A => A.sh, 1], ['슈팅', '유효 슈팅', A => A.sot, 1], ['슈팅', '헤딩 슈팅', A => A.hdr, 1],
   ['신체 능력', '최고 속도', A => A.top, 0, 0, 'kmh'], ['신체 능력', '이동 거리', A => A.km, 1, 0, 'km'], ['신체 능력', '달리기', A => A.run, 1, 0, 'km'], ['신체 능력', '스프린트', A => A.spr, 1, 0, 'km'], ['신체 능력', '스프린트 수', A => A.sprN, 1],
-  ['패스', '어시스트', A => A.a, 1], ['패스', '예상 어시스트 (xA)', A => A.xa, 1, 0, 2], ['패스', '성공한 패스', A => A.passA, 1], ['패스', '성공한 패스 %', A => pc(A.passA, A.pass), 0, 0, '%'], ['패스', '정확한 긴 패스', A => A.lngA, 1], ['패스', '정확한 긴 패스 %', A => pc(A.lngA, A.lng), 0, 0, '%'], ['패스', '라인을 뚫는 패스', A => A.lineBr, 1], ['패스', '기회 창출', A => A.kp, 1], ['패스', '큰 기회 만듦', A => A.bigC, 1], ['패스', '성공한 크로스', A => A.crsA, 1], ['패스', '성공한 크로스 %', A => pc(A.crsA, A.crs), 0, 0, '%'],
-  ['점유율', '드리블 성공', A => A.drb, 1], ['점유율', '드리블 성공 %', A => pc(A.drb, A.drb + A.drbF), 0, 0, '%'], ['점유율', '볼 경합 성공', A => A.gdW + A.adW, 1], ['점유율', '볼 경합 성공 %', A => pc(A.gdW + A.adW, A.gdW + A.gdL + A.adW + A.adL), 0, 0, '%'], ['점유율', '공중 볼 경합 성공', A => A.adW, 1], ['점유율', '공중 볼 경합 성공 %', A => pc(A.adW, A.adW + A.adL), 0, 0, '%'], ['점유율', '터치', A => A.touch, 1], ['점유율', '상대편 박스 내에서의 터치', A => A.boxT, 1], ['점유율', '볼 뺏김', A => A.disp, 1, 1], ['점유율', '획득한 파울', A => A.fouled, 1],
-  ['수비', '수비적 행동', A => A.def, 1], ['수비', '태클', A => A.tkl, 1], ['수비', '가로채기', A => A.int, 1], ['수비', '막힌 슛', A => A.blk, 1], ['수비', '반칙', A => A.foul, 1, 1], ['수비', '볼 회수', A => A.rec, 1], ['수비', '드리블 돌파 허용', A => A.past, 1, 1], ['수비', '걷어내기', A => A.clr, 1], ['수비', '클린 시트', A => A.cs, 0], ['수비', '출전 시 실점', A => A.concOn, 1, 1], ['수비', '출전 중 xG 실점', A => A.xgaOn, 1, 1, 2],
+  ['패스', '어시스트', A => A.a, 1], ['패스', '기대 어시스트 (xA)', A => A.xa, 1, 0, 2], ['패스', '패스 성공', A => A.passA, 1], ['패스', '패스 성공 %', A => pc(A.passA, A.pass), 0, 0, '%'], ['패스', '롱패스 성공', A => A.lngA, 1], ['패스', '롱패스 성공 %', A => pc(A.lngA, A.lng), 0, 0, '%'], ['패스', '라인 브레이킹 패스', A => A.lineBr, 1], ['패스', '기회 창출', A => A.kp, 1], ['패스', '결정적 기회 창출', A => A.bigC, 1], ['패스', '성공한 크로스', A => A.crsA, 1], ['패스', '성공한 크로스 %', A => pc(A.crsA, A.crs), 0, 0, '%'],
+  ['점유율', '드리블 성공', A => A.drb, 1], ['점유율', '드리블 성공 %', A => pc(A.drb, A.drb + A.drbF), 0, 0, '%'], ['점유율', '볼 경합 성공', A => A.gdW + A.adW, 1], ['점유율', '볼 경합 성공 %', A => pc(A.gdW + A.adW, A.gdW + A.gdL + A.adW + A.adL), 0, 0, '%'], ['점유율', '공중볼 경합 성공', A => A.adW, 1], ['점유율', '공중볼 경합 성공 %', A => pc(A.adW, A.adW + A.adL), 0, 0, '%'], ['점유율', '터치', A => A.touch, 1], ['점유율', '상대 박스 안 터치', A => A.boxT, 1], ['점유율', '볼 소유권 상실', A => A.disp, 1, 1], ['점유율', '파울 유도', A => A.fouled, 1],
+  ['수비', '수비 활동', A => A.def, 1], ['수비', '태클', A => A.tkl, 1], ['수비', '가로채기', A => A.int, 1], ['수비', '블록된 슈팅', A => A.blk, 1], ['수비', '반칙', A => A.foul, 1, 1], ['수비', '볼 회수', A => A.rec, 1], ['수비', '드리블 돌파 허용', A => A.past, 1, 1], ['수비', '걷어내기', A => A.clr, 1], ['수비', '클린 시트', A => A.cs, 0], ['수비', '출전 시 실점', A => A.concOn, 1, 1], ['수비', '출전 중 허용 xG', A => A.xgaOn, 1, 1, 2],
   ['반칙', '경고', A => A.y, 0, 1], ['반칙', '퇴장', A => A.r, 0, 1]
 ];
-const MET_GK = [['골키핑', '선방', A => A.sav, 1], ['골키핑', '선방률', A => pc(A.sav, A.faced), 0, 0, '%'], ['골키핑', '실점', A => A.conc, 1, 1], ['골키핑', '득점 차단', A => A.xgotF - A.concNO, 1, 0, 2], ['골키핑', '다이빙 세이브', A => A.dive, 1], ['골키핑', '박스 내 세이브', A => A.savIn, 1], ['골키핑', '공중에서 잡기', A => A.claim, 1], ['골키핑', '클린 시트', A => A.cs, 0], ['패스', '정확한 긴 패스', A => A.lngA, 1], ['패스', '정확한 긴 패스 %', A => pc(A.lngA, A.lng), 0, 0, '%'], ['패스', '성공한 패스 %', A => pc(A.passA, A.pass), 0, 0, '%'], ['수비', '볼 회수', A => A.rec, 1], ['반칙', '경고', A => A.y, 0, 1]];
+const MET_GK = [['골키핑', '선방', A => A.sav, 1], ['골키핑', '선방률', A => pc(A.sav, A.faced), 0, 0, '%'], ['골키핑', '실점', A => A.conc, 1, 1], ['골키핑', '득점 차단', A => A.xgotF - A.concNO, 1, 0, 2], ['골키핑', '다이빙 세이브', A => A.dive, 1], ['골키핑', '박스 내 세이브', A => A.savIn, 1], ['골키핑', '공중볼 캐치', A => A.claim, 1], ['골키핑', '클린 시트', A => A.cs, 0], ['패스', '롱패스 성공', A => A.lngA, 1], ['패스', '롱패스 성공 %', A => pc(A.lngA, A.lng), 0, 0, '%'], ['패스', '패스 성공 %', A => pc(A.passA, A.pass), 0, 0, '%'], ['수비', '볼 회수', A => A.rec, 1], ['반칙', '경고', A => A.y, 0, 1]];
 const val = (mt, A, p90) => { const v = mt[2](A); return p90 && mt[3] && A.min ? v * 90 / A.min : v; };
 const fmtV = (mt, v) => mt[5] === 2 ? f2(v) : mt[5] === '%' ? f1(v) + '%' : mt[5] === 'km' ? f1(v) + 'km' : mt[5] === 'kmh' ? f1(v) + 'km/h' : (Math.abs(v - Math.round(v)) > 1e-6 ? f2(v) : String(Math.round(v)));
 // 같은 대회(같은 시즌) 모든 선수의 집계: 순위 계산용
@@ -305,7 +305,7 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
   // 히트맵 + 슈팅 맵
   const hm = U.heatBox(A.heat);
   const SH = A.shots;
-  const FL = [['goal', '득점', x => x.res === '골'], ['open', '일반 플레이', x => x.sit === '일반 플레이' || x.sit === '역습'], ['corner', '코너킥', x => x.sit === '코너킥'], ['set', '세트 피스', x => x.sit === '세트피스' && !x.fk], ['fk', '직접 프리킥', x => !!x.fk], ['crs', '크로스에서', x => /크로스/.test(x.at || '')], ['pen', '페널티킥', x => x.sit === '페널티킥'], ['head', '헤더', x => x.type === '헤더'], ['left', '왼발', x => x.type === '왼발'], ['right', '오른발', x => x.type === '오른발'], ['in', '박스 내 슛', x => x.inBox], ['out', '박스 밖 슛', x => !x.inBox]];
+  const FL = [['goal', '득점', x => x.res === '골'], ['open', '오픈 플레이', x => x.sit === '오픈 플레이' || x.sit === '역습'], ['corner', '코너킥', x => x.sit === '코너킥'], ['set', '세트피스', x => x.sit === '세트피스' && !x.fk], ['fk', '직접 프리킥', x => !!x.fk], ['crs', '크로스에서', x => /크로스/.test(x.at || '')], ['pen', '페널티킥', x => x.sit === '페널티킥'], ['head', '헤더', x => x.type === '헤더'], ['left', '왼발', x => x.type === '왼발'], ['right', '오른발', x => x.type === '오른발'], ['in', '박스 안 슈팅', x => x.inBox], ['out', '박스 밖 슈팅', x => !x.inBox]];
   // 필터는 묶음(결과·상황·슛 유형·위치)마다 하나씩 고르고, 묶음끼리는 함께 적용 (예: 득점 + 오른발 + 박스 밖)
   const FG = { goal: 'res', open: 'sit', corner: 'sit', set: 'sit', fk: 'sit', crs: 'sit', pen: 'sit', head: 'body', left: 'body', right: 'body', in: 'zone', out: 'zone' };
   if (!v.shf || typeof v.shf !== 'object') v.shf = {};
@@ -321,8 +321,8 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
   const xgS = shown.reduce((t, x) => t + x.xg, 0);
   main.push(h('div', { class: 'sec' }, h('div', { class: 'pfmh' }, h('h3', null, `${compName} 히트맵${SH.length ? ' · 슈팅 맵' : ''}`)),
     h('div', { class: 'pfhs' + (SH.length ? '' : ' one') }, h('div', null, h('div', { class: 'lbl' }, `히트맵 · 터치 ${A.touch}`), hm),
-      !SH.length ? null : h('div', null, h('div', { class: 'lbl' }, `시즌 슛 맵 · 유효 ${SH.length ? Math.round(SH.filter(x => x.res === '골' || x.res === '선방').length / SH.length * 100) : 0}%`), h('div', { class: 'pfshw' }, sv),
-        h('div', { class: 'pfshs' }, h('div', null, h('b', null, shown.length), h('small', { class: 'mute' }, '슛')), h('div', null, h('b', null, shown.filter(x => x.res === '골').length), h('small', { class: 'mute' }, '득점')), h('div', null, h('b', null, f2(xgS)), h('small', { class: 'mute' }, 'xG'))))),
+      !SH.length ? null : h('div', null, h('div', { class: 'lbl' }, `시즌 슈팅 맵 · 유효 ${SH.length ? Math.round(SH.filter(x => x.res === '골' || x.res === '선방').length / SH.length * 100) : 0}%`), h('div', { class: 'pfshw' }, sv),
+        h('div', { class: 'pfshs' }, h('div', null, h('b', null, shown.length), h('small', { class: 'mute' }, '슈팅')), h('div', null, h('b', null, shown.filter(x => x.res === '골').length), h('small', { class: 'mute' }, '득점')), h('div', null, h('b', null, f2(xgS)), h('small', { class: 'mute' }, 'xG'))))),
     SH.length ? h('div', { class: 'lbl', style: { marginTop: '8px' } }, '필터') : null, h('div', { class: 'pfchips' }, ...FL.map(([k, l, f], i) => { const g = FG[k], on = v.shf[g] === k, n = applyF(SH, g).filter(f).length; const sep = i && FG[FL[i - 1][0]] !== g ? h('span', { class: 'pfcsep' }) : null; return [sep, n || on ? h('button', { class: 'chip' + (on ? ' gold' : ''), onclick: () => { v.shf = Object.assign({}, v.shf, { [g]: on ? null : k }); v.shot = null; U.stay(); } }, `${l} ${n}`) : null]; }).flat(), Object.values(v.shf).some(Boolean) ? h('button', { class: 'chip', onclick: () => { v.shf = {}; v.shot = null; U.stay(); } }, '필터 해제') : null),
     det));
   // 시즌 성적 (순위)
@@ -338,10 +338,10 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
     h('div', { class: 'seg', style: { width: '170px' } }, h('button', { class: !v.p90 ? 'on' : '', onclick: () => { v.p90 = 0; U.stay(); } }, '합계'), h('button', { class: v.p90 ? 'on' : '', onclick: () => { v.p90 = 1; U.stay(); } }, '90분당'))),
     ...secs.map(sc => h('div', { class: 'pfss' }, h('div', { class: 'pfssh' }, h('b', null, sc.n), sc === secs[0] ? h('small', { class: 'mute' }, pool ? `순위: ${lgN} ${GRPN[grp]} 기준` : '순위') : null),
       ...sc.rows.map(mt => { const vv = val(mt, A, v.p90); return h('div', { class: 'pfsr' }, h('span', null, mt[1]), h('b', null, fmtV(mt, vv)), bar(pctl(pool, mt, A, v.p90, grp, pid))); }))),
-    h('div', { class: 'mute', style: { fontSize: '11px' } }, '막대는 같은 대회·같은 포지션 그룹(출전 시간 25% 이상) 선수 중 순위입니다. 초록 상위 1/3 · 주황 중간 · 빨강 하위 1/3. 낮을수록 좋은 지표(볼 뺏김·반칙·실점 등)는 거꾸로 계산합니다.')));
+    h('div', { class: 'mute', style: { fontSize: '11px' } }, '막대는 같은 대회·같은 포지션 그룹(출전 시간 25% 이상) 선수 중 순위입니다. 초록 상위 1/3 · 주황 중간 · 빨강 하위 1/3. 낮을수록 좋은 지표(볼 소유권 상실·반칙·실점 등)는 거꾸로 계산합니다.')));
   // 선수 특성 레이더 (오른쪽)
-  const AX = grp === 'GK' ? [['선방', MET_GK[0]], ['선방률', MET_GK[1]], ['득점 차단', MET_GK[3]], ['공중에서 잡기', MET_GK[6]], ['긴 패스', MET_GK[8]], ['볼 회수', MET_GK[11]]]
-    : [['터치', MET.find(m => m[1] === '터치')], ['기회 창출', MET.find(m => m[1] === '기회 창출')], ['공중 볼 경합 성공', MET.find(m => m[1] === '공중 볼 경합 성공')], ['수비적 행동', MET.find(m => m[1] === '수비적 행동')], ['득점', MET.find(m => m[1] === '득점')], ['슛 시도', MET.find(m => m[1] === '슛')]];
+  const AX = grp === 'GK' ? [['선방', MET_GK[0]], ['선방률', MET_GK[1]], ['득점 차단', MET_GK[3]], ['공중볼 캐치', MET_GK[6]], ['긴 패스', MET_GK[8]], ['볼 회수', MET_GK[11]]]
+    : [['터치', MET.find(m => m[1] === '터치')], ['기회 창출', MET.find(m => m[1] === '기회 창출')], ['공중볼 경합 성공', MET.find(m => m[1] === '공중볼 경합 성공')], ['수비 활동', MET.find(m => m[1] === '수비 활동')], ['득점', MET.find(m => m[1] === '득점')], ['슈팅', MET.find(m => m[1] === '슈팅')]];
   if (pool) {
     const ps = AX.map(([l, mt]) => [l, pctl(pool, mt, A, 1, grp, pid)]);
     if (ps.every(x => x[1] != null)) {
@@ -437,7 +437,7 @@ U.pfTrophies = function (s, pid, P, seasons) {
 
 // ---------- 소개 ----------
 // 플레이 스타일: FC27 세부 능력치에서 포지션 대비 두드러진 장점 2~3개
-const STY = [['pace', 0, '폭발적인 스피드'], ['drib', 14, '드리블 돌파'], ['fin', 2, '골 결정력'], ['longSh', 4, '중거리 슛'], ['vision', 8, '넓은 시야'], ['shortPass', 11, '정확한 패스'], ['cross', 9, '날카로운 크로스'], ['head', 23, '공중볼 장악력'], ['stand', 22, '태클'], ['intc', 20, '가로채기'], ['str', 26, '몸싸움'], ['stam', 25, '지치지 않는 활동량'], ['ctrl', 15, '볼 컨트롤'], ['fk', 6, '프리킥'], ['gkRef', 32, '반사 신경'], ['gkDiv', 28, '다이빙 선방']];
+const STY = [['pace', 0, '폭발적인 스피드'], ['drib', 14, '드리블 돌파'], ['fin', 2, '골 결정력'], ['longSh', 4, '중거리 슈팅'], ['vision', 8, '넓은 시야'], ['shortPass', 11, '패스 성공'], ['cross', 9, '날카로운 크로스'], ['head', 23, '공중볼 장악력'], ['stand', 22, '태클'], ['intc', 20, '가로채기'], ['str', 26, '몸싸움'], ['stam', 25, '지치지 않는 활동량'], ['ctrl', 15, '볼 컨트롤'], ['fk', 6, '프리킥'], ['gkRef', 32, '반사 신경'], ['gkDiv', 28, '다이빙 선방']];
 const STYPOS = { GK: ['gkRef', 'gkDiv'], CB: ['stand', 'intc', 'head', 'str', 'pace'], FB: ['pace', 'cross', 'stam', 'stand', 'drib'], DM: ['intc', 'stand', 'shortPass', 'stam', 'str'], CM: ['shortPass', 'vision', 'stam', 'longSh', 'ctrl'], AM: ['vision', 'drib', 'shortPass', 'longSh', 'fk', 'ctrl'], W: ['pace', 'drib', 'cross', 'fin', 'ctrl'], ST: ['fin', 'head', 'pace', 'str', 'ctrl', 'longSh'] };
 const ROLEK = p => ({ GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', LWB: 'FB', RWB: 'FB', DM: 'DM', CDM: 'DM', CM: 'CM', AM: 'AM', CAM: 'AM', LM: 'W', RM: 'W', LW: 'W', RW: 'W', ST: 'ST', CF: 'ST' }[p] || 'CM');
 function styleOf(F, pos) {

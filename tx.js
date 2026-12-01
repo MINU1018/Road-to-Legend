@@ -1,0 +1,320 @@
+// Road to Legend — 이적 협상 (v56, 월드 커리어)
+// 흐름: 구단 제의 → ① 구단 간 협상(내 구단이 이적료를 받아들이는지, 몇 차례 오간다) → ② 나와 개인 협상(협상 테이블) → ③ 메디컬 → 이적
+// - 이적시장이 열린 날마다(여름 6/15~9/1, 겨울 1/1~1/31) 제의가 들어오고, 나도 직접 제의할 수 있다
+// - 바이아웃 금액 이상 제의는 내 구단이 막을 수 없다 (나에게 바로 온다)
+// - 계약이 6개월 이하 남으면(마지막 시즌 1월부터) 다른 구단과 사전 계약(보스만)을 맺을 수 있다
+// - 내 구단이 거절하면 이적 요청서·언론 플레이로 압박할 수 있다 (구단 신뢰·감독 신뢰가 깎인다). 큰 제의엔 구단이 먼저 조건을 올린 재계약을 내밀기도 한다
+// - 구단 신뢰(S.wc.ct, 구단마다)와 감독 신뢰(S.car.trust, 감독이 바뀌면 거의 새로)는 따로다
+(function (G) {
+'use strict';
+const C = G.TC, GM = G.TCG;
+const R = () => Math.random();
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const rnd = (a, b) => a + R() * (b - a);
+const sig = x => 1 / (1 + Math.exp(-x));
+const TX = C.TX = {};
+const today = S => S.w.cal ? S.w.cal.d : 0;
+const T0 = S => { const W = S.wc; if (!W.tx) W.tx = { deals: [], ban: {}, n: 0, log: [] }; return W.tx; };
+TX.st = T0;
+const cname = (S, id) => (S.w.clubs[id] || {}).name || '구단';
+const note = (S, t, v) => { if (C.WC && C.WC.note) C.WC.note(S, t, v || 0); };
+const news = (S, t, k) => { if (C.news) C.news(S, t, k || 'transfer', true); };
+
+// ---------- 구단 신뢰 (구단마다, 0~100) ----------
+TX.ctOf = (S, id) => { const W = S.wc; if (!W) return 50; W.ct = W.ct || {}; const c = id || S.car.club; if (W.ct[c] == null) W.ct[c] = clamp(S.car.trust != null ? S.car.trust : 50, 30, 70); return W.ct[c]; };
+TX.ctV = function (S, dv, why, id) { if (!S.wc || !dv) return; const c = id || S.car.club; if (!c) return; const v = TX.ctOf(S, c); S.wc.ct[c] = clamp(v + dv, 0, 100); if (why) note(S, `${why} (구단 신뢰 ${dv > 0 ? '+' : ''}${Math.round(dv)})`, dv > 0 ? 1 : -1); };
+TX.ctText = v => v >= 78 ? '구단의 상징으로 여긴다' : v >= 62 ? '핵심 자원으로 믿는다' : v >= 45 ? '보통' : v >= 30 ? '의구심을 품고 있다' : '정리 대상으로 본다';
+// 입단할 때 구단 신뢰: 역할·이적료 기대
+TX.ctJoin = (S, id, role, fee) => { S.wc.ct = S.wc.ct || {}; S.wc.ct[id] = clamp(({ key: 64, starter: 57, rotation: 50, backup: 45, reserve: 40 }[role] || 50) + (fee > 3e7 ? 4 : 0), 30, 72); };
+
+// ---------- 남은 계약·바이아웃 ----------
+TX.yearsLeft = S => Math.max(0, (S.car.contract || S.w.year) - S.w.year + 1);
+TX.preOK = (S, d) => { const st = S.stance || {}; if (S.car.status !== 'first' || !S.car.contract) return false; if (S.car.contract > S.w.year) return false; const [, m] = C.ymd(d == null ? today(S) : d); return !st.renewed && (m >= 1 && m <= 6); }; // 계약 마지막 시즌 1~6월
+TX.val = S => Math.max(2e5, S.value || (C.curValueLive ? C.curValueLive(S) : 1e6));
+
+// ---------- ① 구단 간 협상 ----------
+// 내 구단이 받아들이는 최소 이적료 (요구액)
+TX.ask = function (S, o) {
+  const cur = S.w.clubs[S.car.club], role = (S.ss && S.ss.role) || S.lastRole || 'rotation', v = TX.val(S);
+  let m = { key: 1.6, starter: 1.3, rotation: 1.05, backup: .85, reserve: .7, youth: 1.1 }[role] || 1;
+  const yl = TX.yearsLeft(S); m *= yl <= 1 ? .72 : yl === 2 ? .9 : yl >= 4 ? 1.1 : 1;
+  m *= 1 + (TX.ctOf(S) - 50) / 250;
+  if (o.rival >= 2) m *= 1.7;
+  const tw = C.txWindowAt ? C.txWindowAt(today(S)) : null;
+  if (tw && tw.kind === 'winter') m *= 1.1;
+  if (tw && tw.d1 - today(S) <= 2 && ['key', 'starter'].includes(role)) m *= 1.15; // 마감 직전: 대체자를 구할 시간이 없다
+  if (cur && cur.cash != null && cur.cash < 0) m *= .85; // 돈이 급하다
+  const buyer = S.w.clubs[o.club]; if (buyer && cur && buyer.str - cur.str >= 6 && role !== 'key') m *= .92;
+  return Math.round(v * m / 1e5) * 1e5;
+};
+// 사는 구단이 낼 수 있는 최대 이적료
+TX.maxBid = function (S, o) {
+  const c = S.w.clubs[o.club], cur = S.w.clubs[S.car.club], v = TX.val(S); if (!c) return 0;
+  const budget = Math.exp((c.str - 60) / 5) * 1.6e6, want = 1 + clamp((c.str - (cur ? cur.str : 70)) * .025, -.15, .45) + rnd(-.08, .18) + (o.hot ? .2 : 0);
+  return Math.round(Math.min(budget * 1.4, v * want) / 1e5) * 1e5;
+};
+TX.initClub = function (S, o) {
+  if (o.cs) return o.cs;
+  const free = o.free || S.car.status === 'free' || !S.car.club || (S.stance && (S.stance.expired || S.stance.release)) || o.pre;
+  if (free) { o.acc = true; o.freeA = 1; return (o.cs = { st: 'ok', free: 1, bids: [] }); }
+  if (S.car.bo && o.fee >= S.car.bo) { o.acc = true; o.bo = 1; return (o.cs = { st: 'ok', bo: 1, bids: [o.fee] }); }
+  const ask = TX.ask(S, o), max = Math.max(o.fee, TX.maxBid(S, o));
+  return (o.cs = { st: 'talk', ask, max, bids: [o.fee], n: 0, req: 0, press: 0 });
+};
+// 한 차례 오간다: 제의 ≥ 요구액이면 합의, 아니면 내 구단이 요구액을 알리고 사는 구단이 올리거나 접는다
+TX.clubRound = function (S, o) {
+  const cs = TX.initClub(S, o); if (cs.st !== 'talk') return cs.st;
+  cs.n++;
+  // 큰돈: 요구액을 크게 넘으면 핵심 선수라도 판다
+  if (o.fee >= cs.ask) { cs.st = 'ok'; o.acc = true; o.sell = ['backup', 'reserve'].includes((S.ss && S.ss.role) || S.lastRole); return 'ok'; }
+  if (cs.n > 3 || cs.max < cs.ask * .93 && cs.n >= 2) { cs.st = 'no'; o.acc = false; return 'no'; }
+  const nb = Math.min(cs.max, Math.round((o.fee + (cs.ask - o.fee) * rnd(.45, 1.05)) / 1e5) * 1e5);
+  if (nb <= o.fee) { cs.st = 'no'; o.acc = false; return 'no'; }
+  o.fee = nb; cs.bids.push(nb);
+  if (o.fee >= cs.ask) { cs.st = 'ok'; o.acc = true; return 'ok'; }
+  return 'talk';
+};
+// 여름 결정 화면처럼 기다릴 수 없을 때: 몇 차례를 한 번에
+TX.clubSettle = function (S, o) { TX.initClub(S, o); let g = 0; while (o.cs.st === 'talk' && g++ < 4) TX.clubRound(S, o); maybeDefend(S, o); return o.cs.st; };
+// 이적 요청서 · 언론 플레이 (구단이 거절했을 때, 거래마다 한 번씩)
+TX.pressure = function (S, o, kind) {
+  const cs = o.cs; if (!cs || cs.st !== 'no') return { no: 1, why: '지금은 쓸 수 없습니다.' };
+  if (kind === 'req') { if (cs.req) return { no: 1, why: '이미 이적 요청서를 냈습니다.' }; cs.req = 1;
+    TX.ctV(S, -15, `${cname(S, o.club)} 이적을 원한다는 요청서를 냈다`); if (C.WC.mgrV) C.WC.mgrV(S, -.08); if (C.WC.fansV) C.WC.fansV(S, -.06);
+    cs.ask = Math.round(cs.ask * rnd(.8, .9) / 1e5) * 1e5; cs.st = 'talk'; cs.n = Math.max(0, cs.n - 2); const r = TX.clubRound(S, o);
+    return { ok: 1, res: r, why: r === 'ok' ? '구단이 요청을 받아들여 이적료에 합의했습니다.' : r === 'no' ? '구단이 요구액을 낮췄지만 상대 구단이 그 금액까지 올리지 않았습니다.' : '구단이 요구액을 낮췄습니다. 상대 구단의 답을 기다립니다.' }; }
+  if (kind === 'press') { if (cs.press) return { no: 1, why: '이미 언론에 이야기했습니다.' }; cs.press = 1;
+    TX.ctV(S, -25, '언론에 이적 의사를 밝혔다'); if (C.WC.fansV) C.WC.fansV(S, -.15); if (C.WC.mgrV) C.WC.mgrV(S, -.1);
+    if (R() < .6 + (C.WC.agA ? C.WC.agA(S, 'med') * .05 : 0)) { cs.ask = Math.round(cs.ask * rnd(.7, .82) / 1e5) * 1e5; cs.st = 'talk'; cs.n = Math.max(0, cs.n - 2); const r = TX.clubRound(S, o);
+      return { ok: 1, res: r, why: r === 'ok' ? '여론에 밀린 구단이 이적료에 합의했습니다.' : r === 'no' ? '구단이 요구액을 크게 낮췄지만 상대 구단이 그 금액까지 올리지 않았습니다.' : '구단이 물러섰습니다. 요구액을 크게 낮췄습니다.' }; }
+    cs.ask = Math.round(cs.ask * 1.1 / 1e5) * 1e5; S.wc.rb = (S.wc.rb || 0) - 1.2;
+    return { ok: 1, res: 'no', why: '구단이 오히려 버팁니다. "계약은 계약이다" — 요구액을 올렸고, 입지도 좁아졌습니다.' }; }
+  return { no: 1 };
+};
+// 방어적 재계약: 큰 제의가 오면 구단이 먼저 조건을 올린 재계약을 내민다 (내 구단 > 요청 기록에 재계약 제안으로)
+function maybeDefend(S, o) {
+  if (o.defChk) return; o.defChk = 1;
+  const role = (S.ss && S.ss.role) || S.lastRole; if (!['key', 'starter'].includes(role) || o.type === 'loan' || o.freeA) return;
+  if (TX.ctOf(S) < 40 || (o.cs && o.cs.ask && o.fee < o.cs.ask * .8)) return;
+  if (R() > .45 + (TX.ctOf(S) - 50) / 200) return;
+  const W = S.wc, RQ = W.req = W.req || { log: [], last: {}, grace: [], sign: null, n: 0 };
+  if (RQ.log.some(x => x.st === 'offer')) return;
+  const wage = Math.round((S.car.wage || 1000) * rnd(1.15, 1.35) / 100) * 100, years = Math.min(5, TX.yearsLeft(S) + 2);
+  RQ.log.unshift({ id: (RQ.n = (RQ.n || 0) + 1), k: 'renew', d: today(S), rd: today(S), st: 'offer', def: 1, res: `${cname(S, o.club)}의 관심에 구단이 먼저 조건을 올린 재계약을 제안했다 · ${years}년 · 주급 ${C.fmtEUR ? C.fmtEUR(wage) : wage}`, offer: { wage, years, exp: today(S) + 21, def: 1 } });
+  note(S, `구단이 붙잡으려 조건을 올린 재계약을 제안했다 (주급 ${Math.round(wage / Math.max(1, S.car.wage) * 100 - 100)}% 인상)`, 1);
+  news(S, `${cname(S, S.car.club)}, ${S.p.name} 지키기 — 재계약 제안`, 'transfer');
+}
+TX.maybeDefend = maybeDefend;
+
+// ---------- ② 개인 협상 (협상 테이블) ----------
+// 항목: 역할 · 주급 · 계약 기간 · 계약금 · 성과 보너스 · 바이아웃 · 등번호 · 전담 키커 · 초상권 · 강등 시 이적 조항
+TX.ITEMS = {
+  sign: [[0, '없음'], [1, '주급 8주치'], [2, '주급 20주치']],
+  bon: [[0, '없음'], [1, '보통'], [2, '높게']],
+  bo: [[0, '없음'], [3, '높게 (가치의 2.5배)'], [2, '보통 (1.6배)'], [1, '낮게 (1.15배)']],
+  kick: [[0, '요구 안 함'], [1, '페널티킥'], [2, '페널티킥·프리킥']],
+  img: [[0, '구단 100%'], [15, '선수 15%'], [30, '선수 30%'], [50, '선수 50%']],
+  rel: [[0, '없음'], [1, '강등되면 자유 이적']]
+};
+TX.BOM = { 1: 1.15, 2: 1.6, 3: 2.5 };
+TX.negInit = function (S, o) {
+  if (o.ng2) return o.ng2;
+  const c = S.w.clubs[o.club], ng = C.WC.negInit(S, o); // 기존 상한(주급 여유) 재사용
+  const head = (ng.max / Math.max(1, ng.w0) - 1) * 100, star = c && c.str >= 80;
+  const locks = {};
+  if (R() < .25) locks.num = 1; // 원하는 등번호는 이미 주인이 있다
+  if (R() < (star ? .4 : .15)) locks.kick = 1; // 키커는 감독 권한
+  if (star && R() < .35) locks.bo = 3; // 빅클럽: 바이아웃은 높게만
+  const pat = clamp(3 + (C.WC.agA ? Math.round((C.WC.agA(S, 'neg') + C.WC.agA(S, 'rel')) / 2) : 0) + (R() < .4 ? 1 : 0), 3, 5);
+  return (o.ng2 = { head: head + (star ? 0 : 3), pat, pat0: pat, locks, n: 0, hist: [] });
+};
+// 요구 비용(구단 입장, 주급 기준 %) — 높을수록 구단이 부담스러워한다
+TX.cost = function (S, o, t) {
+  const ng = TX.negInit(S, o), c = S.w.clubs[o.club], base = C.WC.negInit(S, o).w0, rs = C.WC.ROLES;
+  const r0 = C.roleAt(S, c), up = rs.indexOf(t.role) - rs.indexOf(r0);
+  let D = (t.wage / Math.max(1, base) - 1) * 100;
+  D += up <= 0 ? 0 : up === 1 ? 8 : 26;
+  if (S.p.age >= 30 && t.years >= 3) D += (t.years - 2) * 6; if (S.p.age <= 23 && t.years <= 2) D += 4;
+  D += [0, 4, 10][t.sign || 0]; D += [-2, 0, 2.5][t.bon == null ? 1 : t.bon];
+  D += { 0: 0, 3: 2, 2: 5, 1: 10 }[t.bo || 0];
+  if (t.num) D += [7, 9, 10, 11].includes(+t.num) ? 3 : .5;
+  if (t.kick) D += t.kick === 2 ? 5 : 3;
+  D += { 0: 0, 15: 2, 30: 5, 50: 9 }[t.img || 0] * (c && c.str >= 80 ? 1.4 : 1);
+  if (t.rel) D += c && c.str < 72 ? 3.5 : 1.5;
+  return D;
+};
+// 조건 제시 → { ok } | { counter, why } | { gone, why }
+TX.ask2 = function (S, o, t) {
+  const ng = TX.negInit(S, o);
+  for (const k in ng.locks) { if (k === 'bo' && (t.bo || 0) !== ng.locks.bo && (t.bo || 0) !== 0) return { no: 1, why: '바이아웃은 높게만 넣을 수 있다고 못 박았습니다.' }; if (k === 'num' && t.num) return { no: 1, why: '원하는 등번호는 이미 주인이 있다고 합니다.' }; if (k === 'kick' && t.kick) return { no: 1, why: '전담 키커는 감독 권한이라고 합니다.' }; }
+  if (ng.pat <= 0) return { gone: 1, why: '구단이 더 이상 협상하지 않습니다.' };
+  ng.n++;
+  const D = TX.cost(S, o, t), P = ng.head + 2;
+  ng.hist.push({ t: Object.assign({}, t), D });
+  const p = sig((P - D) / 3.2);
+  if (R() < p) { TX.applyTerms(S, o, t); o.negRes = 'deal'; return { ok: 1, why: '구단이 조건을 받아들였습니다.' }; }
+  ng.pat -= D > P + 15 ? 2 : 1;
+  if (ng.pat <= 0) { o.withdrawn = true; o.negRes = 'gone'; const ban = T0(S).ban; ban[o.club] = today(S) + Math.round(rnd(14, 28)); return { gone: 1, why: '요구가 너무 높다며 구단이 협상을 접었습니다. 한동안 이 구단과는 협상할 수 없습니다.' }; }
+  // 수정안: 비싼 항목부터 덜어 내 상한에 맞춘다
+  const cnt = Object.assign({}, t), base = C.WC.negInit(S, o).w0;
+  const steps = [['img', 0], ['kick', 0], ['bo', 0], ['rel', 0], ['sign', 0], ['num', 0]];
+  for (const [k, v] of steps) { if (TX.cost(S, o, cnt) <= P) break; if (cnt[k]) cnt[k] = v; }
+  if (TX.cost(S, o, cnt) > P) { const rs = C.WC.ROLES, r0 = C.roleAt(S, S.w.clubs[o.club]); if (rs.indexOf(cnt.role) > rs.indexOf(r0) + 1) cnt.role = rs[rs.indexOf(r0) + 1]; }
+  if (TX.cost(S, o, cnt) > P) { const over = TX.cost(S, o, cnt) - P; cnt.wage = Math.max(o.wage, Math.round(cnt.wage * (1 - over / 100) / 100) * 100); }
+  if (S.p.age >= 30 && cnt.years > 2) cnt.years = 2;
+  o.cnt2 = cnt;
+  const why = [D - P > 12 ? '요구가 구단 생각과 차이가 큽니다' : '조금만 더 맞춰 보자고 합니다', cnt.wage < t.wage ? '주급' : '', cnt.role !== t.role ? '역할' : '', cnt.img !== t.img ? '초상권' : '', cnt.bo !== t.bo ? '바이아웃' : '', cnt.sign !== t.sign ? '계약금' : ''].filter(Boolean);
+  return { counter: cnt, why: why[0] + (why.length > 1 ? ` (조정: ${why.slice(1).join('·')})` : '') };
+};
+TX.applyTerms = function (S, o, t) {
+  const rs = C.WC.ROLES, up = rs.indexOf(t.role) > rs.indexOf(o.role);
+  Object.assign(o, { wage: t.wage, years: t.years, role: up ? t.role : o.role, promise: up ? t.role : o.promise || null, neg: true, terms: Object.assign({}, t) });
+  o.cnt2 = null;
+};
+TX.takeCounter = (S, o) => { if (o.cnt2) { TX.applyTerms(S, o, o.cnt2); o.negRes = 'deal'; } };
+TX.defTerms = (S, o) => ({ role: o.role, wage: o.wage, years: o.years, sign: 0, bon: 1, bo: 0, num: 0, kick: 0, img: 0, rel: 0 });
+
+// ---------- ③ 메디컬 + 입단할 때 조건 적용 ----------
+TX.medical = function (S, o) {
+  const inj = S.ss && S.ss.inj > 0, prone = (S.p.hid && S.p.hid.inj) || 1;
+  if (inj && R() < .5) return { fail: 1, why: '메디컬 테스트에서 현재 부상이 문제가 됐습니다. 이적이 무산됐습니다.' };
+  if (inj) { o.wage = Math.round(o.wage * .82 / 100) * 100; if (o.terms) { o.terms.wage = o.wage; o.terms.bon = 2; } return { ok: 1, re: 1, why: '부상 위험 때문에 출전 수당 위주 계약(주급 −18%, 성과 보너스 높게)으로 바꿔 합의했습니다.' }; }
+  if (prone > 1.4 && R() < .06) return { fail: 1, why: '메디컬 테스트에서 부상 이력이 문제가 됐습니다. 이적이 무산됐습니다.' };
+  return { ok: 1 };
+};
+// 입단 조건 (계약금·바이아웃·등번호·키커·초상권·보너스·강등 조항)
+TX.onJoin = function (S, o) {
+  const t = o.terms || {}, car = S.car; car.bo = null; car.kick = 0; car.img = 0; car.bon = 0; car.relC = 0;
+  if (t.sign) { const f = (o.wage || 0) * (t.sign === 2 ? 20 : 8); S.p.money = (S.p.money || 0) + f; note(S, `계약금 ${Math.round(f / 1e4) / 100}백만 받음`, 0); }
+  if (t.bo) car.bo = Math.round(TX.val(S) * (TX.BOM[t.bo] || 1.6) / 1e5) * 1e5;
+  else if (S.w.clubs[o.club] && (S.w.lg[S.w.clubs[o.club].lg] || {}).nation === 'ESP') car.bo = Math.round(TX.val(S) * 3 / 1e5) * 1e5; // 스페인은 바이아웃 의무
+  if (t.num) S.p.num = +t.num;
+  car.kick = t.kick || 0; car.img = t.img || 0; car.bon = t.bon == null ? 1 : t.bon; car.relC = t.rel ? 1 : 0; car.relLg = (S.w.clubs[o.club] || {}).lg || null;
+  TX.ctJoin(S, o.club, o.role, o.fee || 0);
+};
+// 시즌 끝: 성과 보너스·초상권 수입
+TX.seasonPay = function (S) {
+  const car = S.car, ss = S.ss; if (!ss) return 0; const t = C.totalAgg ? C.totalAgg(ss.matches.filter(m => !['nt', 'ntY', 'youth'].includes(m.comp))) : null; if (!t) return 0;
+  const wk = car.wage || 0, k = [0, .35, .8][car.bon || 0];
+  const apps = ss.matches.filter(m => m.played && !['nt', 'ntY', 'youth'].includes(m.comp)).length, bonus = Math.round(wk * k * (apps * .12 + (t.goals || 0) * .5 + (t.assists || 0) * .3));
+  const img = car.img ? Math.round((S.p.rep || 30) * (S.p.rep || 30) * 220 * car.img / 100) : 0;
+  if (bonus + img > 0) { S.p.money = (S.p.money || 0) + bonus + img; note(S, `성과 보너스·초상권 수입 ${Math.round((bonus + img) / 1e4) / 100}백만`, 0); }
+  return bonus + img;
+};
+
+// ---------- 시즌 중 이적시장 (날마다) ----------
+// 제의가 하루하루 들어오고, 구단 간 협상이 며칠에 걸쳐 오간다. 마감일이 지나면 끝나지 않은 거래는 사라진다
+TX.day = function (S, d) {
+  if (!S || !S.wc || !S.ss || S.car.status === 'youth' || S.retired) return [];
+  const tw = C.txWindowAt ? C.txWindowAt(d) : null, X = T0(S), out = [];
+  const pre = TX.preOK(S, d);
+  if (!tw && !pre) { for (const o of X.deals) if (!o.done && !o.dead && !o.pre) { o.dead = 1; o.why = '이적시장이 닫혔다'; } return out; }
+  // 진행: 구단 간 협상은 1~3일마다 한 차례
+  for (const o of X.deals) { if (o.done || o.dead) continue;
+    if (o.cs && o.cs.st === 'talk' && d >= (o.nx || 0)) { const r = TX.clubRound(S, o); o.nx = d + 1 + Math.floor(R() * 3); maybeDefend(S, o);
+      if (r === 'ok') out.push(`${cname(S, o.club)}와 내 구단이 이적료에 합의했습니다 — 개인 협상을 할 수 있습니다`); else if (r === 'no') out.push(`내 구단이 ${cname(S, o.club)}의 제의를 거절했습니다`); }
+    if (tw && d >= tw.d1 && !o.pre) { o.dead = 1; o.why = '이적시장 마감'; }
+    if (o.exp && d > o.exp && !o.done) { o.dead = 1; o.why = '답이 없어 제의가 사라졌다'; } }
+  // 하이재킹: 개인 협상 중 다른 구단이 끼어든다
+  for (const o of X.deals) if (!o.done && !o.dead && o.cs && o.cs.st === 'ok' && !o.neg && !o.hj && !o.hijack && R() < .015) { o.hj = 1; const c0 = S.w.clubs[o.club]; const cand = Object.values(S.w.clubs).filter(c => c.lg && c.id !== o.club && c.id !== S.car.club && c0 && Math.abs(c.str - c0.str) < 3 && !X.deals.some(x => x.club === c.id && !x.dead)); if (cand.length) { const c = cand[Math.floor(R() * cand.length)]; const nd = mk(S, c.id, { fee: o.fee, hijack: o.club }); if (nd) { nd.wage = Math.round(o.wage * rnd(1.02, 1.12) / 100) * 100; out.push(`${c.name}이(가) ${cname(S, o.club)}의 거래를 가로채려 비슷한 조건으로 제의했습니다`); } } }
+  // 새 제의
+  const live = X.deals.filter(o => !o.done && !o.dead).length; if (live >= 5) return out;
+  const r = (S.ss.recent || []), rt = r.length ? r.reduce((a, b) => a + b, 0) / r.length : 6.7, ag = C.WC.agA ? C.WC.agA(S, 'net') : 0;
+  const days = tw ? Math.max(10, tw.d1 - tw.d0) : 180;
+  let lam = (tw ? (tw.kind === 'winter' ? .9 : 2.2) : .8) * (1 + clamp((rt - 6.8) * .9, -.6, 1.4)) * (1 + ag * .15) * (S.p.age >= 31 ? .6 : 1) * (S.flags.transferReq ? 1.6 : 1);
+  if (pre && !tw) lam = 1.2 * (1 + clamp((rt - 6.8) * .9, -.6, 1.4));
+  if (tw && d >= tw.d1 - 3) lam *= 1.8; // 마감일 효과
+  if (R() < lam / days) { const o = pre && (!tw || R() < .5) ? mkPre(S) : mkOffer(S); if (o) out.push(o.bo ? `${cname(S, o.club)}이(가) 바이아웃 금액을 지불하겠다고 제의했습니다` : o.pre ? `${cname(S, o.club)}이(가) 사전 계약(자유 이적)을 제안했습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다`); }
+  // 바이아웃: 활약이 좋고 바이아웃이 가치에 가까우면 빅클럽이 그대로 지불하기도
+  if (tw && S.car.bo && rt >= 7.2 && TX.val(S) >= S.car.bo * .75 && !X.deals.some(o => o.bo && !o.dead) && R() < .02) { const big = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && c.str >= (S.w.clubs[S.car.club] || { str: 70 }).str + 3).sort((a, b) => b.str - a.str).slice(0, 8); if (big.length) { const c = big[Math.floor(R() * big.length)]; const o = mk(S, c.id, { fee: S.car.bo }); if (o) out.push(`${c.name}이(가) 바이아웃 ${Math.round(S.car.bo / 1e5) / 10}백만을 지불하겠다고 제의했습니다`); } }
+  return out;
+};
+function mk(S, cid, x) {
+  const X = T0(S), c = S.w.clubs[cid]; if (!c || cid === S.car.club) return null; if ((X.ban[cid] || -1) > today(S)) return null;
+  C.materialize(S.w, c);
+  const nat = (S.w.lg[c.lg] || {}).nation || c.nat, o = { type: 'transfer', club: cid, fee: x.fee != null ? x.fee : Math.round(TX.val(S) * rnd(.75, 1.05) / 1e5) * 1e5, wage: C.wageFor(c, C.ovrOf(S.p), nat), years: S.p.age >= 32 ? 1 : S.p.age >= 29 ? 2 : 2 + Math.floor(R() * 3), role: C.roleAt(S, c), d0: today(S), id: 'x' + (X.n = (X.n || 0) + 1) };
+  if (x.pre) { o.pre = 1; o.free = true; o.fee = 0; }
+  if (x.hijack) o.hijack = x.hijack; if (x.src) o.src = x.src;
+  o.rival = C.rivalOf && S.car.club ? C.rivalOf(S.car.club, cid) : 0;
+  o.exp = today(S) + 21;
+  TX.initClub(S, o); X.deals.unshift(o); if (X.deals.length > 24) X.deals.length = 24;
+  if (C.WCL && C.WCL.of) { const L = C.WCL.of(S); if (L && L.int) { const e = L.int.find(z => z.c === cid); if (e) e.lv = Math.max(e.lv, 3); } }
+  return o;
+}
+TX.mk = mk;
+function pickClub(S) {
+  // 관심 구단(에이전트 탭의 관심 단계)이 먼저, 그다음 수준이 비슷한 구단
+  const L = C.WCL && C.WCL.of ? C.WCL.of(S) : null, X = T0(S), have = new Set(X.deals.filter(o => !o.dead).map(o => o.club));
+  const ints = ((L && L.int) || []).filter(z => z.lv >= 2 && !have.has(z.c) && S.w.clubs[z.c] && z.c !== S.car.club);
+  if (ints.length && R() < .7) return ints.sort((a, b) => b.lv - a.lv)[0].c;
+  // 수준이 비슷하거나 조금 위인 구단 (같은 나라 리그·자국 리그 가중)
+  const pv = C.ovrOf(S.p) + ((S.p.rep || 40) - 45) * .04 + (S.p.age <= 23 ? 1.5 : 0), my = S.w.clubs[S.car.club], myN = my && S.w.lg[my.lg] ? S.w.lg[my.lg].nation : null;
+  const cand = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && !have.has(c.id) && S.w.lg[c.lg] && S.w.lg[c.lg].tier <= 2 && Math.abs(c.str - pv) < 6);
+  if (!cand.length) return null;
+  const wt = c => Math.exp(-Math.pow(c.str - pv - 1, 2) / 18) * ((S.w.lg[c.lg].nation === myN) ? 1.5 : 1) * ((S.w.lg[c.lg].nation === S.p.nat) ? 1.4 : 1);
+  let tot = 0; for (const c of cand) tot += wt(c); let x = R() * tot; for (const c of cand) { x -= wt(c); if (x <= 0) return c.id; } return cand[0].id;
+}
+function mkOffer(S) { const cid = pickClub(S); return cid ? mk(S, cid, {}) : null; }
+function mkPre(S) { const cid = pickClub(S); return cid ? mk(S, cid, { pre: 1 }) : null; }
+// 내가 먼저 제의 (이적시장 중 언제든, 이적시장마다 3번)
+TX.directLeft = S => { const tw = C.txWindowAt ? C.txWindowAt(today(S)) : null, k = tw ? tw.lbl : 'pre' + S.w.year; return 3 - ((S.wc.dir2 || {})[k] || 0); };
+TX.direct = function (S, cid) {
+  const tw = C.txWindowAt ? C.txWindowAt(today(S)) : null; if (!tw && !TX.preOK(S)) return { no: 1, why: '이적시장이 닫혀 있습니다.' };
+  if (TX.directLeft(S) <= 0) return { no: 1, why: '이번 이적시장에서는 더 이상 직접 제의를 보낼 수 없습니다.' };
+  const X = T0(S); if (X.deals.some(o => o.club === cid && !o.dead && !o.done)) return { no: 1, why: '이미 이 구단과 거래가 진행 중입니다.' };
+  if ((X.ban[cid] || -1) > today(S)) return { no: 1, why: '이 구단은 당분간 협상을 원하지 않습니다.' };
+  const k = tw ? tw.lbl : 'pre' + S.w.year; S.wc.dir2 = S.wc.dir2 || {}; S.wc.dir2[k] = (S.wc.dir2[k] || 0) + 1;
+  const c = S.w.clubs[cid]; if (!c) return { no: 1 };
+  const pv = C.ovrOf(S.p) + (S.p.rep - 45) * .04, d = pv - c.str, r0 = C.roleAt(S, c);
+  let p = d < -9 ? .02 : d < -5 ? .15 : d < -1 ? .42 : d < 6 ? .68 : .5;
+  p += { key: .15, starter: .1, rotation: 0, backup: -.12, reserve: -.3 }[r0] || 0; if (S.p.age >= 32) p -= .15; p += C.WC.agA ? .035 * C.WC.agA(S, 'net') : 0;
+  if (C.WC.mgrV) C.WC.mgrV(S, -.03); TX.ctV(S, -2); // 지금 구단도 소식을 듣는다
+  if (R() >= clamp(p, .01, .9)) return { no: 1, why: d < -5 ? '지금 수준으로는 전력 구상에 없다고 합니다' : r0 === 'reserve' ? '그 자리에는 이미 선수가 많다고 합니다' : '지금은 영입 계획이 없다고 합니다' };
+  const o = mk(S, cid, { pre: !tw && TX.preOK(S) ? 1 : 0, src: 'direct' }); return o ? { ok: 1, o } : { no: 1 };
+};
+// 거래 완료: 시즌 중이면 바로 이적, 사전 계약이면 계약이 끝나는 여름에
+TX.finish = function (S, o) {
+  if (!o || o.done || o.dead) return { no: 1 };
+  if (!(o.cs && o.cs.st === 'ok')) return { no: 1, why: '구단 간 이적료 합의가 아직입니다.' };
+  if (!o.neg) TX.applyTerms(S, o, TX.defTerms(S, o));
+  const md = TX.medical(S, o); if (md.fail) { o.dead = 1; o.why = md.why; return { no: 1, why: md.why }; }
+  if (o.pre) { o.done = 1; S.wc.pre = Object.assign({}, o, { acc: true, freeA: 1 }); note(S, `${cname(S, o.club)}와 사전 계약 — 계약이 끝나는 여름에 자유 이적`, 0); news(S, `${S.p.name}, ${cname(S, o.club)}와 사전 계약 합의`); return { ok: 1, pre: 1, why: md.why }; }
+  o.done = 1;
+  // 다른 거래는 정리
+  for (const x of T0(S).deals) if (x !== o && !x.done && !x.dead) { x.dead = 1; x.why = '다른 구단으로 이적'; }
+  GM.midMove(S, o);
+  return { ok: 1, why: md.why };
+};
+// 시즌 중 이적: 겨울 이적과 같은 처리 (그 시즌 남은 경기는 새 구단에서)
+GM.midMove = function (S, o) {
+  const w = S.w, car = S.car, ss = S.ss, prevClub = car.club;
+  const leave = C.WC && C.WC._leave; if (leave) leave(S, o);
+  if (o.type === 'loan') { car.parent = car.status === 'loan' ? car.parent : car.club; car.status = 'loan'; car.loanUntil = w.year; }
+  else { car.parent = null; car.status = 'first'; car.contract = w.year + o.years - 1; car.wage = o.wage; S.feeLog = (S.feeLog || []).concat({ y: w.year, from: car.club, to: o.club, fee: o.fee }); }
+  C.materialize(w, w.clubs[o.club]);
+  car.club = o.club; car.years = 0; car.joined = w.year; car.trust = { key: 62, starter: 56, rotation: 50, backup: 45, reserve: 42 }[o.role] || 50;
+  car.prom = ['key', 'starter', 'rotation'].includes(o.role) ? { club: o.club, role: o.role, n: 0, y: w.year } : null;
+  ss.xs = null; ss.cu = 0; ss.keep = 0; ss.chance = 0;
+  S.clubsJoined.push({ club: o.club, y: w.year, type: o.type, fee: o.fee || 0, winter: true, d: today(S) });
+  const lg = C.leagueOf(S);
+  ss.club = o.club; ss.lgId = lg ? lg.id : null; ss.tables = ss.tables || {}; if (lg && w.cal.lg[lg.id]) ss.tables[lg.id] = w.cal.lg[lg.id].tb;
+  ss.alive = {}; ss.noCont = true; ss.noCup = true; ss.lgDone = null;
+  ss.winter = { from: prevClub, to: o.club, type: o.type };
+  if (o.type !== 'loan') TX.onJoin(S, o);
+  if (C.WC && C.WC._afterMove) C.WC._afterMove(S, o);
+  C.updateRole(S);
+  news(S, o.type === 'loan' ? `${S.p.name}, ${cname(S, o.club)} 임대 이적` : `${S.p.name}, ${cname(S, o.club)} 이적 확정${o.fee ? ` (이적료 ${Math.round(o.fee / 1e5) / 10}백만)` : ''}`);
+};
+// 여름 결정 화면(S.offers)의 제의도 같은 규칙으로: 구단 간 협상을 바로 몇 차례 진행해 수락 여부를 정한다
+TX.markAll = function (S, list) { for (const o of list || []) { if (o.cs) continue; o.rival = C.rivalOf && S.car.club ? C.rivalOf(S.car.club, o.club) : 0; TX.clubSettle(S, o); } return list; };
+// 여름 결정 화면이 열릴 때: 사전 계약·진행 중이던 거래를 제의 목록으로
+TX.toWindow = function (S) {
+  const X = T0(S), add = [];
+  if (S.wc.pre) { const p = S.wc.pre; S.wc.pre = null; add.push(Object.assign(p, { withdrawn: false, acc: true, freeA: 1, free: true, fee: 0 })); }
+  for (const o of X.deals) if (!o.done && !o.dead && o.cs && o.cs.st !== 'no' && !o.pre) { o.done = 1; add.push(o); }
+  if (add.length) S.offers = add.concat((S.offers || []).filter(o => !add.some(a => a.club === o.club)));
+  X.deals = X.deals.filter(o => !o.done && !o.dead);
+};
+// 강등 조항: 강등되면 자유 이적
+TX.relFree = S => { const car = S.car, c = S.w.clubs[car.club]; if (!car.relC || !car.relLg || !c) return false; const t0 = (S.w.lg[car.relLg] || {}).tier || 1, t1 = (S.w.lg[c.lg] || {}).tier || 1; return c.lg !== car.relLg && t1 > t0; };
+})(window);

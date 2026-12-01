@@ -129,8 +129,8 @@ U.shotViz = function (opt) {
     if (z.big) tags.push(h('span', { class: 'shtag gold' }, '빅 찬스'));
     if (z.fk) tags.push(h('span', { class: 'shtag' }, '직접 프리킥'));
     const sitL = z.pk && C.PKT ? ((C.PKT.find(t => t.k === z.pk) || {}).n || z.sit) : z.sit;
-    const rows = [['슛 유형', z.type], ['상황', sitL], ['결과', RESL[z.res] || z.res], ['수비 압박', prL(z)], ['거리', `${Math.round(Math.hypot(z.dx, z.dy))}m`]];
-    const asL = opt.asLink || opt.pLink; if (z.as && asL) rows.push(['키 패스', asL(z.as, null)]);
+    const rows = [['슈팅 유형', z.type], ['상황', sitL], ['결과', RESL[z.res] || z.res], ['수비 압박', prL(z)], ['거리', `${Math.round(Math.hypot(z.dx, z.dy))}m`]];
+    const asL = opt.asLink || opt.pLink; if (z.as && asL) rows.push(['키패스', asL(z.as, null)]);
     const g = goalBox(z, c); if (anim) g.classList.add('pop');
     info.replaceChildren(
       h('div', { class: 'shrows' }, ...rows.map(([k, v]) => h('div', { class: 'shr' }, h('span', { class: 'mute' }, k), h('b', null, v))), tags.length ? h('div', { class: 'shtags' }, ...tags) : null),
@@ -148,6 +148,6 @@ U.shotReplayBtn = function (o, z) {
   return h('button', { class: 'btn ghost sm shrp', onclick: () => U.openMatchScene(o, e ? { m: z.m, k: 'goal', e } : { m: z.m, k: 'chance', sh: z }) }, '▶ 장면 다시보기');
 };
 U.shotXgHelp = () => h('details', { class: 'mxgq' }, h('summary', null, 'xG·xGOT는 어떻게 계산하나요?'),
-  h('div', { class: 'mute' }, '예상 골(xG): 슈팅 지점에서 골대까지의 거리와 두 골대가 이루는 각도를 기본으로, 발/헤더, 수비 압박, 1대1 여부, 역습·직접 프리킥 같은 상황을 더해 로지스틱 함수로 확률(0~1)을 냅니다. 같은 자리·같은 조건이면 같은 값입니다. 페널티킥은 0.79.'),
+  h('div', { class: 'mute' }, '기대 득점(xG): 슈팅 지점에서 골대까지의 거리와 두 골대가 이루는 각도를 기본으로, 발/헤더, 수비 압박, 1대1 여부, 역습·직접 프리킥 같은 상황을 더해 로지스틱 함수로 확률(0~1)을 냅니다. 같은 자리·같은 조건이면 같은 값입니다. 페널티킥은 0.79.'),
   h('div', { class: 'mute', style: { marginTop: '4px' } }, '유효 슈팅 기대 득점(xGOT): 골문 안으로 간 슈팅만 계산합니다. xG에 공이 골문 어디로 갔는지(골대 가까이·구석일수록 높고, 골키퍼 정면 가운데는 낮음)를 더합니다. 빗나간 슈팅은 xGOT가 없습니다.'));
 })(window);

@@ -70,7 +70,7 @@ U.pkReplay = function (s, x) {
     if (!teams[atk].ln.some(p => String(p.id) === String(x[1]))) { const st = teams[atk].ln.find(p => /ST|CF/.test(p.pos)) || teams[atk].ln[teams[atk].ln.length - 1]; st.id = x[1]; }
     const e = o && o.d && o.d.ev ? o.d.ev.find(z => z.k === 'g' && String(z.p) === String(x[1]) && z.m === m) : null;
     const dist = x[9], dyv = clamp(x[10] || 0, -25, 25), dxv = Math.sqrt(Math.max(4, dist * dist - dyv * dyv));
-    const k = T.k, args = { scorer: x[1], ast: e && e.a ? e.a : null, kind: 'goal', pk: k, sit: k === 'fk' ? '세트피스' : '일반 플레이', type: k === 'volley' || k === 'bike' ? '오른발' : null, dx: dxv, dy: dyv };
+    const k = T.k, args = { scorer: x[1], ast: e && e.a ? e.a : null, kind: 'goal', pk: k, sit: k === 'fk' ? '세트피스' : '오픈 플레이', type: k === 'volley' || k === 'bike' ? '오른발' : null, dx: dxv, dy: dyv };
     if (k === 'solo' || k === 'curl' || k === 'rocket' || k === 'chip' || k === 'half') args.ast = null;
     const names = [0, 1].map(sd => { const c = w.clubs[sideId(sd)] || {}; return c.short || c.name || ''; });
     SB.names(names, cols);

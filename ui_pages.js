@@ -116,7 +116,7 @@ function traitsSec(r, role) {
   const t = r.total;
   const sec = h('div', { class: 'sec' }, h('h3', null, '선수 특성'), h('div', { class: 'sub' }, `같은 포지션 선수들과 비교한 ${r.label} 통계`));
   if (!t.min) { sec.append(h('div', { class: 'empty' }, '출전 기록이 없습니다.')); return sec; }
-  const keys = role === 'GK' ? [['saves', '선방'], ['gPrev', '실점 방지'], ['claims', '공중볼 처리'], ['longOk', '롱패스'], ['passPct', '패스 정확도'], ['cs', '클린시트']] : [['touches', '터치'], ['chances', '기회 창출'], ['aerPct', '공중 볼 경합 성공'], ['defAct', '수비적 행동'], ['goals', '득점'], ['shots', '슛 시도']];
+  const keys = role === 'GK' ? [['saves', '선방'], ['gPrev', '실점 방지'], ['claims', '공중볼 처리'], ['longOk', '롱패스'], ['passPct', '패스 정확도'], ['cs', '클린시트']] : [['touches', '터치'], ['chances', '기회 창출'], ['aerPct', '공중볼 경합 성공'], ['defAct', '수비 활동'], ['goals', '득점'], ['shots', '슈팅']];
   const vals = keys.map(([k]) => Math.round(pctl(role, k, t) * 100));
   const W = 300, H = 230, cx = 150, cy = 118, R = 78;
   const pt = (i, f) => { const a = -Math.PI / 2 + i * Math.PI / 3; return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f]; };
@@ -244,7 +244,7 @@ function drawHeat(cv, r) {
 function shotSec(r) {
   const shots = r.shots || [];
   const t = r.total;
-  const sec = h('div', { class: 'sec' }, h('h3', null, '시즌 슛 맵'), h('div', { class: 'sub' }, `유효: ${t.shots ? Math.round(t.sot / t.shots * 100) : 0}%`));
+  const sec = h('div', { class: 'sec' }, h('h3', null, '시즌 슈팅 맵'), h('div', { class: 'sub' }, `유효: ${t.shots ? Math.round(t.sot / t.shots * 100) : 0}%`));
   const filters = [['all', '전체'], ['goal', `득점 ${shots.filter(x => x.g).length}`], ['R', `오른발 ${shots.filter(x => x.t === 'R').length}`], ['L', `왼발 ${shots.filter(x => x.t === 'L').length}`], ['H', `헤더 ${shots.filter(x => x.t === 'H').length}`], ['in', `박스 내 ${shots.filter(x => x.y <= 16.5 && x.x > 20 && x.x < 80).length}`], ['out', `박스 밖 ${shots.filter(x => !(x.y <= 16.5 && x.x > 20 && x.x < 80)).length}`], ['P', `페널티 ${shots.filter(x => x.t === 'P').length}`]];
   let f = 'all';
   const holder = h('div');
@@ -258,15 +258,15 @@ function shotSec(r) {
     chips.innerHTML = ''; filters.forEach(([k, l]) => chips.append(h('button', { class: f === k ? 'on' : '', onclick: () => { f = k; draw(); } }, l)));
   };
   draw();
-  sec.append(h('div', { class: 'in', style: { display: 'grid', gap: '10px' } }, holder, h('div', { class: 'sgrid' }, h('div', null, h('div', { class: 'v' }, t.shots), h('div', { class: 'k' }, '슛')), h('div', null, h('div', { class: 'v' }, t.goals), h('div', { class: 'k' }, '득점')), h('div', null, h('div', { class: 'v' }, t.xg.toFixed(2)), h('div', { class: 'k' }, 'xG')), h('div', null, h('div', { class: 'v' }, t.xgot.toFixed(2)), h('div', { class: 'k' }, 'xGOT'))), chips));
+  sec.append(h('div', { class: 'in', style: { display: 'grid', gap: '10px' } }, holder, h('div', { class: 'sgrid' }, h('div', null, h('div', { class: 'v' }, t.shots), h('div', { class: 'k' }, '슈팅')), h('div', null, h('div', { class: 'v' }, t.goals), h('div', { class: 'k' }, '득점')), h('div', null, h('div', { class: 'v' }, t.xg.toFixed(2)), h('div', { class: 'k' }, 'xG')), h('div', null, h('div', { class: 'v' }, t.xgot.toFixed(2)), h('div', { class: 'k' }, 'xGOT'))), chips));
   return sec;
 }
 // 시즌 성적 막대
 const STATSEC = [
-  ['슈팅', [['goals', '득점'], ['xg', '예상 골 (xG)', 2], ['xgot', 'xG 유효 슈팅 (xGOT)', 2], ['npxg', 'PK 제외한 xG', 2], ['shots', '슛'], ['sot', '유효 슈팅'], ['headShots', '헤딩 슈팅']]],
-  ['패스', [['assists', '어시스트'], ['xa', '예상 어시스트 (xA)', 2], ['passOk', '성공한 패스'], ['passPct', '성공한 패스 %', 1, '%'], ['longOk', '정확한 긴 패스'], ['longPct', '정확한 긴 패스 %', 1, '%'], ['thru', '라인을 뚫는 패스'], ['chances', '기회 창출'], ['bigCh', '큰 기회 만듦']]],
-  ['점유율', [['dribOk', '드리블 성공'], ['dribPct', '드리블 성공 %', 1, '%'], ['duelW', '지상 볼 경합 성공'], ['duelPct', '지상 볼 경합 성공 %', 1, '%'], ['aerW', '공중 볼 경합 성공'], ['aerPct', '공중 볼 경합 성공 %', 1, '%'], ['touches', '터치'], ['boxTouch', '상대편 박스 내에서의 터치'], ['disp', '볼 뺏김'], ['foulsWon', '획득한 파울']]],
-  ['수비', [['defAct', '수비적 행동'], ['tackles', '태클'], ['ints', '가로채기'], ['blocks', '막힌 슛'], ['fouls', '반칙'], ['recov', '볼 회수'], ['ftRec', '공격 지역 볼 탈취'], ['dribPast', '드리블 허용'], ['clear', '걷어내기'], ['cs', '클린 시트'], ['concOn', '출전 시 실점'], ['xgaOn', '출전 중 xG 실점', 2]]],
+  ['슈팅', [['goals', '득점'], ['xg', '기대 득점 (xG)', 2], ['xgot', '유효 슈팅 기대 득점 (xGOT)', 2], ['npxg', 'PK 제외 xG', 2], ['shots', '슈팅'], ['sot', '유효 슈팅'], ['headShots', '헤딩 슈팅']]],
+  ['패스', [['assists', '어시스트'], ['xa', '기대 어시스트 (xA)', 2], ['passOk', '패스 성공'], ['passPct', '패스 성공 %', 1, '%'], ['longOk', '롱패스 성공'], ['longPct', '롱패스 성공 %', 1, '%'], ['thru', '라인 브레이킹 패스'], ['chances', '기회 창출'], ['bigCh', '결정적 기회 창출']]],
+  ['점유율', [['dribOk', '드리블 성공'], ['dribPct', '드리블 성공 %', 1, '%'], ['duelW', '그라운드 경합 성공'], ['duelPct', '그라운드 경합 성공 %', 1, '%'], ['aerW', '공중볼 경합 성공'], ['aerPct', '공중볼 경합 성공 %', 1, '%'], ['touches', '터치'], ['boxTouch', '상대 박스 안 터치'], ['disp', '볼 소유권 상실'], ['foulsWon', '파울 유도']]],
+  ['수비', [['defAct', '수비 활동'], ['tackles', '태클'], ['ints', '가로채기'], ['blocks', '블록된 슈팅'], ['fouls', '반칙'], ['recov', '볼 회수'], ['ftRec', '공격 지역 볼 탈취'], ['dribPast', '드리블 허용'], ['clear', '걷어내기'], ['cs', '클린 시트'], ['concOn', '출전 시 실점'], ['xgaOn', '출전 중 허용 xG', 2]]],
   ['골키핑', [['saves', '선방'], ['savePct', '선방률', 1, '%'], ['sotFaced', '유효 슈팅 허용'], ['gPrev', '실점 방지', 2], ['claims', '공중볼 처리']], 'GK'],
   ['반칙', [['yellow', '경고'], ['red', '퇴장']]]
 ];
@@ -487,10 +487,10 @@ function clubTotalsSec() {
 }
 const TOTROWS = [
   ['출전', [['apps', '경기'], ['starts', '선발'], ['min', '출전 시간'], ['wins', '승'], ['draws', '무'], ['losses', '패'], ['motm', '경기 최우수 선수'], ['rating', '평균 평점']]],
-  ['슈팅', [['goals', '득점'], ['penGoals', 'PK 득점'], ['penTaken', 'PK 시도'], ['xg', '예상 골 (xG)', 2], ['xgot', 'xG 유효 슈팅 (xGOT)', 2], ['npxg', 'PK 제외한 xG', 2], ['shots', '슛'], ['sot', '유효 슈팅'], ['headShots', '헤딩 슈팅'], ['conv', '득점 전환율', 1, '%']]],
-  ['패스', [['assists', '어시스트'], ['xa', '예상 어시스트 (xA)', 2], ['passOk', '성공한 패스'], ['passAtt', '패스 시도'], ['passPct', '성공한 패스 %', 1, '%'], ['longOk', '정확한 긴 패스'], ['longPct', '정확한 긴 패스 %', 1, '%'], ['thru', '라인을 뚫는 패스'], ['chances', '기회 창출'], ['bigCh', '큰 기회 만듦']]],
-  ['점유율', [['dribOk', '드리블 성공'], ['dribAtt', '드리블 시도'], ['dribPct', '드리블 성공 %', 1, '%'], ['duelW', '지상 볼 경합 성공'], ['duelPct', '지상 볼 경합 성공 %', 1, '%'], ['aerW', '공중 볼 경합 성공'], ['aerPct', '공중 볼 경합 성공 %', 1, '%'], ['touches', '터치'], ['boxTouch', '상대편 박스 내 터치'], ['disp', '볼 뺏김'], ['foulsWon', '획득한 파울']]],
-  ['수비', [['defAct', '수비적 행동'], ['tackles', '태클'], ['ints', '가로채기'], ['blocks', '막힌 슛'], ['clear', '걷어내기'], ['recov', '볼 회수'], ['ftRec', '공격 지역 볼 탈취'], ['dribPast', '드리블 허용'], ['cs', '클린 시트'], ['concOn', '출전 시 실점'], ['xgaOn', '출전 중 xG 실점', 2]]],
+  ['슈팅', [['goals', '득점'], ['penGoals', 'PK 득점'], ['penTaken', 'PK 시도'], ['xg', '기대 득점 (xG)', 2], ['xgot', '유효 슈팅 기대 득점 (xGOT)', 2], ['npxg', 'PK 제외 xG', 2], ['shots', '슈팅'], ['sot', '유효 슈팅'], ['headShots', '헤딩 슈팅'], ['conv', '득점 전환율', 1, '%']]],
+  ['패스', [['assists', '어시스트'], ['xa', '기대 어시스트 (xA)', 2], ['passOk', '패스 성공'], ['passAtt', '패스 시도'], ['passPct', '패스 성공 %', 1, '%'], ['longOk', '롱패스 성공'], ['longPct', '롱패스 성공 %', 1, '%'], ['thru', '라인 브레이킹 패스'], ['chances', '기회 창출'], ['bigCh', '결정적 기회 창출']]],
+  ['점유율', [['dribOk', '드리블 성공'], ['dribAtt', '드리블 시도'], ['dribPct', '드리블 성공 %', 1, '%'], ['duelW', '그라운드 경합 성공'], ['duelPct', '그라운드 경합 성공 %', 1, '%'], ['aerW', '공중볼 경합 성공'], ['aerPct', '공중볼 경합 성공 %', 1, '%'], ['touches', '터치'], ['boxTouch', '상대 박스 안 터치'], ['disp', '볼 소유권 상실'], ['foulsWon', '파울 유도']]],
+  ['수비', [['defAct', '수비 활동'], ['tackles', '태클'], ['ints', '가로채기'], ['blocks', '블록된 슈팅'], ['clear', '걷어내기'], ['recov', '볼 회수'], ['ftRec', '공격 지역 볼 탈취'], ['dribPast', '드리블 허용'], ['cs', '클린 시트'], ['concOn', '출전 시 실점'], ['xgaOn', '출전 중 허용 xG', 2]]],
   ['골키핑', [['saves', '선방'], ['savePct', '선방률', 1, '%'], ['sotFaced', '유효 슈팅 허용'], ['gPrev', '실점 방지', 2], ['claims', '공중볼 처리']], 'GK'],
   ['반칙·카드', [['fouls', '반칙'], ['yellow', '경고'], ['red', '퇴장']]]
 ];

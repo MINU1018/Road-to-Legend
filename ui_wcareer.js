@@ -20,7 +20,8 @@ function seg(list, cur, on) {
 U.wcSeg = seg;
 let realIdx = null;
 U.viewWCNew = function () {
-  const d = U.wcDraft || (U.wcDraft = { mode: 'new', name: '', num: 9, foot: 'R', nat: 'KOR', pos: 'ST', height: 180, style: 0, age: 16, club: null, lg: 'ENG1', cq: '', nq: '', per: [], diff: 'normal', ds: C.cfg.dataset || 'fc27', pause: 'normal', watch: 'big', rq: '', rpos: '', pick: null });
+  const d = U.wcDraft || (U.wcDraft = { mode: 'new', name: '', num: 9, foot: 'R', nat: 'KOR', pos: 'ST', height: 180, style: 0, age: 16, club: null, lg: 'ENG1', cq: '', nq: '', per: [], diff: 'normal', ds: C.cfg.dataset || 'fc27', pause: 'normal', watch: 'big', rq: '', rpos: '', pick: null, start: 'auto' });
+  if (!U.wcDraft.start) U.wcDraft.start = 'auto';
   const w = h('div', { class: 'screen' });
   w.append(U.topbar(false));
   const box = h('div', { class: 'panel wcnew' });
@@ -28,6 +29,7 @@ U.viewWCNew = function () {
   box.append(h('div', { class: 'wcmode' }, seg([['new', '새 선수 만들기'], ['real', '실존 선수로 시작']], d.mode, k => { d.mode = k; if (k === 'real' && d.pick == null) d.club = null; U.stay(); })));
   box.append(d.mode === 'real' ? realSec(d) : newSec(d));
   if (d.mode === 'new') box.append(ageSec(d));
+  if (d.mode === 'new') box.append(startSec(d));
   box.append(clubSec(d), perSec(d), runSec(d), U.diffPicker(d), U.dsPicker(d));
   box.append(h('div', { class: 'cfoot' }, h('button', { class: 'btn ghost', onclick: () => U.go('home') }, '뒤로'), h('button', { class: 'btn', onclick: () => start(d) }, '월드 커리어 시작')));
   w.append(h('div', { class: 'wrap create' }, box));
@@ -44,7 +46,7 @@ async function start(d) {
   let nS = null;
   try {
     nS = WC().create(d.mode === 'real' ? { real: d.pick, club: d.club, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch }
-      : { name: d.name.trim(), num: d.num, foot: d.foot, nat: d.nat, pos: d.pos, height: d.height, style: d.style, age: d.age, club: d.club, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch });
+      : { name: d.name.trim(), num: d.num, foot: d.foot, nat: d.nat, pos: d.pos, height: d.height, style: d.style, age: d.age, club: d.club, start: d.start, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch });
   } catch (e) { console.error(e); }
   if (t && t.remove) t.remove();
   if (!nS) { toast('이 조건으로는 시작할 수 없습니다.'); return; }
@@ -102,8 +104,19 @@ function ageSec(d) {
   draw();
   const marks = h('div', { class: 'wcmarks' }, ...[[14, '아카데미'], [16, 'U18'], [18, 'U21'], [21, '프로']].map(([a, l]) => h('span', { style: { left: ((a - 14) / 20 * 100) + '%' } }, l)));
   return h('section', { class: 'wcsec' }, h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, h('h3', { style: { margin: 0 } }, '시작 나이'), lab),
-    h('input', { type: 'range', min: 14, max: 34, value: d.age, style: { padding: 0 }, oninput: e => { d.age = +e.target.value; draw(); } }), marks, info,
+    h('input', { type: 'range', min: 14, max: 34, value: d.age, style: { padding: 0 }, oninput: e => { d.age = +e.target.value; draw(); if (U._wcStartRedraw) U._wcStartRedraw(); } }), marks, info,
     h('p', { class: 'mute', style: { margin: 0, fontSize: '12px' } }, '17세 이상으로 시작하면 16세부터 그 나이까지의 성장을 다른 선수들과 같은 방식으로 미리 겪은 상태가 됩니다 (매번 다르게 나옵니다).'));
+}
+// v56: 시작 역할 (나이·구단에 맞춰 능력치를 맞춘다)
+function startSec(d) {
+  const box = h('div', { class: 'wcstart' }), note = h('p', { class: 'mute', style: { margin: 0, fontSize: '12px' } });
+  const ok = k => d.age <= 15 ? ['auto', 'ptop', 'pnorm'].includes(k) : d.age >= 24 ? !['ptop', 'pnorm'].includes(k) : true;
+  const draw = () => { if (!ok(d.start)) d.start = 'auto';
+    box.replaceChildren(...WC().STARTS.map(([k, n, t]) => h('button', { class: (d.start === k ? 'on' : '') + (ok(k) ? '' : ' off'), disabled: !ok(k), onclick: () => { d.start = k; draw(); } }, h('b', null, n), h('span', null, t))));
+    note.textContent = d.start === 'auto' ? '나이만큼 미리 성장한 결과 그대로 시작합니다 (매번 다르게 나옵니다).' : `고른 구단의 같은 포지션 선수 순번에 맞춰 시작 능력치를 정합니다.${d.age <= 15 ? ' 14~15세는 유망주로만 시작할 수 있습니다.' : d.age >= 24 ? ' 24세 이상은 유망주로 시작할 수 없습니다.' : ''}`; };
+  draw();
+  const el = h('section', { class: 'wcsec' }, h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' } }, h('h3', { style: { margin: 0 } }, '시작 역할'), h('span', { class: 'mute', style: { fontSize: '12px' } }, '나이 · 구단 · 역할')), box, note);
+  el._redraw = draw; U._wcStartRedraw = draw; return el;
 }
 function lgOfClub(id) { const L = F().leagues.find(l => l.clubs.includes(id)); return L ? L.id : null; }
 function clubSec(d) {
@@ -383,7 +396,7 @@ function wcProfile() {
   const root = h('div', { class: 'wrap prof screen wcprof' });
   root.append(h('div', { class: 'sec ehead' }, h('div', { class: 'in dbhead' }, U.avatar ? h('span', { class: 'pfavw' }, U.avatar(64, { edit: true }), h('span', { class: 'pfavf' }, flag(p.nat, 20))) : flag(p.nat, 36),
     h('div', null, h('h2', { style: { margin: 0 } }, p.name), U.dotLine([U.natLnk(p.nat), p.pos, `${p.age}세`, s.car.status === 'free' ? '무소속' : s.phase === 'retired' ? '은퇴' : `계약 ${s.car.contract + 1}년 6월까지`])),
-    h('div', { class: 'dbstat' }, h('div', { class: 'lbl' }, 'OVR'), h('b', null, C.ovrOf(p))),
+    h('div', { class: 'dbstat' }, h('div', { class: 'lbl' }, 'OVR'), h('b', null, C.ovrOf(p))), U.cardView ? h('button', { class: 'btn sm ghost pcbtn', title: '선수 카드 (3D)', onclick: () => U.cardView(-1) }, '선수 카드') : null,
     c ? h('div', { class: 'dbclub' }, h('span', { class: 'cc lnk', onclick: () => U.openClub(c.id) }, crest(c, 26), h('b', null, c.name)), h('div', { class: 'mute', style: { fontSize: '12px' } }, (w.lg[c.lg] || {}).name || '')) : h('div', { class: 'dbclub' }, h('span', { class: 'fachip' }, s.phase === 'retired' ? '은퇴' : '무소속')))));
   // v45: 다른 선수 프로필과 같은 구성 — 데스크톱은 2단(전부 보임), 모바일은 개요·시즌·경력·부상 탭. 커리어 전용 탭(관계·성장·에이전트·일지)만 더한다
   const TB = [['pf', '프로필'], ['story', '스토리'], ['agent', '에이전트·생활'], ['rel', '관계'], ['grow', '성장'], ['log', '커리어 일지']].filter(([k]) => (k !== 'agent' || U.wcAgentTab) && (k !== 'story' || U.wcStoryTab));
@@ -402,18 +415,21 @@ function wcProfile() {
   const seasons = meSeasons(s), P = { n: p.name, nat: p.nat, pos: p.pos };
   main.append(tag(infoCard(s), 'ov'), tag(sixCard(s), 'ov'));
   // 이적 가치 그래프: 일반 선수와 같은 그림 (시즌마다 기록한 가치 + 지금)
+  let vcEl = null; // v56: 이적 가치 그래프는 시즌별 기록 아래로
   if (U.pfValueChart) { try { const now = w.cal ? C.ymd(w.cal.d) : [w.year, 8];
     // v53: 시즌 끝 가치는 그 시즌 끝(다음 해 7월)에 찍고, 매달 기록이 있는 구간에는 매달 기록만 쓴다
     const vmP = (s.vm || []).map(x => { const [yy, mm] = C.ymd(x.d); return { x: yy + (mm - 1) / 12, v: Math.max(10000, x.v || 0), cid: x.club }; });
     const covered = t => vmP.some(q => Math.abs(q.x - t) < 1.6 / 12);
     const vp = (s.vh || []).map(x => ({ x: x.y + 1 + 6 / 12, v: Math.max(10000, x.v || 0), cid: x.club })).filter(q => !covered(q.x)).concat(vmP).sort((a, b) => a.x - b.x).filter((x, i, A) => !i || x.x - A[i - 1].x > .02).concat([{ x: now[0] + (now[1] - 1) / 12, v: Math.max(10000, s.value || 0), cid: s.car.club, now: 1 }]);
-    const vc = U.pfValueChart(s, 'ME', null, c, Object.assign({ vpts: vp }, P)); if (vc) main.append(tag(vc, 'ov')); } catch (e) { console.error(e); } }
+    vcEl = U.pfValueChart(s, 'ME', null, c, Object.assign({ vpts: vp }, P)); } catch (e) { console.error(e); } }
   if (U.pfSeason && seasons.length) { try { const blk = U.pfSeason(s, 'ME', null, c, P, seasons.filter(sn => sn.items.some(it => !it.youth)).map(sn => Object.assign({}, sn, { items: sn.items.filter(it => !it.youth) }))); main.append(...blk.main.map(x => tag(x, 'st'))); side.append(...blk.side.map(x => tag(x, 'st'))); } catch (e) { console.error(e); } }
   main.append(tag(seasonTable(s, seasons), 'car'));
+  if (vcEl) main.append(tag(vcEl, 'ov'));
   const path = mePath(s, seasons);
   if (U.pfCareer && path.length) { try { side.append(tag(U.pfCareer(s, 'ME', P, path, seasons), 'car')); } catch (e) { console.error(e); } }
   const tr = trophySec(s); if (tr) side.append(tag(tr, 'car'));
   side.append(...awardSec(s).map(x => tag(x, 'car')), tag(injSec(s), 'inj'));
+  if (U.cardSec) { const cs = U.cardSec(s); if (cs) side.append(tag(cs, 'car')); }
   if (U.photoHistSec) { const ph = U.photoHistSec(s); if (ph) side.append(tag(ph, 'car')); }
   // 그 탭에 보일 게 없으면 (예: 부상 이력 없음) 안내
   for (const k of ['ov', 'st', 'car', 'inj']) if (![...main.children, ...side.children].some(el => el.dataset.pt === k)) main.append(tag(h('div', { class: 'sec' }, h('div', { class: 'empty' }, k === 'st' ? '이번 시즌 경기 기록이 아직 없습니다.' : k === 'inj' ? '부상 이력이 없습니다.' : '기록이 없습니다.')), k));
@@ -551,6 +567,7 @@ U.wcAnnot = function (m) {
 };
 U.wcOnDay = async function (d, stop) {
   if (U.clubReqDay) { try { U.clubReqDay(d); } catch (e) { console.error(e); } }
+  if (U.txDay) { try { U.txDay(d); } catch (e) { console.error(e); } }
   if (S().ss) for (const m of S().ss.matches) if (m.d === d && m.played && !m.evm) { try { U.wcAnnot(m); } catch (e) { console.error(e); } }
   if (pend.watch) { const m = pend.watch; pend.watch = null; let r = null; try { r = await U.wcLive(m); } catch (e) { console.error(e); } if (r === 'stop') stop(); }
   while (pend.ev.length) { const b = pend.ev.shift(); let r = null; try { r = await U.wcEvent(b); } catch (e) { console.error(e); } if (r === 'stop') stop(); }
@@ -768,7 +785,7 @@ U.wcLive = async function (m) {
       const r = rAt(t);
       const on = meIn && t >= on0 && t <= off0;
       // 상태: 벤치에 있는 동안은 투입 여부를 미리 알리지 않는다
-      const stTxt = !meIn ? (meBench ? (done ? '벤치 · 출전하지 않음' : '벤치 대기') : (m.why || '명단 제외')) : t < on0 ? '벤치 대기' : on ? (meIn.start ? '선발 출전 중' : `${on0}분 교체 투입 · 출전 중`) : `${meIn.start ? '선발' : on0 + '분 투입'} · ${Math.min(off0, 90)}분까지`;
+      const stTxt = !meIn ? (meBench ? (done ? '벤치 · 미출전' : '벤치 대기') : (m.why || '명단 제외')) : t < on0 ? '벤치 대기' : on ? (meIn.start ? '선발 출전 중' : `${on0}분 교체 투입 · 출전 중`) : `${meIn.start ? '선발' : on0 + '분 투입'} · ${Math.min(off0, 90)}분까지`;
       me.replaceChildren(h('div', { class: 'lvmeh' }, ...[h('span', { class: 'lbl' }, '내 선수'), U.avatar ? U.avatar(24, { only: true }) : null, h('b', null, pLink('ME', s.p.name)), h('span', { class: 'mute' }, stTxt), r ? (U.rt1 ? U.rt1(Math.round(r * 10) / 10) : h('b', null, r.toFixed(1))) : null].filter(Boolean)), ...[myLine(t)].filter(Boolean));
     };
     const step = () => {

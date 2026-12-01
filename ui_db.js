@@ -266,7 +266,8 @@ function playerView(s, root, pid) {
   const main = h('div', { class: 'pfm' }), side = h('div', { class: 'pfs' });
   root.append(h('div', { class: 'pf2' }, main, side));
   if (U.pfInfoCard && (e || P)) main.append(U.pfInfoCard(s, pid, e, c, P));
-  if (U.pfValueChart) { const vc = U.pfValueChart(s, pid, e, c, P); if (vc) main.append(vc); }
+  // v56: 이적 가치 그래프는 시즌별 기록 아래로 (PC 2단에서 기록을 먼저 본다)
+  const vcEl = U.pfValueChart ? U.pfValueChart(s, pid, e, c, P) : null;
   // 무소속: 이적료 없이 언제든 영입 가능
   if (e && loc && loc.fa === 1) { const val = C.aiFee(e[2], e[3], 'ENG', 0, .5); main.append(h('div', { class: 'wsum' }, ...[['소속', '무소속 (자유계약)'], ['이적료', '없음 · 언제든 계약 가능'], ['직전 구단', e[19] ? (w.clubs[e[19]] ? w.clubs[e[19]].name : e[19]) : '-'], ['무소속 기간', e[18] && w.cal ? `${Math.max(1, w.cal.d - e[18])}일` : '시즌 시작 전부터'], ['참고 가치', C.fmtEUR(Math.round(val / 1e5) * 1e5)]].map(([k, v2]) => h('div', null, h('div', { class: 'lbl' }, k), h('div', null, h('b', null, v2)))))); }
   // 계약·급여
@@ -369,6 +370,7 @@ function playerView(s, root, pid) {
         h('tfoot', null, h('tr', { class: 'me' }, h('td', null, '통산'), h('td'), h('td'), h('td'), h('td', null, tot.apps), h('td', { class: 'mute' }, tot.minOk ? mfmt(tot.min) : tot.min ? mfmt(tot.min) + '+' : '-'), h('td', null, tot.g), h('td', null, tot.a), h('td', null, tot.ra ? U.rt2(tot.rs / tot.ra) : '-'))))),
       h('div', { class: 'mute', style: { fontSize: '11px', padding: '0 18px 14px' } }, TR ? '2024/25까지 게임 이전 시즌은 공식전 전체 합계(평점·출전시간 없음), 2025/26은 유럽 5대 리그 선수만 리그 기록(FBref, 컵·대륙 대회 제외)이 있고, 그 밖은 소속 구단만 표시합니다. 유스(연령별) 경기는 시즌 줄에만 보이고 통산에서 뺍니다. 진행 중 줄은 지금까지 치른 경기.' : '출전시간은 이번 버전부터 기록됩니다 (이전 시즌은 -). 진행 중 줄은 지금까지 치른 경기. 경기 목록·상세는 모든 시즌 보관됩니다.')));
   } else main.append(h('div', { class: 'sec' }, h('div', { class: 'empty' }, '보관된 시즌 기록이 없습니다. 게임 시작(2026/27) 이후 시즌이 끝나야 기록이 쌓입니다.')));
+  if (vcEl) main.append(vcEl);
   // 발롱도르 이력
   const bd = (w.bdHist || []).filter(b => !U.cerHidden(b.y)).map(b => { const i = b.top.findIndex(x => x[2] === pid); return i >= 0 ? [b.y, i + 1] : null; }).filter(Boolean);
   if (bd.length) side.append(h('div', { class: 'sec' }, h('h3', null, '발롱도르'), h('div', { class: 'in chg' }, ...bd.map(([y, r]) => h('span', { class: 'chip' + (r === 1 ? ' gold' : '') }, `${y}년 ${r}위`)))));

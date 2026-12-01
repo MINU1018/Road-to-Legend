@@ -831,7 +831,7 @@ function renewDecision(S, c) {
   const roleB = { key: 1.5, starter: 1, rotation: .3, backup: -.6, reserve: -1.5 }[r] || 0;
   // v43: 젊은 선수는 지금 역할보다 미래(추정 잠재력·나이)를 본다 → 괜찮게 하는 유망주를 쉽게 내보내지 않는다
   const pe = C.potEstimate ? C.potEstimate(p).est : ovr, fut = p.age <= 23 ? clamp((pe - c.str) / 4, -.6, 1.6) + (p.age <= 21 ? .55 : .25) + (pf.rating >= 6.85 ? .3 : 0) : 0;
-  const sc = pf.score + roleB + fut - Math.max(0, p.age - 31) * .35 + (S.car.trust - 50) / 40 - Math.max(0, p.age - 35) * .4;
+  const sc = pf.score + roleB + fut - Math.max(0, p.age - 31) * .35 + ((C.TX && S.wc ? C.TX.ctOf(S) : S.car.trust) - 50) / 40 - Math.max(0, p.age - 35) * .4; // v56 구단 신뢰
   const prob = clamp(1 / (1 + Math.exp(-(sc * 1.4 - .3))), .03, .98);
   const renew = R() < prob;
   let wage = Math.round(wageFor(c, ovr, w.lg[c.lg].nation) * (pf.score > 2 ? 1.12 : 1) * (p.age >= 33 ? .85 : 1));

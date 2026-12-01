@@ -155,6 +155,7 @@ function bellItems(s) {
 }
 function bellTodo(s) {
   const t = [], L = s.wc.life || {};
+  if (U.txTodo) t.push(...U.txTodo(s));
   const sp = (L.spOff || []).length; if (sp) t.push([`스폰서 제안 ${sp}건`, '에이전트 탭에서 답하기', () => { U.st.wcpt = 'agent'; U.setTab('profile'); }]);
   // v54: 관심 구단은 '새로 생기거나 단계가 오른 구단'만 (에이전트 탭을 열면 확인한 것으로)
   { const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], seen = new Set(s.wc.intSeen || []), nw = vis.filter(x => !seen.has(x.c + ':' + x.lv)).length; if (nw) t.push([`관심 구단 소식 ${nw}건`, '에이전트 탭에서 보기', () => { U.st.wcpt = 'agent'; U.setTab('profile'); }]); }

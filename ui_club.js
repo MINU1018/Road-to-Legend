@@ -76,7 +76,7 @@ function doPos(s, pos) {
 function doNum(s, num) {
   num = Math.round(+num); if (!(num >= 1 && num <= 99)) return ['no', '등번호는 1~99 사이만 쓸 수 있다.'];
   if (num === s.p.num) return ['cond', '이미 그 번호를 달고 있다.'];
-  const star = [7, 9, 10, 11].includes(num), p = clamp(.62 + (s.p.rep || 40) / 200 - (star ? .35 : 0) + (s.car.trust - 50) / 120, .1, .95);
+  const star = [7, 9, 10, 11].includes(num), p = clamp(.62 + (s.p.rep || 40) / 200 - (star ? .35 : 0) + ((C.TX && s.wc ? C.TX.ctOf(s) : s.car.trust) - 50) / 120, .1, .95);
   if (R() < p) { s.p.num = num; return ['ok', `다음 경기부터 ${num}번을 단다.`]; }
   return ['no', `${num}번은 지금 다른 선수가 쓰고 있어 바꿀 수 없다고 한다.`];
 }
@@ -103,14 +103,14 @@ function decideMove(s, it, loan) {
   const x = situation(s), c = clubOf(s), lowRole = ['backup', 'reserve'].includes(x.role), key = x.role === 'key';
   const p = clamp((lowRole ? .78 : key ? .2 : .45) + (x.me < (c.str || 70) - 3 ? .15 : 0) - (s.car.contract - s.w.year >= 3 ? .1 : 0), .08, .92);
   if (R() < p) { if (loan) s.flags.loanReq = 1; else s.flags.transferReq = 1; return resolve(s, it, 'ok', loan ? '임대를 허락했다 · 다음 이적시장에서 임대 제안을 받는다' : '이적 요청을 받아들였다 · 다음 이적시장에서 제안을 받는다'); }
-  if (C.WC.mgrV) C.WC.mgrV(s, loan ? -.03 : -.08); s.car.trust = clamp(s.car.trust - (loan ? 2 : 6), 0, 100);
+  if (C.WC.mgrV) C.WC.mgrV(s, loan ? -.03 : -.08); if (C.TX) C.TX.ctV(s, loan ? -2 : -6); else s.car.trust = clamp(s.car.trust - (loan ? 2 : 6), 0, 100);
   resolve(s, it, 'no', loan ? '임대 요청을 거절했다 · "여기서 경쟁해라"' : '이적 요청을 거절했다 · "너는 우리 계획에 있다"');
 }
 function decideSign(s, it) {
   const dp = depth(s), c = clubOf(s), sub = it.sub, g = GRP(SUBPOS[sub][0]), x = situation(s);
   const weak = dp ? clamp(dp[g].gap / 5 + (dp[g].thin ? .5 : 0), -.8, 1.2) : 0;
   const cash = clamp(((c.cash || 0) / Math.max(1, c.rev || 5e7)) * .8, -.4, .6);
-  const p = clamp(sig(weak * 1.5 + cash + (x.role === 'key' ? .5 : x.role === 'starter' ? .2 : -.3) + (s.car.trust - 50) / 35 - .4), .06, .9);
+  const p = clamp(sig(weak * 1.5 + cash + (x.role === 'key' ? .5 : x.role === 'starter' ? .2 : -.3) + ((C.TX && s.wc ? C.TX.ctOf(s) : s.car.trust) - 50) / 35 - .4), .06, .9);
   if (R() < p) {
     RQ(s).sign = { sub, d: today(s), id: it.id };
     resolve(s, it, 'ok', `${SUB[sub]} 보강 요청을 받아들였다 · ${C.txWindowAt(today(s)) ? '지금 이적시장에서 영입을 추진한다' : '다음 이적시장에서 영입한다'}`);
@@ -176,8 +176,8 @@ U.clubReqDay = function (d) {
 };
 U.clubOffers = () => { const s = S(); return s && s.wc && s.wc.req ? s.wc.req.log.filter(x => x.st === 'offer') : []; };
 function answerOffer(s, it, yes) {
-  if (yes) { const o = it.offer; s.car.contract = s.w.year + o.years - 1; s.car.wage = o.wage; s.car.trust = clamp(s.car.trust + 5, 0, 100); it.st = 'ok'; it.res = `재계약 · ${s.car.contract + 1}년 6월까지 · 주급 ${C.fmtEUR(o.wage)}`; noteS(s, `재계약 서명 (${s.car.contract + 1}년 6월까지)`, 1); }
-  else { it.st = 'no'; it.res = '재계약 제안을 거절했다'; s.car.trust = clamp(s.car.trust - 2, 0, 100); }
+  if (yes) { const o = it.offer; s.car.contract = s.w.year + o.years - 1; s.car.wage = o.wage; s.car.trust = clamp(s.car.trust + 2, 0, 100); if (C.TX) C.TX.ctV(s, o.def ? 6 : 5); it.st = 'ok'; it.res = `재계약 · ${s.car.contract + 1}년 6월까지 · 주급 ${C.fmtEUR(o.wage)}`; noteS(s, `재계약 서명 (${s.car.contract + 1}년 6월까지)`, 1); }
+  else { it.st = 'no'; it.res = '재계약 제안을 거절했다'; if (C.TX) C.TX.ctV(s, -4); else s.car.trust = clamp(s.car.trust - 2, 0, 100); }
   U.save && U.save(); U.stay && U.stay();
 }
 // 요청 보내기
@@ -234,9 +234,10 @@ U.pages.club = function () {
   root.append(h('div', { class: 'sec clubhd', style: U.themeStyle ? Object.assign({}, U.themeStyle({ c: c.c1 || '#3987e5', c2: c.c2 || '#a9c4f5' })) : null }, h('div', { class: 'in' },
     h('div', { class: 'dcht' }, U.crest ? U.crest(c, 56) : null, h('div', null, h('h2', { style: { margin: 0 } }, h('span', { class: 'lnk', onclick: () => U.openClub(c.id) }, c.name)),
       U.dotLine ? U.dotLine([lg ? h('span', { class: 'lnk', onclick: () => U.openComp({ k: 'lg', id: c.lg }) }, lg.name) : '', pos ? `${pos}위` : '', M ? h('span', null, '감독 ', h('span', { class: 'lnk', onclick: () => U.openMgr(M.n) }, M.n)) : '']) : null)),
-    h('div', { class: 'dckpi' }, ...[[s.ss ? ({ key: '핵심', starter: '주전', rotation: '로테이션', backup: '백업', reserve: '후보' }[s.ss.role] || '-') : '-', '내 역할'], [`${s.car.contract + 1}. 6.`, '계약 만료'], [C.fmtEUR(s.car.wage || 0), '주급'], [`${Math.round(s.car.trust)}`, '구단 신뢰 (0~100)'], [M ? C.WC.mgrText(M.v) : '-', '감독 평가'], [C.fmtEUR(c.cash || 0), '구단 자금']].map(([a, b]) => h('div', null, h('b', null, a), h('small', { class: 'mute' }, b)))))));
-  root.append(h('div', { class: 'seg', style: { marginBottom: '12px' } }, ...[['req', '요청·현황'], ['data', '팀 데이터']].map(([k, l]) => h('button', { class: v.tab === k ? 'on' : '', onclick: () => { v.tab = k; U.stay(); } }, l))));
+    h('div', { class: 'dckpi' }, ...[[s.ss ? ({ key: '핵심', starter: '주전', rotation: '로테이션', backup: '백업', reserve: '후보' }[s.ss.role] || '-') : '-', '내 역할'], [`${s.car.contract + 1}. 6.`, '계약 만료'], [C.fmtEUR(s.car.wage || 0), '주급'], [`${Math.round(C.TX ? C.TX.ctOf(s) : s.car.trust)}`, '구단 신뢰 (0~100)'], [`${Math.round(s.car.trust)}`, '감독 신뢰 (0~100)'], [M ? C.WC.mgrText(M.v) : '-', '감독 평가'], [C.fmtEUR(c.cash || 0), '구단 자금']].map(([a, b]) => h('div', null, h('b', null, a), h('small', { class: 'mute' }, b)))))));
+  root.append(h('div', { class: 'seg', style: { marginBottom: '12px' } }, ...[['req', '요청·현황'], ['tx', '이적'], ['data', '팀 데이터']].map(([k, l]) => h('button', { class: v.tab === k ? 'on' : '', onclick: () => { v.tab = k; U.stay(); } }, l))));
   if (v.tab === 'data') { root.append(U.dcView ? U.dcView({ club: c.id }) : h('div', { class: 'empty' }, '데이터를 불러올 수 없습니다.')); return root; }
+  if (v.tab === 'tx') { root.append(U.txPanel ? U.txPanel(s) : h('div', { class: 'empty' }, '이적 센터를 불러올 수 없습니다.')); return root; }
   const q = RQ(s), offers = q.log.filter(x => x.st === 'offer');
   if (offers.length) root.append(h('div', { class: 'sec cqoffer' }, h('h3', null, '도착한 제안'), h('div', { class: 'in' }, ...offers.map(it => h('div', { class: 'kvrow' }, h('span', null, h('b', null, '재계약 제안 '), `${it.offer.years}년 · 주급 ${C.fmtEUR(it.offer.wage)} · ${C.fmtDateY(it.offer.exp)}까지 답`),
     h('span', { style: { display: 'flex', gap: '6px' } }, h('button', { class: 'btn sm', onclick: () => answerOffer(s, it, true) }, '서명'), h('button', { class: 'btn ghost sm', onclick: () => answerOffer(s, it, false) }, '거절')))))));
