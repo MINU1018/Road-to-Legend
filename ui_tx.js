@@ -76,14 +76,15 @@ U.txPanel = function (s) {
   const live = X.deals.filter(o => !o.done && !o.dead && !(o.at && o.at > d)), past = X.deals.filter(o => o.done || o.dead).slice(0, 8);
   const redo = () => U.stay();
   const card = o => { const c = s.w.clubs[o.club]; if (!c) return null; const cs = o.cs || {};
-    const chips = [o.type === 'loan' ? h('span', { class: 'chip blue' }, '임대') : null, o.bo ? h('span', { class: 'chip gold' }, '바이아웃') : null, o.pre ? h('span', { class: 'chip good' }, '사전 계약') : null, o.hijack ? h('span', { class: 'chip' }, `가로채기 (${cname(o.hijack)})`) : null, o.src === 'direct' ? h('span', { class: 'chip' }, '내가 먼저 제의') : null, o.late ? h('span', { class: 'chip bad' }, '마감 직전') : null].filter(Boolean);
+    const chips = [o.type === 'loan' ? h('span', { class: 'chip blue' }, '임대') : null, o.bo ? h('span', { class: 'chip gold' }, '바이아웃') : null, o.pre ? h('span', { class: 'chip good' }, '사전 계약') : null, o.hijack ? h('span', { class: 'chip' }, `가로채기 (${cname(o.hijack)})`) : null, o.src === 'direct' ? h('span', { class: 'chip' }, '내가 먼저 제의') : null, o.late ? h('span', { class: 'chip bad' }, '마감 직전') : null, s.car.status === 'loan' && s.car.parent && o.club !== s.car.parent ? h('span', { class: 'chip', title: '임대 중 이적은 원소속팀이 협상하고, 임대를 조기 해지해야 합니다' }, `원소속 ${cname(s.car.parent)} 협상`) : null].filter(Boolean);
     return h('div', { class: 'txcard' }, h('div', { class: 'txch' }, U.crest ? U.crest(c, 32) : null, h('div', null, h('b', { class: 'lnk', onclick: () => U.openClub(c.id) }, c.name), h('small', { class: 'mute' }, `${(s.w.lg[c.lg] || {}).name || ''} · 전력 ${c.str.toFixed(1)} · 예상 역할 ${C.ROLELABEL[o.role] || ''}`)), h('div', { class: 'txchips' }, ...chips)),
       U.txClubBox(o, redo),
       o.stg ? h('div', { class: 'txstage' }, ...[['합의', 1], ['메디컬', o.stg !== 'med' ? 1 : 0, o.medD], ['공식 발표', o.stg === 'fin' ? 1 : 0, o.regD]].map(([l, ok, dd]) => h('span', { class: 'txst' + (ok ? ' ok' : '') }, l, dd ? h('small', null, C.fmtDateY(dd)) : null))) : null,
       h('div', { class: 'mute txterm' }, o.neg ? '합의한 조건: ' + U.txTermTxt(o.terms) : `구단 제시: ${eur(o.wage)} · ${o.years}년${o.exp ? ` · 답변 기한 ${C.fmtDateY(o.exp)}` : ''}`),
       h('div', { class: 'txacts' },
         cs.st === 'ok' && !o.stg ? h('button', { class: 'btn sm ghost', onclick: () => U.txNeg(o, redo) }, o.negRes === 'deal' ? '합의 조건 보기' : '개인 협상') : null,
-        cs.st === 'ok' && !o.stg ? h('button', { class: 'btn sm', disabled: o.hold ? true : null, title: o.hold ? '다른 구단과 메디컬·등록이 진행 중입니다' : '', onclick: () => { const r = TX().finish(s, o); U.save(); if (r.no) toast(r.why || '진행할 수 없습니다.', 3200); else toast(`${c.name} 메디컬 일정이 잡혔습니다 — ${C.fmtDateY(o.medD)}`, 3200); U.stay(); } }, o.negRes === 'deal' ? '메디컬 일정 잡기' : '기본 조건으로 합의 · 메디컬') : null,
+        cs.st === 'ok' && !o.stg ? h('button', { class: 'btn sm', title: '메디컬 일정을 잡아도 최종 서명 전까지는 법적 구속력이 없습니다', onclick: () => { const r = TX().finish(s, o); U.save(); if (r.no) toast(r.why || '진행할 수 없습니다.', 3200); else toast(`${c.name} 메디컬 일정이 잡혔습니다 — ${C.fmtDateY(o.medD)}`, 3200); U.stay(); } }, o.negRes === 'deal' ? '메디컬 일정 잡기' : '기본 조건으로 합의 · 메디컬') : null,
+        o.stg === 'reg' && C.NEG && C.NEG.postpone ? h('button', { class: 'btn sm ghost', title: '최종 서명 전까지는 다른 제의를 받아도 됩니다. 연기 후 다른 구단으로 가면 이 구단과 관계가 틀어집니다', onclick: () => { const r = C.NEG.postpone(s, o); U.save(); toast(r.why || '', 3200); redo(); } }, '확정 연기') : null,
         o.stg ? h('span', { class: 'mute', style: { fontSize: '12px' } }, o.stg === 'med' ? `메디컬 테스트 ${C.fmtDateY(o.medD)}` : `메디컬 통과 · ${C.fmtDateY(o.regD)} 공식 발표`) : h('button', { class: 'btn sm ghost', onclick: () => { o.dead = 1; o.why = '내가 거절'; U.save(); redo(); } }, '거절')));
   };
   const sub = tw ? `${tw.kind === 'winter' ? '겨울' : '여름'} 이적시장 · ${C.fmtDateY(tw.d1)} 마감 (${Math.max(0, tw.d1 - d)}일 남음)` : pre ? '계약 만료 6개월 이내 · 사전 계약(자유 이적) 협상 가능' : '이적시장이 닫혀 있습니다 (여름 6/15~9/1 · 겨울 1/1~1/31)';
@@ -97,16 +98,18 @@ U.txPanel = function (s) {
 // 직접 제의: 구단 검색
 U.txDirect = function () {
   const s = S(), w = s.w;
+  let ty = 'transfer';
   return U.overlay(close => {
     const res = h('div'), list = h('div', { class: 'txdl' });
+    const tsel = h('div', { class: 'seg' }, ...[['transfer', '완전 이적'], ['loan', '임대']].map(([k, l]) => h('button', { class: ty === k ? 'on' : '', onclick: e => { ty = k; e.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.currentTarget)); } }, l)));
     const inp = h('input', { class: 'wsel', type: 'search', placeholder: '구단 이름 (영문도 가능)', style: { width: '100%' } });
     const fold = t => (U.fold ? U.fold(t) : String(t || '').toLowerCase());
     const run = () => { const q = fold(inp.value); if (!q) { list.replaceChildren(); return; }
       const cs = Object.values(w.clubs).filter(c => c.lg && c.id !== s.car.club && (fold(c.name).includes(q) || fold(c.en).includes(q))).sort((a, b) => b.str - a.str).slice(0, 10);
-      list.replaceChildren(...cs.map(c => h('button', { class: 'dcsri', onclick: () => { const r = TX().direct(s, c.id); U.save(); res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, r.ok ? `${c.name}이(가) 관심을 보였습니다` : `${c.name}: 관심 없음`), h('span', { class: 'mute' }, r.ok ? '이적 센터에 거래가 생겼습니다. 구단 간 협상부터 진행됩니다.' : r.why || ''))); if (r.ok) setTimeout(() => { close(); U.stay(); }, 1000); } }, U.crest ? U.crest(c, 18) : null, h('span', null, c.name), h('small', { class: 'mute' }, `${(w.lg[c.lg] || {}).name || ''} · ${c.str.toFixed(1)}`)))); };
+      list.replaceChildren(...cs.map(c => h('button', { class: 'dcsri', onclick: () => { const r = TX().direct(s, c.id, ty); U.save(); res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, r.ok ? `${c.name}이(가) 관심을 보였습니다` : `${c.name}: 관심 없음`), h('span', { class: 'mute' }, r.ok ? '이적 센터에 거래가 생겼습니다. 구단 간 협상부터 진행됩니다.' : r.why || ''))); if (r.ok) setTimeout(() => { close(); U.stay(); }, 1000); } }, U.crest ? U.crest(c, 18) : null, h('span', null, c.name), h('small', { class: 'mute' }, `${(w.lg[c.lg] || {}).name || ''} · ${c.str.toFixed(1)}`)))); };
     inp.addEventListener('input', run);
     setTimeout(() => inp.focus(), 50);
-    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, `구단에 직접 제의 · 남은 횟수 ${TX().directLeft(s)}번`), h('h2', null, '어느 구단에 가고 싶나요?')), h('div', { class: 'body', style: { display: 'grid', gap: '10px' } }, inp, list, res)];
+    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, `구단에 직접 제의 · 남은 횟수 ${TX().directLeft(s)}번`), h('h2', null, '어느 구단에 가고 싶나요?')), h('div', { class: 'body', style: { display: 'grid', gap: '10px' } }, tsel, h('small', { class: 'mute' }, '임대는 지금 구단의 허락이 먼저 필요합니다 (백업·전력 외이거나 어린 선수). 임대 중 주급은 원소속팀과 임대 구단이 나눠 내고, 직접 낮추지 않는 한 그대로 받습니다.'), inp, list, res)];
   }, { cls: 'wcev', keep: true });
 };
 // 날마다: 새 제의·협상 결과 알림

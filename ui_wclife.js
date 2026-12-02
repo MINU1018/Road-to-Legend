@@ -99,7 +99,7 @@ function negAgent(s, a, ext) {
   U.overlay(close => {
     const body = h('div', { class: 'body', style: { display: 'grid', gap: '12px' } }), msg = h('div', { class: 'mute agmsg' });
     const draw = () => { const q = WC.agQuote(s, a, term, st.adj), ok = (s.p.money || 0) >= q.total;
-      body.replaceChildren(
+      U.rc(body,
         h('div', { class: 'mute agd' }, a.d),
         h('div', null, h('div', { class: 'lbl' }, '계약 기간'), h('div', { class: 'seg', style: { marginTop: '6px' } }, ...WC.AGTERM.map(t => { const qq = WC.agQuote(s, a, t.k, st.adj); return h('button', { class: term === t.k ? 'on' : '', onclick: () => { term = t.k; draw(); } }, t.l, qq.disc > 0 ? h('small', { class: 'agdisc' }, ` −${qq.disc}%`) : qq.disc < 0 ? h('small', { class: 'mute' }, ` +${-qq.disc}%`) : null); }))),
         h('div', { class: 'agq' }, h('div', null, h('span', { class: 'mute' }, '수수료'), h('b', null, `연봉의 ${Math.round(q.pct * 100)}%`)), h('div', null, h('span', { class: 'mute' }, '시즌당'), h('b', null, eur(q.yr))), h('div', null, h('span', { class: 'mute' }, `${q.t.l} 합계`), h('b', null, eur(q.total))), h('div', null, h('span', { class: 'mute' }, ext ? '기간' : '만료'), h('b', null, ext && s.wc.agC ? `${C.fmtDateY(s.wc.agC.until)} → ${C.fmtDateY(s.wc.agC.until + q.t.days)}` : C.fmtDateY((s.w.cal ? s.w.cal.d : 0) + q.t.days)))),
@@ -113,11 +113,19 @@ function negAgent(s, a, ext) {
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, `${a.t} · 협상`), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, ext ? `${a.n}와 계약 연장` : `${a.n}와 계약`)), body];
   }, { cls: 'agbox', clickClose: true });
 }
+// v59: 에이전트 업무 (재계약·광고·부상·은퇴 후 진로 + 자동 업무)
+function agWorkSec(s) {
+  const N = C.NEG; if (!N || !N.AGSV) return null; const cur = C.WC.agOf ? C.WC.agOf(s) : null, res = h('div');
+  const rows = N.AGSV.map(([k, l, d, cd]) => { const auto = cd < 0, rd = auto ? null : N.agReady(s, k);
+    return h('div', { class: 'agw' + (auto ? ' auto' : '') }, h('div', null, h('b', null, l), h('small', { class: 'mute' }, d)),
+      auto ? h('span', { class: 'chip' + (cur ? ' good' : '') }, cur ? '진행 중' : '에이전트 필요') : h('button', { class: 'btn sm' + (rd.ok ? '' : ' ghost'), disabled: rd.ok ? null : true, title: rd.ok ? '' : rd.why, onclick: () => { const r = N.agDo(s, k); U.save(); res.replaceChildren(h('div', { class: 'result ' + (r.ok && !r.fail ? 'good' : 'neu') }, h('span', null, r.why || ''))); setTimeout(() => U.stay(), 1600); } }, rd.ok ? '맡기기' : (rd.why || '').replace(/\.$/, ''))); });
+  return h('div', { class: 'sec' }, h('h3', null, '에이전트 업무', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, cur ? `${cur.n} · 이적이 없어도 계약·광고·생활·은퇴 후까지` : '에이전트와 계약하면 쓸 수 있습니다')), h('div', { class: 'in agwl' }, ...rows, res));
+}
 U.wcAgentTab = function (s) {
   if (!C.WCL || !s.wc) return [h('div', { class: 'empty' }, '월드 커리어에서만 쓸 수 있습니다.')];
   s.wc.intSeen = L().visible(s).map(x => x.c + ':' + x.lv); // 관심 구단 알림 확인 (v54)
   const head = agentSec(s);
-  const left = h('div', { class: 'wclcol' }, intSec(s), sponSec(s)), right = h('div', { class: 'wclcol' }, moneySec(s), optSec(s), invSec(s));
+  const left = h('div', { class: 'wclcol' }, agWorkSec(s), intSec(s), sponSec(s)), right = h('div', { class: 'wclcol' }, moneySec(s), optSec(s), invSec(s));
   if (U.wcSupPanel) right.append(U.wcSupPanel(s));
   return [head, h('div', { class: 'wclg' }, left, right)];
 };

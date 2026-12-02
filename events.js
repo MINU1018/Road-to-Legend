@@ -16,7 +16,7 @@ function applyEffect(S, eff) {
   if (eff.form) { p.mods.push({ ovr: eff.form, seasons: eff.formSeasons || 1, why: eff.formWhy || (eff.form > 0 ? '상승세' : '기량 저하') }); out.push([eff.form > 0 ? '컨디션' : '기량 저하', eff.form]); }
   if (eff.trust) { S.car.trust = clamp(S.car.trust + eff.trust, 0, 100); out.push(['감독 신뢰', eff.trust]); }
   if (eff.morale) { p.morale = clamp(p.morale + eff.morale, 0, 100); }
-  if (eff.rep) { p.rep = clamp(p.rep + eff.rep, 0, 100); out.push(['명성', eff.rep]); }
+  if (eff.rep) { let dr = eff.rep; if (dr < 0 && S.wc && C.WC && C.WC.agOf && C.WC.agOf(S)) dr = Math.round(dr * .6 * 10) / 10; p.rep = clamp(p.rep + dr, 0, 100); out.push(['명성', dr]); } // v59: 에이전트 언론 대응
   if (eff.money) { p.money += eff.money; out.push(['재산', eff.money]); }
   if (eff.pot) {
     // 분기점 선택은 재능 한계 자체도 조금 움직인다 (커리어 통틀어 ±3 이내)

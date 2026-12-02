@@ -254,8 +254,8 @@ function setupSeason(S) {
   car.formAdj = clamp((p.morale - 60) / 25, -1.2, 1.2); // 사기가 시즌 초반 폼을 정한다
   if (LS) { ss.tables[lg.id] = LS.tb; ss.lgFmt = C.lgFormat(lg); }
   // 유스 리그 (유스 선수, 또는 출전이 적은 21세 이하 1군 선수의 U21·B팀 경기)
-  const sr0 = car.status !== 'youth' ? squadRole(S, club.id) : null;
-  ss.reserve = !!(sr0 && p.age <= 21 && ['backup', 'reserve'].includes(sr0.role));
+  // v59: 리저브(2군) 경기 일정은 1군 선수에게도 만들어 두고, 실제로 뛸 자격(스쿼드 외·출전 부족한 로테이션·명단 제외가 이어진 선수)이 있을 때만 보여 주고 치른다
+  ss.reserve = car.status !== 'youth' && car.status !== 'free';
   if (car.status === 'youth' || ss.reserve) {
     const a = Math.max(win.start + 7, LS ? LS.start : win.start), b = Math.min(win.end - 10, LS ? LS.end : win.end - 30);
     for (let i = 0; i < 22 && b > a; i++) ss.ufx.push({ d: nextDow(a + Math.round(i * (b - a) / 22), 0), k: 'Y' });
@@ -409,7 +409,10 @@ function userFixtures(S) {
   if (LS) LS.dates.forEach((d, i) => { if (!inWin(d)) return; const m = (LS.R[i] || []).find(x => x[0] === mi || x[1] === mi); if (m || i >= LS.nreg) out.push({ d, k: 'L', done: i < LS.ri, opp: m ? C.cidOf(w, m[0] === mi ? m[1] : m[0]) : null, home: m ? m[0] === mi : null }); });
   for (const k of [ss.cupKey, ss.lcupKey]) { const st = k && w.cal.cup[k]; if (!st) continue; const kk = st.kind === 'cup' ? 'C' : 'LC'; const e = C.cupEntry(st, me); st.dates.forEach((d, i) => { if (!inWin(d) || i < Math.max(0, e)) return; if (i >= st.ri && !ss.alive[kk]) return; out.push({ d, k: kk, done: i < st.ri, stage: st.rounds[i].n }); }); }
   for (const k in w.cal.cont) { const cs = w.cal.cont[k]; if (!cs.teams.includes(me) || ss.noCont) continue; cs.dates.forEach((d, i) => { if (!inWin(d)) return; if (i < cs.phaseN) { if ((cs.md[i] || []).some(p => p[0] === me || p[1] === me)) out.push({ d, k: 'E', done: i < cs.di, comp: cs.k }); } else if (!cs.userOut) out.push({ d, k: 'E', done: i < cs.di, comp: cs.k }); }); }
-  for (const f of ss.ufx) { if (f.k === 'N' && ss.nt && ss.nt.lvl === 'A' && w.cal.am) continue; out.push({ d: f.d, k: f.k, done: ss.ufx.indexOf(f) < ss.ui }); }
+  const yOK = resOK(S);
+  ss.ufx.forEach((f, i) => { if (f.k === 'N' && ss.nt && ss.nt.lvl === 'A' && w.cal.am) return; const done = i < ss.ui;
+    if (f.k === 'Y' && (done ? !ss.matches.some(m => m.comp === 'youth' && m.d === f.d) : !yOK)) return; // v59: 안 뛰는 유스·리저브 경기는 일정·결과에서 뺀다
+    out.push({ d: f.d, k: f.k, done }); });
   const nat = S.p && S.p.nat;
   if (ss.nt && ss.nt.lvl === 'A' && w.cal.am) for (const f of w.cal.am.fx) if ((f.a === nat || f.b === nat) && inWin(f.d)) out.push({ d: f.d, k: 'N', done: !!f.done, opp: f.a === nat ? f.b : f.a, home: f.n ? null : f.a === nat, stage: f.stage, nat: 1, comp: f.c });
   return out.sort((a, b) => a.d - b.d);
@@ -423,6 +426,21 @@ function teamStr(S, clubId, withMe) {
   return C.xiStrength(c.sq.filter(e => !e[14]), ['me', S.p.pos, C.effOvr(S.p) + clamp(((S.ss && S.ss.mo) || [0, 0])[1], -5, 5), S.p.age]) + (c.fm || 0) + (c.mo || 0);
 }
 // 이번 시즌 1군 출전 현황 (유스·대표팀 제외)
+// v59: 유스·리저브 구분 — 유스 계약은 나이대별 U-12·U-15·U-18, 18세 이상 유스와 1군 선수는 리저브(2군)
+const yLab = S => S.car.status === 'youth' ? (S.p.age <= 12 ? 'U-12' : S.p.age <= 15 ? 'U-15' : S.p.age <= 17 ? 'U-18' : '리저브') : '리저브';
+C.yLab = yLab;
+// v59: 리저브 경기 출전 자격 — 유스 계약은 항상, 스쿼드 외는 항상, 로테이션은 최근 1군 출전이 적을 때,
+// 백업·주전·핵심은 최근 1군 경기에서 연달아 명단 제외됐을 때만 (나이와 무관)
+function resOK(S) {
+  const ss = S.ss; if (!ss || S.car.status === 'free') return false;
+  if (S.car.status === 'youth') return ss.role === 'youth';
+  if (ss.inj > 0) return false;
+  const r = ss.role; if (r === 'reserve') return true;
+  const cm = ss.matches.filter(m => !['youth', 'nt', 'ntY'].includes(m.comp)), l3 = cm.slice(-3), l2 = cm.slice(-2);
+  if (r === 'rotation') return l3.reduce((a, m) => a + (m.played ? (m.min || 0) : 0), 0) < 60;
+  return l2.length >= 2 && l2.every(m => !m.played && !m.bench && m.why === '명단 제외');
+}
+C.resOK = resOK;
 function proForm(ss) {
   const ms = ss.matches.filter(m => !['youth', 'nt', 'ntY'].includes(m.comp));
   const pl = ms.filter(m => m.played), rated = pl.filter(m => m.rating);
@@ -479,8 +497,8 @@ function selection(S, kind, imp) {
       if (pro.apps >= 12 || pro.recent >= 3 || (ss.cu > 0 && R() < .6)) return null; // 1군 명단에 있는 동안은 유스 경기를 자주 거른다
       return R() < (pro.apps >= 6 ? .2 : .88) ? { start: true, minutes: startMin(S) } : R() < .8 ? { start: false, minutes: subMin() } : null;
     }
-    if (!ss.reserve || pro.apps >= 10 || pro.recent >= 3) return null;
-    return R() < (['backup', 'reserve'].includes(ss.role) ? (pro.apps >= 5 ? .35 : .8) : .1) ? { start: true, minutes: startMin(S) } : R() < .3 ? { start: false, minutes: subMin() } : null;
+    if (!resOK(S)) return null;
+    return R() < .85 ? { start: true, minutes: startMin(S) } : R() < .7 ? { start: false, minutes: subMin() } : null;
   }
   // 감독이 약속한 기회: 다음 몇 경기는 선발
   if (ss.chance > 0) { ss.chance--; return START(); }
@@ -551,7 +569,7 @@ C.afterSel = afterSel;
 async function userMatch(S, o, hooks) {
   // o: { d, kind, compKey, compName, opp, oppName, oppStr, home, imp(중요도 0~3), stage, ko, natTeam }
   const ss = S.ss, p = S.p;
-  let sel = selection(S, o.kind, o.imp || 0);
+  let sel = o.sel !== undefined ? o.sel : selection(S, o.kind, o.imp || 0);
   // v45: 같은 날·바로 전날 이미 뛰었으면 (일정이 겹친 경우) 선발하지 않는다 — 같은 날이면 벤치, 전날이면 교체로만
   if (sel && !sel.bench && o.d != null) { const prev = ss.matches.filter(m => m.played && m.d != null && o.d - m.d >= 0 && o.d - m.d <= 1).pop(); if (prev) sel = o.d === prev.d ? { bench: true } : sel.start ? (R() < .5 ? { start: false, minutes: rint(10, 30) } : { bench: true }) : sel; }
   const myStr = o.myStr != null ? o.myStr : teamStr(S, ss.club, !!(sel && sel.start));
@@ -670,15 +688,20 @@ function ylgSetup(S, u) {
 const ylgRes = (L, a, b, ga, gb) => { const A = L.tab[a], B = L.tab[b]; if (!A || !B) return; A.p++; B.p++; A.gf += ga; A.ga += gb; B.gf += gb; B.ga += ga; if (ga > gb) { A.w++; A.pts += 3; B.l++; } else if (gb > ga) { B.w++; B.pts += 3; A.l++; } else { A.d++; B.d++; A.pts++; B.pts++; } };
 C.ylgTable = L => !L ? [] : Object.entries(L.tab).map(([id, t]) => Object.assign({ id }, t)).sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf);
 async function doYouth(S, fx, hooks) {
-  const u18 = S.ss.status === 'youth' && S.p.age <= 17, u21 = !u18, u = u18 ? 'U18' : 'U21';
-  const ss = S.ss, w = S.w, lv = 47 + (w.clubs[ss.club].str - 70) * .5 + (u21 ? 5 : 0);
+  const u = yLab(S), u21 = u === '리저브';
+  const ss = S.ss, w = S.w, lv = 47 + (w.clubs[ss.club].str - 70) * .5 + (u21 ? 5 : u === 'U-18' ? 0 : u === 'U-15' ? -6 : -12);
   const L = ylgSetup(S, u), pairs = L.sched[L.r % L.sched.length], mi = L.teams.indexOf(ss.club);
   const mine = pairs.find(([a, b]) => a === mi || b === mi) || [mi, (mi + 1) % L.teams.length];
   const home = mine[0] === mi, oid = L.teams[home ? mine[1] : mine[0]], opp = w.clubs[oid] || w.clubs[ss.club];
   const oppStr = N(lv + ((opp.str || 70) - (w.clubs[ss.club].str || 70)) * .35, 2.5), myStr = lv + 2 + (C.effOvr(S.p) - lv) * .12;
-  await userMatch(S, { d: fx.d, kind: 'Y', compKey: 'youth', compName: `${u} 리그`, opp: opp.id, oppName: opp.name + ' ' + u, oppStr, myStr, adj: clamp(69 - lv, 0, 24), home, imp: 0 }, hooks);
-  const rec = ss.matches[ss.matches.length - 1];
-  if (rec && rec.comp === 'youth' && rec.d === fx.d) { if (home) ylgRes(L, ss.club, oid, rec.gf, rec.ga); else ylgRes(L, oid, ss.club, rec.ga, rec.gf); }
+  // v59: 이번 경기에 안 뛰면 기록·알림 없이 결과만 리그 표에 반영
+  const sel = selection(S, 'Y', 0);
+  if (!sel || sel.bench) { const df = (myStr - oppStr) * .045 + (home ? .15 : -.15); const a = C.poisson(Math.max(.3, 1.45 + df)), b = C.poisson(Math.max(.3, 1.45 - df)); if (home) ylgRes(L, ss.club, oid, a, b); else ylgRes(L, oid, ss.club, b, a); }
+  else {
+    await userMatch(S, { d: fx.d, kind: 'Y', compKey: 'youth', compName: `${u} 리그`, opp: opp.id, oppName: opp.name + ' ' + (u === '리저브' ? 'B' : u), oppStr, myStr, adj: clamp(69 - lv, 0, 24), home, imp: 0, sel }, hooks);
+    const rec = ss.matches[ss.matches.length - 1];
+    if (rec && rec.comp === 'youth' && rec.d === fx.d) { if (home) ylgRes(L, ss.club, oid, rec.gf, rec.ga); else ylgRes(L, oid, ss.club, rec.ga, rec.gf); }
+  }
   // 같은 라운드 나머지 경기
   for (const [a, b] of pairs) { if (a === mi || b === mi) continue; const A = w.clubs[L.teams[a]] || {}, B = w.clubs[L.teams[b]] || {}, df = ((A.str || 70) - (B.str || 70)) * .045;
     ylgRes(L, L.teams[a], L.teams[b], C.poisson(Math.max(.3, 1.45 + df + .15)), C.poisson(Math.max(.3, 1.45 - df))); }

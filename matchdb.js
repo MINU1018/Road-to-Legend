@@ -152,7 +152,7 @@ function lineup(sq, excludeId, cup, cx, form) {
   // 포메이션 자리(슬롯)에 맞춰 배치 (tactics.js). 선수 객체를 복사해 sp(자리)·sl(슬롯 번호)를 붙인다
   const src = sq.filter(x => x.id !== excludeId);
   const imp = cx && cx.imp != null ? cx.imp : (cup ? .45 : .7);
-  const L = C.pickLineup(src, { form, ban: cx && cx.ban, fat: cx && cx.fat, imp, nb: cx && cx.nb || 9, gkRot: cup && imp < .8 && R() < .72, kind: cx && cx.kind, prev: cx && cx.prev, mo: cx && cx.mo, pref: cx && cx.pref });
+  const L = C.pickLineup(src, { form, ban: cx && cx.ban, fat: cx && cx.fat, imp, nb: cx && cx.nb || 9, gkRot: cup && imp < .8 && R() < .72, kind: cx && cx.kind, prev: cx && cx.prev, mo: cx && cx.mo, pref: cx && cx.pref, react: cx && cx.react });
   const xi = L.xi.map(s => Object.assign({}, s.x, { sp: s.slot, sl: s.i }));
   // 벤치가 규정 인원보다 모자라면 2군·유스에서 콜업
   const nb = cx && cx.nb || 9;
@@ -257,7 +257,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
   const QT = C._qm && C._qm[0] === ga && C._qm[1] === gb ? C._qm.tl : null; C._qm = null; // 결과와 함께 정해진 골 시간·퇴장 (world.js quickMatch)
   const W0 = CX ? CX.w : null, flowOn = !!(W0 && W0.clubs && (kind === 'lg' || kind === 'cup' || kind === 'cont'));
   const Ls = sides.map(sd => { const cx = CX ? discCx(CX, sd, kind) : { ban: null, fat: null }; cx.imp = CX && CX.imp != null ? (Array.isArray(CX.imp) ? CX.imp[sides.indexOf(sd)] : CX.imp) : null; cx.nb = MD.benchN(CX ? CX.w : C._w, kind, sd.key, CX && CX.ck); if (CX && CX.w) cx.call = () => MD.callUps(CX.w, sd.key, CX.d);
-    if (flowOn && W0.clubs[sd.key]) { cx.kind = kind; cx.prev = MD.prevXI(W0, sd.key); cx.mo = id => MD.moOf(W0, id); const yy = W0.year; cx.pref = id => MD.prefOf(sd.key, id, yy); }
+    if (flowOn && W0.clubs[sd.key]) { cx.kind = kind; cx.prev = MD.prevXI(W0, sd.key); cx.mo = id => MD.moOf(W0, id); const yy = W0.year; cx.pref = id => MD.prefOf(sd.key, id, yy); { const M = C.mgrOf ? C.mgrOf(W0, sd.key) : null, hs = String(M ? (M.id || M.n || '') : sd.key); let hv = 0; for (let i = 0; i < hs.length; i++) hv = (hv * 31 + hs.charCodeAt(i)) % 997; cx.react = .6 + (hv % 81) / 100; } }
     return lineup(sd.sq, null, cup, cx, formOf(sd)); });
   const avg = Ls.map(L => L.xi.length ? L.xi.reduce((a, x) => a + x.ovr, 0) / L.xi.length : 60);
   for (let s = 0; s < 2; s++) {
@@ -324,7 +324,12 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     const fb = bench.filter(x => (GRP[x.pos] !== 'G' || x.id === 'ME') && !P[s].some(p => p.id === x.id)); // 필드 교체 후보 (내 선수는 포지션 무관)
     const used0 = P[s].filter(x => !x.start).length;
     const nSub = Math.min(fb.length, 5 - cameo.length - used0, me && !me.start ? Math.max(1, want - cameo.length) : Math.max(0, want - cameo.length - used0));
-    const subs = (me && !me.start ? [fb[0]].concat(fb.slice(1).sort(() => R() - .5)).slice(0, nSub) : fb.slice().sort(() => R() - .5).slice(0, Math.max(0, nSub))).concat(cameo);
+    // v59: 교체는 상황을 본다 — 지고 있으면 공격 자원, 이기고 있으면 수비·중원 자원, 흐름(최근 활약)이 좋은 선수, 최근에 못 뛴 선수(경기 감각)를 먼저
+    const adv0 = goals[s] - goals[1 - s], LP0 = W0 && W0.lastPl ? W0.lastPl : {}, d0 = CX ? CX.d || 0 : 0;
+    const subW = x => { if (x.id === 'ME') return 1e3; const g = GRP[x.pos] || 'M'; let v = (x.ovr || 60) * .12 + moA(x.id) * 1.6 + N(0, .9);
+      v += adv0 < 0 ? (g === 'A' ? 1.6 : g === 'M' ? .5 : -1.2) : adv0 > 0 ? (g === 'D' ? 1.1 : g === 'M' ? .6 : -.6) : 0;
+      const l = LP0[x.id]; if (l == null || d0 - l > 20) v += .8; return v; };
+    const subs = fb.slice().sort((a, b) => subW(b) - subW(a)).slice(0, Math.max(0, nSub)).concat(cameo);
     // 교체 묶음(웨이브): 첫 교체 55~70분(가끔 하프타임), 다음은 70~80분, 마지막은 막판. 유망주 카메오는 마지막 묶음
     const PAT = { 1: [[1]], 2: [[1, 1], [2]], 3: [[1, 1, 1], [2, 1], [1, 2]], 4: [[2, 1, 1], [1, 2, 1], [2, 2], [1, 1, 2]], 5: [[2, 2, 1], [1, 2, 2], [2, 1, 2], [3, 1, 1], [2, 3], [1, 1, 3]] };
     const subMin = [];
@@ -348,8 +353,10 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
       else minute = subMin[Math.min(si++, subMin.length - 1)] || 70;
       if (cameo.includes(sb) && minute < 70) minute = Math.round(clamp(N(80, 5), 70, 89));
       // 같은 포지션끼리 교체. 후반 늦게는 지친 공격수·미드필더부터
+      // v59: 빼는 선수 — 체력(최근 연속 출전·나이)·경고·흐름(부진)을 보고 고른다
+      const offW = x => { const l = LP0[x.id], age = x.age || 26; let v = N(0, .8) - moA(x.id) * 1.4 + (x.y ? 1.2 : 0) + (l != null && d0 - l <= 4 ? 1.1 : 0) + (age >= 31 ? .6 : 0); if (GRP[x.pos] === 'A' && adv0 > 0) v += .4; return v; };
       const same = outs.filter(x => GRP[x.pos] === GRP[sb.pos]);
-      const o = same.length ? same[(R() * same.length) | 0] : outs[Math.floor(R() * outs.length)];
+      const o = (same.length ? same : outs).slice().sort((a, b) => offW(b) - offW(a))[0];
       o.off = minute;
       { const o0 = sb.id === 'ME' ? sb.ovr : Math.round(C.posEff ? C.posEff(sb, o.pos) : sb.ovr); P[s].push({ id: sb.id, pos: o.pos, bp: sb.pos, sl: o.sl, ovr: sb.id === 'ME' ? o0 : Math.round(o0 + moA(sb.id)), ovr0: o0, on: minute, off: 90, start: 0, g: 0, a: 0, y: 0, r: 0 }); }
     }

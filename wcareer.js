@@ -28,10 +28,10 @@ const has = (S, k) => !!(S.wc && S.wc.per.includes(k));
 WC.has = has;
 
 // ---------- 단계 (나이) ----------
-WC.stageOf = (age, status) => status === 'free' ? '무소속' : age <= 15 ? '아카데미' : age <= 17 ? 'U18' : age <= 20 && status === 'youth' ? 'U21' : status === 'youth' ? 'U21' : '프로';
-WC.stageInfo = age => age <= 15 ? ['아카데미', '14~15세 · 구단 유스 아카데미에서 시작합니다. 1군 기회는 없고 U18 형들과 섞여 뜁니다.']
-  : age <= 17 ? ['U18', '16~17세 · U18 리그에서 뛰며 1군 콜업을 노립니다.']
-  : age <= 20 ? ['U21', '18~20세 · 실력이 1군에 가까우면 1군 계약, 아니면 U21(2군)에서 시작합니다.']
+WC.stageOf = (age, status) => status === 'free' ? '무소속' : status !== 'youth' && age >= 18 ? '프로' : age <= 12 ? 'U-12' : age <= 15 ? 'U-15' : age <= 17 ? 'U-18' : status === 'youth' ? '리저브' : '프로';
+WC.stageInfo = age => age <= 15 ? ['U-15', '14~15세 · 구단 유스 아카데미 U-15 팀에서 시작합니다. 1군 기회는 없습니다.']
+  : age <= 17 ? ['U-18', '16~17세 · U-18 리그에서 뛰며 1군 콜업을 노립니다.']
+  : age <= 20 ? ['리저브', '18~20세 · 실력이 1군에 가까우면 1군 계약, 아니면 리저브(2군)에서 시작합니다.']
   : ['프로', '21세 이상 · 1군 계약으로 시작합니다. 팀 수준보다 많이 처지면 벤치에서 출발합니다.'];
 
 // ---------- 6개 대분류 능력치 ----------
@@ -83,6 +83,9 @@ function shiftOvr(p, d, wf) {
   const f = d / s;
   for (const k of C.AK) p.a[k] = clamp(p.a[k] + v[k] * f * rnd(.7, 1.3), 5, 99);
 }
+// v59: 나이·처우에 따른 기대 평점 — 21~22세까지는 너그럽게, 높은 주급·핵심 역할이면 더 높게 본다
+WC.ageAdj = age => age <= 18 ? -.4 : age === 19 ? -.32 : age === 20 ? -.25 : age === 21 ? -.17 : age === 22 ? -.1 : age === 23 ? -.04 : 0;
+WC.expR = (S, age) => 6.8 + WC.ageAdj(age != null ? age : S.p.age) + (S.wc && S.wc.star ? .1 : 0) + (S.ss && S.ss.role === 'key' ? .06 : 0);
 function growCore(S, ctx) {
   const p = S.p, h = p.hid, age = p.age + 1, gk = p.pos === 'GK';
   WC.norm(p);
@@ -90,11 +93,11 @@ function growCore(S, ctx) {
   let o = o0, pot = h.pot;
   const ga = age - (h.peak - 27.5) * .5 - (gk ? 2 : 0); // 전성기가 늦은 선수·골키퍼는 늦게 여문다
   const play = clamp((ctx.minShare || 0) * 1.3, 0, 1.15);
-  const perf = clamp((ctx.rating || 6.65) - 6.65, -.8, 1) * (ctx.minShare > .05 ? 1 : 0);
+  const perf = clamp((ctx.rating || 6.65) - (6.65 + WC.ageAdj(p.age)), -.8, 1) * (ctx.minShare > .05 ? 1 : 0); // v59: 어린 나이일수록 같은 평점도 더 높게 친다
   const lg = clamp((1 - (h.lon || 1)) * 3, -2, 2.5) + (S.wc.sup && S.wc.sup.med ? .6 : 0); // 선수 생명 성향 (년) · 의료팀이 있으면 조금 길게
   if (ga <= 23) {
     pot += perf * 2 * play + N(-.35, 1.1) - (play < .2 && ga >= 20 ? rnd(0, 1.5) : 0) - (ga >= 21 && pot - o >= 8 ? rnd(0, 1.2) : 0);
-    if (pot > o) o += (pot - o) * rnd(.15, .32) * (.62 + .6 * play) * (ga <= 20 ? 1.1 : 1) + perf * 2.2 * play + N(.45, 1);
+    if (pot > o) o += (pot - o) * rnd(.15, .32) * (.62 + .6 * play) * (ga <= 20 ? 1.1 : 1) + perf * 2.2 * play + N(.45, 1) + play * Math.max(0, 22 - ga) * .22; // v59: 10대에 1군에서 뛴 시간은 성장에 훨씬 크게
     else o += N(0, 1) + perf * play;
     pot = Math.max(pot, o);
   } else if (pot > o) pot = Math.max(o, pot - rnd(0, 1.8));
@@ -144,7 +147,7 @@ GM.endSeason = function (S) {
   const six0 = WC.six(S.p);
   const bigInj = S.ss && (S.ss.injuries || []).some(x => (x.days || 0) >= 90);
   WC._S = S; WC._bigInj = bigInj;
-  if (C.TX && S.ss) { try { C.TX.seasonPay(S); const rt = (S.ss.matches || []).filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)), av = rt.length ? rt.reduce((a, m) => a + m.rating, 0) / rt.length : null; if (av != null && rt.length >= 8 && S.car.status === 'first' && S.car.club === S.ss.club) C.TX.ctV(S, clamp((av - 6.85) * 9, -8, 8) + (S.car.years >= 2 ? 1.5 : 0), '시즌 평가'); } catch (e) { console.error(e); } }
+  if (C.TX && S.ss) { try { C.TX.seasonPay(S); const rt = (S.ss.matches || []).filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)), av = rt.length ? rt.reduce((a, m) => a + m.rating, 0) / rt.length : null; if (av != null && rt.length >= 8 && S.car.status === 'first' && S.car.club === S.ss.club) { const lgMin = S.ss.matches.filter(m => m.played && m.comp === 'league').reduce((t, m) => t + (m.min || 0), 0), yb = S.p.age <= 21 && lgMin >= 500 ? clamp(lgMin / 600, 1, 4) : 0; C.TX.ctV(S, clamp((av - (WC.expR(S) + .05)) * 9, -8, 8) + (S.car.years >= 2 ? 1.5 : 0) + yb, yb ? '시즌 평가 · 어린 나이에 1군 출전' : '시즌 평가'); } } catch (e) { console.error(e); } }
   try { const r = es0(S); if (S.wc.lastGrow) S.wc.lastGrow.six0 = six0; seasonRel(S, r);
     S.wc.supPaid = supRenew(S);
     (S.wc.sixH = S.wc.sixH || []).push({ label: r.label, y: r.y, age: r.age, ovr: r.ovr1, six: WC.six(S.p).map(x => x[2]), ev: S.wc.lastGrow ? S.wc.lastGrow.ev : 0, v: S.value }); return r; } finally { WC._S = null; }
@@ -225,7 +228,7 @@ WC.create = function (o) {
   if (S.vh && S.vh.length > 1) S.vh = S.vh.slice(-1);
   WC.mgrCheck(S, true);
   initMates(S, true);
-  C.news(S, `${p.name}, ${c.name} ${youth ? (age <= 15 ? '아카데미' : age <= 17 ? 'U18' : 'U21') : '1군'} 합류 · ${age}세`, 'transfer', true);
+  C.news(S, `${p.name}, ${c.name} ${youth ? (age <= 15 ? 'U-15' : age <= 17 ? 'U-18' : '리저브') : '1군'} 합류 · ${age}세`, 'transfer', true);
   return S;
 };
 
@@ -345,7 +348,7 @@ WC.onMatch = function (S, m) {
   // 출전 기록 (1군 경기만): S 선발 · B 교체 · X 명단 제외/결장
   if (!nt && !youth) { W.sel.push(m.played ? (m.start ? 'S' : 'B') : m.bench ? 'U' : (m.why === '부상' ? 'I' : 'X')); if (W.sel.length > 12) W.sel.shift(); }
   if (r) {
-    const d = r - 6.8;
+    const d = r - WC.expR(S); // v59: 나이·처우 기준 기대치와 비교
     if (nt) ntV(S, d * .035);
     else if (!youth) {
       mgrV(S, d * .012);

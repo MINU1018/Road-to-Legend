@@ -15,7 +15,7 @@ function h(tag, a, ...kids) {
   return el;
 }
 const svg = (s) => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
-U.h = h; U.svg = svg; U.$ = $;
+U.h = h; U.svg = svg; U.$ = $; U.rc = (el, ...a) => el.replaceChildren(...a.filter(x => x != null && x !== false)); // v59: null 자식이 "null" 글자로 찍히지 않게
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 U.sleep = sleep;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1144,13 +1144,12 @@ function simBlock() {
   const sr = ss.sr;
   const inWin = w.cal.win && today >= w.cal.win.d0 && today <= w.cal.win.d1;
   out.push(h('div', { class: 'chg' }, ROLECHIP(ss.role), lg ? h('span', { class: 'chip' }, lg.name) : null, ss.cont ? h('span', { class: 'chip gold' }, C.COMPS[ss.cont].name) : null, ss.nt ? h('span', { class: 'chip blue' }, ss.nt.lvl === 'A' ? '국가대표 발탁' : `${ss.nt.lvl} 대표팀`) : null, ss.penTaker ? h('span', { class: 'chip' }, 'PK 전담') : null, inWin ? h('span', { class: 'chip good' }, w.cal.win.kind === 'summer' ? '여름 이적시장 진행 중' : '겨울 이적시장 진행 중') : null, ss.inj > 0 ? h('span', { class: 'chip bad' }, `부상 · ${ss.inj}일`) : null));
-  if (sr && sr.rivals && S.car.status !== 'youth') out.push(h('div', { class: 'mute', style: { fontSize: '12px' } }, `같은 자리 경쟁: 상위 ${sr.n}명이 주전. 나 ${Math.round(sr.me)} vs ${sr.rivals.map(v => Math.round(v)).join(' · ')}`));
   const gc = goalChip(); if (gc) out.push(gc);
   // 다음 일정
   const fx = C.userFixtures(S).filter(f => !f.done && f.d > today);
-  const KN = { L: '리그', C: ss.cupName || '컵', LC: ss.lcupName || '리그컵', E: ss.cont ? C.COMPS[ss.cont].short : '대륙 대회', N: 'A매치', Y: '유스' };
+  const KN = { L: '리그', C: ss.cupName || '컵', LC: ss.lcupName || '리그컵', E: ss.cont ? C.COMPS[ss.cont].short : '대륙 대회', N: 'A매치', Y: C.yLab(S) };
   // 월드 커리어: 직전 경기(내 출전·평점·골 시간)를 진행 버튼 바로 위에
-  if (S.wc && U.wcMyRow) { const last = ss.matches.filter(m => m.comp !== 'youth' || S.car.status === 'youth').slice(-3).reverse();
+  if (S.wc && U.wcMyRow) { const last = ss.matches.filter(m => m.comp !== 'youth' || m.played).slice(-3).reverse();
     if (last.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, '직전 경기'), h('div', { class: 'wcml', style: { padding: 0 } }, ...last.map(m => U.wcMyRow(m, U.wcOpenMine ? U.wcOpenMine(m) : null))))); }
   if (fx.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, `다음 경기 (남은 ${fx.length}경기)`), ...fx.slice(0, 4).map(f => h('div', { class: 'uprow' }, h('span', { class: 'mute' }, C.fmtDateY(f.d)), h('span', { class: 'chip' }, f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k), h('span', null, f.nat ? h('span', null, h('span', { class: 'lnk', onclick: () => U.openNat(f.opp) }, C.natName(f.opp)), ` · ${f.stage || ''}`) : f.opp ? h('span', null, f.home ? '홈 · ' : '원정 · ', h('span', { class: w.clubs[f.opp] ? 'lnk' : '', onclick: w.clubs[f.opp] ? () => U.openClub(f.opp) : null }, (w.clubs[f.opp] || {}).name || '')) : f.stage || ''), h('span', { class: 'mute', style: { fontSize: '11px' } }, f.d - today === 1 ? '내일' : `${f.d - today}일 뒤`)))));
   const big = C.calUpcoming(S, today, 40).filter(e => e.k !== 'lg' || e.nat === ss.nat).slice(0, 4);
@@ -1159,9 +1158,13 @@ function simBlock() {
   // 진행: 기본은 경기 단위, 달력에서 날짜를 누르면 그날까지
   const nf = fx.find(f => f.d <= end - 1);
   const nfTxt = nf ? `${C.fmtDate(nf.d)} (${'일월화수목금토'[C.toDate(nf.d).getUTCDay()]}) ${nf.nat ? `A매치 · ${C.natName(nf.opp)}` : nf.opp ? (nf.home ? '홈 · ' : '원정 · ') + ((w.clubs[nf.opp] || {}).name || '') : (KN[nf.k] || '')}` : '';
+  // v59: '시즌 끝까지'는 이번 시즌 내 마지막 경기까지만 — 그 뒤 휴식기(여름 이적시장)는 한 주씩 또는 고비마다 진행
+  const lastFx = fx.length ? fx[fx.length - 1].d : null, seasonT = lastFx != null && lastFx < end - 1 ? lastFx : end - 1;
+  const wk = Math.min(end - 1, today + 7), offTxt = `${endTxt}까지 (${C.fmtDate(end - 1)})`;
   out.push(h('div', { class: 'nextbtn', id: 'runBtn' },
-    h('button', { class: 'btn', onclick: () => runTo(Math.min(nf ? nf.d : end - 1, end - 1)) }, nf ? `다음 경기 ▸  ${nfTxt}` : `${endTxt}까지 ▸`),
-    nf ? h('button', { class: 'btn ghost sm', onclick: () => runTo(end - 1) }, `${endTxt}까지`) : null));
+    h('button', { class: 'btn', onclick: () => runTo(Math.min(nf ? nf.d : wk, end - 1)) }, nf ? `다음 경기 ▸  ${nfTxt}` : wk < end - 1 ? `1주 진행 ▸  ${C.fmtDate(wk)}` : `${endTxt}까지 ▸`),
+    nf ? h('button', { class: 'btn ghost sm', title: '이번 시즌 내 마지막 경기까지 진행합니다 (휴식기·이적시장은 넘기지 않습니다)', onclick: () => runTo(seasonT) }, lastFx != null && lastFx < end - 1 ? `마지막 경기까지 (${C.fmtDate(lastFx)})` : `${endTxt}까지`)
+      : wk < end - 1 ? h('button', { class: 'btn ghost sm', title: '휴식기와 이적시장을 한 번에 넘깁니다', onclick: () => runTo(end - 1) }, offTxt) : null));
   // v58: 이적시장·A매치 기간·큰 대회 기준으로 끊어 진행
   if (S.wc) { const ms = milestones(today, end); if (ms.length) out.push(h('div', { class: 'msrow' }, h('span', { class: 'lbl' }, '고비까지 진행'), h('div', { class: 'msbtns' }, ...ms.map(x => h('button', { class: 'btn ghost sm', title: x.why, onclick: () => runTo(x.d) }, h('b', null, x.t), h('small', { class: 'mute' }, ` ${C.fmtDate(x.d)}`)))))); }
   // 월드 커리어: 진행 중 화면(내가 뛴 경기)을 버튼 바로 아래, 달력은 그 밑에
@@ -1177,7 +1180,7 @@ function careerCal(today, end, fx) {
   const days = C.calMonth(S, y, m, nat => nat === ss.nat);
   const all = C.userFixtures(S), byD = {}; for (const f of all) (byD[f.d] = byD[f.d] || []).push(f);
   const res = {}; for (const mm of ss.matches) (res[mm.d] = res[mm.d] || []).push(mm);
-  const SH = { L: '', C: '컵', LC: '리그컵', E: '', N: 'A매치', Y: '유스' };
+  const SH = { L: '', C: '컵', LC: '리그컵', E: '', N: 'A매치', Y: C.yLab(S) };
   const cell = x => {
     const out = [], d = x.d, ms = res[d], fs = byD[d];
     if (ms) for (const mm of ms.slice(0, 2)) {
@@ -1240,7 +1243,7 @@ function tickRow(m) {
 // 단계별 진행용 경기 카드
 function matchCard(m) {
   const nt = m.comp === 'nt' || m.comp === 'ntY', youth = m.comp === 'youth';
-  const me = nt ? { name: m.natTeam || C.natName(S.p.nat), crest: natCrest(S.p.nat, 44) } : { name: club(S.ss.club).name + (youth ? (S.p.age <= 17 ? ' U18' : ' U21') : ''), crest: crest(club(S.ss.club), 44) };
+  const me = nt ? { name: m.natTeam || C.natName(S.p.nat), crest: natCrest(S.p.nat, 44) } : { name: club(S.ss.club).name + (youth ? ' ' + ((/U-?\d+|리저브/.exec(m.compName || '') || [C.yLab(S)])[0]) : ''), crest: crest(club(S.ss.club), 44) };
   const oc = !nt && S.w.clubs[m.opp];
   const op = { name: m.oppName, crest: nt ? natCrest(m.opp, 44) : crest(oc || null, 44) };
   const homeFirst = m.home !== false;
@@ -1290,7 +1293,7 @@ async function runTo(target, exact) {
   const dayTxt = h('div', { class: 'mute', style: { fontSize: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' } }, h('span', null, ''), stopBtn);
   const mkLine = (lbl) => h('div', null, h('div', { class: 'lbl', style: { marginBottom: '4px' } }, lbl), h('div', { class: 'statline' }, ...[['경기', 'apps'], ['득점', 'goals'], ['도움', 'assists'], ['평점', 'r']].map(([l, k]) => h('div', null, h('div', { class: 'lbl' }, l), h('div', { class: 'v', 'data-k': k }, '0')))));
   const pro = S.car.status === 'youth' ? null : mkLine('이번 시즌 1군 (프로)');
-  const yth = mkLine(S.p.age <= 17 ? 'U18 유스 리그' : 'U21 유스 리그'); yth.style.display = 'none';
+  const yth = mkLine(C.yLab(S) + ' 리그'); yth.style.display = 'none';
   const stage = h('div', { class: 'mstage' });
   const tick = h('div', { class: 'ticker' });
   const txTk = h('div', { class: 'txtick', style: { display: 'none' } });

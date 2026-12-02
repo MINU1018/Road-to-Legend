@@ -102,7 +102,7 @@ function ageSec(d) {
   const info = h('div', { class: 'wcstage' });
   const draw = () => { const [n, t] = WC().stageInfo(d.age); lab.textContent = d.age + '세'; info.replaceChildren(h('span', { class: 'chip gold' }, n), h('span', { class: 'mute', style: { fontSize: '12.5px' } }, t)); };
   draw();
-  const marks = h('div', { class: 'wcmarks' }, ...[[14, '아카데미'], [16, 'U18'], [18, 'U21'], [21, '프로']].map(([a, l]) => h('span', { style: { left: ((a - 14) / 20 * 100) + '%' } }, l)));
+  const marks = h('div', { class: 'wcmarks' }, ...[[14, 'U-15'], [16, 'U-18'], [18, '리저브'], [21, '프로']].map(([a, l]) => h('span', { style: { left: ((a - 14) / 20 * 100) + '%' } }, l)));
   return h('section', { class: 'wcsec' }, h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' } }, h('h3', { style: { margin: 0 } }, '시작 나이'), lab),
     h('input', { type: 'range', min: 14, max: 34, value: d.age, style: { padding: 0 }, oninput: e => { d.age = +e.target.value; draw(); if (U._wcStartRedraw) U._wcStartRedraw(); } }), marks, info,
     h('p', { class: 'mute', style: { margin: 0, fontSize: '12px' } }, '17세 이상으로 시작하면 16세부터 그 나이까지의 성장을 다른 선수들과 같은 방식으로 미리 겪은 상태가 됩니다 (매번 다르게 나옵니다).'));
@@ -271,7 +271,7 @@ function itemsOf(s, list, club, lgId) {
     const cat = CATOF(m.c); if (cat === 'nt' && m.c === 'ntY') continue;
     const key = cat === 'league' ? 'L' : cat === 'youth' ? 'Y:' + m.cn : cat === 'nt' ? 'nt:' + m.cn : m.c + ':' + m.cn;
     let it = by.get(key);
-    if (!it) by.set(key, it = { key, cat: cat === 'youth' ? 'league' : cat, youth: cat === 'youth' ? 1 : 0, ylab: cat === 'youth' ? ((/U\d+/.exec(m.cn || '') || ['유스'])[0]) : '', name: m.cn, lid: cat === 'league' ? lgId : null, club: cat === 'nt' ? null : club, apps: 0, g: 0, a: 0, min: 0, rs: 0, rn: 0, nat: cat === 'nt' ? s.p.nat : null });
+    if (!it) by.set(key, it = { key, cat: cat === 'youth' ? 'league' : cat, youth: cat === 'youth' ? 1 : 0, ylab: cat === 'youth' ? ((/U-?\d+|리저브/.exec(m.cn || '') || ['유스'])[0]) : '', name: m.cn, lid: cat === 'league' ? lgId : null, club: cat === 'nt' ? null : club, apps: 0, g: 0, a: 0, min: 0, rs: 0, rn: 0, nat: cat === 'nt' ? s.p.nat : null });
     if (!m.p) continue;
     it.apps++; it.g += m.g || 0; it.a += m.a || 0; it.min += m.mi || 0; if (m.r) { it.rs += m.r; it.rn++; }
   }
@@ -282,13 +282,13 @@ function meSeasons(s) {
   const w = s.w, out = [];
   // v57: 시즌 중 이적이 있으면 구단마다 한 줄 (그 구단에서 뛴 경기만, 국가대표 기록은 마지막 구단 줄에)
   const isNT = c => c === 'nt' || c === 'ntY';
-  const split = (base, list, clubs, last, lgOf) => clubs.map((cid, i) => Object.assign({}, base, { club: cid, sub: i, items: itemsOf(s, list.filter(x => isNT(x.c) ? cid === last : (x.cl || last) === cid), cid, lgOf(cid)) }));
+  const split = (base, list, clubs, last, lgOf, loanOf) => clubs.map((cid, i) => Object.assign({}, base, { club: cid, sub: i, status: loanOf ? (loanOf(cid) ? 'loan' : base.status === 'loan' ? 'first' : base.status) : base.status, items: itemsOf(s, list.filter(x => isNT(x.c) ? cid === last : (x.cl || last) === cid), cid, lgOf(cid)) }));
   for (const r of s.hist) { if (!r.club) continue; const L = (r.log || []).map(x => ({ c: x.c, cn: x.cn, p: x.p, mi: x.mi, r: x.r, g: x.g, a: x.a, cl: x.cl })), base = { y: r.y - 2000, label: r.label, wl: C.wLabel ? C.wLabel(r.y) : r.label, age: r.age, ovr: r.ovr1, status: r.status };
-    if (r.stints && r.stints.length > 1) out.push(...split(base, L, r.stints.map(x => x.club), r.club, id => (r.stints.find(x => x.club === id) || {}).lgId || r.lgId));
+    if (r.stints && r.stints.length > 1) out.push(...split(base, L, r.stints.map(x => x.club), r.club, id => (r.stints.find(x => x.club === id) || {}).lgId || r.lgId, id => (r.stints.find(x => x.club === id) || {}).loan));
     else out.push(Object.assign(base, { club: r.club, items: itemsOf(s, L, r.club, r.lgId) })); }
   if (s.ss && s.ss.on) { const lg = C.leagueOf(s), ss = s.ss, base = { y: w.year - 2000, label: `${ss.label} 진행 중`, wl: 'live', live: 1, age: s.p.age, ovr: C.ovrOf(s.p), status: ss.status || s.car.status };
     const L = liveList(s), clubs = []; for (const x of ss.mv || []) if (!clubs.includes(x.club)) clubs.push(x.club); if (!clubs.includes(ss.club)) clubs.push(ss.club);
-    if (clubs.length > 1) out.push(...split(base, L, clubs, ss.club, id => { const mv = (ss.mv || []).find(x => x.club === id); return id === ss.club ? (lg ? lg.id : null) : mv ? mv.lgId : null; }).filter(x => x.club === ss.club || x.items.some(it => it.apps > 0)));
+    if (clubs.length > 1) out.push(...split(base, L, clubs, ss.club, id => { const mv = (ss.mv || []).find(x => x.club === id); return id === ss.club ? (lg ? lg.id : null) : mv ? mv.lgId : null; }, id => C.stintLoan(ss, id)).filter(x => x.club === ss.club || x.items.some(it => it.apps > 0)));
     else out.push(Object.assign(base, { club: ss.club, items: itemsOf(s, L, ss.club, lg ? lg.id : null) })); }
   return out;
 }
@@ -298,11 +298,11 @@ function mePath(s, sns) {
   const add = (cid, y, youth, loan, age) => { let L = null; for (let i = segs.length - 1; i >= 0; i--) if (segs[i].youth === youth) { L = segs[i]; break; }
     if (L && L.cid === cid && L.loan === loan && L.y1 >= y - 1) { L.y1 = y; L.ages.push(age); return; } segs.push({ cid, y0: y, y1: y, youth, loan, ages: [age] }); };
   for (const sn of sns) { if (!sn.club) continue;
-    const yth = sn.status === 'youth' || sn.items.some(it => it.youth && it.apps > 0), sen = (sn.status && sn.status !== 'youth') || sn.items.some(it => !it.youth && it.cat !== 'nt' && it.apps > 0);
+    const yth = sn.status === 'youth' || sn.items.some(it => it.youth && it.apps > 0 && it.ylab !== '리저브'), sen = (sn.status && sn.status !== 'youth') || sn.items.some(it => !it.youth && it.cat !== 'nt' && it.apps > 0);
     if (yth) add(sn.club, sn.y, 1, 0, sn.age); if (sen) add(sn.club, sn.y, 0, sn.status === 'loan' ? 1 : 0, sn.age); }
   const live = sns.find(sn => sn.live);
   if (live && s.phase !== 'retired') for (const x of segs) if (x.y1 === live.y && x.cid === live.club && ((live.status === 'youth') === !!x.youth || !x.youth && live.status !== 'youth')) x.y1 = null;
-  for (const x of segs) if (x.youth) { const mx = Math.max(...x.ages), mn = Math.min(...x.ages); x.ylab = mx <= 15 ? '아카데미' : mx <= 17 ? (mn <= 15 ? '아카데미·U18' : 'U18') : mn >= 18 ? 'U21' : 'U18·U21'; }
+  for (const x of segs) if (x.youth) { const mx = Math.max(...x.ages), mn = Math.min(...x.ages); const yl = a => a <= 12 ? 'U-12' : a <= 15 ? 'U-15' : a <= 17 ? 'U-18' : '리저브'; x.ylab = yl(mn) === yl(mx) ? yl(mx) : yl(mn) + '·' + yl(mx); }
   return segs;
 }
 function infoCard(s) {
@@ -338,7 +338,7 @@ function seasonTable(s, seasons) {
     tot.apps += t.apps - ty.apps; tot.g += t.g - ty.g; tot.a += t.a - ty.a; tot.rs += t.rs; tot.ra += t.ra; tot.min += t.min;
     const k = sn.wl + sn.y + (sn.sub ? ':' + sn.sub : ''), open = v.open[k], club = items.find(it => it.club) && items.find(it => it.club).club;
     tb.append(h('tr', { class: 'click' + (open ? ' on' : '') + (sn.live ? ' live' : ''), onclick: () => { v.open[k] = !open; U.stay(); } },
-      h('td', null, h('span', { class: 'mute' }, open ? '▾ ' : '▸ '), sn.label), h('td', null, nt ? h('span', { class: 'cc lnk', onclick: ev => { ev.stopPropagation(); U.openNat(s.p.nat); } }, U.natCrest(s.p.nat, 16), C.natName(s.p.nat)) : club ? h('span', { class: 'cc lnk', onclick: ev => { ev.stopPropagation(); U.openClub(club); } }, crest(w.clubs[club], 16), (w.clubs[club] || {}).name || '', sn.status === 'youth' ? h('span', { class: 'segtag' }, sn.age <= 15 ? '아카데미' : sn.age <= 17 ? 'U18' : 'U21') : null) : ''),
+      h('td', null, h('span', { class: 'mute' }, open ? '▾ ' : '▸ '), sn.label), h('td', null, nt ? h('span', { class: 'cc lnk', onclick: ev => { ev.stopPropagation(); U.openNat(s.p.nat); } }, U.natCrest(s.p.nat, 16), C.natName(s.p.nat)) : club ? h('span', { class: 'cc lnk', onclick: ev => { ev.stopPropagation(); U.openClub(club); } }, crest(w.clubs[club], 16), (w.clubs[club] || {}).name || '', sn.status === 'youth' ? h('span', { class: 'segtag' }, sn.age <= 12 ? 'U-12' : sn.age <= 15 ? 'U-15' : sn.age <= 17 ? 'U-18' : '리저브') : sn.status === 'loan' ? h('span', { class: 'segtag loan' }, '임대') : null) : ''),
       h('td', null, sn.age), h('td', null, sn.ovr), h('td', null, t.apps), h('td', { class: 'mute' }, mfmt(t.min)), h('td', null, h('b', null, t.g)), h('td', null, t.a), h('td', null, t.ra ? U.rt2(t.rs / t.ra) : '-')));
     if (open) for (const it of items) tb.append(h('tr', { class: 'sub' }, h('td'), h('td', { colspan: 3 }, h('span', { class: 'cpt cp-' + ({ league: 'l', cup: 'c', cont: 'e', nt: 'n' })[it.cat] }, it.youth ? (it.ylab || '유스') : ({ league: '리그', cup: '컵', cont: '대륙', nt: '국가대표' })[it.cat]), ' ', it.name),
       h('td', null, it.apps), h('td', { class: 'mute' }, mfmt(it.min)), h('td', null, it.g), h('td', null, it.a), h('td', null, it.apps && it.rt != null ? U.rt2(it.rt) : '-')));
@@ -429,9 +429,10 @@ function wcProfile() {
     const covered = t => vmP.some(q => Math.abs(q.x - t) < 1.6 / 12);
     const vp = (s.vh || []).map(x => ({ x: x.y + 1 + 6 / 12, v: Math.max(10000, x.v || 0), cid: x.club })).filter(q => !covered(q.x)).concat(vmP).sort((a, b) => a.x - b.x).filter((x, i, A) => !i || x.x - A[i - 1].x > .02).concat([{ x: now[0] + (now[1] - 1) / 12, v: Math.max(10000, s.value || 0), cid: s.car.club, now: 1 }]);
     vcEl = U.pfValueChart(s, 'ME', null, c, Object.assign({ vpts: vp }, P)); } catch (e) { console.error(e); } }
-  if (U.pfSeason && seasons.length) { try { const blk = U.pfSeason(s, 'ME', null, c, P, seasons.filter(sn => sn.items.some(it => !it.youth)).map(sn => Object.assign({}, sn, { items: sn.items.filter(it => !it.youth) }))); main.append(...blk.main.map(x => tag(x, 'st'))); side.append(...blk.side.map(x => tag(x, 'st'))); } catch (e) { console.error(e); } }
-  main.append(tag(seasonTable(s, seasons), 'car'));
+  // v59: PC 순서 — 요약 프로필 · 능력치 · 이적 가치 · 시즌별 기록 · 경기 통계 · 히트맵/슛맵 · 시즌 성적
   if (vcEl) main.append(tag(vcEl, 'ov'));
+  main.append(tag(seasonTable(s, seasons), 'car'));
+  if (U.pfSeason && seasons.length) { try { const blk = U.pfSeason(s, 'ME', null, c, P, seasons.filter(sn => sn.items.some(it => !it.youth)).map(sn => Object.assign({}, sn, { items: sn.items.filter(it => !it.youth) }))); main.append(...blk.main.map(x => tag(x, 'st'))); side.append(...blk.side.map(x => tag(x, 'st'))); } catch (e) { console.error(e); } }
   const path = mePath(s, seasons);
   if (U.pfCareer && path.length) { try { side.append(tag(U.pfCareer(s, 'ME', P, path, seasons), 'car')); } catch (e) { console.error(e); } }
   const tr = trophySec(s); if (tr) side.append(tag(tr, 'car'));

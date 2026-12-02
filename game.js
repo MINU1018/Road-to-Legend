@@ -197,6 +197,8 @@ GM.winterMove = function (S, i) {
 };
 
 // v57: 시즌 중 이적이 있었던 시즌 — 구단별 기록 (뛴 순서대로). 이적이 없으면 null
+// v59: 그 시즌 그 구단에 임대로 있었나 — 그 구단으로 옮긴 이동이 임대였거나, 시즌을 임대 신분으로 시작한 첫 구단
+C.stintLoan = (ss, id) => { const inn = (ss.mv || []).filter(x => x.to === id).pop(); if (inn) return inn.type === 'loan' ? 1 : 0; const first = (ss.mv || []).length ? ss.mv[0].club : ss.club; return id === first && ss.status === 'loan' ? 1 : 0; };
 C.stintsOf = function (S, ss) {
   const w = S.w, cm = ss.matches.filter(m => !['nt', 'ntY', 'youth'].includes(m.comp));
   const order = []; for (const x of ss.mv || []) if (!order.includes(x.club)) order.push(x.club);
@@ -206,7 +208,7 @@ C.stintsOf = function (S, ss) {
   const lgOf = id => { const mv = (ss.mv || []).find(x => x.club === id); return id === ss.club ? ss.lgId : mv ? mv.lgId : (w.clubs[id] || {}).lg; };
   const posIn = (L, id) => { const F = ss.final && ss.final[L]; if (F) { const i = F.findIndex(r => r.id === id); if (i >= 0) return i + 1; } const T = w.cal && w.cal.lg[L] && w.cal.lg[L].tb; if (T && C.sortTable) { const i = C.sortTable(T).findIndex(r => r.id === id); if (i >= 0 && T[id] && T[id].p > 0) return i + 1; } const La = w.last && w.last[L]; if (La && La.indexOf) { const i = La.indexOf(id); if (i >= 0) return i + 1; } return 0; };
   return order.map(id => { const ms = cm.filter(m => (m.club || ss.club) === id), c = w.clubs[id] || {}, t = C.totalAgg(ms), L = lgOf(id), mv = (ss.mv || []).find(x => x.club === id);
-    return { club: id, clubName: c.name || '', short: c.short || '', c1: c.c1, c2: c.c2, lgId: L || '', lgName: L && w.lg[L] ? w.lg[L].name : '', lgPos: id === ss.club ? ss.lgPos : (mv && mv.lgPos) || posIn(L, id), total: t, rating: C.avgRating(t), apps: t.apps, type: mv ? mv.type : null, d1: mv ? mv.d : null }; })
+    return { club: id, clubName: c.name || '', short: c.short || '', c1: c.c1, c2: c.c2, lgId: L || '', lgName: L && w.lg[L] ? w.lg[L].name : '', lgPos: id === ss.club ? ss.lgPos : (mv && mv.lgPos) || posIn(L, id), total: t, rating: C.avgRating(t), apps: t.apps, type: mv ? mv.type : null, d1: mv ? mv.d : null, loan: C.stintLoan(ss, id) }; })
     .filter(x => x.apps > 0 || x.club === ss.club);
 };
 // ---------- 시즌 종료 ----------
@@ -252,13 +254,14 @@ GM.endSeason = function (S) {
     ss.carry = { lv, d: Math.round(d * 100) / 100, exp: Math.round(expR * 100) / 100 };
   }
   // 수입
-  let income = Math.round(car.wage * 52 + (ss.trophies.length * car.wage * 4));
+  const wk0 = car.status === 'loan' && car.loan && car.loan.cut ? car.wage * (1 - car.loan.cut / 100) : car.wage; // v59: 임대 중 자진 삭감
+  let income = Math.round(wk0 * 52 + (ss.trophies.length * car.wage * 4));
   ss.perfBonus = 0;
   if (S.flags.perfBonus) { ss.perfBonus = Math.round(((ss.total.goals + ss.total.assists) * 1.6 + ss.total.apps * .15 + (ss.total.cs || 0) * .5) * car.wage); income += ss.perfBonus; S.flags.perfBonus = 0; }
   if (S.flags.superAgent) income = Math.round(income * .9);
   p.money += income; ss.income = income;
   p.morale = clamp(p.morale + (60 - p.morale) * .3, 0, 100);
-  p.rep = clamp(p.rep + (rating - 6.8) * 4 + ss.trophies.length * 2 + ss.awards.length * 3 + (ss.status === 'youth' ? 0 : 1), 0, 100);
+  { let dr = (rating - 6.8) * 4 + ss.trophies.length * 2 + ss.awards.length * 3 + (ss.status === 'youth' ? 0 : 1); if (dr < 0 && S.wc && C.WC && C.WC.agOf && C.WC.agOf(S)) dr *= .6; p.rep = clamp(p.rep + dr, 0, 100); } // v59: 에이전트 언론 대응
   // 기록 저장
   const lg = ss.lgId ? w.lg[ss.lgId] : null;
   const stints = C.stintsOf ? C.stintsOf(S, ss) : null;

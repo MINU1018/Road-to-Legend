@@ -78,7 +78,9 @@ C.pickLineup = function (sq, opt) {
   const sd = K ? .3 + rot * rot * 3.6 : 1.2 + rot * 3.2;
   const inc = K ? 2 * clamp(imp * 1.35 - .25, 0, 1) * (K === 'cup' ? .7 : 1) : 0; // 직전 리그·대륙 선발 관성
   const restP = K ? rot * rot * .7 : rot * rot * .7;
-  const extra = x => (K ? (prefF ? prefF(x.id) : 0) + (moF ? moF(x.id) * .75 : 0) + (prev ? (prev.get(x.id) || 0) * inc : 0) : 0);
+  // v59: 선발이 부진하면(흐름 음수) 관성을 줄이고, 적게 뛰었어도 흐름이 좋은 선수는 기회를 더 받는다 (감독마다 반응 정도가 다르다: opt.react 0.6~1.4)
+  const react = opt.react || 1;
+  const extra = x => { if (!K) return 0; const m = moF ? moF(x.id) : 0, pv = prev ? (prev.get(x.id) || 0) : 0; return (prefF ? prefF(x.id) : 0) + m * (.9 + .5 * react) + pv * inc * (m < -.6 ? Math.max(.3, 1 - react * .35) : 1) + (!pv && m > .6 ? m * .6 * react : 0); };
   const base = new Map(src.map(x => [x.id, norm(x.pos) === 'GK' ? (x.id === gk2 ? 30 : 0) - (opt.fat ? opt.fat(x) * .3 : 0) + (K && prev ? (prev.get(x.id) || 0) * 2.5 : 0) : (opt.noise == null ? N(0, sd) : opt.noise) + extra(x) - (opt.fat ? opt.fat(x) * (.6 + rot * .9) : 0) + (x.yb || 0) * rot * 2.2 - (top.includes(x.id) && R() < restP ? 7 : 0)]));
   const used = new Set(), xi = new Array(S.length);
   const order = S.map((s, i) => i).sort((a, b) => SLOTORD.indexOf(S[a][0]) - SLOTORD.indexOf(S[b][0]));

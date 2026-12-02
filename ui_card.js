@@ -53,7 +53,8 @@ U.cardData = function (s, i) {
   const L = C.cards(s); if (!L.length) return null; i = i == null || i < 0 ? L.length - 1 : i; const card = L[i]; if (!card) return null;
   const now = i === L.length - 1 && card.club === s.car.club, next = L[i + 1], st = stintStats(s, card, next), cl = s.w.clubs[card.club] || {};
   const ovr = now ? C.ovrOf(s.p) : card.ovr1 != null ? card.ovr1 : card.ovr, six = now ? six0(s.p) : card.six1 || card.six || six0(s.p).map(([k, v]) => [k, Math.round(v - (C.ovrOf(s.p) - ovr))]);
-  const best = (st.ballon && st.ballon <= 3) || st.tro.some(x => ['league', 'cont'].includes(x.k)) || st.aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) ? 1 : 0;
+  // v59: 레전드 시즌은 내 활약이 뚜렷할 때만 — 발롱도르 3위 안, 올해의 팀·MVP·득점왕, 또는 리그·대륙 우승 + 그 구단에서 20경기 이상·평점 7.0 이상
+  const best = (st.ballon && st.ballon <= 3) || st.aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) || (st.tro.some(x => ['league', 'cont'].includes(x.k)) && st.t.apps >= 20 && st.t.rating >= 7) ? 1 : 0;
   const ym = C.ymd && card.d ? C.ymd(card.d) : [card.y, 8, 1];
   return { i, n: L.length, now, card, label: `${ym[0]}.${String(ym[1]).padStart(2, '0')}`, age: now ? s.p.age : card.age1 || card.age, ovr, ovr0: card.ovr, pos: now ? s.p.pos : card.pos, club: card.club, clubName: cl.name || card.clubName, c1: cl.c1, c2: cl.c2, lgName: (s.w.lg[cl.lg] || {}).name || '',
     six, t: st.t, tro: st.tro, aw: st.aw, ballon: st.ballon, best, type: card.type, fee: card.fee, photo: card.img || (now ? (s.p.photoSrc || s.p.photo) : photoAt(s, card.age1 || card.age)), cut: !!(card.img && card.imgCut), value: now ? s.value : null };

@@ -320,10 +320,10 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
   const cur = null, sv = svz, det = null;
   const xgS = shown.reduce((t, x) => t + x.xg, 0);
   main.push(h('div', { class: 'sec' }, h('div', { class: 'pfmh' }, h('h3', null, `${compName} 히트맵${SH.length ? ' · 슈팅 맵' : ''}`)),
-    h('div', { class: 'pfhs' + (SH.length ? '' : ' one') }, h('div', null, h('div', { class: 'lbl' }, `히트맵 · 터치 ${A.touch}`), hm),
+    h('div', { class: 'pfhs' + (SH.length ? '' : ' one') }, h('div', null, h('div', { class: 'lbl' }, `히트맵 · 터치 ${A.touch}`), hm, SH.length ? h('div', { class: 'pfshf' }, h('div', { class: 'pfshs' }, h('div', null, h('b', null, shown.length), h('small', { class: 'mute' }, '슈팅')), h('div', null, h('b', null, shown.filter(x => x.res === '골').length), h('small', { class: 'mute' }, '득점')), h('div', null, h('b', null, f2(xgS)), h('small', { class: 'mute' }, 'xG'))), h('div', { class: 'lbl' }, '슈팅 맵 필터'), SF.chips) : null), // v59: 필터를 히트맵 아래(슈팅 맵 옆)로 — 빈 공간 없이
+     
       !SH.length ? null : h('div', null, h('div', { class: 'lbl' }, `시즌 슈팅 맵 · 유효 ${SH.length ? Math.round(SH.filter(x => x.res === '골' || x.res === '선방').length / SH.length * 100) : 0}%`), h('div', { class: 'pfshw' }, sv),
-        h('div', { class: 'pfshs' }, h('div', null, h('b', null, shown.length), h('small', { class: 'mute' }, '슈팅')), h('div', null, h('b', null, shown.filter(x => x.res === '골').length), h('small', { class: 'mute' }, '득점')), h('div', null, h('b', null, f2(xgS)), h('small', { class: 'mute' }, 'xG'))))),
-    SH.length ? h('div', { class: 'lbl', style: { marginTop: '8px' } }, '필터') : null, SH.length ? SF.chips : null,
+      )),
     det));
   // 시즌 성적 (순위)
   const grp = grpOf(A.role);

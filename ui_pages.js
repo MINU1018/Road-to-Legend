@@ -73,7 +73,7 @@ U.pages.profile = function () {
   if (!sr) { root.append(h('div', { class: 'sec' }, h('div', { class: 'empty' }, '첫 시즌을 시작하면 기록이 쌓입니다.'))); return root; }
   let r = sr.r;
   // 유스만 뛴 시즌은 유스 기록으로 보여 준다
-  if (!r.total.min && r.youth && r.youth.min) r = Object.assign({}, r, { total: r.youth, rating: r.youthRating, agg: {}, lgName: `${r.youthLabel || 'U18'} 유스 리그` });
+  if (!r.total.min && r.youth && r.youth.min) r = Object.assign({}, r, { total: r.youth, rating: r.youthRating, agg: {}, lgName: `${r.youthLabel || '유스'} 리그` });
   const role = C.ROLE[r.pos || p.pos];
   const c1 = r.c1 || '#333', fg = U.lum(c1) > .62 ? '#111' : '#fff';
   // 헤더
@@ -165,7 +165,7 @@ function summarySec(r) {
       h('div', { class: 'sgrid', style: { borderTop: '1px solid var(--line)' } }, h('div', null, h('div', { class: 'v' }, t.min.toLocaleString()), h('div', { class: 'k' }, '출전 시간')), h('div', null, h('div', { class: 'v' }, rr ? rt2(rr) : '-'), h('div', { class: 'k' }, '평점')), h('div', null, h('div', { class: 'v' }, h('span', { style: { color: '#f2c14e' } }, '▮ '), t.yellow), h('div', { class: 'k' }, '경고')), h('div', null, h('div', { class: 'v' }, h('span', { style: { color: '#e5484d' } }, '▮ '), t.red), h('div', { class: 'k' }, '퇴장'))));
   };
   const opts = [['all', '1군 모든 대회']].concat(comps.map(k => [k, r.agg[k].name || COMPNAME[k]]));
-  if (hasY) opts.push(['youthT', `${r.youthLabel || 'U18'} 유스 리그`]);
+  if (hasY) opts.push(['youthT', `${r.youthLabel || '유스'} 리그`]);
   if (r.ntA || r.ntY) { if (r.ntA && r.ntA.apps) opts.push(['nt', 'A대표팀']); if (r.ntY && r.ntY.apps) opts.push(['ntY', `${r.ntLvl && r.ntLvl !== 'A' ? r.ntLvl : '연령별'} 대표팀`]); }
   else if (r.nt && r.nt.apps) opts.push(['nt', r.ntLvl && r.ntLvl !== 'A' ? `${r.ntLvl} 대표팀` : 'A대표팀']);
   const s2 = h('select', { class: 'sel', id: 'compSel', onchange: e => { sel = st.compSel = e.target.value; draw(); } }, ...opts.map(([k, l]) => h('option', { value: k, selected: k === sel ? true : null }, l)));
@@ -502,7 +502,7 @@ function totVal(t, k) {
 }
 function allTotalsSec() {
   const s = S(), groups = clubGroups();
-  const scopes = [['pro', '프로 통산 (1군·임대)'], ['youth', '유스 통산 (U18·U21)'], ['nt', 'A대표팀 통산'], ['ntY', '연령별 대표팀 통산'], ['all', '클럽 전체 (1군·임대·유스)']].concat(groups.map(g => [g.key, `${g.name} · ${g.kind}`]));
+  const scopes = [['pro', '프로 통산 (1군·임대)'], ['youth', '유스·리저브 통산'], ['nt', 'A대표팀 통산'], ['ntY', '연령별 대표팀 통산'], ['all', '클럽 전체 (1군·임대·유스)']].concat(groups.map(g => [g.key, `${g.name} · ${g.kind}`]));
   let scope = st.totScope && scopes.some(x => x[0] === st.totScope) ? st.totScope : 'pro';
   let mode = 'tot';
   const sec = h('div', { class: 'sec', id: 'allTotals' });

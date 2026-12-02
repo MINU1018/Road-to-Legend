@@ -67,19 +67,27 @@ U.txNeg = function (o, after) {
       return h('span');
     };
     const rows = {};
-    const mark = () => { for (const k in rows) rows[k].classList.toggle('mine', JSON.stringify(t[k]) !== JSON.stringify(clubT[k])); };
+    // v59: 임대 주급 나눔 — 직접 깎지 않는 한 받는 총액은 그대로
+    const linfo = h('div', { class: 'nglinfo' });
+    const loanInfo = () => { const my = s.car.wage || 0, cut = t.cut || 0, tot = my * (1 - cut / 100), lc = tot * (t.lw || 0) / 100, pc = tot - lc, pmax = TX().loanParentMax ? TX().loanParentMax(s) : 50, okP = (1 - cut / 100) * (100 - (t.lw || 0)) <= pmax + .01;
+      U.rc(linfo, h('div', null, h('span', { class: 'mute' }, '임대 기간 받는 주급'), h('b', null, C.fmtWage ? C.fmtWage(Math.round(tot)) : Math.round(tot)), cut ? h('small', { class: 'mute' }, ` (지금 ${C.fmtWage ? C.fmtWage(my) : my}에서 ${cut}% 삭감)`) : h('small', { class: 'mute' }, ' (지금과 같음)')),
+        h('div', null, h('span', { class: 'mute' }, '임대 구단 부담'), h('b', null, C.fmtWage ? C.fmtWage(Math.round(lc)) : Math.round(lc)), h('span', { class: 'mute' }, ' · 원소속 부담 '), h('b', { style: { color: okP ? '' : 'var(--bad)' } }, C.fmtWage ? C.fmtWage(Math.round(pc)) : Math.round(pc)), okP ? null : h('small', { style: { color: 'var(--bad)' } }, ` — 원소속팀은 내 주급의 ${pmax}%까지만 낸다고 합니다`)),
+        o.cs && o.cs.loanFee ? h('div', null, h('span', { class: 'mute' }, '임대료 (구단 간)'), h('b', null, C.fmtEUR(o.cs.loanFee))) : null);
+      return linfo; };
+    const mark = () => { for (const k in rows) rows[k].classList.toggle('mine', JSON.stringify(t[k]) !== JSON.stringify(clubT[k])); if (o.type === 'loan') loanInfo(); };
     const draw = () => {
-      const grp = NEG().GROUPS.map(([gl, L]) => { const R2 = L.filter(it => NEG().usable(s, o, it[0])); if (!R2.length) return null;
+      const grp = NEG().groupsFor(o).map(([gl, L]) => { const R2 = L.filter(it => NEG().usable(s, o, it[0])); if (!R2.length) return null;
         return h('div', { class: 'nggrp' }, h('div', { class: 'ngh' }, h('b', null, gl), h('span', { class: 'mute' }, '현재 계약'), h('span', { class: 'mute' }, locked ? '합의' : ng.club ? '구단 수정안' : '구단 제안'), h('span', { class: 'mute' }, locked ? '' : '내 요구')),
           ...R2.map(it => { const [k, lbl, kind] = it, red = ch.has(k);
             const el = h('div', { class: 'ngrow' + (red ? ' red' : '') }, h('span', { class: 'ngl' }, lbl), h('span', { class: 'ngc mute' }, curTxt(s, k, cur)),
               h('span', { class: 'ngk' }, vtxt(s, k, clubT[k]), red && ng.mine ? h('small', null, `요구 ${vtxt(s, k, ng.mine[k])}`) : null), h('span', { class: 'ngm' }, locked ? null : input(k, kind, it)));
             rows[k] = el; return el; })); }).filter(Boolean);
       const pat = Math.max(0, ng.pat);
-      body.replaceChildren(
+      U.rc(body,
         locked ? h('div', { class: 'result neu' }, h('b', null, '합의한 계약 — 더 이상 바꿀 수 없습니다'), h('span', { class: 'mute' }, o.stg === 'med' ? `메디컬 테스트 ${C.fmtDateY(o.medD)}` : o.stg === 'reg' ? `메디컬 통과 · ${C.fmtDateY(o.regD)} 공식 발표` : '이적 센터에서 이적 확정(메디컬 일정 잡기)을 누르세요.'))
           : h('div', { class: 'ngpat' }, h('span', { class: 'mute' }, '구단 인내심'), h('div', { class: 'ngbar' }, h('i', { style: { width: pat + '%', background: patCol(pat) } })), ng.club ? h('span', { class: 'chip bad' }, '수정안 도착') : h('span', { class: 'mute', style: { fontSize: '12px' } }, '구단 기본 협상안')),
         !locked && ng.club ? h('div', { class: 'mute ngnote' }, '빨간 줄은 구단이 내 요구에서 바꾼 항목입니다. 그대로 받아들이거나, 내 요구를 고쳐 다시 제시할 수 있습니다.') : null,
+        o.type === 'loan' ? loanInfo() : null,
         ...grp,
         !locked ? h('p', { class: 'mute', style: { margin: 0, fontSize: '12px', lineHeight: 1.5 } }, '구단은 재정 상황·같은 포지션 선수층·나를 원하는 정도·남은 인내심을 함께 따집니다. 고정 주급보다 출전·득점 수당 같은 성과급을 덜 부담스러워하고, 낮은 바이아웃·셀온·연간 인상·최고 주급자 대우는 크게 꺼립니다. 구단 측 연장 옵션과 강등 시 삭감은 구단에 유리한 조건입니다.') : null,
         res,

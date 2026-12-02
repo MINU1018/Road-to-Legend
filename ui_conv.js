@@ -180,14 +180,28 @@ U.bellBtn = () => {
 U.openBell = btn => {
   const old = document.querySelector('.bellpop'); if (old) { old.remove(); return; }
   const s = S(); if (!s || !s.wc) return;
-  const seen = s.wc.nSeen || 0, items = bellItems(s), todo = bellTodo(s);
+  const seen = s.wc.nSeen || 0, todo = bellTodo(s);
   const go = f => { pop.remove(); if (f) f(); };
-  const pop = h('div', { class: 'bellpop', role: 'dialog', 'aria-label': '알림' },
-    h('div', { class: 'bph' }, h('b', null, '알림'), h('button', { class: 'btn ghost sm', onclick: () => go(null) }, '닫기')),
-    (s.wc.inbox || []).length ? h('div', { class: 'bpin' }, h('div', { class: 'bpsub' }, '받은 소식'), ...(s.wc.inbox || []).slice(0, 12).map(it => h('button', { class: 'bpi' + (it.ack ? '' : ' new'), onclick: () => { pop.remove(); U.inboxGo(it); } }, h('span', { class: 'bpk' }, it.k === 'req' ? '내 구단' : it.k === 'card' ? '카드' : '이적'), h('span', { class: 'bpx' }, h('span', null, it.t), h('small', { class: 'mute' }, `${it.d ? fmtD(it.d) : ''}${it.ack ? '' : ' · 확인 전'}`))))) : null,
-    todo.length ? h('div', { class: 'bptodo' }, h('div', { class: 'bpsub' }, '할 일 · 상태'), ...todo.map(([t, sub, f, st]) => h('button', { class: 'bpt' + (st ? ' st' : ''), onclick: f ? () => go(f) : null, disabled: f ? null : true }, h('b', null, t), h('small', { class: 'mute' }, sub)))) : null,
-    items.length ? h('div', { class: 'bplist' }, ...items.map(x => h('button', { class: 'bpi' + (x.n > seen ? ' new' : '') + (x.s > 0 ? ' pos' : x.s < 0 ? ' neg' : ''), onclick: () => go(x.go) },
-      h('span', { class: 'bpk' }, x.k), h('span', { class: 'bpx' }, h('span', null, x.t), h('small', { class: 'mute' }, `${x.sub ? x.sub + ' · ' : ''}${x.d ? fmtD(x.d) : ''}`))))) : h('div', { class: 'empty', style: { padding: '18px' } }, '아직 알림이 없습니다.'));
+  // v59: 받은 소식(이적·카드·재계약)을 맨 위에 고정하지 않고 날짜순으로 섞는다 · X로 하나씩, '모두 삭제'로 한꺼번에 지운다
+  const hid = () => new Set(s.wc.bHid || []), keyOf = x => (x.k || '') + '|' + (x.d || 0) + '|' + x.t;
+  const hide = keys => { const H = s.wc.bHid = (s.wc.bHid || []).concat(keys); if (H.length > 400) s.wc.bHid = H.slice(-400); };
+  const rows = () => { const H = hid();
+    const ib = (s.wc.inbox || []).map(it => ({ ib: it, n: 1e9, d: it.d, t: it.t, k: it.k === 'req' ? '내 구단' : it.k === 'card' ? '카드' : '이적', nw: !it.ack, go: () => U.inboxGo(it) }));
+    const L = ib.concat(bellItems(s).filter(x => !H.has(keyOf(x))).map(x => Object.assign(x, { nw: x.n > seen })));
+    return L.sort((a, b) => (b.d || 0) - (a.d || 0) || (b.nw - a.nw) || (b.n - a.n)).slice(0, 50); };
+  const del = x => { if (x.ib) { const a = s.wc.inbox, i = a.indexOf(x.ib); if (i >= 0) a.splice(i, 1); } else hide([keyOf(x)]); U.save && U.save(); fill(); };
+  const delAll = () => { const L = rows(); s.wc.inbox = []; hide(L.filter(x => !x.ib).map(keyOf)); U.save && U.save(); fill(); };
+  const pop = h('div', { class: 'bellpop', role: 'dialog', 'aria-label': '알림' });
+  const fill = () => { const L = rows();
+    U.rc(pop, 
+      h('div', { class: 'bph' }, h('b', null, '알림'), h('span', { style: { display: 'flex', gap: '6px' } }, L.length ? h('button', { class: 'btn ghost sm', onclick: delAll }, '모두 삭제') : null, h('button', { class: 'btn ghost sm', onclick: () => go(null) }, '닫기'))),
+      todo.length ? h('div', { class: 'bptodo' }, h('div', { class: 'bpsub' }, '할 일 · 상태'), ...todo.map(([t, sub, f, st]) => h('button', { class: 'bpt' + (st ? ' st' : ''), onclick: f ? () => go(f) : null, disabled: f ? null : true }, h('b', null, t), h('small', { class: 'mute' }, sub)))) : null,
+      L.length ? h('div', { class: 'bplist' }, ...L.map(x => h('div', { class: 'bprow' },
+        h('button', { class: 'bpi' + (x.nw ? ' new' : '') + (x.s > 0 ? ' pos' : x.s < 0 ? ' neg' : '') + (x.ib ? ' ib' : ''), onclick: () => go(x.go) },
+          h('span', { class: 'bpk' }, x.k), h('span', { class: 'bpx' }, h('span', null, x.t), h('small', { class: 'mute' }, `${x.sub ? x.sub + ' · ' : ''}${x.d ? fmtD(x.d) : ''}${x.ib && x.nw ? ' · 확인 전' : ''}`))),
+        h('button', { class: 'bpdel', title: '이 알림 삭제', 'aria-label': '알림 삭제', onclick: e => { e.stopPropagation(); del(x); } }, '×')))) : h('div', { class: 'empty', style: { padding: '18px' } }, '알림이 없습니다.'));
+  };
+  fill();
   document.body.append(pop);
   const r = btn.getBoundingClientRect(), W = pop.offsetWidth; pop.style.top = (r.bottom + 8) + 'px'; pop.style.left = Math.max(8, Math.min(r.right + 6 - W, innerWidth - W - 8)) + 'px';
   s.wc.nSeen = s.wc.nN || 0; U.save && U.save();
@@ -200,7 +214,7 @@ U.openBell = btn => {
 };
 
 // ================= 경기 전 브리핑 =================
-const KN = ss => ({ L: '리그', C: ss.cupName || '컵', LC: ss.lcupName || '리그컵', E: '대륙 대회', N: 'A매치', Y: '유스' });
+const KN = ss => ({ L: '리그', C: ss.cupName || '컵', LC: ss.lcupName || '리그컵', E: '대륙 대회', N: 'A매치', Y: '유스·리저브' });
 U.wcBrief = function (s) {
   if (!s || !s.wc || !s.ss || !s.w.cal || !(s.phase === 'h1' || s.phase === 'h2')) return null;
   const w = s.w, today = w.cal.d, ss = s.ss;

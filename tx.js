@@ -237,7 +237,7 @@ TX.day = function (S, d) {
   let lam = (tw ? (tw.kind === 'winter' ? .9 : 2.2) : .8) * (1 + clamp((rt - 6.8) * .9, -.6, 1.4)) * (1 + hasAg * .35 + ag * .12) * (S.p.age >= 31 ? .6 : 1) * (S.flags.transferReq ? 1.6 : 1);
   if (pre && !tw) lam = 1.2 * (1 + clamp((rt - 6.8) * .9, -.6, 1.4));
   const late = tw && d >= tw.d1 - 4; if (late) lam *= 2.4; // 마감일 효과: 막판까지 기다리던 구단이 들어온다
-  if (R() < lam / days) { const o = pre && (!tw || R() < .5) ? mkPre(S) : mkOffer(S, late); if (o) out.push(o.bo ? `${cname(S, o.club)}이(가) 바이아웃 금액을 지불하겠다고 제의했습니다` : o.pre ? `${cname(S, o.club)}이(가) 사전 계약(자유 이적)을 제안했습니다` : (o.late ? `마감 직전 — ${cname(S, o.club)}에서 이적 제의가 왔습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다`)); }
+  if (R() < lam / days && !(C.NEG && C.NEG.regLeft && C.NEG.regLeft(S) <= 0 && !pre)) { const o = pre && (!tw || R() < .5) ? mkPre(S) : mkOffer(S, late); if (o) out.push(o.bo ? `${cname(S, o.club)}이(가) 바이아웃 금액을 지불하겠다고 제의했습니다` : o.pre ? `${cname(S, o.club)}이(가) 사전 계약(자유 이적)을 제안했습니다` : (o.late ? `마감 직전 — ${cname(S, o.club)}에서 이적 제의가 왔습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다`)); }
   // 바이아웃: 활약이 좋고 바이아웃이 가치에 가까우면 빅클럽이 그대로 지불하기도
   if (tw && S.car.bo && rt >= 7.2 && TX.val(S) >= S.car.bo * .75 && !X.deals.some(o => o.bo && !o.dead) && R() < .02) { const big = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && c.str >= (S.w.clubs[S.car.club] || { str: 70 }).str + 3).sort((a, b) => b.str - a.str).slice(0, 8); if (big.length) { const c = big[Math.floor(R() * big.length)]; const o = mk(S, c.id, { fee: S.car.bo }); if (o) out.push(`${c.name}이(가) 바이아웃 ${Math.round(S.car.bo / 1e5) / 10}백만을 지불하겠다고 제의했습니다`); } }
   return out;
@@ -245,7 +245,7 @@ TX.day = function (S, d) {
 function mk(S, cid, x) {
   const X = T0(S), c = S.w.clubs[cid]; if (!c || cid === S.car.club) return null; if ((X.ban[cid] || -1) > today(S)) return null;
   C.materialize(S.w, c);
-  const nat = (S.w.lg[c.lg] || {}).nation || c.nat, o = { type: 'transfer', club: cid, fee: x.fee != null ? x.fee : Math.round(TX.val(S) * rnd(.75, 1.05) / 1e5) * 1e5, wage: C.wageFor(c, C.ovrOf(S.p), nat), years: S.p.age >= 32 ? 1 : S.p.age >= 29 ? 2 : 2 + Math.floor(R() * 3), role: C.roleAt(S, c), d0: today(S), id: 'x' + (X.n = (X.n || 0) + 1) };
+  const nat = (S.w.lg[c.lg] || {}).nation || c.nat, o = { type: 'transfer', club: cid, fee: x.fee != null ? x.fee : Math.round(TX.val(S) * rnd(.75, 1.05) / 1e5) * 1e5, wage: Math.round(C.wageFor(c, C.ovrOf(S.p), nat) * rnd(.86, 1.22) / 100) * 100, /* v59: 구단마다 제시 주급이 다르다 */ years: S.p.age >= 32 ? 1 : S.p.age >= 29 ? 2 : 2 + Math.floor(R() * 3), role: C.roleAt(S, c), d0: today(S), id: 'x' + (X.n = (X.n || 0) + 1) };
   if (x.pre) { o.pre = 1; o.free = true; o.fee = 0; }
   if (x.hijack) o.hijack = x.hijack; if (x.src) o.src = x.src;
   o.rival = C.rivalOf && S.car.club ? C.rivalOf(S.car.club, cid) : 0;
@@ -271,7 +271,14 @@ function mkOffer(S, late) { const cid = pickClub(S, late); const o = cid ? mk(S,
 function mkPre(S) { const cid = pickClub(S); return cid ? mk(S, cid, { pre: 1 }) : null; }
 // 내가 먼저 제의 (이적시장 중 언제든, 이적시장마다 3번)
 TX.directLeft = S => { const tw = C.txWindowAt ? C.txWindowAt(today(S)) : null, k = tw ? tw.lbl : 'pre' + S.w.year; return 3 - ((S.wc.dir2 || {})[k] || 0); };
-TX.direct = function (S, cid) {
+// v59: 임대 역제의 — 지금 구단의 허락이 먼저 (전력 외·성장 목적), 그다음 임대 구단의 관심
+TX.loanOK = function (S) { const car = S.car, c = S.w.clubs[car.club], r = S.ss && S.ss.club === car.club && S.ss.role && S.ss.role !== 'youth' ? S.ss.role : c ? C.roleAt(S, c) : 'reserve';
+  if (car.status === 'youth') return { no: 1, why: '유스 선수는 1군 계약 후에 임대를 갈 수 있습니다.' };
+  if (['reserve', 'backup'].includes(r) || (r === 'rotation' && S.p.age <= 23) || S.p.age <= 20) return { ok: 1 };
+  if (r === 'rotation' && TX.ctOf(S) >= 55) return { ok: 1 };
+  return { no: 1, why: `${cname(S, car.club)}이(가) ${C.ROLELABEL[r]}인 나를 임대 보낼 생각이 없다고 합니다.` }; };
+TX.direct = function (S, cid, type) {
+  if (type === 'loan') return TX.directLoan(S, cid);
   const tw = C.txWindowAt ? C.txWindowAt(today(S)) : null; if (!tw && !TX.preOK(S)) return { no: 1, why: '이적시장이 닫혀 있습니다.' };
   if (TX.movedIn(S)) return { no: 1, why: '이번 이적시장에 이미 이적했습니다. 다음 이적시장부터 제의할 수 있습니다.' };
   if (TX.directLeft(S) <= 0) return { no: 1, why: '이번 이적시장에서는 더 이상 직접 제의를 보낼 수 없습니다.' };
@@ -285,6 +292,22 @@ TX.direct = function (S, cid) {
   if (C.WC.mgrV) C.WC.mgrV(S, -.03); TX.ctV(S, -2); // 지금 구단도 소식을 듣는다
   if (R() >= clamp(p, .01, .9)) return { no: 1, why: d < -5 ? '지금 수준으로는 전력 구상에 없다고 합니다' : r0 === 'reserve' ? '그 자리에는 이미 선수가 많다고 합니다' : '지금은 영입 계획이 없다고 합니다' };
   const o = mk(S, cid, { pre: !tw && TX.preOK(S) ? 1 : 0, src: 'direct' }); return o ? { ok: 1, o } : { no: 1 };
+};
+TX.directLoan = function (S, cid) {
+  const tw = C.txWindowAt ? C.txWindowAt(today(S)) : null; if (!tw) return { no: 1, why: '임대는 이적시장 기간에만 갈 수 있습니다.' };
+  if (TX.movedIn(S)) return { no: 1, why: '이번 이적시장에 이미 팀을 옮겼습니다.' };
+  if (TX.directLeft(S) <= 0) return { no: 1, why: '이번 이적시장에서는 더 이상 직접 제의를 보낼 수 없습니다.' };
+  if (C.NEG && C.NEG.regLeft && C.NEG.regLeft(S) <= 0) return { no: 1, why: '이번 시즌에는 더 이상 다른 구단에 등록할 수 없습니다 (한 시즌 최대 3개 구단).' };
+  const X = T0(S); if (X.deals.some(o => o.club === cid && !o.dead && !o.done)) return { no: 1, why: '이미 이 구단과 거래가 진행 중입니다.' };
+  const ok = TX.loanOK(S); if (!ok.ok) return ok;
+  const k = tw.lbl; S.wc.dir2 = S.wc.dir2 || {}; S.wc.dir2[k] = (S.wc.dir2[k] || 0) + 1;
+  const c = S.w.clubs[cid]; if (!c) return { no: 1 };
+  const d = C.ovrOf(S.p) - c.str, r0 = C.roleAt(S, c);
+  let p = d > 3 ? .8 : d > -1 ? .6 : d > -5 ? .32 : .08; p += { key: .1, starter: .1, rotation: 0, backup: -.15, reserve: -.35 }[r0] || 0; p += C.WC.agA ? .04 * C.WC.agA(S, 'net') : 0;
+  if (R() >= clamp(p, .02, .92)) return { no: 1, why: d < -5 ? '임대로도 쓸 자리가 없다고 합니다' : '지금은 임대 영입 계획이 없다고 합니다' };
+  const o = mk(S, cid, { src: 'direct' }); if (!o) return { no: 1 };
+  Object.assign(o, { type: 'loan', fee: 0, wage: S.car.wage, years: 1, acc: true, cs: { st: 'ok', bids: [], loanFee: Math.round(TX.val(S) * (S.p.age <= 21 ? .02 : .05) / 1e4) * 1e4 } });
+  return { ok: 1, o };
 };
 // 거래 완료: 시즌 중이면 바로 이적, 사전 계약이면 계약이 끝나는 여름에
 TX.finish = function (S, o) {
