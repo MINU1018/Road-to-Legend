@@ -255,7 +255,10 @@ GM.endSeason = function (S) {
   }
   // 수입
   const wk0 = car.status === 'loan' && car.loan && car.loan.cut ? car.wage * (1 - car.loan.cut / 100) : car.wage; // v59: 임대 중 자진 삭감
-  let income = Math.round(wk0 * 52 + (ss.trophies.length * car.wage * 4));
+  // v60: 주급은 매달 1일에 받는다 (월드 커리어) — 시즌 끝에는 못 받은 달만 정산
+  const wLeft = ss.wageMonths != null ? Math.max(0, 12 - ss.wageMonths) : 12, wInc = Math.round(wk0 * 52 * wLeft / 12), tInc = Math.round(ss.trophies.length * car.wage * 4);
+  let income = wInc + tInc;
+  if (S.wc && C.WCL && C.WCL.led) { if (wInc) C.WCL.led(S, 'wage', `급여 정산 (${wLeft}개월분)`, wInc); if (tInc) C.WCL.led(S, 'sbonus', `우승 수당 (${ss.trophies.length}개)`, tInc); }
   ss.perfBonus = 0;
   if (S.flags.perfBonus) { ss.perfBonus = Math.round(((ss.total.goals + ss.total.assists) * 1.6 + ss.total.apps * .15 + (ss.total.cs || 0) * .5) * car.wage); income += ss.perfBonus; S.flags.perfBonus = 0; }
   if (S.flags.superAgent) income = Math.round(income * .9);

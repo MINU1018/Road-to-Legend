@@ -207,7 +207,8 @@ const ROLELABEL = { key: '핵심 선수', starter: '주전', rotation: '로테�
 C.ROLELABEL = ROLELABEL;
 function squadRole(S, clubId) {
   const p = S.p, c = S.w.clubs[clubId], slot = C.SLOT[p.pos];
-  const me = C.effOvr(p) + (S.car.trust - 50) * .06 + (S.car.formAdj || 0) + (S.car.bias || 0) + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0); // 월드 커리어: 감독과의 관계가 작은 치우침으로
+  const me = C.effOvr(p) + (S.car.trust - 50) * .06 + (S.car.formAdj || 0) + (S.car.bias || 0) + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) // 월드 커리어: 감독과의 관계가 작은 치우침으로
+    + (S.wc && C.perfEdge && S.hist ? C.perfEdge(S, c) : 0); // v60: 직전·이번 시즌 활약(평점·출전·수상)도 서열에 들어간다 — 리그 베스트가 다음 시즌 갑자기 백업이 되지 않게
   const riv = c.lite ? C.liteRivals(c, slot, S.w.year) : c.sq.filter(e => C.SLOT[e[1]] === slot).map(e => e[2]).sort((a, b) => b - a);
   const rank = riv.filter(v => v > me + .5).length;
   const n = C.SLOTN[slot];
@@ -376,6 +377,17 @@ C.famGen = function (p) {
   for (const [x] of L.slice(cap)) delete f[x];
   return f;
 };
+// v60: 데이터에 다른 포지션 정보가 없는 선수(새로 생긴 유망주 등)도 주 포지션 하나만 뛰지 않는다 — 선수 ID로 고정된 2~3개 소화 포지션
+C.altPosGen = function (pid, pos) {
+  if (!pos || pos === 'GK') return [];
+  let hv = 17; const hs = String(pid) + pos; for (let i = 0; i < hs.length; i++) hv = (hv * 31 + hs.charCodeAt(i)) % 1000003;
+  const rr = () => { hv = (hv * 1103515245 + 12345) % 2147483648; return hv / 2147483648; };
+  const right = rr() < .72, side = k => k === 'FB' ? (right ? 'RB' : 'LB') : k === 'M' ? (right ? 'RM' : 'LM') : k === 'W' ? (right ? 'RW' : 'LW') : k;
+  const out = []; for (const [k, pr] of FAMNB[pos] || []) if (rr() < Math.min(.95, pr + .15)) { const x = side(k); if (x !== pos && !out.includes(x)) out.push(x); }
+  const mir = FAMMIR[pos]; if (mir && rr() < .3 && !out.includes(mir)) out.push(mir);
+  if (!out.length && FAMNB[pos] && FAMNB[pos][0]) out.push(side(FAMNB[pos][0][0]));
+  return out.slice(0, rr() < .6 ? 2 : 3).map(x => x === 'CDM' ? 'DM' : x === 'CAM' ? 'AM' : x);
+};
 C.famOf = function (p) {
   if (p.fam && p.famV === 58) { if (p.fam[p.pos] == null) p.fam[p.pos] = 25; return p.fam; }
   const g = C.famGen(p);
@@ -415,7 +427,10 @@ function userFixtures(S) {
     out.push({ d: f.d, k: f.k, done }); });
   const nat = S.p && S.p.nat;
   if (ss.nt && ss.nt.lvl === 'A' && w.cal.am) for (const f of w.cal.am.fx) if ((f.a === nat || f.b === nat) && inWin(f.d)) out.push({ d: f.d, k: 'N', done: !!f.done, opp: f.a === nat ? f.b : f.a, home: f.n ? null : f.a === nat, stage: f.stage, nat: 1, comp: f.c });
-  return out.sort((a, b) => a.d - b.d);
+  out.sort((a, b) => a.d - b.d);
+  // v60: 대회마다 이번 시즌 마지막 경기 표시 (리그 최종전·컵 결승 등)
+  const lastOf = {}; for (const f of out) if (f.k !== 'N') lastOf[f.k === 'E' ? 'E:' + f.comp : f.k] = f; for (const k in lastOf) lastOf[k].last = 1;
+  return out;
 }
 C.userFixtures = userFixtures;
 
@@ -486,6 +501,7 @@ const startMin = (S, rotate) => (R() < (S.p.a.stamina > 75 ? .72 : .58) * (rotat
 function selection(S, kind, imp) {
   const ss = S.ss;
   if (ss.inj > 0 || ss.susp > 0) { if (ss.susp > 0 && kind !== 'N') ss.susp--; return null; }
+  if (kind !== 'N' && kind !== 'Y' && S.car.noPlay && S.w.cal && S.w.cal.d < S.car.noPlay) return null; // v60: FIFA — 이번 시즌 이미 두 구단에서 공식 경기를 뛰었다 (등록은 되지만 출전 불가)
   const pro = proForm(ss);
   // 구단 상황(v44): 리그 우승이 멀거나 중위권이면 컵 정예, 강등 싸움이면 컵 로테이션·리그 올인
   const fo = C.focusOf && S.w && S.w.cal ? C.focusOf(S.w, ss.club) : { lg: 0, cup: 0, cont: 0 };
@@ -615,11 +631,11 @@ async function userMatch(S, o, hooks) {
   } else {
     const [a, b] = C.quickMatch(myStr, o.oppStr, home); rec.gf = a; rec.ga = b; if (!o.home && C._qm) C._qm = C.qmSwap(C._qm); // 경기 기록은 홈 기준
     if (sel && sel.bench) { rec.bench = true; rec.why = '벤치'; }
-    else rec.why = ss.inj > 0 ? '부상' : ss.susp > 0 ? '징계' : o.kind === 'Y' ? '미출전' : '명단 제외';
+    else rec.why = ss.inj > 0 ? '부상' : ss.susp > 0 ? '징계' : o.kind === 'Y' ? '미출전' : o.kind !== 'N' && S.car.noPlay && o.d < S.car.noPlay ? '출전 불가 (FIFA 등록 규정)' : '명단 제외';
   }
   try { afterSel(S, rec, sel, o); } catch (e) { console.error(e); }
   ss.matches.push(rec);
-  if (C.extras) C.extras.onMatch(S, rec);
+  if (C.extras) C.extras.onMatch(S, rec); if (C.WCL && C.WCL.matchPay) try { C.WCL.matchPay(S, rec); } catch (e) { console.error(e); } // v60: 경기 보너스는 경기마다
   if (hooks && hooks.match) await hooks.match(rec);
   return rec;
 }
@@ -734,7 +750,7 @@ async function doNational(S, fx, hooks) {
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
   } else { const [a, b] = C.quickMatch(myS, oS, rec.home ? 1 : -1); rec.gf = a; rec.ga = b; rec.why = inj ? '부상' : outMd ? '명단 제외 (23명)' : '미출전'; }
   ss.matches.push(rec);
-  if (C.extras) C.extras.onMatch(S, rec);
+  if (C.extras) C.extras.onMatch(S, rec); if (C.WCL && C.WCL.matchPay) try { C.WCL.matchPay(S, rec); } catch (e) { console.error(e); } // v60: 경기 보너스는 경기마다
   if (hooks && hooks.match) await hooks.match(rec);
   return rec;
 }

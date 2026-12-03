@@ -243,11 +243,38 @@ function awardTable(s, k, b) {
   const cols = k === 'bd' ? ['#', '선수', '구단', '포지션', 'OVR', '경기', '골', '도움', '평점'] : k === 'gb' ? ['#', '선수', '구단', '나이', 'OVR', '경기', '골', '도움', '평점'] : ['#', '선수', '구단', '리그', '골', '점수'];
   const cells = (x, i) => k === 'bd' ? [x[4] || '', x[8] != null ? x[8] : '-', x[6] != null ? x[6] : '-', x[7] != null ? x[7] : '-', x[9] ? (+x[9]).toFixed(2) : '-']
     : k === 'gb' ? [x[6], x[4], x[8], x[9], x[10], x[11] ? (+x[11]).toFixed(2) : '-'] : [(w.lg[x[5]] || {}).name || '', x[3], x[4]];
-  return h('div', { class: 'tscroll' }, h('table', { class: 'ltable lc awt' }, h('thead', null, h('tr', null, ...cols.map(c => h('th', null, c)))),
-    h('tbody', null, ...b.top.map((x, i) => h('tr', { class: (i < 3 ? 'p' + (i + 1) : '') + (me(x) ? ' me' : '') }, h('td', null, h('b', null, i + 1)),
+  // v60: 행을 누르면 그 시즌 기록·팀 성과·선정 이유(점수 내역)를 펼친다
+  const sv = v(), key = k + b.y, open = sv.awOpen && sv.awOpen[0] === key ? sv.awOpen[1] : -1;
+  const rows = [];
+  b.top.forEach((x, i) => {
+    rows.push(h('tr', { class: (i < 3 ? 'p' + (i + 1) : '') + (me(x) ? ' me' : '') + (k !== 'gs' ? ' awrow' : ''), title: k !== 'gs' ? '눌러서 선정 이유 보기' : null, onclick: k !== 'gs' ? e => { if (e.target.closest('.lnk,a')) return; sv.awOpen = open === i ? null : [key, i]; U.stay(); } : null }, h('td', null, h('b', null, i + 1)),
       h('td', null, k !== 'gs' && x[10] && k === 'bd' ? flag(x[10], 14) : k === 'gb' && x[15] ? flag(x[15], 14) : null, ' ', me(x) ? h('span', { class: 'lnk', onclick: () => U.openMe() }, `${x[0]} (나)`) : pLink(x[0], x[2])),
       h('td', null, clubChip(w, x[1], 14)), k === 'bd' ? h('td', null, h('span', { class: 'tpos' }, x[5] || '')) : null,
-      ...cells(x, i).map(v => h('td', null, v)))))));
+      ...cells(x, i).map(v2 => h('td', null, v2))));
+    if (i === open) rows.push(h('tr', { class: 'awdet' }, h('td', { colspan: cols.length }, awardWhy(s, k, b, x))));
+  });
+  return h('div', { class: 'tscroll' }, h('table', { class: 'ltable lc awt' }, h('thead', null, h('tr', null, ...cols.map(c => h('th', null, c)))), h('tbody', null, ...rows)));
+}
+function awardWhy(s, k, b, x) {
+  const w = s.w, c = w.clubs[x[1]], lb = C.wLabel(b.y - 1), A = (w.arch || {})[lb] || { lg: {}, cont: {} }, lg = c && w.lg[c.lg];
+  const team = [];
+  if (c) { for (const id in A.lg) { const L = A.lg[id]; if (L && L.t && L.t[0] && L.t[0][0] === c.id) team.push(`${(w.lg[id] || {}).name || '리그'} 우승`); }
+    for (const kk in A.cont) { const q = A.cont[kk]; if (q && q.w === c.id) team.push(`${C.COMPS[kk] ? C.COMPS[kk].name : kk} 우승`); } }
+  const nat = k === 'bd' ? x[10] : x[15];
+  for (const t of Object.values(w.intl || {}).flat().filter(t => t.mxl === lb)) { if (t.w === nat) team.push(`${t.n || t.k} 우승 (대표팀)`); else if (t.ru === nat) team.push(`${t.n || t.k} 준우승 (대표팀)`); }
+  const ind = []; const xi = (w.wxiHist || []).find(z => z.y === b.y); if (xi && xi.xi.some(p => (x[2] && p[4] === x[2]) || (x[3] && p[8]))) ind.push('월드 베스트 XI');
+  const gs = (w.gsHist || []).find(z => z.y === b.y); if (gs && gs.top[0] && ((x[2] && gs.top[0][2] === x[2]) || (x[3] && gs.top[0][6]))) ind.push('유러피언 골든슈');
+  if (k === 'bd') { const gb = (w.gbHist || []).find(z => z.y === b.y); if (gb && gb.top[0] && ((x[2] && gb.top[0][2] === x[2]) || (x[3] && gb.top[0][3]))) ind.push('골든보이'); }
+  const W = k === 'bd' ? x[11] : null;
+  const line = (l, v2) => h('div', { class: 'kvrow' }, h('span', { class: 'mute' }, l), h('b', null, v2));
+  return h('div', { class: 'awwhy' },
+    line('시즌 기록', k === 'bd' ? `${x[8] != null ? x[8] : '-'}경기 · ${x[6] != null ? x[6] : '-'}골 · ${x[7] != null ? x[7] : '-'}도움 · 평점 ${x[9] ? (+x[9]).toFixed(2) : '-'}` : `${x[8]}경기 · ${x[9]}골 · ${x[10]}도움 · 평점 ${x[11] ? (+x[11]).toFixed(2) : '-'}${x[12] ? ` · 대표팀 ${x[12]}경기 ${x[13]}골` : ''}`),
+    line('무대', c ? `${c.name} · ${lg ? lg.name : ''}${lg ? ` (${lg.tier}부)` : ''}${W ? ` · 무대 가중치 ×${W[1]}` : ''}` : '-'),
+    line('팀 성과', team.length ? team.join(' · ') : '주요 우승 없음'),
+    line('개인 수상', ind.length ? ind.join(' · ') : '-'),
+    W ? line('점수 내역', `클럽 활약 ${W[0]} × 무대 ${W[1]} = ${(W[0] * W[1]).toFixed(1)} · 우승 트로피 +${W[2]} · 대표팀 대회 +${W[3]}${W[4] ? ` · 퇴장 −${W[4] * 3}` : ''}`) : null,
+    k === 'bd' && !W ? h('div', { class: 'mute', style: { fontSize: '12px' } }, '이 해의 점수 내역은 기록되지 않았습니다 (v60 이전 시상).') : null,
+    h('div', { class: 'mute', style: { fontSize: '11.5px', lineHeight: 1.5 } }, k === 'bd' ? '발롱도르 점수 = 클럽 활약(평점·공격 포인트·기량) × 무대 가중치(빅5 1.5~2.0 · 그 밖 유럽 1부 1.0~1.2 · 비유럽 0.45~0.7 · 2부 이하 0.35~0.55) + 우승 트로피 + 국가대표 메이저 대회(월드컵·유로, 가중치 없음) − 퇴장' : '골든보이 = 기량·잠재력·나이 + (평점·공격 포인트·출전) × 실제로 뛴 무대 수준 + 팀 성과 · 유럽 1부 소속 21세 이하 · 구단은 원소속 기준'));
 }
 // ---------- 명예의 전당 ----------
 const TRK = { ucl: '챔피언스리그', wc: '월드컵', lg: '리그', cont: '대륙 대회', nt: '국가대항전', cup: '국내 컵' };

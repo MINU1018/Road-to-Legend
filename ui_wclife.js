@@ -10,18 +10,52 @@ const sec = (title, sub, ...body) => h('div', { class: 'sec' }, h('h3', null, ti
 const redo = () => { U.save(); U.stay(); };
 
 function moneySec(s) {
-  const Lf = L().of(s), p = s.p, w = s.car.wage || 0, y = s.w.year;
+  const Lf = L().of(s), p = s.p, w = s.car.wage || 0, y = s.w.year, ss = s.ss;
   const spon = (Lf.spon || []).filter(x => x.y0 <= y && x.y1 >= y).reduce((a, x) => a + x.inc, 0);
-  const supC = Object.keys(s.wc.sup || {}).filter(k => s.wc.sup[k]).reduce((a, k) => a + C.WC.supCost(s, k), 0);
+  const supC = Object.keys(s.wc.sup || {}).filter(k => s.wc.sup[k] && k !== 'agent').reduce((a, k) => a + C.WC.supCost(s, k), 0);
   const optC = Object.keys(Lf.opt || {}).filter(k => Lf.opt[k]).reduce((a, k) => a + L().optCost(s, k), 0);
+  const AC = s.wc.agC, agM = s.wc.sup && s.wc.sup.agent && AC && AC.mon && AC.until > s.w.cal.d ? AC.mon : 0;
   const kv = (k, v, cls) => h('div', { class: 'wclkv' + (cls ? ' ' + cls : '') }, h('span', { class: 'mute' }, k), h('b', null, v));
-  const last = Lf.last && Lf.last.y === y - 1 ? Lf.last : null;
+  const monIn = Math.round(w * 52 / 12 + spon / 12), monOut = Math.round((supC + optC) / 12 + agM);
+  // v60: 월별 가계부
+  const M = L().months ? L().months(s, 12) : [], vv = U.st.finv = U.st.finv || {};
+  const K = L().LEDK || {};
+  const sgn = v => (v >= 0 ? '+' : '−') + eur(Math.abs(v));
+  const mx = Math.max(1, ...M.map(m => Math.max(m.inc, m.exp)));
+  const monthRows = M.map(m => { const open = vv.open === m.key, net = m.inc - m.exp;
+    return h('div', { class: 'finrow' + (open ? ' open' : '') },
+      h('button', { class: 'finhead', onclick: () => { vv.open = open ? null : m.key; U.stay(); } }, h('b', null, `${m.y}. ${m.m}.`),
+        h('span', { class: 'finbars' }, m.inc ? h('i', { class: 'in', style: { width: (m.inc / mx * 100) + '%' } }) : null, m.exp ? h('i', { class: 'out', style: { width: (m.exp / mx * 100) + '%' } }) : null),
+        h('span', { class: 'good' }, '+' + eur(m.inc)), h('span', { class: 'bad' }, '−' + eur(m.exp)), h('b', { class: net >= 0 ? 'good' : 'bad' }, sgn(net))),
+      open ? h('div', { class: 'findet' },
+        h('div', { class: 'fincats' }, ...Object.entries(m.by).sort((a, b) => b[1] - a[1]).map(([k, v]) => h('span', { class: 'chip' + (v >= 0 ? ' good' : ' bad') }, `${K[k] || k} ${sgn(v)}`))),
+        ...m.items.slice().reverse().map(([d, k, t, v]) => h('div', { class: 'kvrow' }, h('span', null, h('small', { class: 'mute' }, `${C.ymd(d)[2]}일 · ${K[k] || k} · `), t), h('b', { class: v >= 0 ? 'good' : 'bad' }, sgn(v))))) : null); });
   return sec('재산·수입', null,
-    h('div', { class: 'wclkvs' }, kv('현재 재산', eur(p.money), 'big'), kv('투자 중', eur(Lf.inv)), kv('주급', w ? U.wageTxt(w) : '-'), kv('연봉 (52주)', eur(w * 52)), kv('스폰서 수입 /시즌', eur(spon)), kv('지출 /시즌', eur(supC + optC), supC + optC > w * 52 + spon ? 'bad' : '')),
-    last ? h('div', { class: 'mute', style: { fontSize: '12px', marginTop: '8px' } }, `지난 시즌 정산 — 스폰서 +${eur(last.spon)} · 생활 지출 −${eur(last.cost)}${last.inv ? ` · 투자 ${last.inv >= 0 ? '+' : '−'}${eur(Math.abs(last.inv))} (${(last.invR * 100).toFixed(1)}%)` : ''}${last.drop.length ? ` · 중단: ${last.drop.join(', ')}` : ''}`) : null,
-    h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '주급·스폰서 수입은 시즌이 끝날 때 한꺼번에 들어오고, 지출은 그때 다음 시즌치가 나갑니다.'));
+    h('div', { class: 'wclkvs' }, kv('현재 재산', eur(p.money), 'big'), kv('투자 중', eur(Lf.inv)), kv('주급', w ? U.wageTxt(w) : '-'), kv('월 급여 (52주 ÷ 12)', eur(Math.round(w * 52 / 12))), kv('스폰서 /월', eur(Math.round(spon / 12))), kv('이번 시즌 경기 보너스', eur((ss && ss.mPay) || 0)), kv('고정 지출 /월', eur(monOut), monOut > monIn ? 'bad' : ''), kv('한 달 예상 순수입', sgn(monIn - monOut), monIn - monOut < 0 ? 'bad' : '')),
+    M.length ? h('div', { class: 'finlist' }, h('div', { class: 'lbl', style: { marginTop: '10px' } }, '월별 가계부 (누르면 내역)'), ...monthRows) : h('div', { class: 'mute', style: { fontSize: '12px', marginTop: '8px' } }, '다음 달 1일부터 월별 가계부가 쌓입니다.'),
+    h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '주급·스폰서는 매달 1일에 들어오고, 에이전트·지원 스태프·생활 지출도 매달 1일에 나갑니다. 출전·승리·득점·도움·무실점 수당은 경기마다, 시즌 달성 보너스·우승 수당은 시즌이 끝날 때 들어옵니다.'));
 }
-
+// v60: 지금 계약 (세부 조항까지) — 바이아웃·수당이 실제로 어떻게 지급되는지
+function contractSec(s) {
+  const car = s.car, K = (car.status === 'loan' && car.loan && car.loan.ct) || car.ct || {}, c = s.w.clubs[car.club], ss = s.ss;
+  if (!c || !['first', 'loan', 'youth'].includes(car.status)) return null;
+  const row = (k, v) => v ? h('div', { class: 'kvrow' }, h('span', { class: 'mute' }, k), h('b', null, v)) : null;
+  const pair = x => x && x.n ? `${x.n}${x.done ? ' (발동됨)' : ''} → +${U.wageTxt(x.v)}` : null;
+  const ln = car.status === 'loan' && car.loan;
+  return sec('내 계약', `${c.name}${ln ? ' (임대)' : ''}`,
+    h('div', { class: 'ctlist' },
+      row('주급', car.wage ? U.wageTxt(car.wage) : '-'), row('계약 만료', car.status === 'loan' && car.parent ? `임대 · 원소속 ${(s.w.clubs[car.parent] || {}).name || ''} 계약 ${car.contract + 1}. 6. 30.` : `${car.contract + 1}. 6. 30. (${Math.max(0, car.contract - s.w.year + 1)}년 남음)`),
+      ln ? row('임대 주급 분담', `임대 구단 ${ln.lw}% · 원소속 ${100 - ln.lw}%${ln.cut ? ` · 자진 삭감 ${ln.cut}%` : ''}`) : null,
+      ln && ln.buy ? row('완전 이적 조항', `${ln.buy === 2 ? '의무 영입' : '영입 옵션'} · ${eur(ln.buyFee)} · 주급 ${U.wageTxt(ln.buyWage)} · ${ln.buyYears}년`) : null,
+      row('바이아웃', car.bo ? `${eur(car.bo)}${car.boK && car.boK !== 'all' ? ` (${({ foreign: '해외 구단만', cont: '대륙 대회 출전 구단만', dom: '국내 구단만' })[car.boK]})` : ''}` : '없음'),
+      row('강등 시 방출 허용', car.relF ? eur(car.relF) : null), row('승격 실패 시 방출 허용', car.npF ? eur(car.npF) : null), row('재이적 수익 분배 (셀온)', car.sellOn ? `${car.sellOn}%` : null),
+      row('출전 수당', K.app ? `${eur(K.app)} /경기` : null), row('미출전 교체 수당', K.unused ? `${eur(K.unused)} /경기` : null), row('승리 수당', K.win ? `${eur(K.win)} /경기` : null),
+      row('득점 보너스', K.goal ? `${eur(K.goal)} /골` : null), row('도움 보너스', K.ast ? `${eur(K.ast)} /도움` : null), row('무실점 보너스', K.csb ? `${eur(K.csb)} /경기` : null),
+      row('시즌 득점 달성', K.sg && K.sg.n ? `${K.sg.n}골 → ${eur(K.sg.v)}` : null), row('올해의 팀 선정', K.toty ? eur(K.toty) : null), row('우승 보너스', K.title ? `${eur(K.title)} /우승` : null), row('대륙 대회 진출', K.cont ? eur(K.cont) : null), row('승격·잔류', K.promo ? eur(K.promo) : null),
+      row('연간 주급 인상', K.rise ? `${K.rise}%` : null), row('리그 출전 후 인상', pair(K.appsR)), row('A매치 출전 후 인상', pair(K.capsR)), row('구단 측 연장 옵션', K.optExt ? `${K.optExt}년` : null), row('자동 1년 연장', K.autoApps ? `마지막 시즌 리그 ${K.autoApps}경기` : null),
+      row('1년 내 이적·임대 불가', K.noSale ? '예' : null), row('은퇴 후 코칭스태프', K.coach ? '예' : null)),
+    ss ? h('div', { class: 'mute', style: { fontSize: '12px', marginTop: '6px' } }, `이번 시즌 경기 수당 ${eur(ss.mPay || 0)} 받음${s.wc.renewL ? ` · 마지막 재계약 ${C.fmtDateY(s.wc.renewL.d)}` : ''}`) : null);
+}
 function intSec(s) {
   const Lf = L().of(s), w = s.w, ag = !!(s.wc.sup && s.wc.sup.agent), vis = L().visible(s), hid = L().hidden(s), can = L().canAsk(s);
   const ask = Lf.ask ? w.clubs[Lf.ask.c] : null, la = Lf.lastAsk && Lf.lastAsk.y >= w.year - 1 ? Lf.lastAsk : null;
@@ -46,17 +80,17 @@ function sponSec(s) {
   return sec('스폰서', `명성 ${Math.round(s.p.rep || 0)}`,
     off.length ? h('div', { class: 'wclints' }, ...off.map((o, i) => h('div', { class: 'wclint off' }, h('span', { class: 'wclbrand' }, o.n.slice(0, 1)), h('div', null, h('b', null, o.n), h('small', { class: 'mute' }, `${o.cat} · ${o.yrs}시즌 · ${o.img === 'bold' ? '화려한 캠페인 (명성 크게)' : '무난한 광고'} · ${C.fmtDate ? C.fmtDate(o.exp) : ''}까지 답`)), h('b', { style: { whiteSpace: 'nowrap' } }, `${eur(o.inc)} /시즌`),
       h('div', { style: { display: 'flex', gap: '6px' } }, h('button', { class: 'btn sm', onclick: () => { L().sponAccept(s, i, true); toast(`${o.n}와 계약했습니다.`); redo(); } }, '계약'), h('button', { class: 'btn sm ghost', onclick: () => { L().sponAccept(s, i, false); redo(); } }, '거절'))))) : null,
-    act.length ? h('div', { class: 'wclints' }, ...act.map(x => h('div', { class: 'wclint' }, h('span', { class: 'wclbrand on' }, x.n.slice(0, 1)), h('div', null, h('b', null, x.n), h('small', { class: 'mute' }, `${x.cat} · ${x.y1 + 1}년 시즌 종료까지`)), h('b', { style: { whiteSpace: 'nowrap' } }, `${eur(x.inc)} /시즌`), h('span', { class: 'chip good' }, '계약 중')))) : null,
+    act.length ? h('div', { class: 'wclints' }, ...act.map(x => h('div', { class: 'wclint' }, h('span', { class: 'wclbrand on' }, x.n.slice(0, 1)), h('div', null, h('b', null, x.n), h('small', { class: 'mute' }, `${x.cat} · ${x.y1 + 1}년 시즌 종료까지${x.ag ? ' · 에이전트가 따온 계약' : ''}`)), h('b', { style: { whiteSpace: 'nowrap' } }, `${eur(x.inc)} /시즌`), h('span', { class: 'chip good' }, '계약 중')))) : null,
     !off.length && !act.length ? h('div', { class: 'empty' }, (s.p.rep || 0) < 22 ? '명성이 더 쌓이면 브랜드에서 연락이 옵니다.' : '아직 들어온 제안이 없습니다. 홍보팀이 있으면 연락이 더 자주 옵니다.') : null,
     h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '같은 분야 브랜드는 한 곳만 계약할 수 있고, 동시에 세 곳까지입니다. 제안은 45일 안에 답하지 않으면 사라집니다.'));
 }
 
 function optSec(s) {
   const Lf = L().of(s), O = L().OPT;
-  return sec('생활 지출', '시즌 단위 비용',
+  return sec('생활 지출', '한 시즌 비용 · 매달 1일에 12분의 1씩',
     ...Object.keys(O).map(k => h('div', { class: 'wcsup' }, h('div', null, h('b', null, O[k][0]), h('small', { class: 'mute' }, O[k][1])), h('span', { class: 'mute', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, `${eur(L().optCost(s, k))} /시즌`),
       h('button', { class: 'btn sm' + (Lf.opt[k] ? '' : ' ghost'), onclick: () => { const r = L().optSet(s, k, !Lf.opt[k]); if (r.no) toast(r.why); redo(); } }, Lf.opt[k] ? '하는 중' : '시작'))),
-    h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '시작할 때 한 시즌 비용을 내고, 시즌이 끝날 때마다 다음 시즌 비용이 나갑니다. 효과는 숫자로 보이지 않고 확률로만 작용합니다.'));
+    h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '한 시즌 비용을 12개월로 나눠 매달 1일에 냅니다. 그만두면 그다음 달부터 나가지 않습니다. 효과는 숫자로 보이지 않고 확률로만 작용합니다.'));
 }
 
 function invSec(s) {
@@ -78,7 +112,7 @@ function agentSec(s) {
       h('div', { class: 'agh' }, h('span', { class: 'agav' }, a.n.slice(0, 1)), h('div', null, h('b', null, a.n), h('small', { class: 'mute' }, a.t)), isCur ? h('span', { class: 'chip good' }, '계약 중') : null),
       h('div', { class: 'mute agd' }, a.d),
       h('div', { class: 'agst' }, ...WC.AGK.map(([k, l]) => h('div', null, h('span', { class: 'mute' }, l), pips(a.a[k])))),
-      isCur && AC ? h('div', { class: 'agf' }, h('span', null, h('b', null, `${C.fmtDateY(AC.until)}까지`), h('small', { class: 'mute' }, ` · 수수료 연봉의 ${Math.round(AC.pct * 100)}%`))) :
+      isCur && AC ? h('div', { class: 'agf' }, h('span', null, h('b', null, `${C.fmtDateY(AC.until)}까지`), h('small', { class: 'mute' }, ` · 수수료 연봉의 ${Math.round(AC.pct * 100)}%${AC.mon ? ` · 매달 ${eur(AC.mon)}` : ''}`))) :
         h('div', { class: 'agf' }, h('span', null, h('b', null, eur(q.yr)), h('small', { class: 'mute' }, ` /시즌 (기본 ${eur(a.base)} + 연봉의 ${Math.round(a.pct * 100)}%)`)), lock ? h('small', { class: 'mute' }, `명성 ${a.rep} 이상`) : ban ? h('small', { class: 'mute' }, '당분간 협상 불가') : null),
       h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
         isCur ? h('button', { class: 'btn sm', onclick: () => negAgent(s, a, true) }, '계약 연장') : resume ? h('button', { class: 'btn sm', onclick: () => { const r = WC.agSet(s, a.id); if (r.no) toast(r.why); else toast(`${a.n}와 다시 함께합니다.`); redo(); } }, `다시 함께 (${C.fmtDateY(AC.until)}까지 낸 기간)`) : h('button', { class: 'btn sm', disabled: lock || ban ? true : null, onclick: () => negAgent(s, a, false) }, cur ? '이 에이전트와 협상' : '계약 협상'),
@@ -90,7 +124,7 @@ function agentSec(s) {
     h('div', { class: 'wclag' + (cur ? ' on' : '') }, h('b', null, cur ? `에이전트 ${cur.n} · ${cur.t}${AC ? ` · ${C.fmtDateY(AC.until)}까지` : ''}` : '에이전트 없음'), h('span', { class: 'mute' }, cur ? what.join(' · ') : '관심 구단 일부만 들리고, 협상·제안은 혼자 합니다. 아래에서 에이전트를 고를 수 있습니다.')),
     h('button', { class: 'btn ghost sm', style: { marginTop: '8px' }, onclick: () => { v.open = !v.open; U.stay(); } }, v.open ? '에이전트 목록 접기' : cur ? '다른 에이전트 보기' : '에이전트 고르기'),
     v.open ? h('div', { class: 'aggrid' }, ...WC.AGENTS.map(a => card(a, cur && cur.id === a.id))) : null,
-    v.open ? h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '계약 기간(6개월~3시즌)을 정해 그 기간 비용을 한꺼번에 냅니다. 길게 맺을수록 싸고 수수료를 깎기도 쉽습니다. 도중에 해지·교체하면 낸 비용은 돌려받지 못하고, 같은 에이전트와 기간 안에 다시 맺으면 추가 비용 없이 돌아옵니다.') : null));
+    v.open ? h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '계약 기간(6개월~3시즌)을 정하고, 그 기간 비용은 매달 1일에 나눠 냅니다. 길게 맺을수록 싸고 수수료를 깎기도 쉽습니다. 도중에 해지·교체하면 그다음 달부터 나가지 않고(이미 낸 달은 돌려받지 못함), 같은 에이전트와 기간 안에 다시 맺으면 추가 비용 없이 돌아옵니다.') : null));
 }
 let tw = {}; const confirmTwice = (k, msg) => { const t = Date.now(); if (tw[k] && t - tw[k] < 3000) { tw[k] = 0; return true; } tw[k] = t; toast(msg, 3000); return false; };
 // 에이전트와 계약 조건 협상: 기간 고르기 → 수수료 깎기(최대 3번, 2번 거절당하면 30일 협상 불가) → 계약
@@ -125,7 +159,7 @@ U.wcAgentTab = function (s) {
   if (!C.WCL || !s.wc) return [h('div', { class: 'empty' }, '월드 커리어에서만 쓸 수 있습니다.')];
   s.wc.intSeen = L().visible(s).map(x => x.c + ':' + x.lv); // 관심 구단 알림 확인 (v54)
   const head = agentSec(s);
-  const left = h('div', { class: 'wclcol' }, agWorkSec(s), intSec(s), sponSec(s)), right = h('div', { class: 'wclcol' }, moneySec(s), optSec(s), invSec(s));
+  const left = h('div', { class: 'wclcol' }, agWorkSec(s), intSec(s), sponSec(s)), right = h('div', { class: 'wclcol' }, moneySec(s), contractSec(s), optSec(s), invSec(s));
   if (U.wcSupPanel) right.append(U.wcSupPanel(s));
   return [head, h('div', { class: 'wclg' }, left, right)];
 };

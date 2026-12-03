@@ -61,7 +61,7 @@ U.liveArch = liveArch; U.liveSt = liveSt;
 U.xiPitch = function (w, xi, o) {
   o = o || {};
   const card = (x, slot) => { if (!x) return h('div', { class: 'xic empty' }, slot); const c = w.clubs[x[1]];
-    return h('div', { class: 'xic', onclick: x[4] ? () => U.openPlayer(x[4]) : null }, h('div', { class: 'xir' }, typeof x[2] === 'number' ? x[2].toFixed(2) : ''), U.crest ? U.crest(c || null, 22) : null, h('b', null, x[0].split(' ').slice(-1)[0]), h('span', { class: 'xis' }, `${slot}${o.stat !== false ? ` · ${x[6]}골 ${x[7]}도움` : ''}`)); };
+    return h('div', { class: 'xic' + (x[8] ? ' me' : ''), onclick: x[4] ? () => U.openPlayer(x[4]) : x[8] && U.setTab ? () => U.setTab('profile') : null }, h('div', { class: 'xir' }, typeof x[2] === 'number' ? x[2].toFixed(2) : ''), U.crest ? U.crest(c || null, 22) : null, h('b', null, x[0].split(' ').slice(-1)[0]), h('span', { class: 'xis' }, `${slot}${o.stat !== false ? ` · ${x[6]}골 ${x[7]}도움` : ''}`)); };
   const S = C.XISLOTS || ['GK', 'LB', 'CB', 'CB', 'RB', 'CM', 'CM', 'CM', 'LW', 'ST', 'RW'];
   const row = idx => h('div', { class: 'xirow' }, ...idx.map(i => card(xi[i], S[i])));
   return h('div', { class: 'xipitch' + (o.cls ? ' ' + o.cls : '') }, h('div', { class: 'xilines' }), row([8, 9, 10]), row([5, 6, 7]), row([1, 2, 3, 4]), row([0]));
@@ -117,7 +117,9 @@ function leagueView(s, root) {
   const lg = w.lg[v.lg];
   const ss_ = seasons(w).filter(lb => archOf(w, lb) && archOf(w, lb).lg[v.lg]);
   const opts = ss_.map(lb => [lb, seasonName(lb, archOf(w, lb).lg[v.lg].sl)]);
-  if (!v.season || !opts.some(o => o[0] === v.season)) v.season = opts.length ? opts[0][0] : null;
+  // v60: 새 시즌이 개막하기 전(리그 첫 경기 전)에는 막 끝난 시즌을 기본으로 보여 준다
+  const started = lb => lb !== LIVE || ((w.cal && w.cal.lg && w.cal.lg[v.lg]) || {}).ri > 0;
+  if (!v.season || !opts.some(o => o[0] === v.season)) v.season = opts.length ? (opts.find(o => started(o[0])) || opts[0])[0] : null;
   root.append(h('div', { class: 'wfilter' },
     sel(v.nat, nats.map(n => [n, C.natName(n)]), x => { v.nat = x; v.lg = null; v.season = null; rerender(); }),
     sel(v.lg, lgs.map(l => [l.id, `${l.tier}부 · ${l.name}`]), x => { v.lg = x; v.season = null; rerender(); }, true),
@@ -194,6 +196,11 @@ function playerStatsSec(s, root, lg, label, live, table) {
       Object.defineProperty(v, '_psc', { value: { k: ck, out }, writable: true, configurable: true, enumerable: false });
     }
     list.push(...v._psc.out.filter(x => x.apps > 0));
+    // v60: 내 선수는 선수 기록 보관소(w.ps)에 없으므로 내 시즌 경기 로그에서 더한다 (구단·시즌 기록과 같은 숫자)
+    for (const hh of s.hist || []) { if (hh.y - 2000 !== yOff) continue; const by = {};
+      for (const m of hh.log || []) { if (m.c !== 'league' || !m.p || m.y) continue; const cid = C.cidOf(w, m.cl || hh.club) || hh.club; if (!clubs.has(cid)) continue;
+        const o = by[cid] || (by[cid] = { pid: 'ME', club: cid, apps: 0, st: 0, min: 0, g: 0, a: 0, y: 0, r: 0, rs: 0, cs: 0 }); o.apps++; o.st += m.st ? 1 : 0; o.min += m.mi || 0; o.g += m.g || 0; o.a += m.a || 0; o.y += m.yc || 0; o.r += m.rc || 0; o.rs += m.r || 0; o.cs += m.cs || 0; }
+      for (const o of Object.values(by)) { o.rt = o.apps ? o.rs / o.apps : 0; if (!list.some(x => x.pid === 'ME' && x.club === o.club)) list.push(o); } }
   }
   if (!list.length) { root.append(h('div', { class: 'sec' }, h('div', { class: 'empty' }, live ? '아직 기록이 없습니다.' : '이 시즌의 선수 기록이 없습니다.'))); return; }
   const teams = [...new Set(list.map(x => x.club))].filter(id => w.clubs[id]).sort((a, b) => w.clubs[a].name.localeCompare(w.clubs[b].name, 'ko'));

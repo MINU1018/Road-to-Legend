@@ -17,7 +17,7 @@ function applyEffect(S, eff) {
   if (eff.trust) { S.car.trust = clamp(S.car.trust + eff.trust, 0, 100); out.push(['감독 신뢰', eff.trust]); }
   if (eff.morale) { p.morale = clamp(p.morale + eff.morale, 0, 100); }
   if (eff.rep) { let dr = eff.rep; if (dr < 0 && S.wc && C.WC && C.WC.agOf && C.WC.agOf(S)) dr = Math.round(dr * .6 * 10) / 10; p.rep = clamp(p.rep + dr, 0, 100); out.push(['명성', dr]); } // v59: 에이전트 언론 대응
-  if (eff.money) { p.money += eff.money; out.push(['재산', eff.money]); }
+  if (eff.money) { p.money += eff.money; out.push(['재산', eff.money]); if (S.wc && C.WCL && C.WCL.led) C.WCL.led(S, 'other', eff.text || '사건', eff.money); }
   if (eff.pot) {
     // 분기점 선택은 재능 한계 자체도 조금 움직인다 (커리어 통틀어 ±3 이내)
     if (p.hid.cap) { const adj = clamp((p.hid.capAdj || 0) + eff.pot * .35, -3, 3), d = adj - (p.hid.capAdj || 0); p.hid.capAdj = adj; p.hid.cap = clamp(p.hid.cap + d, 45, 97); }
@@ -439,7 +439,7 @@ const CROSS = [
 C.CROSS = CROSS;
 function drawCross(S) {
   const done = S.flags.crossDone = S.flags.crossDone || {};
-  const c = CROSS.find(x => !done[x.id] && S.p.age >= x.age[0] && S.p.age <= x.age[1]);
+  const c = CROSS.find(x => !done[x.id] && S.p.age >= x.age[0] && S.p.age <= x.age[1] && !(S.wc && x.id === 'x17')); // v60: 월드 커리어는 에이전트 탭이 따로 있다
   if (!c) return null;
   if (S.p.pos === 'GK' && c.id === 'x21') { /* GK도 동일 적용 */ }
   done[c.id] = 1;
@@ -683,13 +683,25 @@ function perceived(S) {
   const p = S.p, o = C.ovrOf(p), last = S.hist[S.hist.length - 1];
   const rating = last && last.total && last.total.rated >= 8 ? last.rating : last && last.youth && last.youth.rated >= 8 ? Math.min(7.1, last.youthRating - .3) : 6.75;
   const pe = C.potEstimate(p);
-  let v = o + clamp((rating - 6.85) * 3.2, -3, 4) + (p.age <= 22 ? clamp(pe.est - o, 0, 20) * .18 : 0) + p.rep * .03 + N(0, 2.4);
+  const aw = (last && last.awards) || [], awB = aw.some(a => ['poty', 'mvp'].includes(a.k || a)) ? 2.5 : aw.some(a => ['tots', 'boot'].includes(a.k || a)) ? 1.5 : 0; // v60: 수상은 시장 평가를 끌어올린다
+  const lgB = last && last.club && S.w.clubs[last.club] ? clamp((S.w.clubs[last.club].str - 70) * .08, -1, 1.2) : 0;
+  let v = o + clamp((rating - 6.85) * 4.2, -3, 5.5) * (1 + lgB * .2) + awB + (last && last.ballon && last.ballon <= 30 ? 2 : 0) + (p.age <= 22 ? clamp(pe.est - o, 0, 20) * .18 : 0) + p.rep * .03 + N(0, 2.4);
   if (p.age >= 31) v -= (p.age - 30) * 1.1;
   return v;
 }
 C.perceived = perceived; C.contractYears = (a) => contractYears(a);
+// v60: 역할은 OVR만이 아니라 활약으로도 정한다 — 그 구단에서 직전·이번 시즌에 보여 준 평점·출전, 수상은 OVR 몇 점만큼의 가산이 된다
+function perfEdge(S, club) {
+  const H = S.hist || [], last = H[H.length - 1], car = S.car, here = club && club.id === car.club;
+  let b = 0;
+  if (last && last.total && last.total.rated >= 10) { const r = last.rating || 6.7; b += clamp((r - 6.75) * 3.6, -2, 3.5) * (last.club === (club && club.id) ? 1 : .6); if (last.club === (club && club.id) && (last.minShare || 0) >= .6) b += 1.2; }
+  const aw = (last && last.awards) || []; if (aw.some(a => ['poty', 'mvp'].includes(a.k || a))) b += 2; else if (aw.some(a => ['tots', 'boot'].includes(a.k || a))) b += 1.2;
+  const ss = S.ss; if (here && ss && ss.matches) { const M = ss.matches.filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)).slice(-12); if (M.length >= 6) { const r = M.reduce((a, m) => a + m.rating, 0) / M.length; b += clamp((r - 6.8) * 2.4, -1.5, 2); } }
+  return clamp(b, -3, 5.5);
+}
+C.perfEdge = perfEdge;
 function roleAt(S, club) {
-  const me = C.ovrOf(S.p), slot = C.SLOT[S.p.pos];
+  const me = C.ovrOf(S.p) + (S.p && S.hist ? perfEdge(S, club) : 0), slot = C.SLOT[S.p.pos];
   const riv = club.lite ? C.liteRivals(club, slot, S.w.year) : club.sq.filter(e => C.SLOT[e[1]] === slot).map(e => e[2]).sort((a, b) => b - a);
   const rank = riv.filter(v => v > me + .5).length, n = C.SLOTN[slot];
   return rank < n ? (me >= club.str + 3 ? 'key' : 'starter') : rank === n ? 'rotation' : rank === n + 1 ? 'backup' : 'reserve';
@@ -921,7 +933,8 @@ function computeAwards(S) {
     const youngBest = best.filter(x => x[5] && x[5] <= 22)[0];
     if (full && rankR === 1 && (L.goals + L.assists >= 8 || role === 'GK' || ['CB', 'DM'].includes(role))) awards.push({ t: `${lg.name} 올해의 선수`, k: 'mvp' });
     else if (full && p.age <= 22 && (!youngBest || myR > youngBest[2])) awards.push({ t: `${lg.name} 영플레이어`, k: 'young' });
-    if (apps >= rounds * .5 && rankR <= 11) awards.push({ t: `${lg.name} 올해의 팀`, k: 'tots' });
+    const inXI = A && A.bx ? A.bx.some(x => x[8]) : rankR <= 11; // v60: 리그 베스트 XI에 들어야 올해의 팀
+    if (apps >= rounds * .5 && inXI) awards.push({ t: `${lg.name} 올해의 팀`, k: 'tots' });
     if (role === 'GK' && L.cs >= Math.max(12, Math.round(N(lgN * .75, 2)))) awards.push({ t: `${lg.name} 골든글러브`, k: 'glove', v: `클린시트 ${L.cs}` });
     // 구단 올해의 선수: 동료들의 시즌 평점 추정치(팀 내 순위)와 비교
     const tr = ss.tr || (C.teamRank ? C.teamRank(S, ss) : null);
@@ -969,20 +982,30 @@ function ballonDor(S) {
     const f = c.r && c.r[c.r.length - 1] && c.r[c.r.length - 1].t[0]; if (f && k === 'UCL') { const ru = f[2] === f[0] ? f[1] : f[0]; contPts[ru] = (contPts[ru] || 0) + 2.5; } }
   const ntPts = {}; for (const t of tours) { const big = t.k === 'WC'; ntPts[t.w] = (ntPts[t.w] || 0) + (big ? 8 : 4); ntPts[t.ru] = (ntPts[t.ru] || 0) + (big ? 3 : 1.5); }
   const lgFOf = c => { const l = w.lg[c.lg]; return l ? (BIG5.includes(l.nation) && l.tier === 1 ? 1 : l.tier === 1 && C.confOf(l.nation) === 'UEFA' ? .8 : .55) : .5; };
+  // v60 발롱도르 점수 = (클럽 활약 × 무대 가중치) + 국가대표 메이저 대회 보너스 + 우승 트로피 − 페어플레이 감점
+  //  무대 가중치: 빅5 1부 1.5~2.0 · 그 밖 유럽 1부 1.0~1.2 · 비유럽 1부 0.45~0.7 · 2부 이하 0.35~0.55 (변방 리그는 평점이 높아도 점수가 반토막)
+  //  메이저 대회(월드컵·유로) 보너스는 무대 가중치를 받지 않는다 — 중소 구단 선수가 30인에 드는 길
+  const stageM = c => { const l = c && w.lg[c.lg]; if (!l) return .4; const big = BIG5.includes(l.nation), uefa = C.confOf(l.nation) === 'UEFA';
+    if (l.tier === 1 && big) return 1.5 + clamp((c.str - 78) * .05, 0, .5); if (l.tier === 1 && uefa) return 1 + clamp((c.str - 72) * .025, 0, .2); if (l.tier === 1) return clamp(.5 + (c.str - 68) * .02, .45, .7); return big && l.tier === 2 ? .55 : .35; };
+  const MAJ = { WC: [14, 8, 1.4], EURO: [10, 6, 1.1] };
+  const intlB = (nat, st) => { let b = 0; for (const t of tours) { const ap = st.nt[t.k] || 0; if (ap < 2) continue; const M = MAJ[t.k] || [4, 2, .5]; if (t.w === nat) b += M[0]; else if (t.ru === nat) b += M[1]; } const maj = Object.keys(st.nt).some(k => MAJ[k]); return b + (st.ng + st.na * .6) * (maj ? 1.2 : .5); };
+  const lgWin = c => { const l = w.lg[c.lg]; return champ.has(c.id) ? (l && BIG5.includes(l.nation) ? 4.5 : l && C.confOf(l.nation) === 'UEFA' ? 2 : 1) : 0; };
   const cands = [];
   for (const id in w.clubs) { const c = w.clubs[id]; if (!c.lg || c.lite || !c.sq) continue; for (const e of c.sq) if (e[2] >= 79) cands.push([e, c]); }
-  const rows = cands.map(([e, c0]) => { const pid = String(e[0]), st = bdStats(w, pid, yOff, intlKeys); return { e, c: seasonClub(w, st, c0), pid, rg: RG[C.ROLE[e[1]]] || 'M', st }; });
+  const rows = cands.map(([e, c0]) => { const pid = String(e[0]), st = bdStats(w, pid, yOff, intlKeys); return { e, c: seasonClub(w, st, c0), c0, pid, rg: RG[C.ROLE[e[1]]] || 'M', st }; });
   let maxG = null; for (const r of rows) if (!maxG || r.st.g > maxG.g) maxG = { g: r.st.g, n: C.pName(w, r.e), pid: r.pid, cid: r.c.id };
   // 같은 포지션 후보들의 평균 평점 (공격수 평점이 원래 높게 나오는 차이를 지운다)
   const mean = {}; for (const g of ['F', 'M', 'D', 'G']) { const l = rows.filter(r => r.rg === g && r.st.apps >= 20); mean[g] = l.length ? l.reduce((a, r) => a + r.st.rs / r.st.apps, 0) / l.length : 6.9; }
   const contrib = (rg, st) => { const g = st.g + st.ng * .8, a = st.a + st.na * .8;
     return rg === 'F' ? (g + a * .55) * .3 : rg === 'M' ? (g * 1.4 + a * 1.1) * .3 + 2.4 : rg === 'D' ? (g * 1.6 + a * 1.2) * .3 + 2.4 + st.cs * .07 : 1.4 + st.cs * .2; };
   const appF = n => n >= 40 ? 1 : n >= 28 ? .93 : n >= 18 ? .78 : .5;
+  const bdScore = (ovr, rt, rg, st, c, tp, nat, red) => { const perf = Math.max(0, ovr * .14 + (rt - mean[rg]) * 10 + contrib(rg, st)) * appF(st.apps), sm = stageM(c), ib = intlB(nat, st);
+    return { s: perf * sm + tp * 1.6 + ib - (red || 0) * 3 + N(0, 1.2), why: { perf: +perf.toFixed(1), sm: +sm.toFixed(2), tp: +(tp * 1.6).toFixed(1), ib: +ib.toFixed(1), red: red || 0 } }; };
   let list = rows.map(r => {
     const { e, c, st } = r, rt = st.apps ? st.rs / st.apps : 6.6;
-    const tp = (champ.has(c.id) ? 3 * (lgFOf(c) >= 1 ? 1 : .6) : 0) + (contPts[c.id] || 0) + ((ntPts[e[5]] && Object.keys(st.nt).length && Object.values(st.nt).some(v => v >= 3)) ? ntPts[e[5]] : 0);
-    const s = (e[2] * .3 + (rt - mean[r.rg]) * 12 + contrib(r.rg, st) * lgFOf(c) + tp * 1.6 + (c.str - 80) * .1) * appF(st.apps) + N(0, 1.4);
-    return { n: C.pName(w, e), pid: r.pid, club: c.name, cid: c.id, ovr: e[2], age: e[3], pos: e[1], nat: e[5], g: st.g + st.ng, a: st.a + st.na, apps: st.apps + st.napps, rt: +rt.toFixed(2), s };
+    const tp = lgWin(c) + (contPts[c.id] || 0);
+    const sc = bdScore(e[2], rt, r.rg, st, c, tp, e[5], 0);
+    return { n: C.pName(w, e), pid: r.pid, club: c.name, cid: c.id, ovr: e[2], age: e[3], pos: e[1], nat: e[5], g: st.g + st.ng, a: st.a + st.na, apps: st.apps + st.napps, rt: +rt.toFixed(2), s: sc.s, why: sc.why };
   }).sort((a, b) => b.s - a.s).slice(0, 60);
   // 같은 팀 선수끼리는 표가 갈린다
   const seen = {}; list.forEach(x => { const k = seen[x.cid] = (seen[x.cid] || 0) + 1; if (k > 1) x.s -= (k - 1) * 1.6; });
@@ -999,17 +1022,19 @@ function ballonDor(S) {
     const rg = RG[C.ROLE[p.pos]] || 'M', c = w.clubs[S.car.club], rt = st.apps ? st.rs / st.apps : 6.6;
     // 내 트로피: 이번 시즌 진행 중 기록 (리그 우승·컵·대륙 대회·국제 대회)
     let tpMe = 0;
-    if (ss) { if (ss.lgDone && ss.lgDone.pos === 1) tpMe += 3 * (c ? (lgFOf(c) >= 1 ? 1 : .6) : .6); if (ss.CWon) tpMe += 1; if (ss.LCWon) tpMe += .5; if (ss.contWon && ss.cont) tpMe += ss.cont === 'UCL' ? 7 : C.COMPS[ss.cont].tier === 1 ? 3.5 : 1.2; if (ss.tourn && ss.tourn.won) tpMe += ss.tourn.k === 'WC' ? 8 : 4; }
-    const myScore = (C.ovrOf(p) * .3 + (rt - mean[rg]) * 12 + contrib(rg, st) * (c ? lgFOf(c) : .5) + tpMe * 1.6 + ((c ? c.str : 70) - 80) * .1) * appF(st.apps) * (S.car.status === 'youth' ? .3 : 1) + N(0, 1.4);
-    me = { n: p.name, club: c ? c.name : '', cid: S.car.club, ovr: C.ovrOf(p), age: p.age, pos: p.pos, nat: p.nat, g: st.g + st.ng, a: st.a + st.na, apps: st.apps + st.napps, rt: +rt.toFixed(2), s: myScore, me: true, _st: st, _tp: tpMe };
+    if (ss) { if (ss.lgDone && ss.lgDone.pos === 1 && c) { const l = w.lg[c.lg] || {}; tpMe += l.tier === 1 ? (BIG5.includes(l.nation) ? 4.5 : C.confOf(l.nation) === 'UEFA' ? 2 : 1) : .5; } if (ss.CWon) tpMe += 1; if (ss.LCWon) tpMe += .5; if (ss.contWon && ss.cont) tpMe += ss.cont === 'UCL' ? 7 : C.COMPS[ss.cont].tier === 1 ? 3.5 : 1.2; }
+    for (const t of tours) { const ap = ntl.filter(m => m.cn === t.n).length; if (ap) st.nt[t.k] = ap; } // 메이저 대회 출전 (대회 보너스용)
+    const reds = ss ? ss.matches.filter(m => m.d >= d0 && m.d < d1 && m.played && m.st && m.st.red).length : 0;
+    const msc = bdScore(C.ovrOf(p), rt, rg, st, c, tpMe, p.nat, reds); const myScore = msc.s * (S.car.status === 'youth' ? .3 : 1);
+    me = { n: p.name, club: c ? c.name : '', cid: S.car.club, ovr: C.ovrOf(p), age: p.age, pos: p.pos, nat: p.nat, g: st.g + st.ng, a: st.a + st.na, apps: st.apps + st.napps, rt: +rt.toFixed(2), s: myScore, me: true, _st: st, _tp: tpMe, why: msc.why };
     me.s -= list.filter(x => x.cid === S.car.club).length * .8;
     all = list.concat(me).sort((a, b) => b.s - a.s);
   }
   const rank = me ? all.indexOf(me) + 1 : null;
   // 골든보이 (21세 이하): 포텐셜 + 지난 1년 성적
   const tpOf = (c, e, st) => (champ.has(c.id) ? 2 * (lgFOf(c) >= 1 ? 1 : .6) : 0) + (contPts[c.id] || 0) * .6 + (st && Object.keys(st.nt).length ? (ntPts[e[5]] || 0) * .3 : 0);
-  const gb = goldenBoy(S, { yOff, intlKeys, tpOf, lgFOf, contrib, me: me && p.age <= 21 ? { st: me._st, rg: RG[C.ROLE[p.pos]] || 'M', c: w.clubs[S.car.club], ovr: C.ovrOf(p), pot: Math.round((p.hid && p.hid.pot) || C.ovrOf(p)), age: p.age, tp: me._tp, youth: S.car.status === 'youth' } : null });
-  (w.bdHist = w.bdHist || []).push({ y: w.year + 1, top: all.slice(0, 30).map(x => [x.n, x.cid, x.pid || '', x.me ? 1 : 0, x.ovr, x.pos || '', x.g, x.a, x.apps, x.rt, x.nat || '']) });
+  const gb = goldenBoy(S, { yOff, intlKeys, tpOf, lgFOf, contrib, stageM, me: me && p.age <= 21 ? { st: me._st, rg: RG[C.ROLE[p.pos]] || 'M', c: w.clubs[S.car.club], ovr: C.ovrOf(p), pot: Math.round((p.hid && p.hid.pot) || C.ovrOf(p)), age: p.age, tp: me._tp, youth: S.car.status === 'youth' } : null });
+  (w.bdHist = w.bdHist || []).push({ y: w.year + 1, top: all.slice(0, 30).map(x => [x.n, x.cid, x.pid || '', x.me ? 1 : 0, x.ovr, x.pos || '', x.g, x.a, x.apps, x.rt, x.nat || '', x.why ? [x.why.perf, x.why.sm, x.why.tp, x.why.ib, x.why.red] : null]) }); // v60: [11] 점수 내역 (클럽 활약·무대 가중치·트로피·대표팀 대회·퇴장)
   (w.gbHist = w.gbHist || []).push({ y: w.year + 1, top: gb.top.map(x => [x.n, x.cid, x.pid || '', x.me ? 1 : 0, x.ovr, x.pos || '', x.age, x.pot, x.apps, x.g, x.a, x.rt, x.napps || 0, x.ng || 0, x.na || 0, x.nat || '']) });
   // 유러피언 골든슈: 지난 시즌 유럽 1부 리그 득점 × 리그 계수 (빅5 2.0, 그 밖 유럽 1.5)
   const gs = goldenShoe(S, A);
@@ -1041,13 +1066,15 @@ function goldenBoy(S, o) {
   const meWon = (S.awards || []).some(a => a.k === 'golden');
   for (const id in w.clubs) { const c = w.clubs[id]; if (!c.lg || c.lite || !c.sq) continue;
     const L = w.lg[c.lg]; if (!L || L.tier !== 1 || C.confOf(L.nation) !== 'UEFA') continue;
-    for (const e of c.sq) { if (e[3] > 21 || (e[2] < 64 && (e[4] || 0) < 80) || won.has(String(e[0])) || (typeof e[0] === 'number' && REALGB.has(C.pName(w, e)))) continue; const st = bdStats(w, String(e[0]), o.yOff, o.intlKeys); if (st.apps < 8) continue; rows.push({ e, c: seasonClub(w, st, c), pid: String(e[0]), rg: RG[C.ROLE[e[1]]] || 'M', st }); } }
+    for (const e of c.sq) { if (e[3] > 21 || (e[2] < 64 && (e[4] || 0) < 80) || won.has(String(e[0])) || (typeof e[0] === 'number' && REALGB.has(C.pName(w, e)))) continue; const st = bdStats(w, String(e[0]), o.yOff, o.intlKeys); if (st.apps < 8) continue;
+      const pc = e[7] && w.clubs[e[7]] ? w.clubs[e[7]] : c; rows.push({ e, c: seasonClub(w, st, c), pc, pid: String(e[0]), rg: RG[C.ROLE[e[1]]] || 'M', st }); } } // v60: 표시는 원소속 구단, 점수는 실제로 뛴 무대 기준
   const mean = {}; for (const g of ['F', 'M', 'D', 'G']) { const l = rows.filter(r => r.rg === g && r.st.apps >= 12); mean[g] = l.length ? l.reduce((a, r) => a + r.st.rs / r.st.apps, 0) / l.length : 6.75; }
   const appF = n => n >= 35 ? 1 : n >= 25 ? .94 : n >= 15 ? .8 : .6;
-  const score = (ovr, pot, age, rg, st, c, tp) => { const rt = st.apps ? st.rs / st.apps : 6.5;
-    return (ovr * .42 + Math.max(0, pot - ovr) * .22 + (pot - 80) * .12 + (rt - mean[rg]) * 9 + o.contrib(rg, st) * (c ? o.lgFOf(c) : .5) * .85 + Math.min(st.apps, 45) * .07 + tp + (21 - age) * .25) * appF(st.apps) + N(0, 1); };
+  // v60: 실제로 뛴 무대의 수준을 곱한다 — 하부 리그·변방 리그에서 평점이 높아도 받기 어렵다
+  const score = (ovr, pot, age, rg, st, c, tp) => { const rt = st.apps ? st.rs / st.apps : 6.5, sm = o.stageM ? clamp(o.stageM(c) / 1.5, .25, 1.3) : 1;
+    return (ovr * .42 + Math.max(0, pot - ovr) * .22 + (pot - 80) * .12 + ((rt - mean[rg]) * 9 + o.contrib(rg, st) * .85 + Math.min(st.apps, 45) * .07) * sm - (1 - sm) * 14 + tp + (21 - age) * .25) * appF(st.apps) + N(0, 1); };
   const list = rows.map(r => { const { e, c, st } = r, rt = st.apps ? st.rs / st.apps : 0;
-    return { n: C.pName(w, e), pid: r.pid, cid: c.id, ovr: e[2], pot: Math.round(e[4] || e[2]), age: e[3], pos: e[1], nat: e[5], apps: st.apps, g: st.g, a: st.a, napps: st.napps, ng: st.ng, na: st.na, rt: +rt.toFixed(2), s: score(e[2], e[4] || e[2], e[3], r.rg, st, c, o.tpOf(c, e, st)) }; });
+    return { n: C.pName(w, e), pid: r.pid, cid: r.pc.id, ovr: e[2], pot: Math.round(e[4] || e[2]), age: e[3], pos: e[1], nat: e[5], apps: st.apps, g: st.g, a: st.a, napps: st.napps, ng: st.ng, na: st.na, rt: +rt.toFixed(2), s: score(e[2], e[4] || e[2], e[3], r.rg, st, c, o.tpOf(c, e, st)) }; });
   let me = null;
   const meLg = S.car && S.car.club && w.clubs[S.car.club] ? w.lg[w.clubs[S.car.club].lg] : null;
   if (o.me && o.me.st && o.me.st.apps >= 5 && !meWon && meLg && meLg.tier === 1 && C.confOf(meLg.nation) === 'UEFA') { const m = o.me;

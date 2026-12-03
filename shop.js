@@ -85,7 +85,7 @@ SH.buy = function (S, id, k) {
   const it = id === 'coach' ? SH.COACH : SH.item(id); if (!it) return null;
   const err = SH.check(S, it, k); if (err) return { ok: false, msg: err };
   const price = SH.priceOf(S, it, k), st = state(S);
-  S.p.money -= price; S.stats.spent += price;
+  S.p.money -= price; S.stats.spent += price; if (S.wc && C.WCL && C.WCL.led) C.WCL.led(S, 'shop', (typeof it !== 'undefined' && it && it.name) || '구매', -price); // v60 가계부
   st.bought[id] = (st.bought[id] || 0) + 1; st.career[id] = (st.career[id] || 0) + 1;
   let res;
   if (id === 'coach') { const ks = [].concat(k).slice(0, 3); res = [true, ks.map(x => { const v0 = S.p.a[x]; C.bump(S.p, x, coachGain(S, x, ks.length)); return `${C.ALABEL[x]} ${Math.round(v0)}→${Math.round(S.p.a[x])}`; }).join(' · ')]; }

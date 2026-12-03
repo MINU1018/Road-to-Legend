@@ -12,10 +12,20 @@ const MU = () => { const cur = C.cfg.currency || 'EUR', r = cur === 'EUR' ? 1 : 
   if (cur === 'KRW') return { f: (C.cfg.rates.KRW || 1500) / 1e4, u: '만원' }; if (cur === 'JPY') return { f: (C.cfg.rates.JPY || 162) / 1e4, u: '만엔' };
   return { f: r / 1e3, u: ({ EUR: '천 €', USD: '천 $', GBP: '천 £' })[cur] || '천' }; };
 const WM = () => ({ year: ['연봉', 52], month: ['월급', 52 / 12], day: ['일급', 1 / 7], week: ['주급', 1] })[C.cfg.wageMode || 'week'] || ['주급', 1];
+// v60: 단위를 고를 수 있다 (만원/억원 · 만엔/억엔 · 천/백만) — 입력값 옆에 실제 금액을 함께 보여 준다
 function moneyIn(v, on, opt) {
-  opt = opt || {}; const m = MU(), k = opt.wage ? WM()[1] : 1, f = m.f * k;
-  const inp = h('input', { type: 'number', min: 0, step: 'any', class: 'ngin', value: v ? String(Math.round(v * f * 10) / 10) : '0', inputmode: 'decimal', oninput: e => { const x = Math.max(0, +e.target.value || 0); on(Math.round(x / f)); } });
-  return h('span', { class: 'ngmoney' }, inp, h('small', { class: 'mute' }, opt.wage ? `${m.u} /${({ year: '년', month: '월', day: '일', week: '주' })[C.cfg.wageMode || 'week']}` : m.u));
+  opt = opt || {}; const m = MU(), k = opt.wage ? WM()[1] : 1, cur = C.cfg.currency || 'EUR', asian = cur === 'KRW' || cur === 'JPY';
+  const U2 = asian ? [[1, m.u], [1e4, m.u.replace('만', '억')]] : [[1, m.u], [1e3, m.u.replace('천', '백만')]];
+  let ui = U.st.muBig ? 1 : 0, val = v || 0;
+  const f = () => m.f * k / U2[ui][0];
+  const fmt = x => String(Math.round(x * f() * (ui ? 1000 : 10)) / (ui ? 1000 : 10));
+  const per = opt.wage ? ` /${({ year: '년', month: '월', day: '일', week: '주' })[C.cfg.wageMode || 'week']}` : '';
+  const hint = h('small', { class: 'mute ngmhint' });
+  const showHint = () => { hint.textContent = val ? `= ${opt.wage && C.fmtWage ? C.fmtWage(val) : eur(val)}` : ''; };
+  const inp = h('input', { type: 'number', min: 0, step: 'any', class: 'ngin', value: val ? fmt(val) : '0', inputmode: 'decimal', oninput: e => { const x = Math.max(0, +e.target.value || 0); val = Math.round(x / f()); on(val); showHint(); } });
+  const us = h('select', { class: 'ngunit', title: '입력 단위', onchange: e => { ui = +e.target.value; U.st.muBig = ui; inp.value = val ? fmt(val) : '0'; } }, ...U2.map(([, l], i) => { const o = h('option', { value: String(i) }, l + per); if (i === ui) o.selected = true; return o; }));
+  showHint();
+  return h('span', { class: 'ngmoney' }, inp, us, hint);
 }
 const sel = (opts, v, on) => { const el = h('select', { class: 'ngsel', onchange: e => { const o = opts.find(x => String(x[0]) === e.target.value); on(o ? o[0] : e.target.value); } }, ...opts.map(([k, l]) => { const x = h('option', { value: String(k) }, l); if (String(k) === String(v)) x.selected = true; return x; })); return el; };
 const numIn = (v, mn, mx, on, ph) => h('input', { type: 'number', min: mn, max: mx, class: 'ngin sm', value: v ? String(v) : '', placeholder: ph || '없음', oninput: e => { const x = Math.round(+e.target.value || 0); on(Math.max(0, Math.min(mx, x))); } });
@@ -106,7 +116,7 @@ U.txNeg = function (o, after) {
       close(); U.txNeg(o, after); setTimeout(() => toast(r.why, 3400), 80);
     };
     draw();
-    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, o.type === 'loan' ? '임대 협상' : '개인 협상'), h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, U.crest ? U.crest(c, 32) : null, h('div', null, h('h2', { style: { margin: 0 } }, c.name), h('div', { class: 'mute', style: { fontSize: '12.5px' } }, `${(s.w.lg[c.lg] || {}).name || ''} · 이적료 ${eur(o.fee)}`)))), body];
+    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, o.type === 'loan' ? '임대 협상' : o.type === 'renew' ? '재계약 협상' : '개인 협상'), h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, U.crest ? U.crest(c, 32) : null, h('div', null, h('h2', { style: { margin: 0 } }, c.name), h('div', { class: 'mute', style: { fontSize: '12.5px' } }, `${(s.w.lg[c.lg] || {}).name || ''} · 이적료 ${eur(o.fee)}`)))), body];
   }, { cls: 'wcev txbox ngbox', keep: true });
 };
 // 합의 조건 한 줄

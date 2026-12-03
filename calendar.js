@@ -231,9 +231,10 @@ function lgLeaders(S, LS, agg) {
   const ageOf = {}; for (const id of (w.lg[LS.id] || { clubs: [] }).clubs) { const c = w.clubs[id]; if (c && c.sq) for (const e of c.sq) ageOf[String(e[0])] = e[3]; }
   const best = list.filter(x => x.id !== 'ME' && x.id[0] !== '~' && x.apps >= Math.max(3, rounds * .4)).map(x => [nm(x), x.club, +(x.rs / x.apps).toFixed(2), posOf(x.id), pidOf(x), ageOf[x.id] || 0, x.apps]).sort((x, z) => z[2] - x[2]).slice(0, 25);
   // 베스트 XI: 리그 경기 50% 이상 출전
-  const bxc = list.filter(x => x.id !== 'ME' && x.id[0] !== '~' && x.apps >= Math.max(3, rounds * .5)).map(x => ({ pid: x.id, n: nm(x), club: x.club, pos: posOf(x.id), rt: x.rs / x.apps, apps: x.apps, g: x.g, a: x.a }));
+  // v60: 내 선수도 베스트 XI 후보에 넣는다 (올해의 팀 = 베스트 XI에 든 것)
+  const bxc = list.filter(x => x.id[0] !== '~' && x.apps >= Math.max(3, rounds * .5)).map(x => ({ pid: x.id, n: nm(x), club: x.club, pos: x.id === 'ME' ? (S.p && S.p.pos) || '' : posOf(x.id), rt: x.rs / x.apps, apps: x.apps, g: x.g, a: x.a }));
   const xi = C.pickXI ? C.pickXI(bxc) : null;
-  const bx = xi ? xi.map(x => [x.n, x.club, +x.rt.toFixed(2), x.pos, x.pid, x.apps, x.g, x.a]) : null;
+  const bx = xi ? xi.map(x => x.pid === 'ME' ? [x.n, x.club, +x.rt.toFixed(2), x.pos, '', x.apps, x.g, x.a, 1] : [x.n, x.club, +x.rt.toFixed(2), x.pos, x.pid, x.apps, x.g, x.a]) : null;
   return { sc, as, best, bx };
 }
 C.calLeaders = lgLeaders;
@@ -791,7 +792,7 @@ async function intlUser(S, T, opp, stage, d, hooks) {
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
   } else { const [a, b] = C.quickMatch(myS, oS, 0); rec.gf = a; rec.ga = b; rec.why = ss.inj > 0 ? '부상' : outMd ? '명단 제외 (23명)' : '벤치'; }
   ss.matches.push(rec); (ss.tmatches = ss.tmatches || []).push(rec);
-  if (C.extras) C.extras.onMatch(S, rec);
+  if (C.extras) C.extras.onMatch(S, rec); if (C.WCL && C.WCL.matchPay) try { C.WCL.matchPay(S, rec); } catch (e) { console.error(e); } // v60: 경기 보너스는 경기마다
   if (hooks && hooks.match) await hooks.match(rec);
   return rec;
 }

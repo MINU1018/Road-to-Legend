@@ -25,7 +25,7 @@ L.OPT = OPT;
 L.optCost = (S, k) => { const base = OPT[k][2], w = S.car.wage || 0; return k === 'lux' ? Math.max(base, Math.round(w * 52 * .12)) : base; };
 L.optSet = function (S, k, on) {
   const Lf = life(S); if (!!Lf.opt[k] === !!on) return { ok: 1 }; const PD = Lf.pd = Lf.pd || {};
-  if (on) { const paid = !!PD[k], cost = paid ? 0 : L.optCost(S, k); if ((S.p.money || 0) < cost) return { no: 1, why: '재산이 부족합니다.' }; S.p.money -= cost; PD[k] = 1; Lf.opt[k] = 1; C.WC.note(S, paid ? `${OPT[k][0]} 다시 시작 (이번 시즌 비용은 이미 냄)` : `${OPT[k][0]} 시작`, 0); if (k === 'charity') C.news(S, `${S.p.name}, 자선 재단 설립`, 'info', false); }
+  if (on) { const mon = Math.round(L.optCost(S, k) / 12); if ((S.p.money || 0) < mon) return { no: 1, why: '재산이 부족합니다.' }; Lf.opt[k] = 1; C.WC.note(S, `${OPT[k][0]} 시작 (매달 ${C.fmtEUR(mon)})`, 0); if (k === 'charity') C.news(S, `${S.p.name}, 자선 재단 설립`, 'info', false); } // v60: 비용은 매달
   else { Lf.opt[k] = 0; C.WC.note(S, `${OPT[k][0]} 그만둠`, 0); }
   return { ok: 1 };
 };
@@ -84,7 +84,8 @@ function interestTick(S) {
   const next = [];
   for (const x of Lf.int || []) {
     const c = w.clubs[x.c]; if (!c || !c.lg || x.c === me) continue;
-    let s = x.s + form * .35 + rnd(-.35, .3) - (c.str > pv + 8 ? .25 : 0);
+    const X = C.TX && C.TX.st ? C.TX.st(S) : null, cool = X && X.cool && X.cool[x.c] > S.w.cal.d;
+    let s = x.s + form * .35 + rnd(-.35, .3) - (c.str > pv + 8 ? .25 : 0) - (cool ? .7 : 0) - (S.w.cal.d - (x.d || 0) > 300 ? .25 : 0) - (C.TX && C.TX.afford && C.TX.afford(S, c) < C.TX.val(S) * .5 ? .5 : 0); // v60: 거절당한 구단·오래된 관심·돈 없는 구단은 식는다
     if (S.p.age >= 31) s -= .15;
     if (s <= .2) continue;
     next.push(Object.assign({}, x, { s: Math.min(3.6, s) }));
@@ -93,7 +94,8 @@ function interestTick(S) {
   const want = clamp(Math.round(1.5 + form * 1.6 + (S.p.rep || 0) / 30 + agA(S, 'net') * .4 - Math.max(0, S.p.age - 29) * .4), 0, 7);
   if (next.length < want) {
     const lo = pv - 3, hi = pv + 6.5;
-    const cands = Object.values(w.clubs).filter(c => c.lg && c.id !== me && !old.has(c.id) && !next.some(x => x.c === c.id) && c.str >= lo && c.str <= hi && w.lg[c.lg] && w.lg[c.lg].tier <= 2);
+    const X = C.TX && C.TX.st ? C.TX.st(S) : null, v0 = C.TX ? C.TX.val(S) : 0;
+    const cands = Object.values(w.clubs).filter(c => c.lg && c.id !== me && !old.has(c.id) && !next.some(x => x.c === c.id) && c.str >= lo && c.str <= hi && w.lg[c.lg] && w.lg[c.lg].tier <= 2 && !(X && X.cool && X.cool[c.id] > S.w.cal.d) && !(C.TX && C.TX.afford(S, c) < v0 * .5));
     for (let i = next.length; i < want && cands.length; i++) {
       const c = wpick(cands, c => { let x = 1; const n = w.lg[c.lg].nation; if (n === S.p.nat) x *= 1.5; if (C.leagueOf(S) && n === C.leagueOf(S).nation) x *= 1.4; if (c.str > (cur.str || 0)) x *= 1.5; if (c.str < (cur.str || 0) - 5) x *= .5; x *= lgW(w, c.lg); if (C.rivalOf && C.rivalOf(me, c.id) >= 2) x *= .35; return x * Math.exp(C.N(0, .4)); });
       if (!c) break; cands.splice(cands.indexOf(c), 1);
@@ -147,9 +149,52 @@ function windowOffers(S, list) {
 }
 L.windowOffers = windowOffers;
 
+// ---------- v60: 가계부 — 어디서 얼마 벌고 얼마 나갔는지 (월별) ----------
+// S.wc.led = [[day, 분류, 내용, 금액(+수입/−지출)]] · 주급·스폰서·에이전트·지원 스태프·생활비는 매달 1일, 경기 보너스는 경기마다
+L.LEDK = { wage: '주급', mbonus: '경기 보너스', sbonus: '시즌 보너스·우승 수당', spon: '스폰서', ad: '광고·초상권', sign: '계약금·서명 보너스', sellon: '셀온', inv: '투자', agent: '에이전트', staff: '지원 스태프', life: '생활 지출', shop: '상점·구매', tax: '세금 절감', other: '기타' };
+L.led = function (S, k, t, v) { if (!S.wc || !v) return; const A = S.wc.led = S.wc.led || []; A.push([S.w.cal ? S.w.cal.d : 0, k, t, Math.round(v)]); if (A.length > 2400) A.splice(0, A.length - 2400); };
+const monthName = S => { const [, m] = C.ymd(S.w.cal.d); return m; };
+function payMonth(S) {
+  const p = S.p, car = S.car, ss = S.ss, W = S.wc, d = S.w.cal.d, mo = monthName(S), Lf = life(S);
+  W.finM = 60;
+  // 주급 (한 달치 = 52주 ÷ 12) — 시즌마다 12번까지
+  if (ss && car.wage > 0 && ['first', 'loan', 'youth'].includes(car.status) && (ss.wageMonths || 0) < 12) {
+    const wk0 = car.status === 'loan' && car.loan && car.loan.cut ? car.wage * (1 - car.loan.cut / 100) : car.wage, amt = Math.round(wk0 * 52 / 12);
+    p.money = (p.money || 0) + amt; ss.wagePaid = (ss.wagePaid || 0) + amt; ss.wageMonths = (ss.wageMonths || 0) + 1;
+    L.led(S, 'wage', `${(S.w.clubs[car.club] || {}).name || '구단'} ${mo}월 급여`, amt); }
+  // 스폰서 (시즌 계약액 ÷ 12)
+  const y = year(S); for (const x of Lf.spon || []) if (x.y0 <= y && x.y1 >= y) { const v = Math.round(x.inc / 12); p.money += v; L.led(S, 'spon', `${x.n}${x.ag ? ' (에이전트 계약)' : ''}`, v); x.paidM = (x.paidM || 0) + 1; }
+  // 에이전트 수수료 (계약 기간 동안 매달 나눠서)
+  const AC = W.agC; if (W.sup && W.sup.agent && AC && AC.mon && AC.until > d && (AC.paid || 0) < (AC.total || 0)) { const v = Math.min(AC.mon, AC.total - (AC.paid || 0)); p.money -= v; AC.paid = (AC.paid || 0) + v; const a = C.WC.agOf(S); L.led(S, 'agent', `에이전트 ${a ? a.n : ''} 수수료`, -v); }
+  // 지원 스태프·생활 지출 (한 시즌 비용 ÷ 12)
+  for (const k in W.sup || {}) if (W.sup[k] && k !== 'agent' && C.WC.SUP && C.WC.SUP[k]) { const v = Math.round(C.WC.supCost(S, k) / 12); p.money -= v; L.led(S, 'staff', C.WC.SUP[k][0], -v); }
+  for (const k in Lf.opt || {}) if (Lf.opt[k]) { const v = Math.round(L.optCost(S, k) / 12); p.money -= v; L.led(S, 'life', OPT[k][0], -v); }
+  if (p.money < 0) { // 재산이 바닥나면 생활 지출부터 줄인다
+    for (const k in Lf.opt || {}) if (Lf.opt[k]) { Lf.opt[k] = 0; C.WC.note(S, `재산이 모자라 ${OPT[k][0]}을(를) 그만뒀다`, -1); }
+    for (const k in W.sup || {}) if (W.sup[k] && k !== 'agent') { W.sup[k] = 0; C.WC.note(S, `재산이 모자라 ${(C.WC.SUP[k] || [k])[0]}을(를) 그만뒀다`, -1); } }
+}
+L.payMonth = payMonth;
+// 경기 보너스: 출전·미출전 교체·승리·득점·도움·무실점 수당 (내 소속 구단 공식 경기)
+L.matchPay = function (S, rec) {
+  const car = S.car, ss = S.ss; if (!S.wc || !ss || !rec || ['nt', 'ntY', 'youth'].includes(rec.comp) || (rec.club && rec.club !== car.club)) return;
+  const K = car.status === 'loan' && car.loan && car.loan.ct ? car.loan.ct : car.ct; if (!K) return;
+  const st = rec.st || {}, parts = [];
+  if (rec.played) { if (K.app) parts.push(['출전', K.app]); if (K.win && rec.gf > rec.ga) parts.push(['승리', K.win]); if (K.goal && st.goals) parts.push([`득점 ${st.goals}`, K.goal * st.goals]); if (K.ast && st.assists) parts.push([`도움 ${st.assists}`, K.ast * st.assists]); if (K.csb && st.cs) parts.push(['무실점', K.csb]); }
+  else if (rec.bench && K.unused) parts.push(['미출전 교체', K.unused]);
+  const sum = parts.reduce((a, x) => a + x[1], 0); if (sum <= 0) return;
+  S.p.money = (S.p.money || 0) + sum; ss.mPay = (ss.mPay || 0) + sum; ss.payLive = 1;
+  L.led(S, 'mbonus', `${rec.oppName || ''}전 ${parts.map(x => x[0]).join('·')} 수당`, sum);
+};
+// 월별 요약 (최근 n개월)
+L.months = function (S, n) {
+  const A = (S.wc && S.wc.led) || [], out = new Map();
+  for (const [d, k, t, v] of A) { const [y, m] = C.ymd(d), key = y * 100 + m; let o = out.get(key); if (!o) out.set(key, o = { key, y, m, inc: 0, exp: 0, by: {}, items: [] }); if (v >= 0) o.inc += v; else o.exp -= v; o.by[k] = (o.by[k] || 0) + v; o.items.push([d, k, t, v]); }
+  return [...out.values()].sort((a, b) => b.key - a.key).slice(0, n || 24);
+};
 // ---------- 매달 ----------
 L.month = function (S) {
   if (!S.wc || !S.p || !S.w.cal) return;
+  try { payMonth(S); } catch (e) { console.error(e); }
   const Lf = life(S), O = Lf.opt || {}, p = S.p, ra = recentAvg(S);
   try { interestTick(S); } catch (e) { console.error(e); }
   try { sponsorTick(S); } catch (e) { console.error(e); }
@@ -164,13 +209,14 @@ L.growMod = S => { const O = (S.wc && S.wc.life && S.wc.life.opt) || {}; return 
 function settle(S) {
   const Lf = life(S), p = S.p, y = year(S), out = { cost: 0, spon: 0, inv: 0, invR: 0, drop: [] };
   // 스폰서 수입 (이번 시즌까지 유효한 계약)
-  for (const x of Lf.spon) if (x.y0 <= y && x.y1 >= y) out.spon += x.inc;
+  for (const x of Lf.spon) if (x.y0 <= y && x.y1 >= y) { const left = S.wc.finM ? Math.max(0, 12 - (x.paidM || 0)) : 12, v = Math.round(x.inc * left / 12); out.spon += v; if (S.wc.finM && v) L.led(S, 'spon', `${x.n} (남은 ${left}개월분 정산)`, v); x.paidM = 0; } // v60: 매달 받고 남은 달만 정산
   p.money += out.spon;
   // 투자 수익
   if (Lf.inv > 0) { const r = clamp(C.N(.045, .11), -.3, .4); out.invR = r; out.inv = Math.round(Lf.inv * r); Lf.inv = Math.max(0, Lf.inv + out.inv); }
   // 다음 시즌 생활비
   Lf.pd = {};
-  for (const k in Lf.opt) if (Lf.opt[k]) { const c = L.optCost(S, k); if (p.money >= c) { p.money -= c; out.cost += c; Lf.pd[k] = 1; } else { Lf.opt[k] = 0; out.drop.push(OPT[k][0]); C.WC.note(S, `재산이 모자라 ${OPT[k][0]}을(를) 그만뒀다`, -1); } }
+  if (!S.wc.finM) for (const k in Lf.opt) if (Lf.opt[k]) { const c = L.optCost(S, k); if (p.money >= c) { p.money -= c; out.cost += c; Lf.pd[k] = 1; } else { Lf.opt[k] = 0; out.drop.push(OPT[k][0]); C.WC.note(S, `재산이 모자라 ${OPT[k][0]}을(를) 그만뒀다`, -1); } }
+  if (out.inv) L.led(S, 'inv', `투자 ${out.inv >= 0 ? '수익' : '손실'} (${(out.invR * 100).toFixed(1)}%)`, out.inv);
   out.y = y; Lf.last = out;
   (Lf.hist = Lf.hist || []).push({ y, money: Math.round(p.money), spon: out.spon, cost: out.cost + (S.wc.supPaid || 0), inv: out.inv });
   if (Lf.hist.length > 30) Lf.hist.shift();
@@ -191,7 +237,7 @@ const hd0 = GM.halfDone;
 GM.halfDone = function (S) {
   hd0(S);
   if (!S.wc || S.phase !== 'mid' || S.car.status !== 'first') return;
-  try { const x = windowOffers(S, S.winterOffers || []); if (x.length) { S.winterOffers = (S.winterOffers || []).concat(x).slice(0, 5); C.WC.markOffers(S, S.winterOffers, 'winter'); } } catch (e) { console.error(e); }
+  try { const x = windowOffers(S, []); if (x.length) { S.winterOffers = x.slice(0, 4); if (C.TX && C.WC.toDeals) C.WC.toDeals(S); else C.WC.markOffers(S, S.winterOffers, 'winter'); } } catch (e) { console.error(e); }
 };
 // 이적하면 관심 목록에서 새 구단은 빠진다
 const dw0 = GM.decideWindow;

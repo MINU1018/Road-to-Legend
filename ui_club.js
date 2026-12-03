@@ -46,14 +46,14 @@ function depth(s) {
 U.clubDepth = depth;
 const cdLeft = (s, k) => { const q = RQ(s), d = q.last[k]; return d == null ? 0 : Math.max(0, d + REQ[k].cd - today(s)); };
 const pendOf = (s, k) => RQ(s).log.find(x => x.k === k && x.st === 'pend');
-function logReq(s, k, extra) { const q = RQ(s), it = Object.assign({ id: ++q.n, k, d: today(s), st: 'pend' }, extra || {}); q.log.unshift(it); if (q.log.length > 40) q.log.length = 40; q.last[k] = today(s); return it; }
+function logReq(s, k, extra) { const q = RQ(s), it = Object.assign({ id: ++q.n, k, d: today(s), st: 'pend', club: s.car.club }, extra || {}); q.log.unshift(it); if (q.log.length > 40) q.log.length = 40; q.last[k] = today(s); return it; }
 function resolve(s, it, st, res) { it.st = st; it.res = res; it.rd = today(s); noteS(s, `${REQ[it.k].to}: ${res}`, st === 'ok' ? 1 : st === 'no' ? -1 : 0); U.save && U.save(); }
 // 최근 폼·처지
 function situation(s) {
   const ss = s.ss, sel = (s.wc.sel || []).slice(-6), starts = sel.filter(x => x === 'S').length;
   const rs = ss ? ss.matches.filter(m => m.played && m.rating).slice(-6) : [], rt = rs.length ? rs.reduce((a, m) => a + m.rating, 0) / rs.length : 6.6;
   const dp = depth(s), g = GRP(s.p.pos), L = dp ? dp[g].list.filter(x => x.id !== 'ME') : [], rival = L[0];
-  return { role: ss ? ss.role : null, starts, n: sel.length, rt, rival, me: C.ovrOf(s.p), mgr: mgrRel(s), trust: s.car.trust };
+  return { role: ss ? ss.role : null, starts, n: sel.length, rt, rival, me: C.ovrOf(s.p) + (C.perfEdge ? C.perfEdge(s, clubOf(s)) : 0), mgr: mgrRel(s), trust: s.car.trust }; // v60: 활약도 OVR만큼 친다
 }
 // ---------- 즉시 답하는 요청 ----------
 function doMins(s) {
@@ -94,9 +94,15 @@ function doVent(s) {
 // ---------- 검토 뒤 답하는 요청 ----------
 function decideRenew(s, it) {
   if (s.car.status !== 'first') return resolve(s, it, 'no', '지금 계약 형태에서는 재계약을 논의할 수 없다고 한다.');
+  if (it.club && it.club !== s.car.club) return resolve(s, it, 'no', '이제 그 구단 소속이 아니어서 요청이 정리됐다.');
+  // v60: 재계약할 이유가 있어야 한다 (계약 2년 이하·위상 상승·몸값 급등) — 이유 없이 반복하면 거절
+  const why = C.NEG && C.NEG.renewWhy ? C.NEG.renewWhy(s, 'req') : '요청';
+  if (!why) { if (C.TX) C.TX.ctV(s, -2); return resolve(s, it, 'no', '재계약 요청을 거절했다 · "얼마 전에 계약했다. 지금은 바꿀 이유가 없다"'); }
   let r = null; try { r = C.askRenewal(s); } catch (e) { r = null; }
-  if (r && r.ok) { r.years = Math.max(r.years, s.car.contract - s.w.year + 2); const ng = C.WC && C.WC.agA ? C.WC.agA(s, 'neg') : 0; if (ng > 0) r.wage = Math.round(r.wage * (1 + .035 * ng) / 100) * 100; it.offer = { wage: r.wage, years: r.years, exp: today(s) + 14 }; return resolve(s, it, 'offer', `재계약 제안 도착 · ${r.years}년 · 주급 ${C.fmtEUR(r.wage)} (내 구단에서 답하기)`); }
-  s.car.trust = clamp(s.car.trust - 2, 0, 100);
+  if (r && r.ok && C.NEG && C.NEG.renewOffer) { const ng = C.WC && C.WC.agA ? C.WC.agA(s, 'neg') : 0, wage = Math.round(C.NEG.renewWage(s) * (1 + .02 * ng) / 100) * 100;
+    C.NEG.renewOffer(s, { wage, years: Math.max(r.years, s.car.contract - s.w.year + 2), why: `내 요청 · ${why}`, src: 'req', exp: 21 });
+    return resolve(s, it, 'ok', `재계약 제안이 왔다 — 내 구단 > 이적에서 협상할 수 있다 (${why})`); }
+  if (C.TX) C.TX.ctV(s, -2); else s.car.trust = clamp(s.car.trust - 2, 0, 100);
   resolve(s, it, 'no', `재계약 요청을 거절했다 · ${r ? r.why : '지금은 논의할 때가 아니다'}`);
 }
 function decideMove(s, it, loan) {
@@ -171,11 +177,14 @@ U.clubReqDay = function (d) {
       try { if (it.k === 'renew') decideRenew(s, it); else if (it.k === 'move') decideMove(s, it, false); else if (it.k === 'loan') decideMove(s, it, true); else if (it.k === 'sign') decideSign(s, it); } catch (e) { console.error(e); it.st = 'no'; it.res = '답을 받지 못했다'; }
     }
     if (it.st === 'offer' && it.offer && d > it.offer.exp) { it.st = 'no'; it.res = '재계약 제안 기한이 지나 없던 일이 됐다'; }
+    // v60: 다른 구단으로 옮긴 뒤에는 예전 구단의 요청·제안이 남지 않는다
+    if ((it.st === 'offer' || it.st === 'pend') && ((it.club && it.club !== s.car.club) || (!it.club && s.wc.moved && s.wc.moved.d > it.d))) { it.st = 'no'; it.res = '구단을 옮겨 정리됐다'; }
   }
   if (q.sign) { const tw = C.txWindowAt(d); if (tw) trySign(s); }
 };
 U.clubOffers = () => { const s = S(); return s && s.wc && s.wc.req ? s.wc.req.log.filter(x => x.st === 'offer') : []; };
 function answerOffer(s, it, yes) {
+  if (yes && ((it.club && it.club !== s.car.club) || (!it.club && s.wc.moved && s.wc.moved.d > it.d) || s.car.status !== 'first')) { it.st = 'no'; it.res = '구단을 옮겨 무효가 됐다'; U.save && U.save(); U.stay && U.stay(); return; } // v60
   if (yes) { const o = it.offer; s.car.contract = s.w.year + o.years - 1; s.car.wage = o.wage; s.car.trust = clamp(s.car.trust + 2, 0, 100); if (C.TX) C.TX.ctV(s, o.def ? 6 : 5); it.st = 'ok'; it.res = `재계약 · ${s.car.contract + 1}년 6월까지 · 주급 ${C.fmtEUR(o.wage)}`; noteS(s, `재계약 서명 (${s.car.contract + 1}년 6월까지)`, 1); }
   else { it.st = 'no'; it.res = '재계약 제안을 거절했다'; if (C.TX) C.TX.ctV(s, -4); else s.car.trust = clamp(s.car.trust - 2, 0, 100); }
   U.save && U.save(); U.stay && U.stay();

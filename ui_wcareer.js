@@ -310,6 +310,7 @@ function infoCard(s) {
   const cells = [[`${p.age}세`, `${p.born || w.year - p.age}년생`], [p.foot === 'L' ? '왼발' : '오른발', `주로 사용하는 발 · 약발 ${'★'.repeat(p.weak || 1)}`], [h('span', { class: 'pfnat lnk', onclick: () => U.openNat(p.nat) }, flag(p.nat, 18), ' ', C.natName(p.nat)), '국가'], [C.fmtEUR(s.value || 0), '이적 가치'],
     [car.status === 'free' ? '무소속' : car.status === 'loan' ? '임대 중' : car.status === 'youth' ? `${car.contract + 1}. 6. 30.` : `${car.contract + 1}. 6. 30.`, car.status === 'loan' && car.parent && w.clubs[car.parent] ? `원소속 ${w.clubs[car.parent].name}` : car.status === 'youth' ? '유스 계약 종료' : '계약 종료'],
     [String(o), 'OVR'], [car.wage ? U.wageTxt(car.wage) : '-', '주급'], [`${p.height}cm`, '키']];
+  if (WC().repTier) { const rt = WC().repTier(s); cells.push([rt.t, `명성 · ${rt.track === 'y' ? '유망주 트랙' : '성인 트랙'} (${Math.round(p.rep || 0)}/100)`]); } // v60
   // v55 포지션 숙련도: 진할수록 능숙 (능숙·익숙·미숙), 뛸수록 익숙해진다
   if (C.famSync && s.ss) C.famSync(s); const FAM = C.famOf ? C.famOf(p) : { [p.pos]: 100 };
   const main = PSHK[p.pos] || p.pos, famL = Object.entries(FAM).filter(([x, f]) => f >= 15 && x !== p.pos).sort((a, b) => b[1] - a[1]), others = famL.map(([x]) => PSHK[x] || x).filter(x => x !== main);
@@ -546,7 +547,7 @@ function supPanel(s) {
     h('div', { style: { display: 'grid', gap: '6px', padding: '0 16px 14px' } },
       ...Object.keys(SUP).filter(k => k !== 'agent' || !WC().AGENTS).map(k => h('div', { class: 'wcsup' }, h('div', null, h('b', null, SUP[k][0]), h('small', { class: 'mute' }, SUP[k][1])), h('span', { class: 'mute', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, `${C.fmtEUR(WC().supCost(s, k))} /시즌`),
         h('button', { class: 'btn sm' + (U0[k] ? '' : ' ghost'), onclick: () => { const r = WC().supSet(s, k, !U0[k]); if (r.no) toast(r.why); U.save(); U.stay(); } }, U0[k] ? '계약 중 · 중단' : (W.supPd || {})[k] ? '다시 시작 (비용 냄)' : '계약'))),
-      h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '계약할 때 한 시즌 비용을 내고, 시즌이 끝날 때마다 다음 시즌 비용이 나갑니다. 이번 시즌 비용을 낸 뒤에는 중단했다가 다시 시작해도 추가 비용이 없습니다. 재산이 모자라면 자동으로 끝납니다.')));
+      h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '한 시즌 비용을 12개월로 나눠 매달 1일에 냅니다. 중단하면 그다음 달부터 나가지 않습니다. 재산이 모자라면 자동으로 끝납니다.')));
 }
 U.wcSupPanel = supPanel;
 

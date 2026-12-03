@@ -121,7 +121,9 @@ function search(w, q, cq) {
   // FC27+TFMKT: 게임 이전 은퇴 레전드 (구단 레전드 명단에 오른 선수)
   if (C.TM && C.TM.on() && G.TMD && G.TMD.legp) { const LP = G.TMD.legp; for (const pid in LP) { if (seen.has(pid) || !fold(LP[pid][0]).includes(q)) continue; seen.add(pid); players.push({ pid, n: LP[pid][0], pos: LP[pid][2], nat: LP[pid][1], retired: true, legend: 1 }); if (players.length >= lim + 60) break; } }
   // 레전드 표시 (이 세계의 레전드 명단)
-  { const LM = new Map(); for (const cid in w.leg || {}) for (const [p, t] of w.leg[cid]) { const o = LM.get(p); if (!o || t > o[1]) LM.set(p, [cid, t]); } for (const x of players) { const L = LM.get(x.pid); if (L) x.leg = L; } }
+  { const LM = new Map(); for (const cid in w.leg || {}) for (const [p, t] of w.leg[cid]) { const o = LM.get(p); if (!o || t > o[1]) LM.set(p, [cid, t]); }
+    // v60: 표시는 구단 페이지(구단 레전드 표)와 같은 계산으로 — 저장된 명단이 예전 기준이면 맞지 않았다
+    const RC = {}; for (const x of players) { const L = LM.get(x.pid); if (!L) continue; if (C.legCalc) { const R0 = RC[L[0]] || (RC[L[0]] = C.legCalc(w, L[0])); const it = R0.list.find(z => z.pid === x.pid); if (!it) continue; x.leg = [L[0], it.tier]; } else x.leg = L; } }
   let wait = false;
   if (keys) { const out = []; for (const x of players) { const cc = careerClubs(w, x.pid, x.club); if (cc.has('?')) wait = true; for (const k of cc) if (keys.has(k)) { out.push(x); break; } } players.length = 0; players.push(...out); }
   const clubs = Object.values(w.clubs).filter(c => c.lg && (fold(c.name).includes(q) || fold(c.en).includes(q) || fold(c.id.replace(/^[A-Z]+_/, '')).includes(q) || fold(c.short) === q)).sort((a, b) => b.str - a.str).slice(0, 20);
@@ -430,6 +432,12 @@ function stintPath(w, P, c, e) {
 // ---------- 구단: 이적 기록 ----------
 const TXK = { bt: ['2군으로 이동', '1군에서 이동'], bu: ['1군 승격', '2군에서 승격'], buy: ['이적', '영입'], free: ['자유계약', '자유계약 영입'], loan: ['임대 보냄', '임대 영입'], lret: ['임대 종료', '임대 복귀'], rel: ['방출', ''], ret: ['은퇴', ''], yth: ['', '유스 승격'], new: ['', '외부 영입'], ext: ['재계약', '재계약'] };
 const txLabels = w => [...new Set((w.txKeys || []).concat(Object.keys(w.arch || {})))].sort().reverse();
+const mvLabel = d => { const [y, m] = C.ymd(d); return m >= 6 ? C.wLabel(y) : C.wLabel(y - 1) + 'w'; };
+function mvRows(w, label, id) {
+  const out = []; for (const pid in w.ps || {}) { const mv = w.ps[pid].mv; if (!mv || mv.indexOf(id) < 0) continue;
+    for (const seg of mv.split(';')) { if (!seg) continue; const f = seg.split(','), d = +f[0]; if ((f[2] !== id && f[3] !== id) || mvLabel(d) !== label) continue; out.push([pid, f[2] || '', f[3] || '', f[1], +f[4] || 0, null, null, null, null, null, d]); } }
+  return out;
+}
 // 한 시즌 이적시장에서 이 구단의 영입·방출 (내 선수 이적 포함)
 function clubWindow(s, id, label) {
   const w = s.w, T = U.withTx(label, () => stay());
@@ -437,6 +445,8 @@ function clubWindow(s, id, label) {
   const ext = [];
   const today = w.cal ? w.cal.d : 1e9;
   if (T) for (const r of T) { if (r[10] != null && r[10] > today) continue; if (r[3] === 'ext') { if (r[1] === id) ext.push(r); continue; } if (r[2] === id) inn.push(r); else if (r[1] === id) out.push(r); }
+  // v60: 세이브를 파일·클라우드로 불러와 이적시장 상세 기록이 없으면, 선수별 이동 기록으로 다시 만든다
+  if (!T && !(w.txKeys || []).includes(label)) for (const r of mvRows(w, label, id)) { if (r[2] === id) inn.push(r); else if (r[1] === id) out.push(r); }
   // 내 선수의 이적 (게임 진행 기록)
   const cj = s.clubsJoined || [], y0 = +label.slice(0, 4);
   cj.forEach((x, i) => { if (x.y !== y0 || !i) return; const prev = cj[i - 1]; const row = ['ME', prev.club || '', x.club, x.type === 'loan' ? 'loan' : x.fee ? 'buy' : 'free', Math.round((x.fee || 0) / 1e4), null, null]; if (x.club === id) inn.push(row); else if (prev.club === id) out.push(row); });
@@ -482,7 +492,7 @@ function windowSec(s, id, label) {
 }
 U.windowTotals = windowTotals;
 function clubTx(s, root, id) {
-  const w = s.w, d = db(), labels = (w.txKeys || []).slice().reverse();
+  const w = s.w, d = db(), labels = [...new Set((w.txKeys || []).concat(Object.values(w.ps || {}).flatMap(P => (P.mv || '').split(';').filter(x => x && x.indexOf(id) >= 0).map(x => mvLabel(+x.split(',')[0])))))].sort().reverse(); // v60: 상세 기록이 없는 시즌도 선수 이동 기록으로
   if (!labels.length) { root.append(h('div', { class: 'sec' }, h('div', { class: 'empty' }, '아직 이적시장 기록이 없습니다. 첫 이적시장(1월 겨울, 6~8월 여름)부터 기록됩니다.'))); return; }
   if (!d.ctx || !labels.includes(d.ctx)) d.ctx = labels[0];
   // 시즌별 요약 (불러온 시즌만 숫자 표시)
@@ -938,12 +948,14 @@ function clubLegends(s, root, id) {
   const ps = w.ps || {}, cur = new Set(((w.clubs[id] || {}).sq || []).map(e => String(e[0])));
   const TC2 = ['', 'cult', 'leg', 'icon'];
   const wonTxt = x => { if (!x.won.length) return ''; const by = {}; for (const [, k] of x.won) { const n = k === 'up' ? '승격' : k === 'cup' ? '컵' : k === 'c1' || k === 'c2' ? '대륙' : '리그'; by[n] = (by[n] || 0) + 1; } return Object.entries(by).map(([k, v]) => `${k} ${v}`).join(' · '); };
-  const rows = R.list.slice(0, 20).map(x => { const P = ps[x.pid] || {}, act = cur.has(x.pid) && !P.ret, LP = C.TM && x.pid.startsWith('tm') ? C.TM.legP(x.pid) : null;
+  const sv0 = U.st.legAll = U.st.legAll || {}, allL = !!sv0[id]; // v60: 20명에서 자르지 않는다 (더 보기)
+  const rows = R.list.slice(0, allL ? 999 : 20).map(x => { const P = ps[x.pid] || {}, act = cur.has(x.pid) && !P.ret, LP = C.TM && x.pid.startsWith('tm') ? C.TM.legP(x.pid) : null;
     const nm = P.n || (LP && LP[0]) || (/^\d+$/.test(x.pid) && G.FC27.P[+x.pid] ? G.FC27.P[+x.pid][1] : x.pid);
     return h('tr', null, h('td', null, h('span', { class: 'legt ' + TC2[x.tier] }, C.LEGT[x.tier])), h('td', { class: 'l' }, nameLink(nm, x.pid), act ? h('small', { class: 'mute' }, ' 현역') : P.ret || LP ? h('small', { class: 'mute' }, ' 은퇴') : null),
       h('td', { class: 'mute' }, `${x.y0 || ''}${x.y1 && x.y1 !== x.y0 ? '–' + (x.y1 + 1) : x.y0 ? '–' : ''}`), h('td', null, x.nSea), h('td', null, x.apps), h('td', null, x.g), h('td', null, x.rt ? x.rt.toFixed(2) : '-'), h('td', { class: 'l mute' }, [wonTxt(x), x.one ? '원클럽맨' : '', x.pre ? (x.tm ? '게임 전 기록 포함' : '게임 전 기록 포함(근사)') : ''].filter(Boolean).join(' · ')), h('td', null, x.sc.toFixed(1))); });
   root.append(h('div', { class: 'sec' }, h('h3', null, '구단 레전드', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` 이 구단 기준: 레전드 ${R.T.toFixed(1)}점 이상 · 구단 위상 ${Math.round(R.s)}`)),
     R.list.length ? h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc' }, h('thead', null, h('tr', null, ...['등급', '선수', '기간', '시즌', '출전', '골', '평점', '공헌', '점수'].map(x => h('th', null, x)))), h('tbody', null, ...rows))) : h('div', { class: 'in mute' }, '아직 이 구단 기준을 넘은 선수가 없습니다.'),
+    R.list.length > 20 ? h('div', { class: 'in', style: { paddingTop: 0 } }, h('button', { class: 'btn ghost sm', onclick: () => { sv0[id] = !allL; U.stay(); } }, allL ? '20명만 보기' : `전체 ${R.list.length}명 보기`)) : null,
     h('div', { class: 'in mute', style: { fontSize: '12px', lineHeight: 1.6 } }, `점수 = 시즌 수 + 출전·골·도움 + 기량(그 구단 시절 OVR) + 우승·승격(주전으로 뛴 시즌) + 원클럽맨. 작은 구단일수록 우승·승격의 무게가 크고 문턱이 낮으며(6~7년 꾸준히 뛰거나 승격 주역이면 레전드), 빅클럽일수록 문턱이 높습니다. 컬트 히어로 ${(R.T * .72).toFixed(1)}점 · 레전드 ${R.T.toFixed(1)}점 · 아이콘 ${(R.T * 1.7).toFixed(1)}점.`),
     hist.length ? h('div', { class: 'in' }, h('div', { class: 'mute', style: { fontSize: '12px', marginBottom: '6px' } }, '역사 속 레전드 (게임 시작 전)'), h('div', { class: 'leghist' }, ...hist.map(([n, y, d]) => h('div', { class: 'lgh' }, h('b', null, n), h('span', { class: 'mute' }, y), h('small', null, d))))) : null));
 }

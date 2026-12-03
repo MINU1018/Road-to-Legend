@@ -16,6 +16,8 @@ const TIERS = {
 };
 const tierOf = (ovr, best) => best ? 'best' : ovr >= 87 ? 'elite' : ovr >= 82 ? 'rare' : ovr >= 75 ? 'gold' : ovr >= 65 ? 'silver' : 'bronze';
 const today = s => s.w.cal ? s.w.cal.d : 0;
+// v60: 카드는 입단·이적·임대·임대 복귀 때, 그리고 새 시즌마다 발급
+const typeL = t => ({ loan: '임대', youth: '유스 입단', season: '시즌', back: '임대 복귀', renew: '재계약' })[t] || '입단';
 const six0 = p => C.WC && C.WC.six ? C.WC.six(p).map(x => [x[0], Math.round(x[2])]) : [];
 // ---------- 카드 목록 (S.wc.cards): 입단·이적할 때 그 순간의 능력치로 발급, 떠날 때 마지막 능력치를 남긴다 ----------
 const snap = (S, o) => { const p = S.p, c = S.w.clubs[o.club] || {};
@@ -27,15 +29,21 @@ function backfill(S) {
   for (let i = 0; i < L.length - 1; i++) { const nx = L[i + 1], r = S.hist.filter(x => x.club === L[i].club && x.y < nx.y).pop(); if (r) { L[i].ovr1 = r.ovr1; L[i].age1 = r.age; } }
   return L;
 }
+// v60: 이적시장 결정(시즌 전환) 뒤 — 구단이 바뀌었으면 입단 카드, 임대 복귀면 복귀 카드, 그대로면 새 시즌 카드
+{ const GM = G.TCG, dw = GM && GM.decideWindow; if (dw) GM.decideWindow = function (S, d) { const before = S && S.car ? S.car.club : null, r = dw.apply(this, arguments);
+  try { if (S && S.wc && S.car && S.car.club && S.car.status !== 'free' && S.phase !== 'window') { const k = d && d.kind, moved = S.car.club !== before;
+    C.cardIssue(S, { club: S.car.club, type: k === 'back' ? 'back' : moved ? (S.car.status === 'loan' ? 'loan' : 'transfer') : 'season', fee: 0 }); } } catch (e) { console.error(e); }
+  return r; }; }
 C.cards = S => { const W = S && S.wc; if (!W) return []; if (!W.cards) W.cards = backfill(S); return W.cards; };
 C.cardIssue = function (S, o) {
   if (!S || !S.wc || !o || !o.club) return null;
   if (!S.wc.cards) { const L0 = backfill(S); if (L0.length > 1 && L0[L0.length - 1].club === o.club) L0.pop(); S.wc.cards = L0; } // 이번 이동은 아래에서 새로 발급
   const L = C.cards(S), prev = L[L.length - 1];
   if (prev && prev.club === o.club && today(S) - prev.d < 3) return prev;
+  if (o.type === 'season' && prev && prev.club === o.club && (today(S) - prev.d < 60 || prev.y === S.w.year)) return prev; // v60: 시즌 카드는 그 시즌에 이미 받았으면 생략
   if (prev && prev.ovr1 == null) { prev.ovr1 = C.ovrOf(S.p); prev.six1 = six0(S.p); prev.age1 = S.p.age; prev.d1 = today(S); }
   const c = snap(S, o); L.push(c); if (L.length > 40) L.splice(0, L.length - 40);
-  if (C.TX && C.TX.inbox) C.TX.inbox(S, { k: 'card', t: `${c.clubName} ${o.type === 'loan' ? '임대' : '입단'} 카드가 발급됐습니다`, go: 'card', ci: c.id });
+  if (C.TX && C.TX.inbox) C.TX.inbox(S, { k: 'card', t: `${c.clubName} ${typeL(o.type)} 카드가 발급됐습니다`, go: 'card', ci: c.id });
   return c;
 };
 // 그 카드 기간(입단 ~ 다음 카드)의 그 구단 기록
@@ -48,7 +56,7 @@ function stintStats(s, card, next) {
   for (const r of s.hist) { if (r.y < y0 || r.y > y1 || r.club !== card.club) continue; tro.push(...(r.trophies || [])); aw.push(...(r.awards || [])); if (r.ballon && (!ballon || r.ballon < ballon)) ballon = r.ballon; }
   t.rating = t.rn ? t.rs / t.rn : 0; return { t, tro, aw, ballon };
 }
-function photoAt(s, age) { const H = (s.p.photoHist || []).filter(e => e.th || e.full); if (!H.length || age == null) return s.p.photo || null; const c = H.filter(e => e.age <= age).pop(); return c ? (c.full || c.th) : (s.p.photo || H[0].th); }
+function photoAt(s, age, club) { const H = (s.p.photoHist || []).filter(e => e.th || e.full); if (!H.length || age == null) return s.p.photo || null; const pick = L => L.filter(e => e.age <= age).sort((a, b) => a.age - b.age).pop(); const c = (club && pick(H.filter(e => e.club === club))) || pick(H); return c ? (c.full || c.th) : (s.p.photo || H[0].th); } // v60: 그 카드의 구단·나이에 맞는 사진
 U.cardData = function (s, i) {
   const L = C.cards(s); if (!L.length) return null; i = i == null || i < 0 ? L.length - 1 : i; const card = L[i]; if (!card) return null;
   const now = i === L.length - 1 && card.club === s.car.club, next = L[i + 1], st = stintStats(s, card, next), cl = s.w.clubs[card.club] || {};
@@ -57,7 +65,7 @@ U.cardData = function (s, i) {
   const best = (st.ballon && st.ballon <= 3) || st.aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) || (st.tro.some(x => ['league', 'cont'].includes(x.k)) && st.t.apps >= 20 && st.t.rating >= 7) ? 1 : 0;
   const ym = C.ymd && card.d ? C.ymd(card.d) : [card.y, 8, 1];
   return { i, n: L.length, now, card, label: `${ym[0]}.${String(ym[1]).padStart(2, '0')}`, age: now ? s.p.age : card.age1 || card.age, ovr, ovr0: card.ovr, pos: now ? s.p.pos : card.pos, club: card.club, clubName: cl.name || card.clubName, c1: cl.c1, c2: cl.c2, lgName: (s.w.lg[cl.lg] || {}).name || '',
-    six, t: st.t, tro: st.tro, aw: st.aw, ballon: st.ballon, best, type: card.type, fee: card.fee, photo: card.img || (now ? (s.p.photoSrc || s.p.photo) : photoAt(s, card.age1 || card.age)), cut: !!(card.img && card.imgCut), value: now ? s.value : null };
+    six, t: st.t, tro: st.tro, aw: st.aw, ballon: st.ballon, best, type: card.type, fee: card.fee, photo: card.img || (now ? (s.p.photoSrc || s.p.photo) : photoAt(s, card.age1 || card.age, card.club)), cut: !!(card.img && card.imgCut), value: now ? s.value : null };
 };
 const nm = s => String(s.p.name || '').toUpperCase();
 const trTxt = x => typeof x === 'string' ? x : (x.t || x.n || x.name || '');
@@ -89,7 +97,7 @@ function front(s, D, T) {
 function back(s, D, T) {
   const t = D.t || {}, rows = [['경기', t.apps || 0], ['골', t.goals || 0], ['도움', t.assists || 0], ['평균 평점', t.rating ? t.rating.toFixed(2) : '-'], ['출전 시간', `${(t.min || 0).toLocaleString()}분`], ['경기 최우수', t.motm || 0]];
   const tro = (D.tro || []).map(trTxt).filter(Boolean), aw = (D.aw || []).map(trTxt).filter(Boolean);
-  const join = `${D.label} ${D.type === 'loan' ? '임대' : D.type === 'youth' ? '유스 입단' : '입단'}${D.fee ? ` · 이적료 ${C.fmtEUR(D.fee)}` : ''}`;
+  const join = `${D.label} ${typeL(D.type)}${D.fee ? ` · 이적료 ${C.fmtEUR(D.fee)}` : ''}`;
   return h('div', { class: 'pcb pcface' }, ...layers().slice(0, 2),
     h('div', { class: 'pcbh' }, cl0(s, D), h('b', null, D.clubName || ''), h('span', null, join)),
     h('div', { class: 'pcbst' }, ...rows.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, String(v))))),
@@ -207,7 +215,7 @@ U.cardView = function (i, opt) {
   U.overlay(close => {
     const holder = h('div', { class: 'pcwrap' }), cap = h('div', { class: 'pccap mute' }), cnt = h('span', { class: 'pcn mute' });
     const draw = reveal => { const D = U.cardData(s, k); if (!D) return; const st = U.card3d(s, D, { ry: reveal ? 180 : 0 }); holder.replaceChildren(st);
-      const T = TIERS[tierOf(D.ovr, D.best)]; cap.textContent = `${D.clubName} · ${D.label} ${D.type === 'loan' ? '임대' : '입단'} · ${T.l}`; cnt.textContent = `${k + 1} / ${L.length}`;
+      const T = TIERS[tierOf(D.ovr, D.best)]; cap.textContent = `${D.clubName} · ${D.label} ${typeL(D.type)} · ${T.l}`; cnt.textContent = `${k + 1} / ${L.length}`;
       if (reveal) { holder.classList.add('pack'); const pk = h('div', { class: 'pcpack', style: { '--pa': T.a, '--pb': T.b } }, h('b', null, 'ROAD TO LEGEND'), h('span', null, `${D.clubName} ${D.type === 'loan' ? '임대' : '입단'} 카드`), h('small', null, '눌러서 열기')); holder.append(pk);
         pk.addEventListener('click', () => { pk.classList.add('open'); setTimeout(() => { pk.remove(); holder.classList.remove('pack'); holder.classList.add('burst'); st._spin(); setTimeout(() => holder.classList.remove('burst'), 1200); }, 520); }, { once: true }); } };
     const nav = h('div', { class: 'pcnav' }, h('button', { class: 'shnavb', 'aria-label': '이전 카드', onclick: () => { k = (k - 1 + L.length) % L.length; draw(); } }, '‹'), cnt, h('button', { class: 'shnavb', 'aria-label': '다음 카드', onclick: () => { k = (k + 1) % L.length; draw(); } }, '›'));
