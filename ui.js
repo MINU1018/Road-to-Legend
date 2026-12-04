@@ -37,6 +37,25 @@ async function kvSet(k, v) { try { const d = await idb(); await new Promise((res
 async function kvGet(k) { try { const d = await idb(); return await new Promise((res, rej) => { const r = d.transaction(STN, 'readonly').objectStore(STN).get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); }); } catch (e) { try { return localStorage.getItem(k); } catch (e2) { return null; } } }
 async function kvDel(k) { try { const d = await idb(); await new Promise(res => { const tx = d.transaction(STN, 'readwrite'); tx.objectStore(STN).delete(k); tx.oncomplete = res; tx.onerror = res; }); } catch (e) { } try { localStorage.removeItem(k); } catch (e) { } }
 U.kvSet = kvSet; U.kvGet = kvGet;
+// v62: 선수 기록(w.ps)은 4MB 안팎 조각으로 나눠 저장 — 한 덩어리 문자열(수십~수백 MB)은 휴대폰에서 메모리 부족을 일으킨다
+// 'psk' = '<세대>:<조각 수>' · 조각 키 'ps<세대>:<번호>'. 새 세대를 다 쓴 뒤 psk를 바꾸므로 중간에 멈춰도 이전 기록이 남는다
+async function psWrite(ps) {
+  const cur = String((await kvGet('psk')) || ''), og = cur.split(':')[0], on = +(cur.split(':')[1] || 0), g = og === 'a' ? 'b' : 'a';
+  let buf = [], len = 0, n = 0;
+  const out = async () => { if (!(await kvSet(`ps${g}:${n}`, '{' + buf.join(',') + '}'))) throw new Error('기기 저장 공간이 부족합니다.'); n++; buf = []; len = 0; };
+  for (const k in ps || {}) { const t = JSON.stringify(k) + ':' + JSON.stringify(ps[k]); buf.push(t); len += t.length; if (len > 4e6) await out(); }
+  if (buf.length || !n) await out();
+  await kvSet('psk', g + ':' + n);
+  if (og) for (let i = 0; i < on; i++) await kvDel(`ps${og}:${i}`);
+  await kvDel('ps');
+}
+async function psRead() {
+  const cur = await kvGet('psk');
+  if (cur) { const [g, n] = String(cur).split(':'), ps = {}; for (let i = 0; i < +n; i++) { const t = await kvGet(`ps${g}:${i}`); const o = t ? GM.parse(t) : null; if (o) for (const k in o) ps[k] = o[k]; } return ps; }
+  const pt = await kvGet('ps'); return pt ? (GM.parse(pt) || {}) : {};
+}
+async function psClear() { const cur = await kvGet('psk'); if (cur) { const [g, n] = String(cur).split(':'); for (let i = 0; i < +n; i++) await kvDel(`ps${g}:${i}`); } await kvDel('psk'); await kvDel('ps'); }
+async function kvKeys() { try { const d = await idb(); return await new Promise((res, rej) => { const r = d.transaction(STN, 'readonly').objectStore(STN).getAllKeys(); r.onsuccess = () => res((r.result || []).map(String)); r.onerror = () => rej(r.error); }); } catch (e) { return []; } }
 const wageTxt = v => C.fmtWage(v);
 U.wageTxt = wageTxt;
 let saveT = null, hasSave = false, prevScr = 'home';
@@ -109,12 +128,12 @@ async function flushArch(o, all) { const w = o && o.w; if (!w || !w.arch) return
 // 저장에서 따로 떼어 둔 부분 다시 붙이기 (진행 중 경기 기록 · 선수 기록 · 시즌 보관 기록)
 async function loadSide(S) {
   if (S.w.cal && !S.w.cal.h) { const ks = await kvGet('chk'); if (ks != null) { S.w.cal.h = {}; chKeys = ks; chCache.clear(); for (const k of ks.split('|').filter(Boolean)) { const t = await kvGet('ch:' + k); if (t) { S.w.cal.h[k] = GM.parse(t) || {}; chCache.set(k, t); } } } else { const ht = await kvGet('calh'); S.w.cal.h = ht ? (GM.parse(ht) || {}) : {}; if (C._hd) for (const k in S.w.cal.h) C._hd.add(k); } }
-  if (!S.w.ps) { const pt = await kvGet('ps'); S.w.ps = pt ? (GM.parse(pt) || {}) : {}; }
+  if (!S.w.ps) S.w.ps = await psRead();
   if (S.w.arch && C._ad && (await kvGet('ark')) == null) for (const k in S.w.arch) C._ad.add(k); // 예전 저장(보관 기록이 저장 안에 있던 형식): 다음 저장 때 시즌별로 옮긴다
   if (!S.w.arch) { const ks = await kvGet('ark'); if (ks != null) { S.w.arch = {}; for (const k of ks.split('|').filter(Boolean)) { const t = await kvGet('ar:' + k); if (t) S.w.arch[k] = GM.parse(t); } } }
 }
-U.save = function () { if (!S || S.viewOnly) return; clearTimeout(saveT); saveT = setTimeout(async () => { await flushMx(S); const t = GM.serialize(S); if (!t) return; await flushCal(S); await flushArch(S); const ok = await kvSet('save', t); hasSave = ok; if (U.cloud && ['review', 'reviewDone'].includes(S.phase)) U.cloud.autoKick(S); if (C.psDirty) { C.psDirty = false; await kvSet('ps', JSON.stringify(S.w.ps || {})); } }, 300); };
-U.saveNow = async function () { if (!S || S.viewOnly) return; clearTimeout(saveT); await flushMx(S); const t = GM.serialize(S); if (!t) return; await flushCal(S); await flushArch(S); hasSave = await kvSet('save', t); if (C.psDirty) { C.psDirty = false; await kvSet('ps', JSON.stringify(S.w.ps || {})); } };
+U.save = function () { if (!S || S.viewOnly) return; clearTimeout(saveT); saveT = setTimeout(async () => { await flushMx(S); const t = GM.serialize(S); if (!t) return; await flushCal(S); await flushArch(S); const ok = await kvSet('save', t); hasSave = ok; if (U.cloud && ['review', 'reviewDone'].includes(S.phase)) U.cloud.autoKick(S); if (C.psDirty) { C.psDirty = false; try { await psWrite(S.w.ps || {}); } catch (e) { console.error(e); C.psDirty = true; } } }, 300); };
+U.saveNow = async function () { if (!S || S.viewOnly) return; clearTimeout(saveT); await flushMx(S); const t = GM.serialize(S); if (!t) return; await flushCal(S); await flushArch(S); hasSave = await kvSet('save', t); if (C.psDirty) { C.psDirty = false; try { await psWrite(S.w.ps || {}); } catch (e) { console.error(e); C.psDirty = true; } } };
 
 // ---------- 이펙트 ----------
 function countUp(el, a, b, dur = 900, fmt = v => Math.round(v)) {
@@ -387,7 +406,8 @@ function render() {
   const app = $('#app'), frag = document.createDocumentFragment();
   // 진행 중인 게임 화면은 그 게임의 데이터셋 생년월일로 (실존 선수 고르기 화면에서 바꿨을 수 있다)
   if (C.TM && S && S.w && scr !== 'real' && scr !== 'create' && (S.ds !== 'tm' || C.TM.has('TMD'))) C.TM.apply(S.ds === 'tm');
-  if (scr === 'home') frag.append(viewHome());
+  if (scr === 'loading') frag.append(h('div', { class: 'ldscr' }, h('div', { class: 'ldbox' }, h('div', { class: 'ldspin' }), h('b', null, U._ldTitle || '불러오는 중'), h('div', { id: 'ldmsg', class: 'mute' }, '준비 중'), h('small', { class: 'mute' }, '창을 닫거나 새로고침하지 마세요.'))));
+  else if (scr === 'home') frag.append(viewHome());
   else if (scr === 'create') frag.append(viewCreate());
   else if (scr === 'academy') frag.append(viewAcademy());
   else if (scr === 'real') frag.append(viewReal());
@@ -415,8 +435,22 @@ U.stay = function () {
 U.go = (s, t) => { if (s === 'settings' && scr !== 'settings') prevScr = scr; scr = s; if (t) tab = t; U._keepY = null; render(); scrollTo(0, 0); };
 U.inGame = () => scr === 'game' && !!S;
 U.back = () => U.go(prevScr === 'settings' ? 'home' : prevScr);
-U.loadSave = async o => { delete o.viewOnly; await purgeMx(S); if (o.w) { o.w.mxKeys = []; o.w.txKeys = []; } if (o.ds === 'tm' && !(await U.dsPrep('tm'))) return; if (C.TM) C.TM.apply(o.ds === 'tm'); repairSave(o); U.dsAfter(o); S = o; S.w.ps = S.w.ps || {}; if (S.w.cal) S.w.cal.dirty = 1; chKeys = null; await flushCal(S, true); await flushArch(S, true); await kvSet('save', GM.serialize(S) || JSON.stringify(o)); await kvSet('ps', JSON.stringify(S.w.ps)); hasSave = true; U.go('game', S.mode === 'world' ? 'wsim' : 'career'); };
-U.clearSave = async () => { await purgeMx(S); S = null; await kvDel('save'); await kvDel('ps'); hasSave = false; U.go('home'); };
+// v62: 불러오기 — 이전 기기 저장 기록을 키 목록으로 지우고(지금 게임을 비워 둔 상태에서도), 진행 표시 'ldg'를 둔 채 새 기록을 쓴 뒤 마지막에 본 저장을 쓴다
+async function purgeSide() { mxCache && Object.keys(mxCache).forEach(k => delete mxCache[k]); Object.keys(txCache).forEach(k => delete txCache[k]); chKeys = null; chCache.clear();
+  for (const k of await kvKeys()) if (/^(mx:|tx:|ch:|ar:|ps[ab]?:)/.test(k) || ['calh', 'chk', 'ark', 'ps', 'psk'].includes(k)) await kvDel(k); }
+U.loadSave = async (o, prog) => { delete o.viewOnly; const say = t => { if (prog) prog(t); };
+  if (o.ds === 'tm' && !(await U.dsPrep('tm'))) throw new Error('이 저장에 필요한 데이터를 준비하지 못했습니다');
+  clearTimeout(saveT); await kvSet('ldg', '1'); say('기기에 정리하는 중'); await purgeSide(); if (S && S !== o) await purgeMx(S);
+  if (o.w) { o.w.mxKeys = []; o.w.txKeys = []; } if (C.TM) C.TM.apply(o.ds === 'tm'); repairSave(o); U.dsAfter(o); S = o; S.w.ps = S.w.ps || {}; if (S.w.cal) S.w.cal.dirty = 1;
+  say('경기 기록 저장 중'); await flushCal(S, true); await flushArch(S, true); say('선수 기록 저장 중'); await psWrite(S.w.ps); C.psDirty = false;
+  say('마무리 중'); if (!(await kvSet('save', GM.serialize(S) || JSON.stringify(o)))) throw new Error('기기 저장 공간이 부족합니다.'); await kvDel('ldg'); hasSave = true; U.go('game', S.mode === 'world' ? 'wsim' : 'career'); };
+// v62: 큰 저장을 받기 전에 지금 게임을 메모리에서 내린다 (두 커리어가 동시에 메모리에 올라가지 않게). 실패하면 새로고침해 기기 저장으로 돌아간다
+U.beginLoad = function (title) { clearTimeout(saveT); U.closeAll && U.closeAll(); document.querySelectorAll('.ov,.overlay,.ovbg').forEach(x => x.remove()); S = null; Object.keys(mxCache).forEach(k => delete mxCache[k]); Object.keys(txCache).forEach(k => delete txCache[k]); chCache.clear(); if (C._hd) C._hd.clear(); scr = 'loading'; U._ldTitle = title || '불러오는 중'; render(); return t => { const e = document.getElementById('ldmsg'); if (e) e.textContent = t; }; };
+U.loadFrom = async function (get, title) { const say = U.beginLoad(title); await new Promise(r => setTimeout(r, 30));
+  try { const o = await get(say); say('적용하는 중'); await new Promise(r => setTimeout(r, 30)); await U.loadSave(o, say); toast('커리어를 불러왔습니다.'); }
+  catch (e) { console.error(e); U.failLoad((e && e.message) || '불러오지 못했습니다'); } };
+U.failLoad = function (msg) { const e = document.getElementById('ldmsg'); if (e) e.textContent = msg + ' — 기기에 있던 저장으로 돌아갑니다.'; setTimeout(() => location.reload(), 2600); };
+U.clearSave = async () => { await purgeMx(S); S = null; await kvDel('save'); await psClear(); hasSave = false; U.go('home'); };
 U.setTab = t => { tab = t; U._keepY = null; render(); scrollTo(0, 0); };
 U.curTab = () => tab;
 U.setTabQuiet = t => { tab = t; };
@@ -476,7 +510,9 @@ U.dsPicker = dsPicker;
 U.boot = async function () {
   await U.loadSettings();
   if (C.logos && C.logos.probe) C.logos.probe(() => render());
-  const t = await kvGet('save');
+  const ldg = await kvGet('ldg'); // v62: 지난 불러오기가 중간에 멈췄으면 기기 저장이 섞여 있을 수 있다
+  const t = ldg ? null : await kvGet('save');
+  if (ldg) setTimeout(() => toast('지난번 불러오기가 끝나지 않아 기기 저장을 열지 않았습니다. 클라우드나 파일에서 다시 불러와 주세요.', 6000), 600);
   if (t) { const o = GM.parse(t); if (o && o.w && o.p) { S = o; hasSave = true; await loadSide(S); if (o.ds === 'tm') await U.dsPrep('tm'); if (C.TM) C.TM.apply(o.ds === 'tm'); repairSave(S); U.dsAfter(S); } }
   U.hof = GM.parse(await kvGet('hof') || '[]') || [];
   // 이전 버전에서 은퇴한 현재 커리어는 상세 기록 보관을 채워 둔다

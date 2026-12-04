@@ -171,7 +171,7 @@ function saveCard() {
   const S = U.S();
   const confirmBox = h('div');
   const ask = (msg, fn) => { confirmBox.innerHTML = ''; confirmBox.append(h('div', { class: 'result', style: { borderLeft: '3px solid var(--bad)' } }, h('b', null, msg), h('div', { style: { display: 'flex', gap: '8px' } }, h('button', { class: 'btn sm', style: { background: 'var(--bad)', color: '#fff' }, onclick: async () => { confirmBox.innerHTML = ''; await fn(); } }, '확인'), h('button', { class: 'btn ghost sm', onclick: () => { confirmBox.innerHTML = ''; } }, '취소')))); };
-  const fin = saveInput(o => ask(`${o.p.name} (${o.p.age}세 · ${(o.hist || []).length}시즌) 커리어를 불러옵니다. 지금 커리어는 덮어씁니다.`, async () => { await U.loadSave(o); toast('커리어를 불러왔습니다.'); }));
+  const fin = saveInput(f => ask(`${f.name} (${fmtSz(f.size)}) 파일을 불러옵니다. 지금 커리어는 덮어씁니다.`, () => loadFile(f)));
   return card('저장 관리', '커리어는 단계가 바뀔 때마다 이 브라우저에 자동 저장됩니다. 다른 기기·브라우저로 옮기려면 저장 파일로 내보낸 뒤 불러오세요.',
     h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' } },
       h('button', { class: 'btn sm', disabled: S ? null : true, onclick: () => U.exportSave() }, '저장 파일 내보내기 (.json)'),
@@ -194,7 +194,7 @@ U.cloudSlotsBox = function (onDone) {
         h('div', { class: 'cslt' }, h('b', null, names[k]), m ? h('span', null, `${m.name}${m.age ? ` · ${m.age}세` : ''}${m.club ? ` · ${m.club}` : ''} · ${m.season}`) : h('span', { class: 'mute' }, '비어 있음'), m ? h('small', { class: 'mute' }, `${fmtAt(m.at)} · ${fmtSz(m.size || 0)}${m.raw ? ` (압축 전 ${fmtSz(m.raw)})` : ''}${m.parts ? ` · ${m.parts}조각` : ''}`) : null),
         h('div', { class: 'csltb' },
           k !== CL.AUTO ? h('button', { class: 'btn sm', disabled: S ? null : true, onclick: async e => { if (m && !confirm(`${names[k]}에 덮어씁니다.`)) return; const bt = e.target; bt.disabled = true; bt.textContent = '저장 중…'; try { await CL.save(U.S(), k, t => { bt.textContent = t + '…'; }); toast('클라우드에 저장했습니다.'); draw(await CL.slots()); } catch (er) { toast(er.message); e.target.disabled = false; e.target.textContent = '여기에 저장'; } } }, '여기에 저장') : null,
-          m ? h('button', { class: 'btn ghost sm', onclick: async e => { if (U.S() && U.S().phase !== 'retired' && !confirm('진행 중인 커리어를 덮어씁니다.')) return; const bt = e.target; bt.disabled = true; bt.textContent = '받는 중…'; try { const o = await CL.load(k, t => { bt.textContent = t; }); bt.textContent = '적용하는 중…'; await new Promise(r => setTimeout(r, 30)); await U.loadSave(o); toast('클라우드 저장을 불러왔습니다.'); if (onDone) onDone(); } catch (er) { toast(er.message); e.target.disabled = false; e.target.textContent = '불러오기'; } } }, '불러오기') : null,
+          m ? h('button', { class: 'btn ghost sm', onclick: () => { if (U.S() && U.S().phase !== 'retired' && !confirm('진행 중인 커리어를 덮어씁니다.')) return; if (onDone) onDone(); U.loadFrom(say => CL.load(k, say), '클라우드 저장 불러오는 중'); } }, '불러오기') : null,
           m ? h('button', { class: 'btn ghost sm', onclick: async () => { if (!confirm(`${names[k]}를 지웁니다.`)) return; try { await CL.remove(k); draw(await CL.slots()); } catch (er) { toast(er.message); } } }, '삭제') : null));
     }));
   };
@@ -226,23 +226,20 @@ function cloudCard() {
   paint();
   return card('클라우드 저장', 'Supabase에 저장합니다. 저장 내용은 저장 파일 내보내기와 같고(압축), 로그인한 본인만 볼 수 있습니다.', wrap);
 }
+// v62: 파일을 고르면 이름·크기만 보여 주고, 확인하면 지금 게임을 내린 뒤 흘려 읽는다
 function saveInput(onOk) {
-  return h('input', { type: 'file', accept: '.json,.txt,.gz,application/json,application/gzip', style: { display: 'none' }, onchange: async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    let o = null; const tt = f.size > 20e6 ? toast('저장 파일을 읽는 중…', 60000) : null; try { o = await G.TCG.parseBlob(f); } catch (er) { o = null; } if (tt) tt.remove(); // v62: 흘려 읽기 (.json · .json.gz)
-    if (!o || !o.w || !o.p) { toast('저장 파일 형식이 맞지 않습니다.'); return; }
-    onOk(o);
-  } });
+  return h('input', { type: 'file', accept: '.json,.txt,.gz,application/json,application/gzip', style: { display: 'none' }, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) onOk(f); } });
 }
+const loadFile = f => U.loadFrom(async say => { const o = await G.TCG.parseBlob(f, n => say(`읽는 중 ${Math.min(99, Math.round(n / Math.max(1, f.size) * 100))}%`)).catch(() => null); if (!o || !o.w || !o.p) throw new Error('저장 파일 형식이 맞지 않습니다.'); return o; }, '저장 파일 불러오는 중');
 // 처음 화면에서 바로 불러오기
 U.pickSaveFile = function () {
-  const inp = saveInput(async o => {
+  const inp = saveInput(async f => {
     const cur = U.S();
     if (cur && cur.phase !== 'retired') {
-      const ok = await U.overlay(close => [h('div', { class: 'head' }, h('h2', null, '저장 파일 불러오기'), h('span', { class: 'mute' }, `${o.p.name} (${o.p.age}세 · ${(o.hist || []).length}시즌)`)), h('div', { class: 'body' }, h('p', { class: 'mute' }, '진행 중인 커리어를 덮어씁니다.'), h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, h('button', { class: 'btn ghost', onclick: () => close(false) }, '취소'), h('button', { class: 'btn gold', onclick: () => close(true) }, '불러오기')))]);
+      const ok = await U.overlay(close => [h('div', { class: 'head' }, h('h2', null, '저장 파일 불러오기'), h('span', { class: 'mute' }, `${f.name} (${fmtSz(f.size)})`)), h('div', { class: 'body' }, h('p', { class: 'mute' }, '진행 중인 커리어를 덮어씁니다.'), h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, h('button', { class: 'btn ghost', onclick: () => close(false) }, '취소'), h('button', { class: 'btn gold', onclick: () => close(true) }, '불러오기')))]);
       if (!ok) return;
     }
-    await U.loadSave(o); toast('커리어를 불러왔습니다.');
+    loadFile(f);
   });
   document.body.append(inp); inp.click(); setTimeout(() => inp.remove(), 60000);
 };
