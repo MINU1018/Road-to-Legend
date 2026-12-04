@@ -788,7 +788,7 @@ async function intlUser(S, T, opp, stage, d, hooks) {
     const r = C.playerMatch(p, { lamT, lamO, minutes, start: st0, sT: myS, sO: oS, penTaker: ss.penTaker && st0 });
     Object.assign(rec, { gf: r.gf, ga: r.ga, st: r.st, shots: r.shots, played: true, start: st0, min: minutes });
     const res = rec.gf > rec.ga ? 1 : rec.gf < rec.ga ? -1 : 0;
-    rec.rating = C.matchRating(p, rec.st, res); rec.st.ratingSum = rec.rating; rec.st.rated = 1;
+    rec.rating = C.matchRating(p, rec.st, res); rec.st.ratingSum = rec.rating; rec.st.rated = rec.rating ? 1 : 0;
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
   } else { const [a, b] = C.quickMatch(myS, oS, 0); rec.gf = a; rec.ga = b; rec.why = ss.inj > 0 ? '부상' : outMd ? '명단 제외 (23명)' : '벤치'; }
   ss.matches.push(rec); (ss.tmatches = ss.tmatches || []).push(rec);
@@ -1334,7 +1334,7 @@ async function playDay(S, d, hooks) {
   const w = S.w;
   w.cal.d = d;
   // 내 선수 부상 회복 (하루씩)
-  if (S.mode !== 'world' && S.ss && S.ss.on) { const ss = S.ss; if (ss.lastDay == null) ss.lastDay = d; if (ss.inj > 0) ss.inj = Math.max(0, ss.inj - (d - ss.lastDay)); ss.lastDay = d; }
+  if (S.mode !== 'world' && S.ss && S.ss.on) { const ss = S.ss; if (ss.lastDay == null) ss.lastDay = d; if (ss.inj > 0) ss.inj = Math.max(0, ss.inj - (d - ss.lastDay)); else if (C.trainInj && d > ss.lastDay) C.trainInj(S, d); ss.lastDay = d; }
   dayEvents(S, d);
   const keys = (w.cal.ix[d] || []).slice();
   for (const k of keys) {

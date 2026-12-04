@@ -681,7 +681,7 @@ function wageFor(club, ovr, nation) {
 C.wageFor = wageFor;
 function perceived(S) {
   const p = S.p, o = C.ovrOf(p), last = S.hist[S.hist.length - 1];
-  const rating = last && last.total && last.total.rated >= 8 ? last.rating : last && last.youth && last.youth.rated >= 8 ? Math.min(7.1, last.youthRating - .3) : 6.75;
+  const rating = last && last.total && last.total.rated >= 8 ? (last.ratingW || last.rating) : last && last.youth && last.youth.rated >= 8 ? Math.min(7.1, last.youthRating - .3) : 6.75;
   const pe = C.potEstimate(p);
   const aw = (last && last.awards) || [], awB = aw.some(a => ['poty', 'mvp'].includes(a.k || a)) ? 2.5 : aw.some(a => ['tots', 'boot'].includes(a.k || a)) ? 1.5 : 0; // v60: 수상은 시장 평가를 끌어올린다
   const lgB = last && last.club && S.w.clubs[last.club] ? clamp((S.w.clubs[last.club].str - 70) * .08, -1, 1.2) : 0;
@@ -694,9 +694,9 @@ C.perceived = perceived; C.contractYears = (a) => contractYears(a);
 function perfEdge(S, club) {
   const H = S.hist || [], last = H[H.length - 1], car = S.car, here = club && club.id === car.club;
   let b = 0;
-  if (last && last.total && last.total.rated >= 10) { const r = last.rating || 6.7; b += clamp((r - 6.75) * 3.6, -2, 3.5) * (last.club === (club && club.id) ? 1 : .6); if (last.club === (club && club.id) && (last.minShare || 0) >= .6) b += 1.2; }
+  if (last && last.total && last.total.rated >= 10) { const r = last.ratingW || last.rating || 6.7; b += clamp((r - 6.75) * 3.6, -2, 3.5) * (last.club === (club && club.id) ? 1 : .6); if (last.club === (club && club.id) && (last.minShare || 0) >= .6) b += 1.2; }
   const aw = (last && last.awards) || []; if (aw.some(a => ['poty', 'mvp'].includes(a.k || a))) b += 2; else if (aw.some(a => ['tots', 'boot'].includes(a.k || a))) b += 1.2;
-  const ss = S.ss; if (here && ss && ss.matches) { const M = ss.matches.filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)).slice(-12); if (M.length >= 6) { const r = M.reduce((a, m) => a + m.rating, 0) / M.length; b += clamp((r - 6.8) * 2.4, -1.5, 2); } }
+  const ss = S.ss; if (here && ss && ss.matches) { const M = ss.matches.filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)).slice(-12); if (M.length >= 6) { const r = C.ratingW(M); b += clamp((r - 6.8) * 2.4, -1.5, 2); } }
   return clamp(b, -3, 5.5);
 }
 C.perfEdge = perfEdge;

@@ -229,6 +229,17 @@ function ensureE(e, c) {
   return e;
 }
 C.ensureE = ensureE;
+// v61: 예전 저장(무소속 선수 데이터 추가 전에 시작한 세계)에도 실제 무소속 선수를 채운다 — 어느 구단에도, 무소속 명단에도 없을 때만
+C.faBackfill = function (w) {
+  const F = G.FC27; if (!w || !F || !F.FA || (w.faV || 0) >= 61) return 0;
+  const have = new Set(); for (const id in w.clubs) for (const e of w.clubs[id].sq || []) have.add(e[0]); for (const e of w.fa || []) have.add(e[0]); for (const e of w.retired || []) have.add(e[0]);
+  const d0 = w.cal && w.cal.d != null ? w.cal.d : dayOf(w.year, 8, 1); let n = 0; w.fa = w.fa || [];
+  const add = (i, c) => { if (have.has(i)) return; const p = F.P[i]; if (!p) return; const age = Math.floor((d0 - p[9]) / 365.25); if (age >= 38) return; const e = ensureE([i, POSMAP[p[2]] || 'CM', Math.max(40, p[11] - Math.max(0, age - 31) * 2), age, p[11], p[5]], c || null);
+    if (c) { e[6] = Math.max(1, e[6] || 1); c.sq.push(e); } else { e[6] = 0; e[8] = 0; e[18] = d0; e[19] = F.FA_LAST[i] || ''; w.fa.push(e); } have.add(i); n++; };
+  for (const i of F.FA) add(i, null);
+  for (const x of F.EXTRA || []) { const c = w.clubs[x.club]; if (c && c.sq && !c.lite) add(x.i, c); else add(x.i, null); }
+  w.faV = 61; return n;
+};
 function initFinance(w) {
   for (const id in w.clubs) { const c = w.clubs[id]; c.rev = clubRev(w, c); if (c.cash == null) c.cash = Math.round(c.rev * .25); if (c.sq) for (const e of c.sq) ensureE(e, c); }
 }

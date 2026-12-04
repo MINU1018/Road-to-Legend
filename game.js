@@ -227,7 +227,7 @@ GM.endSeason = function (S) {
   ss.ntAgg = C.totalAgg(ss.matches.filter(m => ['nt', 'ntY'].includes(m.comp)));
   const avail = club.length || 1;
   ss.minShare = clamp(ss.total.min / (avail * 90), 0, 1);
-  const rating = C.avgRating(ss.total);
+  const rating = C.ratingW(club) || C.avgRating(ss.total); // v61: 출전 시간 가중
   const yRating = C.avgRating(ss.youthTot);
   const yShare = youthM.length ? clamp(ss.youthTot.min / (youthM.length * 90), 0, 1) : 0;
   C.computeAwards(S);
@@ -275,6 +275,7 @@ GM.endSeason = function (S) {
     rating, minShare: ss.minShare, trophies: ss.trophies, trophyMiss: ss.trophyMiss || [], awards: ss.awards, ballon: ss.ballon && !(S.w.cer && !S.w.cer.rev && S.w.cer.y === ss.ballon.y) ? ss.ballon.rank : null, ballonTop: ss.ballon && !(S.w.cer && !S.w.cer.rev && S.w.cer.y === ss.ballon.y) ? ss.ballon.top.slice(0, 5).map(x => [x.n, x.club, !!x.me]) : [],
     tourn: ss.tourn ? { name: ss.tourn.name, stage: ss.tourn.stage, won: ss.tourn.won } : null,
     moments: ss.moments, injuries: ss.injuries || [], winter: ss.winter ? { from: w.clubs[ss.winter.from].name, to: w.clubs[ss.winter.to].name, type: ss.winter.type } : null, stints, moves: (ss.mv || []).map(x => ({ from: (w.clubs[x.club] || {}).name || '', to: (w.clubs[x.to] || {}).name || '', type: x.type, d: x.d })),
+    ratingW: C.ratingW(club) ? +C.ratingW(club).toFixed(2) : null, // v61: 출전 시간 가중 평균 (평가용)
     log: ss.matches.map(m => ({ ...C.logExtra(m), cl: m.club || undefined, y: m.comp === 'youth' ? 1 : 0, d: m.d, c: m.comp, cn: m.compName, s: m.stage, o: m.oppName, h: m.home, gf: m.gf, ga: m.ga, p: m.played ? 1 : 0, st: m.start ? 1 : 0, mi: m.min || 0, r: m.rating || 0, g: m.played ? m.st.goals : 0, a: m.played ? m.st.assists : 0, mo: m.motm ? 1 : 0, w: m.why || '', pen: m.pens || '', ko: m.koWin, mm: m.moment ? m.moment.ok : undefined, yc: m.played ? m.st.yellow : 0, rc: m.played ? m.st.red : 0 })),
     shots: ss.matches.filter(m => m.played && m.shots && !['nt', 'ntY', 'youth'].includes(m.comp)).flatMap(m => m.shots).slice(0, 260),
     table: lg && ss.final[lg.id] ? ss.final[lg.id].map(r => [r.id, r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts]) : null,
@@ -347,6 +348,7 @@ GM.retire = function (S, forced) {
   S.phase = 'retired'; S.retired = { y: S.w.year, age: S.p.age, forced: !!forced };
   const sum = GM.summary(S);
   S.retired.grade = sum.grade;
+  try { if (S.wc && C.WC && C.WC.afterCareer) S.retired.after = C.WC.afterCareer(S); } catch (e) { console.error(e); } // v61: 은퇴 후 진로
   if (C.ach) C.ach.fire(S, 'retire');
 };
 GM.summary = function (S) {

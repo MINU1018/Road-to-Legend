@@ -400,23 +400,23 @@ function logTab(s) {
   return [h('div', { class: 'sec' }, h('h3', null, '커리어 일지', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` ${L.length}개`)), L.length ? h('div', { class: 'in', style: { display: 'grid', gap: '2px' } }, ...L.slice(0, 200).map(x => h('div', { class: 'wclog' }, h('span', { class: 'mute' }, x.d ? fmtD(x.d) : `${x.y}년 여름`), h('span', { class: 'chip', style: { fontSize: '10px' } }, x.k), h('div', null, h('b', { class: x.club ? 'lnk' : '', onclick: x.club ? () => U.openClub(x.club) : null }, x.club ? x.t : U.linkify(x.t)), x.sub ? h('small', { class: 'mute' }, x.sub) : null)))) : h('div', { class: 'in empty' }, '아직 기록이 없습니다.'))];
 }
 function wcProfile() {
-  const s = S(), w = s.w, p = s.p, c = w.clubs[s.car.club], v = U.st.wcpt = U.st.wcpt || 'pf';
+  const s = S(), w = s.w, p = s.p, c = w.clubs[s.car.club], v = U.st.wcpt = ({ grow: 'rel', log: 'story' })[U.st.wcpt] || U.st.wcpt || 'pf'; // v61: 합친 탭
   const root = h('div', { class: 'wrap prof screen wcprof' });
   root.append(h('div', { class: 'sec ehead' }, h('div', { class: 'in dbhead' }, U.avatar ? h('span', { class: 'pfavw' }, U.avatar(64, { edit: true }), h('span', { class: 'pfavf' }, flag(p.nat, 20))) : flag(p.nat, 36),
     h('div', null, h('h2', { style: { margin: 0 } }, p.name), U.dotLine([U.natLnk(p.nat), p.pos, `${p.age}세`, s.car.status === 'free' ? '무소속' : s.phase === 'retired' ? '은퇴' : `계약 ${s.car.contract + 1}년 6월까지`])),
     h('div', { class: 'dbstat' }, h('div', { class: 'lbl' }, 'OVR'), h('b', null, C.ovrOf(p))), U.cardView ? h('button', { class: 'btn sm ghost pcbtn', title: '선수 카드 (3D)', onclick: () => U.cardView(-1) }, '선수 카드') : null,
     c ? h('div', { class: 'dbclub' }, h('span', { class: 'cc lnk', onclick: () => U.openClub(c.id) }, crest(c, 26), h('b', null, c.name)), h('div', { class: 'mute', style: { fontSize: '12px' } }, (w.lg[c.lg] || {}).name || '')) : h('div', { class: 'dbclub' }, h('span', { class: 'fachip' }, s.phase === 'retired' ? '은퇴' : '무소속')))));
   // v45: 다른 선수 프로필과 같은 구성 — 데스크톱은 2단(전부 보임), 모바일은 개요·시즌·경력·부상 탭. 커리어 전용 탭(관계·성장·에이전트·일지)만 더한다
-  const TB = [['pf', '프로필'], ['story', '스토리'], ['agent', '에이전트·생활'], ['rel', '관계'], ['grow', '성장'], ['log', '커리어 일지']].filter(([k]) => (k !== 'agent' || U.wcAgentTab) && (k !== 'story' || U.wcStoryTab));
-  const pm = U.st.wcpm = U.st.wcpm || 'ov';
+  // v61: 탭 6개 → 4개 — 프로필 · 계약·재정(에이전트·돈·부상·스태프) · 관계·성장 · 스토리·일지
+  const TB = [['pf', '프로필'], ['agent', '계약·재정'], ['rel', '관계·성장'], ['story', '스토리·일지']].filter(([k]) => k !== 'agent' || U.wcAgentTab);
+  const pm = U.st.wcpm = U.st.wcpm && U.st.wcpm !== 'inj' ? U.st.wcpm : U.st.wcpm === 'inj' ? 'car' : 'ov';
   root.append(h('div', { class: 'mtabs wcptabs dsk' }, ...TB.map(([k, l]) => h('button', { class: v === k ? 'on' : '', onclick: () => { U.st.wcpt = k; U.stay(); } }, l))));
-  const MT = [['ov', '개요'], ['st', '시즌'], ['car', '경력'], ['inj', '부상']].map(([k, l]) => [k, l, 'pf']).concat(TB.filter(([k]) => k !== 'pf').map(([k, l]) => [k, k === 'log' ? '일지' : k === 'agent' ? '에이전트' : l, k]));
+  const MT = [['ov', '개요'], ['st', '시즌'], ['car', '경력']].map(([k, l]) => [k, l, 'pf']).concat(TB.filter(([k]) => k !== 'pf').map(([k, l]) => [k, k === 'agent' ? '계약·돈' : k === 'rel' ? '관계' : k === 'story' ? '스토리' : l, k]));
   root.append(h('div', { class: 'pftabs pft7' }, ...MT.map(([k, l, view]) => h('button', { class: (view === 'pf' ? v === 'pf' && pm === k : v === view) ? 'on' : '', onclick: () => { U.st.wcpt = view; if (view === 'pf') U.st.wcpm = k; U.stay(); } }, l))));
-  if (v === 'rel') { const r = U.pages.rel(); [...r.children].slice(1).forEach(x => root.append(x)); return root; }
-  if (v === 'grow') { root.append(...growTab(s)); return root; }
-  if (v === 'log') { root.append(...logTab(s)); return root; }
+  const vv = U.st.wcpt;
+  if (vv === 'rel') { const r = U.pages.rel(); [...r.children].slice(1).forEach(x => root.append(x)); root.append(h('div', { class: 'lbl', style: { margin: '18px 0 8px' } }, '성장'), ...growTab(s)); return root; }
+  if (vv === 'story') { if (U.wcStoryTab) root.append(...U.wcStoryTab(s)); root.append(h('div', { class: 'lbl', style: { margin: '18px 0 8px' } }, '커리어 일지'), ...logTab(s)); return root; }
   if (v === 'agent' && U.wcAgentTab) { root.append(...U.wcAgentTab(s)); return root; }
-  if (v === 'story' && U.wcStoryTab) { root.append(...U.wcStoryTab(s)); return root; }
   const main = h('div', { class: 'pfm' }), side = h('div', { class: 'pfs' }), pf2 = h('div', { class: 'pf2' }, main, side);
   pf2.dataset.tab = pm; root.append(pf2);
   const tag = (el, k) => { if (el) el.dataset.pt = k; return el; };
@@ -437,7 +437,7 @@ function wcProfile() {
   const path = mePath(s, seasons);
   if (U.pfCareer && path.length) { try { side.append(tag(U.pfCareer(s, 'ME', P, path, seasons), 'car')); } catch (e) { console.error(e); } }
   const tr = trophySec(s); if (tr) side.append(tag(tr, 'car'));
-  side.append(...awardSec(s).map(x => tag(x, 'car')), tag(injSec(s), 'inj'));
+  side.append(...awardSec(s).map(x => tag(x, 'car')), tag(injSec(s), 'car')); // v61: 모바일 부상 탭은 경력으로
   if (U.cardSec) { const cs = U.cardSec(s); if (cs) side.append(tag(cs, 'car')); }
   if (U.photoHistSec) { const ph = U.photoHistSec(s); if (ph) side.append(tag(ph, 'car')); }
   // 그 탭에 보일 게 없으면 (예: 부상 이력 없음) 안내
@@ -545,11 +545,14 @@ function supPanel(s) {
   const W = s.wc, SUP = WC().SUP, U0 = W.sup || {};
   return h('div', { class: 'panel' }, h('div', { class: 'ph', style: { padding: '12px 16px' } }, h('b', null, '지원 스태프·생활'), h('span', { class: 'mute', style: { fontSize: '12px' } }, `재산 ${C.fmtEUR(Math.max(0, s.p.money || 0))} · 주급 ${s.car.wage ? U.wageTxt(s.car.wage) : '-'}`)),
     h('div', { style: { display: 'grid', gap: '6px', padding: '0 16px 14px' } },
-      ...Object.keys(SUP).filter(k => k !== 'agent' || !WC().AGENTS).map(k => h('div', { class: 'wcsup' }, h('div', null, h('b', null, SUP[k][0]), h('small', { class: 'mute' }, SUP[k][1])), h('span', { class: 'mute', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, `${C.fmtEUR(WC().supCost(s, k))} /시즌`),
-        h('button', { class: 'btn sm' + (U0[k] ? '' : ' ghost'), onclick: () => { const r = WC().supSet(s, k, !U0[k]); if (r.no) toast(r.why); U.save(); U.stay(); } }, U0[k] ? '계약 중 · 중단' : (W.supPd || {})[k] ? '다시 시작 (비용 냄)' : '계약'))),
+      ...Object.keys(SUP).filter(k => k !== 'agent' || !WC().AGENTS).map(k => { const lv = WC().supLv(s, k), T = WC().SUPT[k] || [];
+        return h('div', { class: 'wcsup tier' }, h('div', null, h('b', null, lv ? `${SUP[k][0]} · ${T[lv - 1] || WC().TIER[lv].l}` : SUP[k][0]), h('small', { class: 'mute' }, SUP[k][1])),
+          U.tierSeg(lv, i => `${T[i - 1] || WC().TIER[i].l}\n${C.fmtEUR(Math.round(WC().supCost(s, k, i) / 12))}/월`, v => { const r = WC().supSet(s, k, v || false); if (r.no) toast(r.why); U.save(); U.stay(); })); }),
       h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '한 시즌 비용을 12개월로 나눠 매달 1일에 냅니다. 중단하면 그다음 달부터 나가지 않습니다. 재산이 모자라면 자동으로 끝납니다.')));
 }
 U.wcSupPanel = supPanel;
+// v61: 등급 선택 (없음·기본·고급·최고급) — 위는 등급 이름, 아래는 한 달 비용
+U.tierSeg = (lv, lab, on) => h('div', { class: 'tierseg' }, h('button', { class: !lv ? 'on' : '', onclick: () => on(0) }, '안 함'), ...[1, 2, 3].map(i => { const [a, b] = lab(i).split('\n'); return h('button', { class: lv === i ? 'on' : '', onclick: () => on(i) }, h('b', null, a), h('small', null, b)); }));
 
 // ================= 시즌 결산: 능력치 변화 =================
 U.wcGrowBox = function (g, anim) {

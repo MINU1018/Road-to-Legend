@@ -4,9 +4,11 @@
 const C = G.TC, U = G.TCUI;
 const { h, svg, toast } = U;
 
-U.SKINS = [['base', '차콜', '#13161c', '#f2c14e'], ['navy', '미드나이트', '#111a2b', '#f2c14e'], ['pitch', '피치 그린', '#0f1c16', '#7ee2a8'], ['royal', '로열 퍼플', '#171226', '#c9a7ff'], ['red', '레드', '#1c1214', '#ff7a6b'], ['ice', '아이스 블루', '#0f1a22', '#7fd3ff'], ['oled', 'OLED 블랙', '#0a0a0a', '#f2c14e']];
+U.SKINS = [['base', '차콜', '#13161c', '#f2c14e'], ['navy', '미드나이트', '#111a2b', '#f2c14e'], ['pitch', '피치 그린', '#0f1c16', '#7ee2a8'], ['royal', '로열 퍼플', '#171226', '#c9a7ff'], ['red', '레드', '#1c1214', '#ff7a6b'], ['ice', '아이스 블루', '#0f1a22', '#7fd3ff'], ['oled', 'OLED 블랙', '#0a0a0a', '#f2c14e'], ['ember', '엠버', '#1b130c', '#ff9f43'], ['teal', '틸', '#0c1918', '#4fd1c5'], ['rose', '로즈', '#1b1117', '#ff8fb7'], ['slate', '슬레이트', '#141821', '#9fb4d9'], ['gold', '레전드 골드', '#17130a', '#e8c26a'], ['mint', '민트', '#0e1a16', '#9af0c8']]; // v61: 스킨 추가
 U.applyCfg = function () {
   const de = document.documentElement; de.dataset.skin = C.cfg.skin || 'base'; // v58: 스킨
+  const md = C.cfg.mode === 'auto' ? (G.matchMedia && G.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : (C.cfg.mode || 'dark'); de.dataset.mode = md; // v61: 다크/화이트
+  { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = md === 'light' ? '#f4f5f7' : '#0b0d11'; }
   de.style.zoom = C.cfg.uiScale && C.cfg.uiScale !== 100 ? C.cfg.uiScale / 100 : ''; // v58: 화면 크기
   document.documentElement.classList.toggle('reduce', C.cfg.anim === 'reduced');
   U.st.speed = U.normSpeed(C.cfg.simSpeed);
@@ -59,6 +61,7 @@ U.viewSettings = function () {
     legacyRow('선택지 확률 표시', '이벤트 결과 옆에 확률(%)을 보여 줍니다', toggle('odds', cfg.showOdds, v => { cfg.showOdds = v; saveCfg(); }))));
   // 화면·연출
   root.append(card('스킨·화면 크기', '바로 적용되고 이 브라우저에 기억합니다.',
+    row('밝기', '어두운 화면·밝은 화면 (기기 설정 따르기)', seg('mode', cfg.mode || 'dark', [['dark', '다크'], ['light', '화이트'], ['auto', '기기 설정']], v => { cfg.mode = v; saveCfg(); })),
     row('스킨', '배경·상자·강조 색', h('div', { class: 'skinsel' }, ...U.SKINS.map(([k, l, bg, ac]) => h('button', { class: 'skinb' + ((cfg.skin || 'base') === k ? ' on' : ''), style: { '--sb': bg, '--sa': ac }, onclick: e => { cfg.skin = k; saveCfg(); e.currentTarget.parentNode.querySelectorAll('.skinb').forEach(b => b.classList.toggle('on', b === e.currentTarget)); } }, h('i'), h('span', null, l))))),
     row('화면 크기', '글자와 상자를 함께 키우거나 줄입니다', seg('uis', String(cfg.uiScale || 100), [['90', '작게'], ['100', '기본'], ['110', '크게'], ['120', '아주 크게']], v => { cfg.uiScale = +v; saveCfg(); }))));
   root.append(card('화면·연출', null,

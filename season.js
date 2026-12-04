@@ -175,8 +175,9 @@ C.playerMatch = playerMatch;
 
 // 평점 (FotMob 스타일)
 function matchRating(p, st, res) {
-  const role = roleOf(p), f = st.min / 90;
-  if (st.min < 10) return 0;
+  const role = roleOf(p), f = Math.max(st.min, 10) / 90;
+  // v61: 10분 미만은 평점 없음 — 단, 그 사이 골·도움을 올리면 예외로 평점을 준다
+  if (st.min < 10 && !(st.goals || st.assists)) return 0;
   const att = ['ST', 'W', 'AM'].includes(role);
   let r = 6.05 + .25 * f;
   r += st.goals * (att ? .82 : 1.05) + st.assists * .6 + st.chances * .09 + st.bigCh * .12;
@@ -191,12 +192,15 @@ function matchRating(p, st, res) {
   if (['CB', 'FB', 'DM', 'GK'].includes(role)) { if (st.cs) r += role === 'GK' ? .55 : .35; r -= st.concOn * (role === 'GK' ? .2 : .12); }
   if (role === 'GK') r += st.saves * .17 + st.gPrev * .35 + st.claims * .04;
   r += N(0, .2);
-  // 짧게 뛴 교체(45분 미만): FotMob처럼 큰 실수가 없으면 6점대 초반. 기준점을 올리고 플러스·마이너스 폭을 줄인다
-  if (st.min < 45) {
-    const b0 = 6.05 + .25 * f, b1 = 6.3 - (st.min - 10) / 35 * (6.3 - 6.175), k = .6 + .4 * st.min / 45;
-    r = b1 + (r - b0) * k;
+  // v61: 출전 시간 보정 — 쌓은 기록(플러스)은 90분 환산 쪽으로 늘려 주되 √(90/분)·최대 1.5배(15분 미만 1.25배)로 완충, 실수(마이너스)는 그대로.
+  //  기준점도 출전 시간과 거의 무관하게(6.25~6.30) — 짧게 뛰었다는 이유만으로 평점이 깎이지 않는다
+  if (st.min < 90) {
+    const b0 = 6.05 + .25 * f, D = r - b0, m = clamp(Math.sqrt(90 / Math.max(st.min, 10)), 1, st.min < 15 ? 1.25 : 1.5);
+    r = 6.25 + .05 * f + (D > 0 ? D * m : D);
+    // 교체 투입 임팩트: 60분 이후 들어와 골·도움을 올리고 지지 않았다면 조금 더
+    if (st.min <= 35 && (st.goals || st.assists) && res >= 0) r += .1;
     const blunder = st.yellow || st.red || (st.penTaken - st.penGoals) > 0 || (['CB', 'FB', 'DM', 'GK'].includes(role) && st.concOn > 0);
-    if (!blunder) r = Math.max(r, 6.0);
+    if (st.min < 45 && !blunder) r = Math.max(r, 6.0);
   }
   return +clamp(r, 3.2, 10).toFixed(1);
 }
@@ -339,7 +343,7 @@ function ntReeval(S, d) {
   const pool = ss.pools[p.nat]; if (!pool) return;
   const g = C.NTG[p.pos], arr = pool[g] || [], [squadN, startN] = C.NTSLOTS[g];
   const recent = ss.matches.filter(m => m.d != null && m.d <= d && m.d > d - 80 && !['nt', 'ntY', 'youth'].includes(m.comp));
-  const rated = recent.filter(m => m.played && m.rating), avg = rated.length ? rated.reduce((a, m) => a + m.rating, 0) / rated.length : null;
+  const rated = recent.filter(m => m.played && m.rating), avg = rated.length ? C.ratingW(rated) : null; // v61: 출전 시간 가중
   let form = avg == null ? (recent.length >= 4 ? -3 : 0) : clamp((avg - 6.8) * 4.5, -4, 6);
   if (recent.length >= 4) { const sh = recent.filter(m => m.played).length / recent.length; if (sh < .35) form -= 2.5; else if (sh > .8) form += .8; }
   const me = C.effOvr(p) + (S.wc && S.wc.rel ? clamp((S.wc.rel.nt || 0) * 2, -2, 2) : 0) + form;
@@ -617,7 +621,7 @@ async function userMatch(S, o, hooks) {
     const res = rec.gf > rec.ga ? 1 : rec.gf < rec.ga ? -1 : 0;
     rec.rating = matchRating(p, rec.st, res);
     if ((o.imp || 0) >= 2 && C.hasTrait && C.hasTrait(p, 'bigGame')) rec.rating = Math.min(10, +(rec.rating + .2).toFixed(1));
-    if (rec.st.min >= 10) { rec.st.ratingSum = rec.rating; rec.st.rated = 1; }
+    if (rec.rating) { rec.st.ratingSum = rec.rating; rec.st.rated = 1; }
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
     if (rec.rating >= 8.3 || (rec.rating >= 7.9 && res > 0 && rec.st.goals + rec.st.assists >= 2)) { rec.st.motm = 1; rec.motm = true; }
     // 신뢰도·폼
@@ -646,28 +650,44 @@ function injuryState(S, d) {
   const dayNow = d || (S.ss && S.ss.lastDay) || 0;
   const recent = hist.filter(x => dayNow - x.d < 365);
   const last = hist[hist.length - 1];
-  const sinceBack = last ? dayNow - (last.d + last.days) : 999;
+  const sinceBack = last ? dayNow - (last.d + last.days) + (last.safe ? 20 : 0) : 999; // v61: 최고 병원 치료는 복귀 직후 재발 위험 기간을 줄인다
   const ms = S.ss ? S.ss.matches.filter(m => m.played && dayNow - m.d <= 14) : [];
   const load = ms.reduce((a, m) => a + (m.min || 0), 0);
   const fatigue = clamp((load - 270) / 180, 0, 1.5); // 2주에 270분 넘게 뛰면 피로 누적
-  const mult = (1 + recent.length * .28 + recent.filter(x => x.days >= 36).length * .25) * (sinceBack < 21 ? 1.8 : sinceBack < 45 ? 1.3 : 1) * (1 + fatigue * .35);
+  const mk = S.wc && C.WC && C.WC.supEf ? 1 - .22 * C.WC.supEf(S, 'med') : 1; // v61: 의료팀 등급이 높을수록 재발 위험·누적 영향이 줄어든다
+  const mult = (1 + (recent.length * .28 + recent.filter(x => x.days >= 36).length * .25) * mk) * (sinceBack < 21 ? 1 + .8 * mk : sinceBack < 45 ? 1 + .3 * mk : 1) * (1 + fatigue * .35);
   return { recent: recent.length, sinceBack, fatigue, mult, total: hist.length, days: hist.reduce((a, x) => a + x.days, 0) };
 }
 C.injuryState = injuryState;
+// v61: 경기 밖 부상 — 훈련·일상에서도 피로·체질·나이에 따라 확률적으로 (월드 커리어, 하루 단위)
+C.trainInj = function (S, d) {
+  const p = S.p, ss = S.ss; if (!S.wc || !ss || ss.inj > 0 || !['first', 'loan', 'youth'].includes(S.car.status)) return;
+  const stt = injuryState(S, d), medF = C.WC && C.WC.supEf ? 1 - .14 * C.WC.supEf(S, 'med') : 1;
+  const pr = .00045 * stt.mult * medF * p.hid.inj * C.diff().inj * ({ low: .6, normal: 1, high: 1.4 }[C.cfg.injuries] || 1) * (p.age > 30 ? 1 + (p.age - 30) * .08 : 1);
+  if (R() >= pr) return;
+  const days = Math.round((R() < .7 ? rint(4, 12) : rint(13, 30)) * clamp(p.hid.inj, .8, 1.5) * (1 - .07 * (C.WC && C.WC.supEf ? C.WC.supEf(S, 'med') : 0)));
+  const kind = pick(['훈련 중 근육 부상', '훈련 중 발목 염좌', '허리 통증', '종아리 근육 경직', '훈련 중 타박상']);
+  ss.inj = days; ss.injT = null; ss.injD = d; ss.injDays = days; ss.injuries = (ss.injuries || []).concat({ d, days, kind });
+  (p.injHist = p.injHist || []).push({ y: ss.year, d, age: p.age, club: ss.club, comp: '훈련', opp: '', days, kind, reinj: 0, after: [] });
+  if (C.WC && C.WC.note) C.WC.note(S, `${kind} — ${days}일 결장 예상`, -1);
+  if (C.TX && C.TX.inbox) C.TX.inbox(S, { k: 'req', t: `훈련 중 부상 — ${kind} (${days}일)${days >= 10 ? ' · 치료 방법을 고를 수 있습니다' : ''}`, go: 'life', big: days >= 10 ? 1 : 0 });
+};
 function injuryRoll(S, rec, minutes) {
   const p = S.p, ss = S.ss;
   const it = C.INTENSITY[S.car.intensity || 'normal'][2] * (S.car.focus === 'care' ? .75 : 1);
   const stt = injuryState(S, rec.d);
-  const pr = .0062 * stt.mult * (C.hasTrait && C.hasTrait(p, 'iron') ? .75 : 1) * p.hid.inj * C.diff().inj * ({ low: .6, normal: 1, high: 1.4 }[C.cfg.injuries] || 1) * it * (p.age > 30 ? 1 + (p.age - 30) * .09 : 1) * (minutes / 90);
+  const medF = S.wc && C.WC && C.WC.supEf ? 1 - .14 * C.WC.supEf(S, 'med') : 1; // v61
+  const pr = (S.wc ? .0105 : .0062) * medF * stt.mult * (C.hasTrait && C.hasTrait(p, 'iron') ? .75 : 1) * p.hid.inj * C.diff().inj * ({ low: .6, normal: 1, high: 1.4 }[C.cfg.injuries] || 1) * it * (p.age > 30 ? 1 + (p.age - 30) * .09 : 1) * (minutes / 90);
   if (R() < pr) {
     const t = R();
     let days = t < .55 ? rint(6, 14) : t < .85 ? rint(15, 35) : t < .96 ? rint(36, 90) : rint(120, 260);
     // 복귀 직후 재발·나이·부상 체질이면 더 길어진다
     const reinj = stt.sinceBack < 30;
-    days = Math.round(days * (reinj ? rnd(1.2, 1.6) : 1) * (p.age > 28 ? 1 + (p.age - 28) * .03 : 1) * clamp(p.hid.inj, .8, 1.6));
+    days = Math.round(days * (reinj ? rnd(1.2, 1.6) : 1) * (p.age > 28 ? 1 + (p.age - 28) * .03 : 1) * clamp(p.hid.inj, .8, 1.6) * (S.wc && C.WC && C.WC.supEf ? 1 - .07 * C.WC.supEf(S, 'med') : 1));
     const kinds = days < 15 ? ['발목 염좌', '타박상', '근육 피로', '허벅지 경미한 부상'] : days < 36 ? ['햄스트링 부상', '종아리 근육 부상', '사타구니 부상', '발목 인대 부상'] : days < 91 ? ['허벅지 근육 파열', '중족골 골절', '무릎 내측 인대 부상'] : ['전방십자인대 파열', '아킬레스건 파열', '정강이뼈 골절'];
     const kind = reinj && p.injHist && p.injHist.length ? p.injHist[p.injHist.length - 1].kind + ' 재발' : pick(kinds);
-    ss.inj = days; rec.injury = { days, kind };
+    ss.inj = days; rec.injury = { days, kind }; ss.injT = null; ss.injD = rec.d; ss.injDays = days;
+    if (S.wc && C.TX && C.TX.inbox && days >= 10) C.TX.inbox(S, { k: 'req', t: `부상 — ${kind} (${days}일) · 치료 방법을 고를 수 있습니다 (내 선수 > 에이전트·생활)`, go: 'life', big: 1 });
     ss.injuries = (ss.injuries || []).concat({ d: rec.d, days, kind });
     // 후유증: 확률적으로 커리어 수명 단축·부상 체질화
     const after = [];
@@ -746,7 +766,7 @@ async function doNational(S, fx, hooks) {
     const r = playerMatch(p, { lamT, lamO, minutes, start: sel0.start, sT: myS, sO: oS, penTaker: ss.penTaker && sel0.start });
     Object.assign(rec, { gf: r.gf, ga: r.ga, st: r.st, shots: r.shots, played: true, start: sel0.start, min: minutes });
     const res = rec.gf > rec.ga ? 1 : rec.gf < rec.ga ? -1 : 0;
-    rec.rating = matchRating(p, rec.st, res); rec.st.ratingSum = rec.rating; rec.st.rated = rec.st.min >= 10 ? 1 : 0;
+    rec.rating = matchRating(p, rec.st, res); rec.st.ratingSum = rec.rating; rec.st.rated = rec.rating ? 1 : 0;
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
   } else { const [a, b] = C.quickMatch(myS, oS, rec.home ? 1 : -1); rec.gf = a; rec.ga = b; rec.why = inj ? '부상' : outMd ? '명단 제외 (23명)' : '미출전'; }
   ss.matches.push(rec);
@@ -777,6 +797,8 @@ C.logExtra = m => {
 };
 const avgRating = st => st.rated ? +(st.ratingSum / st.rated).toFixed(2) : 0;
 C.avgRating = avgRating;
+// v61: 출전 시간 가중 평균 평점 — 평가(성장·구단 신뢰·시장 평가·역할)용. 교체로 짧게 뛴 경기는 덜 반영 (가중치 = 분/90, 최소 0.35)
+C.ratingW = function (M) { let a = 0, w = 0; for (const m of M || []) { if (!m.played || !m.rating) continue; const k = clamp((m.min || 0) / 90, .35, 1); a += m.rating * k; w += k; } return w ? a / w : null; };
 // 리그 우승 경력에 필요한 최소 출전 (경기 수의 15%, 최소 3경기)
 C.lgMinApps = gp => Math.max(3, Math.ceil((gp || 30) * .15));
 

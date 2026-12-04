@@ -83,12 +83,16 @@ U.pickPhoto = async () => {
 U.setPhoto = async url => { const s = S(); if (!s || !s.p || !url) return false;
   seedHist(s); s.p.photo = url; if (U._lastSrc) { s.p.photoSrc = U._lastSrc; U._lastSrc = null; } await addHist(s, url); U.save && U.save(); toast('프로필 사진을 바꿨습니다.'); U.stay && U.stay(); return true; };
 // ---------- v54 사진 기록: 바꿀 때마다 작은 사본(게임 날짜·나이·소속)을 저장 파일에, 로그인돼 있으면 원본을 클라우드에 ----------
+const scaleTo = (url, M, q) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { const k = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', q || .86)); }; im.onerror = rej; im.src = url; });
 const thumb = (url, N) => new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = N || 112; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); try { res(c.toDataURL('image/jpeg', .82)); } catch (e) { res(null); } }; im.onerror = () => res(null); im.src = url; });
 const cloudOk = () => !!(U.cloud && U.cloud.on && U.cloud.on() && U.cloud.logged && U.cloud.logged());
 function histOf(s) { return s.p.photoHist || (s.p.photoHist = []); }
 function seedHist(s) { if (s.p.photo && !histOf(s).length) histOf(s).push({ id: s.p.photoId = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: s.w.cal ? s.w.cal.d : null, y: s.w.year, age: s.p.age, club: s.car && s.car.club, ts: Date.now(), th: null, seed: 1, full: s.p.photo }); }
 async function addHist(s, url) {
   const H = histOf(s), e = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: s.w.cal ? s.w.cal.d : null, y: s.w.year, age: s.p.age, club: s.car && s.car.club, ts: Date.now(), th: await thumb(url) };
+  // v61: 선수 카드용 중간 해상도(긴 변 900px) 원본도 보관 — 112px 썸네일로 카드를 만들면 흐렸다. 용량 때문에 최근 12장까지만
+  try { if (s.p.photoSrc) e.md = await scaleTo(s.p.photoSrc, 900, .86); } catch (er) { /* */ }
+  { const M = H.filter(x => x.md); if (M.length >= 12) for (const x of M.slice(0, M.length - 11)) delete x.md; }
   for (const x of H) if (x.full) { if (!x.th) x.th = await thumb(x.full); delete x.full; }
   H.push(e); if (H.length > 30) H.splice(0, H.length - 30);
   s.p.photoId = e.id;
@@ -166,7 +170,7 @@ function bellTodo(s) {
   // v54: 관심 구단은 '새로 생기거나 단계가 오른 구단'만 (에이전트 탭을 열면 확인한 것으로)
   { const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], seen = new Set(s.wc.intSeen || []), nw = vis.filter(x => !seen.has(x.c + ':' + x.lv)).length; if (nw) t.push([`관심 구단 소식 ${nw}건`, '누르면 확인 처리 · 에이전트 탭에서 보기', () => { s.wc.intSeen = vis.map(x => x.c + ':' + x.lv); U.save && U.save(); U.st.wcpt = 'agent'; U.setTab('profile'); }]); }
   const of = (s.offers || []).length; if (of && s.phase === 'window') t.push([`이적 제안 ${of}건`, '홈에서 결정', () => U.setTab('career')]);
-  if (s.ss && s.ss.inj > 0) t.push(['부상 중', `복귀까지 약 ${s.ss.inj}일`, () => { U.st.wcpm = 'inj'; U.st.wcpt = 'pf'; U.setTab('profile'); }, 1]);
+  if (s.ss && s.ss.inj > 0) t.push(['부상 중', `복귀까지 약 ${s.ss.inj}일`, () => { U.st.wcpt = 'agent'; U.setTab('profile'); }, 1]);
   if (s.ss && s.ss.susp > 0) t.push(['출장 정지', `${s.ss.susp}경기 남음`, null, 1]);
   { const of = U.clubOffers ? U.clubOffers() : []; if (of.length) t.push([`재계약 제안 ${of.length}건`, '내 구단에서 답하기', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }]); }
   { const q = s.wc.req, pe = q ? q.log.filter(x => x.st === 'pend').length : 0; if (pe) t.push([`검토 중인 요청 ${pe}건`, '내 구단 · 답이 오면 알려 드립니다', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }, 1]); }

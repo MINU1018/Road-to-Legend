@@ -76,10 +76,17 @@ CL.save = async function (S, slot) {
   await fresh(); if (!CL.sess.uid) await CL.who();
   const t = G.TCG.serialize(S, true) || G.TCG.serialize(Object.assign({}, S, { phase: S.mode === 'world' ? 'world' : 'window' }), true);
   const b = await gz(t), meta = Object.assign(CL.metaOf(S), { size: b.size, raw: t.length, gz: b.type === 'application/gzip' ? 1 : 0 });
-  await up(pathOf(slot) + '.json' + (meta.gz ? '.gz' : ''), b, b.type);
+  // v61: Supabase 무료 요금제는 파일 하나에 50MB 제한 — 압축본이 40MB를 넘으면 40MB씩 나눠 올리고(.p0, .p1 …), 불러올 때 이어 붙인다
+  const old = (CL.list || {})[slot] || {}, base = pathOf(slot) + '.json' + (meta.gz ? '.gz' : '');
+  if (b.size > PART) { const n = Math.ceil(b.size / PART); meta.parts = n;
+    for (let i = 0; i < n; i++) { CL.prog && CL.prog(`나눠 올리는 중 ${i + 1}/${n}`); await up(`${base}.p${i}`, b.slice(i * PART, (i + 1) * PART, b.type), b.type); }
+    await del([base].concat(old.parts > n ? Array.from({ length: old.parts - n }, (_, i) => `${base}.p${n + i}`) : [])); }
+  else { await up(base, b, b.type); if (old.parts) await del(Array.from({ length: old.parts }, (_, i) => `${base}.p${i}`)); }
   await up(pathOf(slot) + '.meta.json', new Blob([JSON.stringify(meta)], { type: 'application/json' }), 'application/json');
   CL.list = null; return meta;
 };
+const PART = 40 * 1024 * 1024;
+async function del(paths) { if (!paths.length) return; try { await fetch(`${CL.cfg.url}/storage/v1/object/${BUCKET}`, { method: 'DELETE', headers: H(true, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: paths }) }); } catch (e) { } }
 CL.slots = async function () {
   await fresh(); if (!CL.sess.uid) await CL.who();
   const r = await fetch(`${CL.cfg.url}/storage/v1/object/list/${BUCKET}`, { method: 'POST', headers: H(true, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefix: CL.sess.uid + '/', limit: 100, offset: 0, sortBy: { column: 'name', order: 'asc' } }) });
@@ -91,15 +98,17 @@ CL.slots = async function () {
 };
 CL.load = async function (slot) {
   await fresh(); const meta = (CL.list || {})[slot] || {};
-  const r = await fetch(`${CL.cfg.url}/storage/v1/object/authenticated/${BUCKET}/${pathOf(slot)}.json${meta.gz === 0 ? '' : '.gz'}`, { headers: H(true), cache: 'no-store' });
-  if (!r.ok) throw new Error('불러오기 오류 ' + r.status);
-  const o = G.TCG.parse((await gunz(await r.blob(), meta.gz !== 0)).trim());
+  const base = `${CL.cfg.url}/storage/v1/object/authenticated/${BUCKET}/${pathOf(slot)}.json${meta.gz === 0 ? '' : '.gz'}`;
+  let blob;
+  if (meta.parts) { const B = []; for (let i = 0; i < meta.parts; i++) { const r = await fetch(`${base}.p${i}`, { headers: H(true), cache: 'no-store' }); if (!r.ok) throw new Error(`불러오기 오류 ${r.status} (조각 ${i + 1}/${meta.parts})`); B.push(await r.blob()); } blob = new Blob(B); } // v61: 나눠 저장한 파일
+  else { const r = await fetch(base, { headers: H(true), cache: 'no-store' }); if (!r.ok) throw new Error('불러오기 오류 ' + r.status); blob = await r.blob(); }
+  const o = G.TCG.parse((await gunz(blob, meta.gz !== 0)).trim());
   if (!o || !o.w) throw new Error('저장 파일 형식이 맞지 않습니다.');
   return o;
 };
 CL.remove = async function (slot) {
   await fresh();
-  const r = await fetch(`${CL.cfg.url}/storage/v1/object/${BUCKET}`, { method: 'DELETE', headers: H(true, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: [pathOf(slot) + '.json.gz', pathOf(slot) + '.json', pathOf(slot) + '.meta.json'] }) });
+  const r = await fetch(`${CL.cfg.url}/storage/v1/object/${BUCKET}`, { method: 'DELETE', headers: H(true, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: [pathOf(slot) + '.json.gz', pathOf(slot) + '.json', pathOf(slot) + '.meta.json'].concat(Array.from({ length: Math.max(((CL.list || {})[slot] || {}).parts || 0, 12) }, (_, i) => pathOf(slot) + '.json.gz.p' + i)) }) });
   if (!r.ok) throw new Error('삭제 오류 ' + r.status); CL.list = null;
 };
 // 시즌이 끝날 때 자동 백업 (설정에서 켬): 'auto' 슬롯

@@ -108,6 +108,18 @@ WC.repTier = function (S) {
   if (vet && i < 8) t = (i >= 4 ? '노련한 ' : '베테랑 ') + (i <= 1 ? '프로' : t);
   return { t, track: 'a', i, vet, sc: Math.round(r.sc) };
 };
+// v61: 은퇴 후 진로 — 에이전트와 준비한 단계(지도자 자격·해설·경영), 계약의 '은퇴 후 코칭스태프' 조항, 명성 등급·마지막 구단으로 정해진다
+WC.afterCareer = function (S) {
+  const A = (S.wc && S.wc.agS) || {}, f = A.fut || 0, K = S.car.ct || {}, rt = WC.repTier ? WC.repTier(S) : { i: 2, track: 'a' }, last = (S.hist || []).filter(x => x.club).slice(-1)[0], cn = last ? last.clubName : '';
+  const out = [];
+  if (K.coach || f >= 4) out.push(K.coach ? `${cn} 코칭스태프 합류 (계약 조항)` : f >= 4 ? '지도자 A급 자격으로 구단 코치 제의' : '');
+  else if (f >= 1) out.push(`지도자 ${f >= 2 ? 'B' : 'C'}급 자격 — 유소년 코치로 시작`);
+  if (f >= 3 || rt.i >= 6) out.push(rt.i >= 7 ? '방송사 메인 해설위원' : '방송 해설위원');
+  if (f >= 5) out.push(`${cn} 스포츠 디렉터 후보`);
+  if (rt.i >= 8) out.push(`${cn} 구단 앰배서더`);
+  if (!out.filter(Boolean).length) out.push(rt.i >= 4 ? '지역 방송·행사 출연' : '은퇴 후 계획 없음 (에이전트와 진로를 준비하지 않음)');
+  return out.filter(Boolean);
+};
 // v59: 나이·처우에 따른 기대 평점 — 21~22세까지는 너그럽게, 높은 주급·핵심 역할이면 더 높게 본다
 WC.ageAdj = age => age <= 18 ? -.4 : age === 19 ? -.32 : age === 20 ? -.25 : age === 21 ? -.17 : age === 22 ? -.1 : age === 23 ? -.04 : 0;
 WC.expR = (S, age) => 6.8 + WC.ageAdj(age != null ? age : S.p.age) + (S.wc && S.wc.star ? .1 : 0) + (S.ss && S.ss.role === 'key' ? .06 : 0);
@@ -119,7 +131,7 @@ function growCore(S, ctx) {
   const ga = age - (h.peak - 27.5) * .5 - (gk ? 2 : 0); // 전성기가 늦은 선수·골키퍼는 늦게 여문다
   const play = clamp((ctx.minShare || 0) * 1.3, 0, 1.15);
   const perf = clamp((ctx.rating || 6.65) - (6.65 + WC.ageAdj(p.age)), -.8, 1) * (ctx.minShare > .05 ? 1 : 0); // v59: 어린 나이일수록 같은 평점도 더 높게 친다
-  const lg = clamp((1 - (h.lon || 1)) * 3, -2, 2.5) + (S.wc.sup && S.wc.sup.med ? .6 : 0); // 선수 생명 성향 (년) · 의료팀이 있으면 조금 길게
+  const lg = clamp((1 - (h.lon || 1)) * 3, -2, 2.5) + .6 * WC.supEf(S, 'med'); // v61: 등급만큼 // 선수 생명 성향 (년) · 의료팀이 있으면 조금 길게
   if (ga <= 23) {
     pot += perf * 2 * play + N(-.35, 1.1) - (play < .2 && ga >= 20 ? rnd(0, 1.5) : 0) - (ga >= 21 && pot - o >= 8 ? rnd(0, 1.2) : 0);
     if (pot > o) o += (pot - o) * rnd(.15, .32) * (.62 + .6 * play) * (ga <= 20 ? 1.1 : 1) + perf * 2.2 * play + N(.45, 1) + play * Math.max(0, 22 - ga) * .22; // v59: 10대에 1군에서 뛴 시간은 성장에 훨씬 크게
@@ -128,20 +140,22 @@ function growCore(S, ctx) {
   } else if (pot > o) pot = Math.max(o, pot - rnd(0, 1.8));
   // v60: 23세 이후에도 활약이 성장을 이끈다 — 리그 수준(소속 구단 전력)으로 보정한 활약만큼 오르고, 꾸준한 활약은 재능 한계도 밀어 올린다
   const lgf = clamp(.7 + ((ctx.clubLv || 70) - 65) * .02, .6, 1.25), perfX = perf * play * lgf;
-  if (h.cap && perfX > .3 && ga <= 31) h.cap = Math.min(97, h.cap + perfX * rnd(1.2, 2.2));
-  if (ga > 23 && ga <= 28) o += N(0, 1.1) + perfX * 1.7 + (perfX > .35 ? .6 : 0);
-  else if (ga > 28 && ga <= 30) o += N(-.5, 1.1) + perfX * .9;
-  else if (ga > 30) o += (perfX > .3 ? perfX * .6 : 0) - Math.max(0, ga - 30 - lg * .5) * rnd(.25, .75) * (perfX > .3 ? .6 : 1) - rnd(0, .7); // 꾸준히 잘하면 노쇠도 늦게
-  if (ga > 23 && perfX > .2) pot = Math.max(pot, o + perfX * 1.5);
-  if (ga >= 24 && ga <= 30 && pot > o) o += (pot - o) * rnd(.25, .6);
+  // v61: 나이에 따라 활약이 주는 효과가 달라진다 — 20대 중반까지는 성장, 29세부터는 하락을 막는 정도(순증가 최대 +0.3), 31세 이후 재능 한계는 오르지 않는다
+  if (h.cap && perfX > .3 && ga <= 28) h.cap = Math.min(97, h.cap + perfX * rnd(1.2, 2.2) * (ga <= 26 ? 1 : .55));
+  if (ga > 23 && ga <= 27) o += N(0, 1.1) + perfX * 1.7 + (perfX > .35 ? .6 : 0);
+  else if (ga === 28) o += N(-.2, .9) + perfX * 1.1;
+  else if (ga >= 29) { const dec = Math.max(0, ga - 29 - lg * .5) * rnd(.3, .8) + rnd(0, .6) + (ga >= 29 && ga <= 30 ? .2 : 0);
+    o += -dec + Math.min(dec + .3, Math.max(0, perfX) * 1.3); } // 꾸준히 잘하면 노쇠를 늦춘다 (거꾸로 크게 오르지는 않음)
+  if (ga > 23 && ga <= 28 && perfX > .2) pot = Math.max(pot, o + perfX * (ga <= 26 ? 1.5 : .8));
+  if (ga >= 24 && ga <= 28 && pot > o) o += (pot - o) * rnd(.25, .6);
   // 갈림길
-  let ev = 0; const rr = R(), med = S.wc.sup && S.wc.sup.med, LM = C.WCL ? C.WCL.growMod(S) : {}, stg = (has(S, 'pro') ? .6 : 1) * (med ? .8 : 1) * (LM.mental ? .75 : 1);
+  let ev = 0; const rr = R(), med = S.wc.sup && S.wc.sup.med, LM = C.WCL ? C.WCL.growMod(S) : {}, stg = (has(S, 'pro') ? .6 : 1) * (1 - .2 * WC.supEf(S, 'med') / 1.3) * (1 - .25 * (LM.mental || 0) / 1.3); // v61: 등급 효과
   if (ga >= 18 && ga <= 25 && rr < (ga <= 22 && pot >= o + 6 ? .09 : .055)) { o += rint(2, 5) + (ga <= 21 && pot >= o + 8 ? rint(0, 3) : 0); pot += rint(1, 4); ev = 1; }
   else if (ga <= 23 && rr < .055 + .08 * stg) { o -= Math.max(0, o - o0) * .7; pot -= rint(2, 5); ev = 2; }
   else if (ga >= 24 && ga <= 31 && rr < .055 + .1 * stg) { o -= rint(2, 4); ev = 3; }
   else if (ga >= 24 && ga <= 27 && rr < .185) { o += rint(2, 4); pot = Math.max(pot, o + 1); ev = 4; }
   if (ga >= 30 && !ev && R() < .1 * (has(S, 'pro') ? .7 : 1)) { o -= rint(2, 4); ev = 5; }
-  if (LM.trainer) o += ga <= 29 ? rnd(.15, .8) * (.5 + .5 * play) : rnd(.3, 1); // 개인 트레이너 (v45)
+  if (LM.trainer) o += (ga <= 29 ? rnd(.15, .8) * (.5 + .5 * play) : rnd(.3, 1)) * LM.trainer; // 개인 트레이너 (v45) · v61 등급 배수
   if (ctx.ygb > 0) { o += ctx.ygb * .8; pot = Math.max(pot, o + ctx.ygb * .5); } // 1군에서 기대 이상 활약한 유망주 (경기마다 쌓인 보너스)
   if (ctx.bigInj) { o -= rnd(1, age >= 28 ? 4.5 : 3); pot -= rnd(0, 3); }
   if (o > o0) o = o0 + (o - o0) * C.diff().g;
@@ -176,7 +190,7 @@ GM.endSeason = function (S) {
   const six0 = WC.six(S.p);
   const bigInj = S.ss && (S.ss.injuries || []).some(x => (x.days || 0) >= 90);
   WC._S = S; WC._bigInj = bigInj;
-  if (C.TX && S.ss) { try { C.TX.seasonPay(S); const rt = (S.ss.matches || []).filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)), av = rt.length ? rt.reduce((a, m) => a + m.rating, 0) / rt.length : null; if (av != null && rt.length >= 8 && S.car.status === 'first' && S.car.club === S.ss.club) { const lgMin = S.ss.matches.filter(m => m.played && m.comp === 'league').reduce((t, m) => t + (m.min || 0), 0), yb = S.p.age <= 21 && lgMin >= 500 ? clamp(lgMin / 600, 1, 4) : 0; C.TX.ctV(S, clamp((av - (WC.expR(S) + .05)) * 9, -8, 8) + (S.car.years >= 2 ? 1.5 : 0) + yb, yb ? '시즌 평가 · 어린 나이에 1군 출전' : '시즌 평가'); } } catch (e) { console.error(e); } }
+  if (C.TX && S.ss) { try { C.TX.seasonPay(S); const rt = (S.ss.matches || []).filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)), av = rt.length ? C.ratingW(rt) : null; /* v61: 출전 시간 가중 */ if (av != null && rt.length >= 8 && S.car.status === 'first' && S.car.club === S.ss.club) { const lgMin = S.ss.matches.filter(m => m.played && m.comp === 'league').reduce((t, m) => t + (m.min || 0), 0), yb = S.p.age <= 21 && lgMin >= 500 ? clamp(lgMin / 600, 1, 4) : 0; C.TX.ctV(S, clamp((av - (WC.expR(S) + .05)) * 9, -8, 8) + (S.car.years >= 2 ? 1.5 : 0) + yb, yb ? '시즌 평가 · 어린 나이에 1군 출전' : '시즌 평가'); } } catch (e) { console.error(e); } }
   try { const r = es0(S); if (S.wc.lastGrow) S.wc.lastGrow.six0 = six0; seasonRel(S, r);
     S.wc.supPaid = supRenew(S);
     (S.wc.sixH = S.wc.sixH || []).push({ label: r.label, y: r.y, age: r.age, ovr: r.ovr1, six: WC.six(S.p).map(x => x[2]), ev: S.wc.lastGrow ? S.wc.lastGrow.ev : 0, v: S.value }); return r; } finally { WC._S = null; }
@@ -377,7 +391,7 @@ WC.onMatch = function (S, m) {
   // 출전 기록 (1군 경기만): S 선발 · B 교체 · X 명단 제외/결장
   if (!nt && !youth) { W.sel.push(m.played ? (m.start ? 'S' : 'B') : m.bench ? 'U' : (m.why === '부상' ? 'I' : 'X')); if (W.sel.length > 12) W.sel.shift(); }
   if (r) {
-    const d = r - WC.expR(S); // v59: 나이·처우 기준 기대치와 비교
+    const d = (r - WC.expR(S)) * (m.min >= 60 ? 1 : clamp((m.min || 0) / 60, .4, 1)); // v59: 나이·처우 기준 기대치와 비교 · v61: 짧게 뛴 경기는 영향 작게
     if (nt) ntV(S, d * .035);
     else if (!youth) {
       mgrV(S, d * .012);
@@ -386,7 +400,7 @@ WC.onMatch = function (S, m) {
     }
   }
   // 높은 주급: 부진하면 팬 시선이 더 빨리 차가워진다 / 홍보팀: 좋은 경기 뒤 명성이 조금 더
-  if (r && !nt && !youth) { if (S.wc.star && r < 6.5) fansV(S, (r - 6.8) * .02); if (S.wc.sup && S.wc.sup.pr && r >= 7.3) S.p.rep = clamp(S.p.rep + .25, 0, 100); if (r >= 7.3 && WC.agA(S, 'med') >= 2) S.p.rep = clamp(S.p.rep + .05 * WC.agA(S, 'med'), 0, 100); }
+  if (r && !nt && !youth) { if (S.wc.star && r < 6.5) fansV(S, (r - 6.8) * .02); if (S.wc.sup && S.wc.sup.pr && r >= 7.3) S.p.rep = clamp(S.p.rep + .25 * WC.supEf(S, 'pr'), 0, 100); if (r >= 7.3 && WC.agA(S, 'med') >= 2) S.p.rep = clamp(S.p.rep + .05 * WC.agA(S, 'med'), 0, 100); }
   // 약속받은 역할 확인 (리그 10경기 뒤 한 번)
   const P = S.wc.promise;
   if (P && !P.chk && P.club === S.car.club && !nt && !youth) { const lgm = S.ss.matches.filter(x => x.comp === 'league'); if (lgm.length >= 10) { P.chk = 1; const stt = lgm.slice(-10).filter(x => x.start).length; if (stt < (P.role === 'key' ? 7 : 5)) W.q.push({ id: 'promise', force: 1 }); else WC.note(S, '약속받은 역할대로 뛰고 있다', 1); } }
@@ -555,7 +569,7 @@ C.drawEvents = function (S, when, n) {
   const saveRecent = S.recentEv;
   if (when === 'pre' && C._drawCross) { const x = C._drawCross(S); if (x) { out.push(qualEvent(x)); n = Math.max(0, n - 1); } }
   const fam = S.wc.sup && S.wc.sup.family;
-  const pool = E.filter(e => KEEP.includes(e.id) && e.when.includes(when) && !(S.recentEv || []).includes(e.id) && !(fam && ['homesick', 'language'].includes(e.id) && R() < .8) && (!e.cond || safe(() => e.cond(S))));
+  const pool = E.filter(e => KEEP.includes(e.id) && e.when.includes(when) && !(S.recentEv || []).includes(e.id) && !(fam && ['homesick', 'language'].includes(e.id) && R() < Math.min(.97, .65 + .15 * WC.supEf(S, 'family'))) && (!e.cond || safe(() => e.cond(S))));
   const wpool = Object.keys(WEV).filter(k => !['newMgr', 'praise', 'press', 'ntCall', 'derby'].includes(k)).map(k => [k, safe(() => typeof WEV[k].w === 'function' ? WEV[k].w(S, null) : 0) || 0]).filter(x => x[1] > 0);
   for (let i = 0; i < n; i++) {
     if (wpool.length && R() < .55) { const k = wpick(wpool, x => x[1]); wpool.splice(wpool.indexOf(k), 1); const b = buildWC(S, k[0], null); if (b) { out.push(qualEvent(b)); continue; } }
@@ -770,6 +784,11 @@ const SUP = {
   family: ['가족·생활 지원', '해외에서 뛸 때 적응 문제가 줄고 기분이 안정된다', 150000]
 };
 WC.SUP = SUP;
+// v61: 등급제 — 기본·고급·최고급. 비용은 1 · 2.6 · 6.5배, 효과는 1 · 1.6 · 2.3배 (돈이 많을수록 더 좋은 사람을 쓸 수 있다)
+WC.TIER = [null, { l: '기본', c: 1, e: 1 }, { l: '고급', c: 2.6, e: 1.6 }, { l: '최고급', c: 6.5, e: 2.3 }];
+WC.SUPT = { med: ['컨디셔닝 코치', '의료팀 + 물리치료사', '전담 전문의 팀'], pr: ['홍보 담당자', '홍보·미디어 팀', '글로벌 PR 에이전시'], family: ['생활 도우미', '가족·통역 지원', '전담 컨시어지'] };
+WC.supLv = (S, k) => { const v = S.wc && S.wc.sup ? S.wc.sup[k] : 0; return v ? clamp(+v || 1, 1, 3) : 0; };
+WC.supEf = (S, k) => { const l = WC.supLv(S, k); return l ? WC.TIER[l].e : 0; };
 // v54 에이전트: 여러 명 중 고른다. 능력 — 협상(neg)·인맥(net)·미디어(med)·관계(rel), 0~3 (관계는 −1이면 구단과 마찰)
 WC.AGENTS = [
   { id: 'loc', n: '한지석', t: '로컬 에이전트', d: '수수료가 싸고 지금 리그 사정에 밝다. 큰 구단 연결은 약하다.', base: 30000, pct: .04, a: { neg: 1, net: 1, med: 0, rel: 2 }, rep: 0 },
@@ -783,7 +802,7 @@ WC.AGK = [['neg', '협상'], ['net', '인맥'], ['med', '미디어'], ['rel', '�
 WC.agOf = S => { const W = S.wc; if (!W || !W.sup || !W.sup.agent) return null; if (!W.agC || W.agC.until <= dayNow(S)) { WC.agExpire(S); if (!W.sup.agent) return null; } return WC.AGENTS.find(x => x.id === W.agId) || WC.AGENTS.find(x => x.id === 'net'); };
 WC.agA = (S, k) => { const a = WC.agOf(S); return a ? a.a[k] || 0 : 0; };
 WC.agCost = (S, a) => a.base + Math.round((S.car.wage || 0) * 52 * a.pct);
-WC.supCost = (S, k) => k === 'agent' ? (WC.agOf(S) ? (S.wc.agC ? S.wc.agC.yr : WC.agCost(S, WC.agOf(S))) : SUP.agent[2] + Math.round((S.car.wage || 0) * 52 * .08)) : SUP[k][2];
+WC.supCost = (S, k, lv) => k === 'agent' ? (WC.agOf(S) ? (S.wc.agC ? S.wc.agC.yr : WC.agCost(S, WC.agOf(S))) : SUP.agent[2] + Math.round((S.car.wage || 0) * 52 * .08)) : Math.round(SUP[k][2] * WC.TIER[lv || WC.supLv(S, k) || 1].c);
 // v55 에이전트 계약: 기간(6개월~3시즌)을 정해 그 기간 비용을 계약할 때 한꺼번에 낸다. 길게 맺을수록 할인
 // 도중 해지·교체는 가능하지만 낸 비용은 돌려받지 못한다. 같은 에이전트와 기간 안에 다시 맺으면 추가 비용 없음
 WC.AGTERM = [{ k: 'h', l: '6개월', days: 182, m: .55 }, { k: '1', l: '1시즌', days: 365, m: 1 }, { k: '2', l: '2시즌', days: 730, m: 1.9 }, { k: '3', l: '3시즌', days: 1095, m: 2.7 }];
@@ -822,8 +841,10 @@ WC.agSet = function (S, id, termK, pctAdj) {
 WC.agExpire = function (S) { const W = S.wc; if (!W || !W.sup || !W.sup.agent) return; if (!W.agC) { const a = WC.AGENTS.find(x => x.id === W.agId) || WC.AGENTS.find(x => x.id === 'net'); W.agId = a.id; W.agC = { id: a.id, from: dayNow(S), until: dayNow(S) + 182, pct: a.pct, yr: WC.agCost(S, a), paid: 0, term: 'h', legacy: 1 }; return; }
   if (W.agC.until <= dayNow(S)) { const a = WC.AGENTS.find(x => x.id === W.agId); W.sup.agent = 0; W.agId = null; W.agC.end = dayNow(S); WC.note(S, `에이전트 ${a ? a.n : ''}와의 계약 기간이 끝났다`, 0); if (C.news) C.news(S, `${S.p.name}, 에이전트 계약 만료`, 'info', false); } };
 WC.supSet = function (S, k, on) {
-  const U0 = S.wc.sup = S.wc.sup || {}, PD = S.wc.supPd = S.wc.supPd || {}; if (!!U0[k] === !!on) return { ok: 1 };
-  if (on) { const mon = Math.round(WC.supCost(S, k) / 12); if ((S.p.money || 0) < mon) return { no: 1, why: '재산이 부족합니다.' }; U0[k] = 1; if (k === 'med') S.p.hid.inj = clamp(S.p.hid.inj * .85, .3, 2.5); WC.note(S, `${SUP[k][0]} 계약 (매달 ${C.fmtEUR(mon)})`, 0); } // v60: 비용은 매달 1일
+  const U0 = S.wc.sup = S.wc.sup || {}, PD = S.wc.supPd = S.wc.supPd || {};
+  if (on && U0[k] && typeof on === 'number' && on !== WC.supLv(S, k)) { const mon = Math.round(WC.supCost(S, k, on) / 12); if ((S.p.money || 0) < mon) return { no: 1, why: '재산이 부족합니다.' }; U0[k] = on; WC.note(S, `${SUP[k][0]} 등급 변경 — ${(WC.SUPT[k] || [])[on - 1] || WC.TIER[on].l} (매달 ${C.fmtEUR(mon)})`, 0); return { ok: 1 }; } // v61: 등급 변경
+  if (!!U0[k] === !!on) return { ok: 1 };
+  if (on) { const lv = typeof on === 'number' ? on : 1, mon = Math.round(WC.supCost(S, k, lv) / 12); if ((S.p.money || 0) < mon) return { no: 1, why: '재산이 부족합니다.' }; U0[k] = lv; if (k === 'med') S.p.hid.inj = clamp(S.p.hid.inj * .85, .3, 2.5); WC.note(S, `${SUP[k][0]} 계약 (매달 ${C.fmtEUR(mon)})`, 0); } // v60: 비용은 매달 1일
   else { U0[k] = 0; if (k === 'med') S.p.hid.inj = clamp(S.p.hid.inj / .85, .3, 2.5); WC.note(S, `${SUP[k][0]} 중단 (이번 시즌 안에 다시 시작하면 추가 비용 없음)`, 0); }
   return { ok: 1 };
 };

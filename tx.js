@@ -263,7 +263,7 @@ function mk(S, cid, x) {
   const nat = (S.w.lg[c.lg] || {}).nation || c.nat, v0 = TX.val(S), af = TX.afford(S, c);
   if (!x.pre && !x.bo && af < v0 * .55) return null; // v60: 자금이 없는 구단은 제의하지 못한다
   const pv = TX.pv(S), wf = C.wageFor(c, Math.max(C.ovrOf(S.p), pv), nat), cw = S.car.status === 'first' || S.car.status === 'loan' ? S.car.wage || 0 : 0;
-  let wg = Math.max(wf * rnd(.86, 1.22), cw * rnd(1.02, 1.3)); const ceil = C.wageFor(c, Math.min(99, pv + 6), nat) * 1.7; if (wg > ceil) wg = Math.max(ceil, cw * rnd(.9, 1.02));
+  const ag = S.p.age, cwk = ag >= 33 ? rnd(.6, .9) : ag >= 31 ? rnd(.75, 1.02) : rnd(1.02, 1.3); let wg = Math.max(wf * rnd(.86, 1.22), cw * cwk); // v61: 나이 든 선수에게는 지금 주급보다 낮게 제시하기도 const ceil = C.wageFor(c, Math.min(99, pv + 6), nat) * 1.7; if (wg > ceil) wg = Math.max(ceil, cw * rnd(.9, 1.02));
   const twk = C.txWindowAt ? C.txWindowAt(today(S)) : null, wint = twk && twk.kind === 'winter'; // v60: 겨울엔 즉시 전력감에 웃돈
   const o = { type: 'transfer', club: cid, fee: x.fee != null ? (x.bo ? x.fee : Math.round(Math.min(x.fee, Math.max(af, v0 * .55)) / 1e5) * 1e5) : Math.round(Math.min(af, v0 * rnd(.78, 1.08) * (wint ? rnd(1, 1.12) : 1)) / 1e5) * 1e5, wage: Math.round(wg / 100) * 100, years: S.p.age >= 32 ? 1 : S.p.age >= 29 ? 2 : 2 + Math.floor(R() * 3), role: C.roleAt(S, c), d0: today(S), id: 'x' + (X.n = (X.n || 0) + 1) };
   if (x.pre) { o.pre = 1; o.free = true; o.fee = 0; }

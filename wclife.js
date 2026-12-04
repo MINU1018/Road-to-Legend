@@ -22,10 +22,14 @@ const OPT = {
   lux: ['화려한 생활', '고급 차·파티·화보. 명성과 기분은 오르지만, 부진하면 팬과 감독의 시선이 차가워진다', 500000]
 };
 L.OPT = OPT;
-L.optCost = (S, k) => { const base = OPT[k][2], w = S.car.wage || 0; return k === 'lux' ? Math.max(base, Math.round(w * 52 * .12)) : base; };
+L.OPTT = { trainer: ['개인 트레이너', '전담 트레이닝 팀', '세계적 퍼포먼스 센터'], mental: ['멘탈 코치', '스포츠 심리 팀', '전담 심리 전문가'], charity: ['지역 기부', '자선 재단 운영', '글로벌 재단'], lux: ['여유로운 생활', '화려한 생활', '셀럽 라이프'] };
+L.optLv = (S, k) => { const v = (life(S).opt || {})[k]; return v ? clamp(+v || 1, 1, 3) : 0; };
+L.optCost = (S, k, lv) => { const base = OPT[k][2], w = S.car.wage || 0, T = C.WC.TIER[lv || L.optLv(S, k) || 1]; return Math.round((k === 'lux' ? Math.max(base, Math.round(w * 52 * .12)) : base) * T.c); };
 L.optSet = function (S, k, on) {
-  const Lf = life(S); if (!!Lf.opt[k] === !!on) return { ok: 1 }; const PD = Lf.pd = Lf.pd || {};
-  if (on) { const mon = Math.round(L.optCost(S, k) / 12); if ((S.p.money || 0) < mon) return { no: 1, why: '재산이 부족합니다.' }; Lf.opt[k] = 1; C.WC.note(S, `${OPT[k][0]} 시작 (매달 ${C.fmtEUR(mon)})`, 0); if (k === 'charity') C.news(S, `${S.p.name}, 자선 재단 설립`, 'info', false); } // v60: 비용은 매달
+  const Lf = life(S); const PD = Lf.pd = Lf.pd || {};
+  if (on && Lf.opt[k] && typeof on === 'number' && on !== L.optLv(S, k)) { const mon = Math.round(L.optCost(S, k, on) / 12); if ((S.p.money || 0) < mon) return { no: 1, why: '재산이 부족합니다.' }; Lf.opt[k] = on; C.WC.note(S, `${OPT[k][0]} 등급 변경 — ${L.OPTT[k][on - 1]} (매달 ${C.fmtEUR(mon)})`, 0); return { ok: 1 }; } // v61
+  if (!!Lf.opt[k] === !!on) return { ok: 1 };
+  if (on) { const lv = typeof on === 'number' ? on : 1, mon = Math.round(L.optCost(S, k, lv) / 12); if ((S.p.money || 0) < mon) return { no: 1, why: '재산이 부족합니다.' }; Lf.opt[k] = lv; C.WC.note(S, `${OPT[k][0]} 시작 (매달 ${C.fmtEUR(mon)})`, 0); if (k === 'charity') C.news(S, `${S.p.name}, 자선 재단 설립`, 'info', false); } // v60: 비용은 매달
   else { Lf.opt[k] = 0; C.WC.note(S, `${OPT[k][0]} 그만둠`, 0); }
   return { ok: 1 };
 };
@@ -174,6 +178,18 @@ function payMonth(S) {
     for (const k in W.sup || {}) if (W.sup[k] && k !== 'agent') { W.sup[k] = 0; C.WC.note(S, `재산이 모자라 ${(C.WC.SUP[k] || [k])[0]}을(를) 그만뒀다`, -1); } }
 }
 L.payMonth = payMonth;
+// v61: 부상 치료 선택 — 한 부상에 한 번. 비싼 곳일수록 결장 기간이 줄고 재발 위험(복귀 직후 기간)이 낮아진다
+L.TREAT = [{ k: 'rehab', n: '전문 재활 센터', d: '결장 기간 −15%', cut: .15, c: w => Math.max(60000, w * 3) }, { k: 'top', n: '해외 최고 병원', d: '결장 기간 −30% · 복귀 직후 재발 위험 감소', cut: .3, c: w => Math.max(250000, w * 9), safe: 1 }];
+L.treat = function (S, k) {
+  const ss = S.ss, T = L.TREAT.find(x => x.k === k); if (!ss || !T || !(ss.inj > 0)) return { no: 1, why: '지금은 부상 중이 아닙니다.' };
+  if (ss.injT) return { no: 1, why: '이번 부상은 이미 치료 방법을 정했습니다.' };
+  const cost = Math.round(T.c(S.car.wage || 1000) / 1000) * 1000; if ((S.p.money || 0) < cost) return { no: 1, why: '재산이 부족합니다.' };
+  S.p.money -= cost; L.led(S, 'shop', `부상 치료 · ${T.n}`, -cost);
+  const cut = Math.max(1, Math.round(ss.inj * T.cut)); ss.inj -= cut; ss.injT = k;
+  const H = S.p.injHist || [], last = H[H.length - 1]; if (last && last.d === ss.injD) { last.days = Math.max(1, last.days - cut); if (T.safe) last.safe = 1; }
+  C.WC.note(S, `${T.n}에서 치료 — 복귀 ${cut}일 앞당김`, 1);
+  return { ok: 1, why: `${T.n} · ${C.fmtEUR(cost)} · 복귀가 ${cut}일 빨라졌습니다.` };
+};
 // 경기 보너스: 출전·미출전 교체·승리·득점·도움·무실점 수당 (내 소속 구단 공식 경기)
 L.matchPay = function (S, rec) {
   const car = S.car, ss = S.ss; if (!S.wc || !ss || !rec || ['nt', 'ntY', 'youth'].includes(rec.comp) || (rec.club && rec.club !== car.club)) return;
@@ -198,12 +214,13 @@ L.month = function (S) {
   const Lf = life(S), O = Lf.opt || {}, p = S.p, ra = recentAvg(S);
   try { interestTick(S); } catch (e) { console.error(e); }
   try { sponsorTick(S); } catch (e) { console.error(e); }
-  if (O.charity) { C.WC.fansV(S, .012); p.rep = clamp((p.rep || 0) + .08, 0, 100); }
-  if (O.lux) { p.rep = clamp((p.rep || 0) + .06, 0, 100); p.morale = clamp((p.morale || 60) + 1, 0, 100); if (ra != null && ra < 6.5) { C.WC.fansV(S, -.02); C.WC.mgrV(S, -.01); } }
+  const eC = O.charity ? C.WC.TIER[L.optLv(S, 'charity')].e : 0, eL = O.lux ? C.WC.TIER[L.optLv(S, 'lux')].e : 0; // v61: 등급 배수
+  if (eC) { C.WC.fansV(S, .012 * eC); p.rep = clamp((p.rep || 0) + .08 * eC, 0, 100); }
+  if (eL) { p.rep = clamp((p.rep || 0) + .06 * eL, 0, 100); p.morale = clamp((p.morale || 60) + eL, 0, 100); if (ra != null && ra < 6.5) { C.WC.fansV(S, -.02 * eL); C.WC.mgrV(S, -.01 * eL); } }
   if (O.mental && p.morale < 48) p.morale = clamp(p.morale + 3, 0, 100);
 };
 // 성장 계산에 쓰는 보정 (wcareer.js growCore에서 읽는다)
-L.growMod = S => { const O = (S.wc && S.wc.life && S.wc.life.opt) || {}; return { trainer: !!O.trainer, mental: !!O.mental }; };
+L.growMod = S => { const ef = k => { const l = L.optLv(S, k); return l ? C.WC.TIER[l].e : 0; }; return { trainer: ef('trainer'), mental: ef('mental') }; }; // v61: 등급 배수 (0이면 없음)
 
 // ---------- 시즌 끝 정산 ----------
 function settle(S) {

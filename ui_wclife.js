@@ -88,9 +88,20 @@ function sponSec(s) {
 function optSec(s) {
   const Lf = L().of(s), O = L().OPT;
   return sec('생활 지출', '한 시즌 비용 · 매달 1일에 12분의 1씩',
-    ...Object.keys(O).map(k => h('div', { class: 'wcsup' }, h('div', null, h('b', null, O[k][0]), h('small', { class: 'mute' }, O[k][1])), h('span', { class: 'mute', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, `${eur(L().optCost(s, k))} /시즌`),
-      h('button', { class: 'btn sm' + (Lf.opt[k] ? '' : ' ghost'), onclick: () => { const r = L().optSet(s, k, !Lf.opt[k]); if (r.no) toast(r.why); redo(); } }, Lf.opt[k] ? '하는 중' : '시작'))),
-    h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '한 시즌 비용을 12개월로 나눠 매달 1일에 냅니다. 그만두면 그다음 달부터 나가지 않습니다. 효과는 숫자로 보이지 않고 확률로만 작용합니다.'));
+    ...Object.keys(O).map(k => { const lv = L().optLv(s, k), T = L().OPTT[k];
+      return h('div', { class: 'wcsup tier' }, h('div', null, h('b', null, lv ? T[lv - 1] : O[k][0]), h('small', { class: 'mute' }, O[k][1])),
+        U.tierSeg(lv, i => `${T[i - 1]}\n${eur(Math.round(L().optCost(s, k, i) / 12))}/월`, v => { const r = L().optSet(s, k, v || false); if (r.no) toast(r.why); redo(); })); }),
+    h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '등급이 높을수록 비싸고 효과가 큽니다 (비용 1·2.6·6.5배, 효과 1·1.6·2.3배). 매달 1일에 냅니다. 효과는 숫자로 보이지 않고 확률로만 작용합니다.'));
+}
+// v61: 부상 관리 — 지금 부상 치료 방법 고르기 · 부상 이력
+function injSec(s) {
+  const ss = s.ss, H = (s.p.injHist || []).slice(-5).reverse(), on = ss && ss.inj > 0, T = L().TREAT || [], lv = C.WC.supLv(s, 'med');
+  if (!on && !H.length) return null;
+  return sec('부상 관리', on ? `부상 중 · 복귀까지 ${ss.inj}일` : '현재 부상 없음',
+    on ? (ss.injT ? h('div', { class: 'mute', style: { fontSize: '12.5px' } }, `이번 부상은 ${(T.find(x => x.k === ss.injT) || {}).n || ''}에서 치료 중입니다.`) :
+      h('div', { style: { display: 'grid', gap: '6px' } }, ...T.map(t => { const c = Math.round(t.c(s.car.wage || 1000) / 1000) * 1000; return h('div', { class: 'wcsup' }, h('div', null, h('b', null, t.n), h('small', { class: 'mute' }, t.d)), h('span', { class: 'mute', style: { fontSize: '12px' } }, eur(c)), h('button', { class: 'btn sm', disabled: (s.p.money || 0) < c, onclick: () => { const r = L().treat(s, t.k); toast(r.why, 3200); redo(); } }, '치료')); }))) : null,
+    H.length ? h('div', { class: 'ctlist', style: { marginTop: '8px' } }, ...H.map(x => h('div', { class: 'kvrow' }, h('span', { class: 'mute' }, `${x.age}세 · ${x.comp || ''}`), h('b', null, `${x.kind} ${x.days}일${x.reinj ? ' (재발)' : ''}${x.after && x.after.length ? ' · ' + x.after.join(', ') : ''}`)))) : null,
+    h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, `부상은 경기(출전 시간·최근 2주 부하)와 훈련 중에 확률로 생깁니다. 복귀 직후·최근 1년에 자주 다쳤으면 위험이 커지고, 큰 부상은 후유증(스피드 저하·노쇠 가속·부상 체질화)이 남을 수 있습니다. 지원 스태프의 의료팀 등급이 높을수록 부상 확률·결장 기간·재발 위험이 줄어듭니다${lv ? ` (지금 ${C.WC.SUPT.med[lv - 1]})` : ''}.`));
 }
 
 function invSec(s) {
@@ -159,7 +170,7 @@ U.wcAgentTab = function (s) {
   if (!C.WCL || !s.wc) return [h('div', { class: 'empty' }, '월드 커리어에서만 쓸 수 있습니다.')];
   s.wc.intSeen = L().visible(s).map(x => x.c + ':' + x.lv); // 관심 구단 알림 확인 (v54)
   const head = agentSec(s);
-  const left = h('div', { class: 'wclcol' }, agWorkSec(s), intSec(s), sponSec(s)), right = h('div', { class: 'wclcol' }, moneySec(s), contractSec(s), optSec(s), invSec(s));
+  const left = h('div', { class: 'wclcol' }, agWorkSec(s), intSec(s), sponSec(s)), right = h('div', { class: 'wclcol' }, moneySec(s), injSec(s), contractSec(s), optSec(s), invSec(s));
   if (U.wcSupPanel) right.append(U.wcSupPanel(s));
   return [head, h('div', { class: 'wclg' }, left, right)];
 };

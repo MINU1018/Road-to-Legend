@@ -423,6 +423,7 @@ U.setTabQuiet = t => { tab = t; };
 
 // 예전 저장 파일 보정: 팀 색이 비어 있는 구단에 색을 채운다
 function repairSave(o) {
+  if (o.w && C.faBackfill) { const n = C.faBackfill(o.w); if (n) console.log('무소속 선수 보충', n); } // v61: 실제 무소속 선수 (예전 저장)
   if (o.w && C.mgrSeed && !(o.w.mgrV >= 2)) C.mgrSeed(o.w); // 실제 감독 (v35)
   if (o.w && C.mgrFill) { for (const x of o.w.mgrFree || []) C.mgrFill(o.w, x); for (const id in o.w.mgr || {}) C.mgrFill(o.w, o.w.mgr[id], o.w.clubs[id]); } // 명성·실력 (v36)
   if (o.w && C.rankInit && !o.w.rank) C.rankInit(o.w); // 국가대표 랭킹 (v35)
@@ -580,8 +581,39 @@ function navGroups() {
   return [
     S && S.wc ? ['내 커리어', [['career', '홈', 'home'], ['profile', '내 선수', 'user'], ['club', '내 구단', 'shield'], ['mx', '내 경기', 'play']]] :
     ['내 커리어', [['career', '홈', 'home'], ['profile', '선수 프로필', 'user'], ['attrs', '능력치', 'bars'], ['records', '시즌 기록', 'list'], ['mx', '내 경기', 'play'], ['value', '이적·가치', 'coin'], ['trophies', '트로피', 'cup'], ['ach', '도전과제', 'star'], ['inj', '부상', 'plus']]],
-    ['세계 축구', [['news', '뉴스', 'news'], ['sched', '일정', 'cal'], ['table', '대회', 'cup'], ['dc', '데이터센터', 'chart'], ['rank', '파워랭킹', 'bars'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['mfind', '경기 탐색', 'play'], ['db', '선수·팀', 'search']]]];
+    ['세계 축구', [['news', '뉴스', 'news'], ['sched', '일정', 'cal'], ['table', '대회', 'cup'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['stats', '데이터·랭킹', 'chart'], ['db', '선수·팀', 'search']]], // v61: 데이터센터·파워랭킹·경기 탐색은 '데이터·랭킹' 한 곳에
+    ['도움말', [['guide', '어디서 보나요?', 'list']]]];
 }
+// v61: 데이터·랭킹 — 세 화면을 위쪽 전환 버튼으로
+function statsPage() {
+  const k = U.st.statsK = U.st.statsK || 'dc', P = { dc: '데이터센터', rank: '파워랭킹', mfind: '경기 탐색' };
+  const pg = U.pages[k] ? U.pages[k]() : h('div', { class: 'empty' }, '준비 중');
+  const seg = h('div', { class: 'seg statseg', style: { margin: '14px auto 0', maxWidth: '1240px' } }, ...Object.keys(P).map(x => h('button', { class: x === k ? 'on' : '', onclick: () => { U.st.statsK = x; U.stay(); } }, P[x])));
+  const wrap = h('div', null, h('div', { class: 'wrap' }, seg), pg); return wrap;
+};
+// v61: 어디서 무엇을 보나 — 화면 안내
+function guidePage() {
+  const go = (t, f) => h('span', { class: 'lnk', onclick: () => { if (f) f(); U.setTab(t); } }, '열기');
+  const R = [
+    ['내 계약 (주급·바이아웃·수당·조항)', '내 선수 > 계약·재정 > 내 계약', go('profile', () => { U.st.wcpt = 'agent'; })],
+    ['재산·월별 가계부·투자', '내 선수 > 계약·재정', go('profile', () => { U.st.wcpt = 'agent'; })],
+    ['에이전트·스폰서·관심 구단', '내 선수 > 계약·재정', go('profile', () => { U.st.wcpt = 'agent'; })],
+    ['부상·치료·의료팀', '내 선수 > 계약·재정 > 부상 관리 · 지원 스태프', go('profile', () => { U.st.wcpt = 'agent'; })],
+    ['능력치·시즌 기록·경기 통계·히트맵', '내 선수 > 프로필', go('profile', () => { U.st.wcpt = 'pf'; })],
+    ['감독·팬·동료 관계, 성장 기록', '내 선수 > 관계·성장', go('profile', () => { U.st.wcpt = 'rel'; })],
+    ['커리어 스토리·일지', '내 선수 > 스토리·일지', go('profile', () => { U.st.wcpt = 'story'; })],
+    ['이적 제의·재계약 제안·협상', '내 구단 > 이적', go('club', () => { U.st.clubv = { tab: 'tx' }; })],
+    ['감독·구단에 요청 (출전 시간·포지션 등)', '내 구단 > 요청·현황', go('club', () => { U.st.clubv = { tab: 'req' }; })],
+    ['내 경기 기록·하이라이트', '내 경기', go('mx')],
+    ['리그 순위·선수 기록·베스트 XI', '대회', go('table')],
+    ['발롱도르·골든보이·역대 수상 (선정 이유)', '시상·역사', go('hist')],
+    ['데이터센터·파워랭킹·경기 탐색', '데이터·랭킹', go('stats')],
+    ['다른 선수·구단·감독 찾기', '선수·팀 (위 검색창)', go('db')],
+    ['선수 카드', '내 선수 위쪽 \'선수 카드\' 버튼 · 단축키 C', null],
+    ['스킨·화이트 모드·화면 크기', '설정 (톱니바퀴)', null]];
+  return h('div', { class: 'wrap screen' }, h('div', { class: 'ehead', style: { margin: '18px 0 12px' } }, h('h1', null, '어디서 보나요?'), h('div', { class: 'mute' }, '찾는 정보가 어느 화면에 있는지')),
+    h('div', { class: 'panel' }, h('div', { class: 'guidel' }, ...R.map(([a, b, l]) => h('div', { class: 'guider' }, h('b', null, a), h('span', { class: 'mute' }, b), l || h('span'))))));
+};
 U.navGroups = navGroups;
 const TABNAME = () => { const m = {}; for (const [, l] of navGroups()) for (const [k, n] of l) m[k] = n; return m; };
 function needsAction() { return S && ['window', 'training', 'preEvents', 'midEvents', 'mid', 'winter', 'review', 'reviewDone', 'freeYear'].includes(S.phase); }
@@ -807,9 +839,10 @@ function viewGame() {
   const w = h('div', { class: 'screen' }); w.append(topbar(true));
   if (S && S.viewOnly) w.append(h('div', { class: 'wrap' }, h('div', { class: 'archbar' }, h('span', null, h('b', null, `${S.p.name}`), ` · 보관된 은퇴 선수 기록을 보는 중입니다 (읽기 전용)`), h('span', { style: { display: 'flex', gap: '6px' } }, h('button', { class: 'btn ghost sm', onclick: () => U.exportSave(S) }, '내보내기'), h('button', { class: 'btn sm', onclick: () => U.closeArchive() }, '나가기')))));
   setAtmo(S && S.car && S.car.club ? club(S.car.club) : null);
-  if (S && S.mode === 'world' && !['wsim', 'sched', 'news', 'table', 'rank', 'txm', 'hist', 'mfind', 'db'].includes(tab)) tab = 'wsim';
+  if (S && S.mode === 'world' && !['wsim', 'sched', 'news', 'table', 'rank', 'txm', 'hist', 'mfind', 'db', 'stats', 'guide'].includes(tab)) tab = 'wsim';
+  if (S && S.wc && ['dc', 'rank', 'mfind'].includes(tab)) { U.st.statsK = tab; tab = 'stats'; } // v61
   if (S && S.mode !== 'world' && tab === 'wsim') tab = 'career';
-  const page = tab === 'career' ? viewHub() : U.pages[tab] ? U.pages[tab]() : h('div', { class: 'empty' }, '준비 중');
+  const page = tab === 'career' ? viewHub() : tab === 'stats' ? statsPage() : tab === 'guide' ? guidePage() : U.pages[tab] ? U.pages[tab]() : h('div', { class: 'empty' }, '준비 중');
   w.append(h('div', { class: 'shell' }, sideNav(false), h('main', { class: 'mainc' }, page)));
   if (U.wsRunBar) { const rb = U.wsRunBar(); if (rb) w.append(rb); }
   return w;
@@ -1464,6 +1497,7 @@ function retiredBlock() {
   out.push(h('div', null, h('div', { class: 'lbl' }, `${S.w.year}년 · ${S.p.age}세 은퇴`), h('h2', { style: { fontFamily: 'var(--font-display)', fontSize: '34px', textTransform: 'uppercase' } }, sum.grade[0])), h('p', { class: 'mute', style: { margin: 0 } }, sum.grade[1]));
   out.push(h('div', { class: 'statline' }, ...[['경기', sum.total.apps], ['득점', sum.total.goals], ['도움', sum.total.assists], ['최고 OVR', sum.peak]].map(([l, v]) => h('div', null, h('div', { class: 'lbl' }, l), h('div', { class: 'v' }, v)))));
   out.push(h('div', { class: 'chg' }, h('span', { class: 'chip gold' }, `팀 트로피 ${sum.tp}`), h('span', { class: 'chip gold' }, `개인상 ${sum.aw}`), sum.bd ? h('span', { class: 'chip gold' }, `발롱도르 ${sum.bd}회`) : null, h('span', { class: 'chip' }, `A매치 ${sum.nt.apps}경기 ${sum.nt.goals}골`), h('span', { class: 'chip' }, `구단 ${sum.clubs}곳`), h('span', { class: 'chip' }, `최고 가치 ${C.fmtEUR(sum.maxV)}`)));
+  if (S.retired && S.retired.after && S.retired.after.length) out.push(h('div', { class: 'result' }, h('b', null, '은퇴 후 진로'), h('span', { class: 'mute', style: { fontSize: '13px' } }, S.retired.after.join(' · ')))); // v61
   if (U.bioBlock) out.push(U.bioBlock(S));
   if (S.wc && !S.viewOnly && C.WC) out.push(h('div', { class: 'result' }, h('b', null, '같은 세계를 계속 지켜볼 수 있습니다'), h('span', { class: 'mute', style: { fontSize: '13px' } }, '은퇴한 뒤에도 이 세계의 리그·대회·이적시장은 계속 돌아갑니다. 관전 모드로 넘어가면 내 선수 없이 날짜 단위로 진행합니다.'), h('button', { class: 'btn', style: { justifySelf: 'start' }, onclick: () => { C.WC.toWorld(S); U.save(); U.go('game', 'wsim'); toast('관전 모드로 전환했습니다.'); } }, '관전 모드로 계속')));
   out.push(h('div', { style: { display: 'flex', gap: '8px' } }, S.viewOnly ? null : h('button', { class: 'btn gold', onclick: () => { U.wcDraft = null; U.go('wcnew'); } }, '새 커리어'), h('button', { class: 'btn ghost', onclick: () => U.setTab('records') }, '전체 기록 보기')));

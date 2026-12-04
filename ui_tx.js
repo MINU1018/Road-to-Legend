@@ -120,7 +120,7 @@ U.txTodo = function (s) { if (!TX() || !s.wc || !s.wc.tx) return []; const L = s
 U.inboxGo = function (it) { const s = S(); if (it) it.ack = 1; U.save && U.save();
   if (!it || it.go === 'tx') { U.st.clubv = Object.assign(U.st.clubv || {}, { tab: 'tx' }); U.setTab('club'); }
   else if (it.go === 'req') { U.st.clubv = { tab: 'req' }; U.setTab('club'); }
-  else if (it.go === 'agent') { U.st.wcpt = 'agent'; U.setTab('profile'); }
+  else if (it.go === 'agent' || it.go === 'life') { U.st.wcpt = 'agent'; U.setTab('profile'); }
   else if (it.go === 'card') { U.cardView && U.cardView(it.ci || -1, { reveal: true }); } };
 U.inboxNew = s => ((s && s.wc && s.wc.inbox) || []).filter(x => !x.ack);
 // 진행 중에 새 소식이 오면 멈추고 확인을 받는다 (U.wcOnDay에서 기다린다)

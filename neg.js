@@ -286,7 +286,8 @@ NEG.renewWhy = function (S, kind) {
   const last = W.renewL || null, since = last ? d - last.d : 1e9, yl = TX.yearsLeft(S), rs = ROLES(), r = (S.ss && S.ss.role) || 'rotation';
   const roleUp = last && rs.indexOf(r) > rs.indexOf(last.role || 'rotation'), valUp = last && last.val ? TX.val(S) / last.val : 1;
   if (since < 120) return null; // 서명한 지 넉 달 안에는 다시 하지 않는다
-  if (yl <= 2) return `계약이 ${yl}년 남음`;
+  const ag = S.p.age; if (yl <= (ag >= 31 ? 1 : 2)) return `계약이 ${yl}년 남음`; // v61: 31세부터는 1년 남았을 때만
+  if (ag >= 32) return null;
   if (roleUp) return `팀 내 위상이 ${C.ROLELABEL[last.role] || ''}에서 ${C.ROLELABEL[r]}(으)로 올라감`;
   if (valUp >= 1.6) return `몸값이 지난 재계약 때보다 ${Math.round((valUp - 1) * 100)}% 오름`;
   if (kind === 'def' && since >= 300) return '다른 구단의 관심을 막으려고';
@@ -297,12 +298,13 @@ NEG.renewWhy = function (S, kind) {
 NEG.renewWage = function (S, def) {
   const car = S.car, c = S.w.clubs[car.club] || {}, nat = lgOf(S, c).nation, w0 = car.wage || 1000;
   const mw = C.wageFor(c, Math.max(C.ovrOf(S.p), TX.pv(S)), nat) * rnd(.92, 1.12);
+  const ag = S.p.age; if (ag >= 31) return r100(w0 * (ag >= 33 ? rnd(.7, .92) : rnd(.85, 1.02)) * (def ? 1.08 : 1)); // v61: 30대 재계약은 동결·삭감 쪽
   return r100(Math.max(w0 * rnd(1.04, 1.12), Math.min(mw, w0 * 1.45)) * (def ? rnd(1.05, 1.14) : 1));
 };
 NEG.renewOffer = function (S, x) {
   const car = S.car; if (car.status !== 'first' || !car.club) return null;
   const X = TX.st(S), d = today(S); for (const o of X.deals) if (o.type === 'renew' && !o.done && !o.dead) { o.dead = 1; o.why = '새 재계약 제안으로 바뀜'; }
-  const yl = TX.yearsLeft(S), yrs = clamp(x.years || yl + 2, Math.min(5, yl + 1), 5);
+  const yl = TX.yearsLeft(S), ag = S.p.age, yMax = ag >= 33 ? 1 : ag >= 30 ? 2 : ag >= 28 ? 3 : 5, yrs = clamp(Math.min(x.years || yl + 2, yl + yMax), Math.min(5, yl + 1), Math.min(5, yl + yMax)); // v61: 나이에 따라 연장 기간
   const o = { type: 'renew', club: car.club, fee: 0, wage: x.wage || NEG.renewWage(S, x.def), years: yrs, role: (S.ss && S.ss.role) || 'rotation', d0: d, id: 'r' + (X.n = (X.n || 0) + 1), exp: d + (x.exp || 21), acc: true, cs: { st: 'ok', bids: [], renew: 1 }, src: x.src || 'club', why: x.why || '', def: x.def ? 1 : 0 };
   X.deals.unshift(o); if (X.deals.length > 24) X.deals.length = 24;
   TX.inbox(S, { k: 'req', t: `${cname(S, car.club)} 재계약 제안${x.why ? ` — ${x.why}` : ''} (이적 센터에서 협상)`, go: 'tx', big: 1 });

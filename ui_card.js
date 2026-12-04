@@ -56,7 +56,7 @@ function stintStats(s, card, next) {
   for (const r of s.hist) { if (r.y < y0 || r.y > y1 || r.club !== card.club) continue; tro.push(...(r.trophies || [])); aw.push(...(r.awards || [])); if (r.ballon && (!ballon || r.ballon < ballon)) ballon = r.ballon; }
   t.rating = t.rn ? t.rs / t.rn : 0; return { t, tro, aw, ballon };
 }
-function photoAt(s, age, club) { const H = (s.p.photoHist || []).filter(e => e.th || e.full); if (!H.length || age == null) return s.p.photo || null; const pick = L => L.filter(e => e.age <= age).sort((a, b) => a.age - b.age).pop(); const c = (club && pick(H.filter(e => e.club === club))) || pick(H); return c ? (c.full || c.th) : (s.p.photo || H[0].th); } // v60: 그 카드의 구단·나이에 맞는 사진
+function photoAt(s, age, club) { const H = (s.p.photoHist || []).filter(e => e.th || e.full || e.md); if (!H.length || age == null) return s.p.photo || null; const pick = L => L.filter(e => e.age <= age).sort((a, b) => a.age - b.age).pop(); const c = (club && pick(H.filter(e => e.club === club))) || pick(H); return c ? (c.md || c.full || c.th) : (s.p.photo || H[0].th); } // v60: 그 카드의 구단·나이에 맞는 사진
 U.cardData = function (s, i) {
   const L = C.cards(s); if (!L.length) return null; i = i == null || i < 0 ? L.length - 1 : i; const card = L[i]; if (!card) return null;
   const now = i === L.length - 1 && card.club === s.car.club, next = L[i + 1], st = stintStats(s, card, next), cl = s.w.clubs[card.club] || {};
@@ -108,12 +108,14 @@ function back(s, D, T) {
 }
 const cl0 = (s, D) => { const c = s.w.clubs[D.club]; return c && U.crest ? h('span', { class: 'pcbcrest' }, U.crest(c, 44)) : null; };
 // 두께: 같은 모양 판을 앞뒤 사이에 겹쳐 쌓는다
-const EDGE = [-2.4, -1.8, -1.2, -.6, 0, .6, 1.2, 1.8, 2.4];
+// v61: 두께는 일정한 판이 아니라 모서리가 둥글게 깎인 단면 — 가운데가 가장 넓고 앞뒤 면 쪽으로 갈수록 안으로 들어간다(경사).
+//  조각마다 크기·밝기를 다르게: 앞쪽 경사면은 빛을 받아 밝고, 뒤쪽은 어둡다
+const TH = 4.4, EDGE = (() => { const A = [], n = 10; for (let i = -n; i <= n; i++) { const u = Math.abs(i) / n, z = i / n * TH * .985, sc = 1 - .03 * Math.pow(u, 2.2), br = (.58 + .5 * Math.cos(u * Math.PI / 2)) * (i > 0 ? 1.08 : i < 0 ? .86 : 1); A.push([z, sc, br]); } return A; })();
 U.card3d = function (s, D, opt) {
   opt = opt || {};
   const tk = tierOf(D.ovr, D.best), T = TIERS[tk];
   const card = h('div', { class: 'pc3' + (T.dark ? ' dark' : '') + ' t-' + tk, style: { '--pa': T.a, '--pb': T.b, '--pe': T.e, '--pi': T.ink, '--foil': T.foil, '--cc': D.c1 || '#3987e5' } },
-    ...EDGE.map(z => h('div', { class: 'pcedge', style: { transform: `translateZ(${z}px)` } })), front(s, D, T), back(s, D, T));
+    ...EDGE.map(([z, sc, br]) => h('div', { class: 'pcedge', style: { transform: `translateZ(${z.toFixed(2)}px) scale(${sc.toFixed(4)})`, filter: `brightness(${br.toFixed(3)})` } })), front(s, D, T), back(s, D, T));
   const stage = h('div', { class: 'pcstage' }, card);
   let ry = opt.ry || 0, rx = 0, vy = 0, drag = null, raf = 0, hov = null, tgt = ry;
   const apply = () => {
@@ -167,13 +169,22 @@ function cutBg(im, tol) {
     if (nb) { const a = Math.max(0, Math.min(1, (dist(i) - T * .55) / (T * .9))); P[i * 4 + 3] = Math.round(P[i * 4 + 3] * a); } }
   x.putImageData(D, 0, 0); cv._cut = cut / N; return cv;
 }
+// v61: 사람 실루엣 (머리·귀·턱·목·승모근·어깨·가슴) — 사진 칸(178×196) 기준 배치
+const SIL = 'M50 6C38.5 6 31 14.5 30.6 26.2c-.2 4.4.4 8.6 1.4 12.2-1.9.2-3.1 1.9-2.8 4.4.4 3.6 2 7 4.3 7.8.9 5.6 3.4 10.4 7 13.5v7.6c-2.6 2.7-7.5 4.6-14.2 6.4C14.6 81.2 7.8 85.6 5.4 93.4 3.4 100 2.6 112 2.4 126h95.2c-.2-14-1-26-3-32.6-2.4-7.8-9.2-12.2-20.9-15.3-6.7-1.8-11.6-3.7-14.2-6.4v-7.6c3.6-3.1 6.1-7.9 7-13.5 2.3-.8 3.9-4.2 4.3-7.8.3-2.5-.9-4.2-2.8-4.4 1-3.6 1.6-7.8 1.4-12.2C69 14.5 61.5 6 50 6Z';
+const SILP = { upper: { s: 1.25, x: 26.5, y: 40 }, bust: { s: 1.78, x: 0, y: 16 }, face: { s: 3.1, x: -66, y: 6 } };
+function silSvg(k) { const P = SILP[k] || SILP.bust; return `<svg viewBox="0 0 178 196" preserveAspectRatio="none"><g transform="translate(${P.x} ${P.y}) scale(${P.s})"><path d="${SIL}" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.85)" stroke-width="${(1.1 / P.s).toFixed(2)}" stroke-dasharray="${(3 / P.s).toFixed(2)} ${(2.4 / P.s).toFixed(2)}"/><line x1="36" x2="64" y1="34" y2="34" stroke="rgba(240,195,80,.9)" stroke-width="${(.8 / P.s).toFixed(2)}"/><line x1="50" x2="50" y1="10" y2="62" stroke="rgba(240,195,80,.55)" stroke-width="${(.6 / P.s).toFixed(2)}"/></g></svg>`; }
 U.cardPhoto = function (ci, after) {
   const s = S(), L = C.cards(s), card = L[ci]; if (!card) return;
-  const srcs = []; if (s.p.photoSrc) srcs.push(['원본 사진', s.p.photoSrc]); if (s.p.photo) srcs.push(['프로필 사진', s.p.photo]); for (const e of (s.p.photoHist || []).slice().reverse()) if (e.full || e.th) srcs.push([`${e.age}세`, e.full || e.th]);
+  const srcs = []; if (s.p.photoSrc) srcs.push(['원본 사진', s.p.photoSrc]); if (s.p.photo) srcs.push(['프로필 사진', s.p.photo]); for (const e of (s.p.photoHist || []).slice().reverse()) if (e.md || e.full || e.th) srcs.push([`${e.age}세${e.md || e.full ? '' : ' (작은 사진)'}`, e.md || e.full || e.th]); // v61: 중간 해상도 우선
   const W = 178, H = 196, K = 3; // 카드 사진 칸 (고해상도 화면을 위해 3배로 저장)
   let src = card.imgSrc || (srcs.length ? srcs[0][1] : null), im = null, cutIm = null, z = card.imgZ || 1, ox = card.imgX || 0, oy = card.imgY || 0, br = card.imgB || 100, bw = card.imgG || 0, cut = !!card.imgCut, tol = card.imgT || 40;
   return U.overlay(close => {
     const cv = h('canvas', { width: W * K, height: H * K, class: 'pcedcv' }), x = cv.getContext('2d'), info = h('small', { class: 'mute pcedinfo' });
+    // v61: 맞추기 가이드 — 사람 실루엣을 겹쳐 놓고 얼굴·어깨 위치를 카드마다 똑같이 맞춘다 (상반신·어깨·얼굴 3가지)
+    let gk = U.st.pcGuide || 'bust'; const guide = h('div', { class: 'pcguide' }), gwrap = h('div', { class: 'pcedwrap' }, cv, guide);
+    const drawGuide = () => { guide.innerHTML = gk === 'off' ? '' : silSvg(gk); gbtn.forEach(b => b.classList.toggle('on', b.dataset.k === gk)); };
+    const gbtn = [['upper', '상반신'], ['bust', '어깨'], ['face', '얼굴'], ['off', '끄기']].map(([k, l]) => h('button', { class: 'btn sm ghost', 'data-k': k, onclick: () => { gk = U.st.pcGuide = k; drawGuide(); } }, l));
+    setTimeout(drawGuide, 0);
     const paint = (ctx, k, show) => { ctx.clearRect(0, 0, W * k, H * k);
       if (show) { const g = 12 * k; for (let yy = 0; yy < H * k; yy += g) for (let xx = 0; xx < W * k; xx += g) { ctx.fillStyle = ((xx + yy) / g) % 2 ? '#2a303b' : '#20252e'; ctx.fillRect(xx, yy, g, g); } }
       const I = cut && cutIm ? cutIm : im; if (!I) return; const iw = I.naturalWidth || I.width, ih = I.naturalHeight || I.height, base = Math.max(W / iw, H / ih), w = iw * base * z, hh = ih * base * z;
@@ -199,7 +210,7 @@ U.cardPhoto = function (ci, after) {
       Object.assign(card, { img: im ? url : null, imgSrc: src && src.length < 900000 ? src : null, imgZ: z, imgX: ox, imgY: oy, imgB: br, imgG: bw, imgCut: cut ? 1 : 0, imgT: tol }); U.save && U.save(); toast('카드 사진을 바꿨습니다.'); close(); after && after(); };
     setTimeout(() => use(src, true), 0);
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '카드 사진 편집'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, `${card.clubName} 카드`)),
-      h('div', { class: 'body pcedbody' }, h('div', { class: 'pcedl' }, cv, info, h('small', { class: 'mute' }, '끌어서 위치 · 휠·슬라이더로 확대. 이 카드에만 적용됩니다.')),
+      h('div', { class: 'body pcedbody' }, h('div', { class: 'pcedl' }, gwrap, h('div', { class: 'pcgbtn' }, h('small', { class: 'mute' }, '가이드'), ...gbtn), info, h('small', { class: 'mute' }, '끌어서 위치 · 휠·슬라이더로 확대. 실루엣에 얼굴·어깨를 맞추면 카드마다 위치가 같아집니다. 이 카드에만 적용됩니다.')),
         h('div', { class: 'pcedr' }, h('div', { class: 'pcedh' }, '사진 고르기'), pick,
           h('label', { class: 'pcedck' }, cb, h('span', null, '배경 지우기 (흰색·단색 배경)')), h('label', { class: 'pcedrg' }, h('span', null, '세기'), tr),
           h('label', { class: 'pcedrg' }, h('span', null, '확대'), zr), h('label', { class: 'pcedrg' }, h('span', null, '밝기'), brr), h('label', { class: 'pcedrg' }, h('span', null, '흑백'), bwr),
