@@ -395,23 +395,27 @@ GM.serObj = function (S, full) {
 // 읽을 때: 받는 대로 압축을 풀고, 같은 경로의 객체는 항목 하나씩 JSON.parse 한다.
 const SEP = '\u0001', SPL = new Set(['', 'w', 'w' + SEP + 'cal', 'w' + SEP + 'cal' + SEP + 'h', 'w' + SEP + 'ps', 'w' + SEP + 'arch', 'w' + SEP + 'clubs', 'w' + SEP + 'crec', 'w' + SEP + 'mgr', 'w' + SEP + 'mo', 'w' + SEP + 'lxi', 'w' + SEP + 'ycnt', 'w' + SEP + 'lrec', 'ss', 'ss' + SEP + 'pools', 'wc', 'p']);
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v) && typeof v.toJSON !== 'function';
-GM.jsonChunks = function* (v, path) {
-  path = path || '';
-  if (isObj(v) && SPL.has(path)) {
+// pretty: 사람이 읽기 쉽게 — 깊이 2까지의 객체·배열과 위 경로의 객체는 항목마다 줄을 바꾸고 들여쓴다 (항목 안은 한 줄)
+GM.jsonChunks = function* (v, path, pretty, dep) {
+  path = path || ''; dep = dep || 0;
+  const ind = n => '\n' + '  '.repeat(n);
+  if (isObj(v) && (SPL.has(path) || (pretty && dep <= 2))) {
     yield '{'; let first = true;
-    for (const k of Object.keys(v)) { const x = v[k], p = path ? path + SEP + k : k;
-      if (isObj(x) && SPL.has(p)) { yield (first ? '' : ',') + JSON.stringify(k) + ':'; first = false; yield* GM.jsonChunks(x, p); continue; }
-      const t = JSON.stringify(x); if (t === undefined) continue; yield (first ? '' : ',') + JSON.stringify(k) + ':' + t; first = false; }
-    yield '}'; return; }
+    for (const k of Object.keys(v)) { const x = v[k], p = path ? path + SEP + k : k, pre = (first ? '' : ',') + (pretty ? ind(dep + 1) : '') + JSON.stringify(k) + (pretty ? ': ' : ':');
+      if ((isObj(x) && (SPL.has(p) || (pretty && dep + 1 <= 2))) || (pretty && Array.isArray(x) && dep + 1 <= 2 && x.length > 1 && x.some(e => e && typeof e === 'object'))) { yield pre; first = false; yield* GM.jsonChunks(x, p, pretty, dep + 1); continue; }
+      const t = JSON.stringify(x); if (t === undefined) continue; yield pre + t; first = false; }
+    yield (pretty && !first ? ind(dep) : '') + '}'; return; }
+  if (pretty && Array.isArray(v) && dep <= 2 && v.length > 1 && v.some(e => e && typeof e === 'object')) {
+    yield '['; for (let i = 0; i < v.length; i++) { const t = JSON.stringify(v[i]); yield (i ? ',' : '') + ind(dep + 1) + (t === undefined ? 'null' : t); } yield ind(dep) + ']'; return; }
   const t = JSON.stringify(v); yield t === undefined ? 'null' : t;
 };
 // 바이트 흐름 (1MB씩) — cnt(n)으로 원본 크기를 센다
-GM.jsonStream = function (o, cnt) { const it = GM.jsonChunks(o), enc = new TextEncoder();
+GM.jsonStream = function (o, cnt, pretty) { const it = GM.jsonChunks(o, '', pretty), enc = new TextEncoder();
   return new ReadableStream({ pull(ctl) { let buf = '', end = false; while (buf.length < 1 << 20) { const r = it.next(); if (r.done) { end = true; break; } buf += r.value; } if (buf) { const b = enc.encode(buf); if (cnt) cnt(b.length); ctl.enqueue(b); } if (end) ctl.close(); } }); };
 // 파일·업로드용 Blob — gz면 gzip 압축 (지원하지 않는 브라우저는 압축 없이)
-GM.saveBlob = async function (o, gz) { let raw = 0;
-  if (gz && G.CompressionStream) { const b = await new Response(GM.jsonStream(o, n => { raw += n; }).pipeThrough(new CompressionStream('gzip'))).blob(); return { blob: new Blob([b], { type: 'application/gzip' }), raw, gz: 1 }; }
-  const parts = []; let buf = ''; for (const t of GM.jsonChunks(o)) { buf += t; if (buf.length >= 1 << 20) { parts.push(buf); raw += buf.length; buf = ''; } } if (buf) { parts.push(buf); raw += buf.length; }
+GM.saveBlob = async function (o, gz, pretty) { let raw = 0;
+  if (gz && G.CompressionStream) { const b = await new Response(GM.jsonStream(o, n => { raw += n; }, pretty).pipeThrough(new CompressionStream('gzip'))).blob(); return { blob: new Blob([b], { type: 'application/gzip' }), raw, gz: 1 }; }
+  const parts = []; let buf = ''; for (const t of GM.jsonChunks(o, '', pretty)) { buf += t; if (buf.length >= 1 << 20) { parts.push(buf); raw += buf.length; buf = ''; } } if (buf) { parts.push(buf); raw += buf.length; }
   return { blob: new Blob(parts, { type: 'application/json' }), raw, gz: 0 };
 };
 // 흘려 읽기 파서

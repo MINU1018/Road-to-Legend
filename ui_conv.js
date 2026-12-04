@@ -92,8 +92,10 @@ async function addHist(s, url) {
   const H = histOf(s), e = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: s.w.cal ? s.w.cal.d : null, y: s.w.year, age: s.p.age, club: s.car && s.car.club, ts: Date.now(), th: await thumb(url) };
   // v61: 선수 카드용 중간 해상도(긴 변 900px) 원본도 보관 — 112px 썸네일로 카드를 만들면 흐렸다. 용량 때문에 최근 12장까지만
   try { if (s.p.photoSrc) e.md = await scaleTo(s.p.photoSrc, 900, .86); } catch (er) { /* */ }
+  e.cr = url; // v63: 프로필용 원형 자른 사진(512px)도 최근 12장 — 클라우드 없이도 예전 사진으로 되돌릴 때 선명하게
   { const M = H.filter(x => x.md); if (M.length >= 12) for (const x of M.slice(0, M.length - 11)) delete x.md; }
-  for (const x of H) if (x.full) { if (!x.th) x.th = await thumb(x.full); delete x.full; }
+  for (const x of H) if (x.full) { if (!x.th) x.th = await thumb(x.full); if (!x.cr) x.cr = x.full; delete x.full; }
+  { const M = H.filter(x => x.cr); if (M.length >= 12) for (const x of M.slice(0, M.length - 11)) delete x.cr; }
   H.push(e); if (H.length > 30) H.splice(0, H.length - 30);
   s.p.photoId = e.id;
   if (cloudOk()) U.cloud.putPhoto(e.id, url).then(() => { e.cl = 1; U.save && U.save(); toast('사진 원본을 클라우드에도 보관했습니다.'); }).catch(er => { console.error(er); toast('클라우드에 사진을 올리지 못했습니다: ' + er.message); });
@@ -116,7 +118,7 @@ U.photoHistory = function () {
           h('div', { class: 'phedit' }, h('input', { type: 'number', min: 10, max: 50, value: String(e.age), class: 'ngin sm', title: '이 사진의 나이', onchange: ev => { const v = Math.round(+ev.target.value); if (v >= 10 && v <= 50) { e.age = v; histOf(s).sort((a, b) => a.age - b.age || (a.ts || 0) - (b.ts || 0)); U.save && U.save(); draw(close, grid); } } }), h('small', { class: 'mute' }, '세'),
             h('select', { class: 'ngsel', title: '이 사진의 구단', onchange: ev => { e.club = ev.target.value || null; U.save && U.save(); draw(close, grid); } }, h('option', { value: '' }, '구단 없음'), ...[...new Set((s.clubsJoined || []).map(j => j.club).concat(s.car.club ? [s.car.club] : []))].filter(id => s.w.clubs[id]).map(id => { const o = h('option', { value: id }, clubNm(s, id)); if (id === e.club) o.selected = true; return o; })))),
         cur ? h('span', { class: 'chip good' }, '지금 사진') : h('div', { class: 'phb' },
-          h('button', { class: 'btn sm', onclick: async () => { let u = null; if (e.cl && cloudOk()) { try { u = await U.cloud.getPhoto(e.id); } catch (er) { u = null; } } u = u || e.full || e.th; if (!u) return toast('사진을 찾지 못했습니다.'); s.p.photo = u; s.p.photoId = e.id; U.save && U.save(); toast('이 사진으로 되돌렸습니다.'); draw(close, grid); U.stay && U.stay(); } }, '이 사진으로'),
+          h('button', { class: 'btn sm', onclick: async () => { let u = null; if (e.cl && cloudOk()) { try { u = await U.cloud.getPhoto(e.id); } catch (er) { u = null; } } u = u || e.cr || e.full || e.th; if (!u) return toast('사진을 찾지 못했습니다.'); s.p.photo = u; s.p.photoId = e.id; U.save && U.save(); toast('이 사진으로 되돌렸습니다.'); draw(close, grid); U.stay && U.stay(); } }, '이 사진으로'),
           h('button', { class: 'btn ghost sm', onclick: () => { const A = histOf(s), i = A.indexOf(e); if (i >= 0) A.splice(i, 1); if (e.cl && cloudOk()) U.cloud.delPhoto(e.id).catch(() => {}); U.save && U.save(); draw(close, grid); } }, '지우기')));
     }) : [h('div', { class: 'empty' }, '아직 사진 기록이 없습니다.')]));
   };

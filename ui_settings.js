@@ -135,7 +135,7 @@ function logoCard() {
   const status = h('div', { class: 'mute', style: { fontSize: '13px' }, role: 'status' }, `내장 로고 팩: 구단 ${pk.length - pkN}곳 · 국가대표 ${pkN}곳` + (total ? ` · 직접 추가한 로고: 구단 ${nClub}곳 · 국가대표 ${total - nClub}곳 (내장보다 우선)` : ''));
   const fin = h('input', { id: 'logoFiles', type: 'file', multiple: true, accept: '.png,.svg,.webp,.jpg,.jpeg,.zip', style: { display: 'none' }, onchange: e => importLogos([...e.target.files], status) });
   const din = h('input', { id: 'logoDir', type: 'file', webkitdirectory: true, multiple: true, style: { display: 'none' }, onchange: e => importLogos([...e.target.files], status) });
-  const drop = h('div', { class: 'drop', ondragover: e => { e.preventDefault(); drop.classList.add('on'); }, ondragleave: () => drop.classList.remove('on'), ondrop: e => { e.preventDefault(); drop.classList.remove('on'); importLogos([...e.dataTransfer.files], status); } },
+  const drop = h('div', { class: 'drop ldrop', ondragover: e => { e.preventDefault(); drop.classList.add('on'); }, ondragleave: () => drop.classList.remove('on'), ondrop: e => { e.preventDefault(); drop.classList.remove('on'); importLogos([...e.dataTransfer.files], status); } },
     h('b', null, '로고 파일이나 ZIP을 여기에 끌어 놓으세요'),
     h('span', { class: 'mute', style: { fontSize: '12px' } }, '파일 이름(예: arsenal.png, south-korea-national-team.png)으로 구단과 국가대표를 자동으로 찾습니다'),
     h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } }, h('button', { class: 'btn sm', onclick: () => fin.click() }, '파일·ZIP 선택'), h('button', { class: 'btn ghost sm', onclick: () => din.click() }, '폴더 선택')), fin, din);
@@ -175,6 +175,7 @@ function saveCard() {
   return card('저장 관리', '커리어는 단계가 바뀔 때마다 이 브라우저에 자동 저장됩니다. 다른 기기·브라우저로 옮기려면 저장 파일로 내보낸 뒤 불러오세요.',
     h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' } },
       h('button', { class: 'btn sm', disabled: S ? null : true, onclick: () => U.exportSave() }, '저장 파일 내보내기 (.json)'),
+      h('button', { class: 'btn ghost sm', disabled: S ? null : true, title: '같은 내용을 gzip으로 압축 (보통 3분의 1 크기). 불러오기에서 그대로 열 수 있습니다', onclick: () => U.exportSave(null, true) }, '압축 파일로 내보내기 (.json.gz)'),
       h('button', { class: 'btn ghost sm', onclick: () => fin.click() }, '저장 파일 불러오기')),
     fin, confirmBox,
     h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
@@ -244,15 +245,15 @@ U.pickSaveFile = function () {
   document.body.append(inp); inp.click(); setTimeout(() => inp.remove(), 60000);
 };
 // 저장 파일 다운로드: claude.ai 안에서는 downloads 기능, 그 밖(Vercel 등)에서는 브라우저 다운로드
-U.exportSave = async function (obj) {
-  const S = obj || U.S(); if (!S) return;
+U.exportSave = async function (obj, gz) { // v63: gz=true면 압축 파일(.json.gz), 아니면 줄을 나눈 읽기 쉬운 JSON
+  const S = obj || U.S(); if (!S) return; const tt = toast(gz ? '압축 파일을 만드는 중…' : '저장 파일을 만드는 중…', 60000);
   const o = G.TCG.serObj(S, true) || G.TCG.serObj(Object.assign({}, S, { phase: S.mode === 'world' ? 'world' : 'window' }), true);
-  const R = await G.TCG.saveBlob(o, false), blob = R.blob; // v62: 조각으로 만든 Blob (큰 저장도 한 문자열로 만들지 않음)
+  const R = await G.TCG.saveBlob(o, !!gz, !gz), blob = R.blob; if (tt) tt.remove(); // v62: 조각으로 만든 Blob (큰 저장도 한 문자열로 만들지 않음)
   const safe = (S.p.name || 'player').replace(/[^\w가-힣-]+/g, '_').slice(0, 24);
-  const fn = S.mode === 'world' ? `RoadToLegend_관전모드_${S.w.year}.json` : `RoadToLegend_${safe}_${S.p.age}세_${S.w.year}.json`;
+  const fn = (S.mode === 'world' ? `RoadToLegend_관전모드_${S.w.year}.json` : `RoadToLegend_${safe}_${S.p.age}세_${S.w.year}.json`) + (R.gz ? '.gz' : '');
   try {
     const dl = G.claude && G.claude.use ? await Promise.race([G.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 2500))]) : null;
-    if (dl && blob.size < 64e6) { try { await dl.save({ filename: fn, data: await blob.text() }); toast('저장 파일을 내보냈습니다.'); } catch (e) { if (e && e.code !== 'declined') toast('파일 저장을 할 수 없는 환경입니다.'); } return; }
+    if (dl && !R.gz && blob.size < 64e6) { try { await dl.save({ filename: fn, data: await blob.text() }); toast('저장 파일을 내보냈습니다.'); } catch (e) { if (e && e.code !== 'declined') toast('파일 저장을 할 수 없는 환경입니다.'); } return; }
   } catch (e) { /* 아래 방식으로 */ }
   try {
     const url = URL.createObjectURL(blob);
