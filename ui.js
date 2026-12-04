@@ -579,7 +579,7 @@ function navGroups() {
     ['관전', [['wsim', '홈', 'home'], ['sched', '일정', 'cal'], ['news', '뉴스', 'news']]],
     ['세계 축구', [['table', '대회', 'cup'], ['dc', '데이터센터', 'chart'], ['rank', '파워랭킹', 'bars'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['mfind', '경기 탐색', 'play'], ['db', '선수·팀', 'search']]]];
   return [
-    S && S.wc ? ['내 커리어', [['career', '홈', 'home'], ['profile', '내 선수', 'user'], ['club', '내 구단', 'shield'], ['mx', '내 경기', 'play']]] :
+    S && S.wc ? ['내 커리어', [['career', '홈', 'home'], ['profile', '내 선수', 'user'], ['txc', '이적센터', 'swap'], ['club', '내 구단', 'shield'], ['mx', '내 경기', 'play']]] :
     ['내 커리어', [['career', '홈', 'home'], ['profile', '선수 프로필', 'user'], ['attrs', '능력치', 'bars'], ['records', '시즌 기록', 'list'], ['mx', '내 경기', 'play'], ['value', '이적·가치', 'coin'], ['trophies', '트로피', 'cup'], ['ach', '도전과제', 'star'], ['inj', '부상', 'plus']]],
     ['세계 축구', [['news', '뉴스', 'news'], ['sched', '일정', 'cal'], ['table', '대회', 'cup'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['stats', '데이터·랭킹', 'chart'], ['db', '선수·팀', 'search']]], // v61: 데이터센터·파워랭킹·경기 탐색은 '데이터·랭킹' 한 곳에
     ['도움말', [['guide', '어디서 보나요?', 'list']]]];
@@ -597,13 +597,16 @@ function guidePage() {
   const R = [
     ['내 계약 (주급·바이아웃·수당·조항)', '내 선수 > 계약·재정 > 내 계약', go('profile', () => { U.st.wcpt = 'agent'; })],
     ['재산·월별 가계부·투자', '내 선수 > 계약·재정', go('profile', () => { U.st.wcpt = 'agent'; })],
-    ['에이전트·스폰서·관심 구단', '내 선수 > 계약·재정', go('profile', () => { U.st.wcpt = 'agent'; })],
+    ['에이전트·스폰서', '내 선수 > 계약·재정', go('profile', () => { U.st.wcpt = 'agent'; })],
     ['부상·치료·의료팀', '내 선수 > 계약·재정 > 부상 관리 · 지원 스태프', go('profile', () => { U.st.wcpt = 'agent'; })],
     ['능력치·시즌 기록·경기 통계·히트맵', '내 선수 > 프로필', go('profile', () => { U.st.wcpt = 'pf'; })],
     ['감독·팬·동료 관계, 성장 기록', '내 선수 > 관계·성장', go('profile', () => { U.st.wcpt = 'rel'; })],
     ['커리어 스토리·일지', '내 선수 > 스토리·일지', go('profile', () => { U.st.wcpt = 'story'; })],
-    ['이적 제의·재계약 제안·협상', '내 구단 > 이적', go('club', () => { U.st.clubv = { tab: 'tx' }; })],
-    ['감독·구단에 요청 (출전 시간·포지션 등)', '내 구단 > 요청·현황', go('club', () => { U.st.clubv = { tab: 'req' }; })],
+    ['이적 제의·재계약 제안·협상', '이적센터', go('txc')],
+    ['나를 지켜보는 구단 (관심 구단)·문의', '이적센터', go('txc')],
+    ['이적·임대·재계약 요청', '이적센터 > 구단에 요청', go('txc')],
+    ['시장 가치 추이·이적 기록', '이적센터', go('txc')],
+    ['감독·구단에 요청 (출전 시간·포지션·보강 등)', '내 구단 > 요청·현황', go('club', () => { U.st.clubv = { tab: 'req' }; })],
     ['내 경기 기록·하이라이트', '내 경기', go('mx')],
     ['리그 순위·선수 기록·베스트 XI', '대회', go('table')],
     ['발롱도르·골든보이·역대 수상 (선정 이유)', '시상·역사', go('hist')],
@@ -1035,7 +1038,7 @@ function windowBlock() {
   if (!S.offers.length) out.push(h('p', { class: 'mute', style: { margin: 0, fontSize: '13px' } }, S.p.age >= 33 ? '나이가 많아 관심을 보이는 팀이 줄었습니다.' : '이번 여름에는 관심을 보인 팀이 없습니다.'));
   S.offers.forEach((o, i) => { if (!o.withdrawn) out.push(offerRow(o, i)); });
   // v58: 에이전트 요청(상위·비슷·하위)과 결정 화면의 직접 제안은 없앴다 — 이적 센터에서 날마다 제의를 받고, 직접 제의도 이적 센터에서
-  if (S.wc && U.txPanel) out.push(h('div', { class: 'mute', style: { fontSize: '12px' } }, '이적시장이 열려 있는 동안 새 제의는 이적 센터(내 구단 > 이적)로 계속 도착합니다.'));
+  if (S.wc && U.txPanel) out.push(h('div', { class: 'mute', style: { fontSize: '12px' } }, '이적시장이 열려 있는 동안 새 제의는 이적센터 탭으로 계속 도착합니다.'));
   const fin = h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } });
   const mustLeave = !cur || st0.release || (st0.expired && !st0.renew);
   if (mustLeave && S.offers.some(o => o.type === 'loan')) S.offers = S.offers.filter(o => o.type !== 'loan');

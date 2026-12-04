@@ -101,7 +101,7 @@ function decideRenew(s, it) {
   let r = null; try { r = C.askRenewal(s); } catch (e) { r = null; }
   if (r && r.ok && C.NEG && C.NEG.renewOffer) { const ng = C.WC && C.WC.agA ? C.WC.agA(s, 'neg') : 0, wage = Math.round(C.NEG.renewWage(s) * (1 + .02 * ng) / 100) * 100;
     C.NEG.renewOffer(s, { wage, years: Math.max(r.years, s.car.contract - s.w.year + 2), why: `내 요청 · ${why}`, src: 'req', exp: 21 });
-    return resolve(s, it, 'ok', `재계약 제안이 왔다 — 내 구단 > 이적에서 협상할 수 있다 (${why})`); }
+    return resolve(s, it, 'ok', `재계약 제안이 왔다 — 이적센터에서 협상할 수 있다 (${why})`); }
   if (C.TX) C.TX.ctV(s, -2); else s.car.trust = clamp(s.car.trust - 2, 0, 100);
   resolve(s, it, 'no', `재계약 요청을 거절했다 · ${r ? r.why : '지금은 논의할 때가 아니다'}`);
 }
@@ -232,6 +232,24 @@ function chooser(k) {
 }
 // ---------- 화면 ----------
 const ST = { pend: ['검토 중', ''], ok: ['수락', 'up'], no: ['거절', 'dn'], cond: ['조건부', ''], offer: ['제안 도착', 'up'] };
+// v62: 이적센터와 나눠 쓰는 부분 — 재계약·이적·임대 요청, 도착한 재계약 제안, 요청 기록
+const TXREQ = ['renew', 'move', 'loan'];
+function reqBtns(s, keys) {
+  return keys.filter(k => REQ[k] && (!REQ[k].ok || REQ[k].ok(s))).map(k => { const r = REQ[k], cd = cdLeft(s, k), pe = pendOf(s, k);
+    return h('button', { class: 'opt cqbtn', disabled: cd > 0 || pe || !s.ss ? true : null, onclick: () => chooser(k) },
+      h('div', { class: 't' }, h('span', { class: 'chip' }, r.to), ' ', r.l), h('div', { class: 'd' }, pe ? `검토 중 · ${C.fmtDateY(pe.due)}쯤 답` : cd > 0 ? `${cd}일 뒤 다시 요청 가능` : r.d)); });
+}
+function offersBox(s) {
+  const offers = RQ(s).log.filter(x => x.st === 'offer'); if (!offers.length) return null;
+  return h('div', { class: 'sec cqoffer' }, h('h3', null, '도착한 재계약 제안'), h('div', { class: 'in' }, ...offers.map(it => h('div', { class: 'kvrow' }, h('span', null, h('b', null, '재계약 제안 '), `${it.offer.years}년 · 주급 ${C.fmtEUR(it.offer.wage)} · ${C.fmtDateY(it.offer.exp)}까지 답`),
+    h('span', { style: { display: 'flex', gap: '6px' } }, h('button', { class: 'btn sm', onclick: () => answerOffer(s, it, true) }, '서명'), h('button', { class: 'btn ghost sm', onclick: () => answerOffer(s, it, false) }, '거절'))))));
+}
+function reqLog(s, keep, title) {
+  const L = RQ(s).log.filter(it => REQ[it.k] && keep(it.k));
+  return h('div', { class: 'sec' }, h('h3', null, title || '요청 기록'), L.length ? h('div', { class: 'in cqlog' }, ...L.slice(0, 14).map(it => { const [t, cls] = ST[it.st] || ['', ''];
+    return h('div', { class: 'cqlr' }, h('span', { class: 'mute' }, C.fmtDateY(it.d)), h('span', null, h('b', null, REQ[it.k].l), it.sub && SUB[it.sub] ? ` (${SUB[it.sub]})` : it.sub ? ` (${it.sub})` : '', h('br'), h('small', { class: 'mute' }, it.res || (it.due ? `${C.fmtDateY(it.due)}쯤 답` : ''), it.done ? h('span', null, ' · ', h('span', { class: 'lnk', onclick: () => U.openPlayer(it.done.pid) }, C.MD.nameOf(it.done.pid)), ' 영입') : null)), h('span', { class: 'chip ' + (cls === 'up' ? 'good' : cls === 'dn' ? 'bad' : '') }, t)); })) : h('div', { class: 'in empty' }, '아직 보낸 요청이 없습니다.'));
+}
+U.clubTxReq = s => ({ btns: reqBtns(s, TXREQ), offers: offersBox(s), log: reqLog(s, k => TXREQ.includes(k), '이적·재계약 요청 기록') });
 U.pages.club = function () {
   const s = S(), w = s.w, v = U.st.clubv || (U.st.clubv = { tab: 'req' });
   const root = h('div', { class: 'wrap prof screen', style: { maxWidth: '1280px' } });
@@ -244,22 +262,18 @@ U.pages.club = function () {
     h('div', { class: 'dcht' }, U.crest ? U.crest(c, 56) : null, h('div', null, h('h2', { style: { margin: 0 } }, h('span', { class: 'lnk', onclick: () => U.openClub(c.id) }, c.name)),
       U.dotLine ? U.dotLine([lg ? h('span', { class: 'lnk', onclick: () => U.openComp({ k: 'lg', id: c.lg }) }, lg.name) : '', pos ? `${pos}위` : '', M ? h('span', null, '감독 ', h('span', { class: 'lnk', onclick: () => U.openMgr(M.n) }, M.n)) : '']) : null)),
     h('div', { class: 'dckpi' }, ...[[s.ss ? ({ key: '핵심', starter: '주전', rotation: '로테이션', backup: '백업', reserve: '후보' }[s.ss.role] || '-') : '-', '내 역할'], [`${s.car.contract + 1}. 6.`, '계약 만료'], [C.fmtEUR(s.car.wage || 0), '주급'], [`${Math.round(C.TX ? C.TX.ctOf(s) : s.car.trust)}`, '구단 신뢰 (0~100)'], [`${Math.round(s.car.trust)}`, '감독 신뢰 (0~100)'], [M ? C.WC.mgrText(M.v) : '-', '감독 평가'], [C.fmtEUR(c.cash || 0), '구단 자금']].map(([a, b]) => h('div', null, h('b', null, a), h('small', { class: 'mute' }, b)))))));
-  root.append(h('div', { class: 'seg', style: { marginBottom: '12px' } }, ...[['req', '요청·현황'], ['tx', '이적'], ['data', '팀 데이터']].map(([k, l]) => h('button', { class: v.tab === k ? 'on' : '', onclick: () => { v.tab = k; U.stay(); } }, l))));
+  if (v.tab === 'tx') v.tab = 'req'; // v62: 이적은 '이적센터' 탭으로 옮김
+  root.append(h('div', { class: 'clubsegr' }, h('div', { class: 'seg' }, ...[['req', '요청·현황'], ['data', '팀 데이터']].map(([k, l]) => h('button', { class: v.tab === k ? 'on' : '', onclick: () => { v.tab = k; U.stay(); } }, l))), h('button', { class: 'btn ghost sm', onclick: () => U.setTab('txc') }, '이적·재계약은 이적센터 ▸')));
   if (v.tab === 'data') { root.append(U.dcView ? U.dcView({ club: c.id }) : h('div', { class: 'empty' }, '데이터를 불러올 수 없습니다.')); return root; }
-  if (v.tab === 'tx') { root.append(U.txPanel ? U.txPanel(s) : h('div', { class: 'empty' }, '이적 센터를 불러올 수 없습니다.')); return root; }
-  const q = RQ(s), offers = q.log.filter(x => x.st === 'offer');
-  if (offers.length) root.append(h('div', { class: 'sec cqoffer' }, h('h3', null, '도착한 제안'), h('div', { class: 'in' }, ...offers.map(it => h('div', { class: 'kvrow' }, h('span', null, h('b', null, '재계약 제안 '), `${it.offer.years}년 · 주급 ${C.fmtEUR(it.offer.wage)} · ${C.fmtDateY(it.offer.exp)}까지 답`),
-    h('span', { style: { display: 'flex', gap: '6px' } }, h('button', { class: 'btn sm', onclick: () => answerOffer(s, it, true) }, '서명'), h('button', { class: 'btn ghost sm', onclick: () => answerOffer(s, it, false) }, '거절')))))));
-  // 요청 버튼
-  const btns = Object.keys(REQ).filter(k => !REQ[k].ok || REQ[k].ok(s)).map(k => { const r = REQ[k], cd = cdLeft(s, k), pe = pendOf(s, k);
-    return h('button', { class: 'opt cqbtn', disabled: cd > 0 || pe || !s.ss ? true : null, onclick: () => (k === 'sign' || k === 'pos' || k === 'num' ? chooser(k) : chooser(k)) },
-      h('div', { class: 't' }, h('span', { class: 'chip' }, r.to), ' ', r.l), h('div', { class: 'd' }, pe ? `검토 중 · ${C.fmtDateY(pe.due)}쯤 답` : cd > 0 ? `${cd}일 뒤 다시 요청 가능` : r.d)); });
+  const q = RQ(s);
+  { const ob = offersBox(s); if (ob) root.append(ob); }
+  // 요청 버튼 (v62: 재계약·이적·임대 요청은 이적센터로)
+  const btns = reqBtns(s, Object.keys(REQ).filter(k => !TXREQ.includes(k)));
   root.append(h('div', { class: 'dcgrid' },
     h('div', { class: 'sec' }, h('h3', null, '감독·구단에 요청', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 감독은 그 자리에서, 구단은 며칠 검토 뒤 알림으로 답합니다')), h('div', { class: 'in cqgrid' }, ...btns),
       q.sign ? h('div', { class: 'in mute', style: { fontSize: '12px' } }, `보강 진행 중: ${SUB[q.sign.sub]} · ${C.txWindowAt(today(s)) ? '이적시장에서 찾는 중' : '다음 이적시장 첫날부터 추진'}`) : null,
       q.grace.filter(z => today(s) - z.d <= 120).length ? h('div', { class: 'in mute', style: { fontSize: '12px' } }, '보강 요청을 거절당한 지 120일이 안 됐습니다 · 지금 불만을 드러내도 불이익이 없습니다.') : null),
-    h('div', { class: 'sec' }, h('h3', null, '요청 기록'), q.log.length ? h('div', { class: 'in cqlog' }, ...q.log.slice(0, 14).map(it => { const [t, cls] = ST[it.st] || ['', ''];
-      return h('div', { class: 'cqlr' }, h('span', { class: 'mute' }, C.fmtDateY(it.d)), h('span', null, h('b', null, REQ[it.k].l), it.sub && SUB[it.sub] ? ` (${SUB[it.sub]})` : it.sub ? ` (${it.sub})` : '', h('br'), h('small', { class: 'mute' }, it.res || (it.due ? `${C.fmtDateY(it.due)}쯤 답` : ''), it.done ? h('span', null, ' · ', h('span', { class: 'lnk', onclick: () => U.openPlayer(it.done.pid) }, C.MD.nameOf(it.done.pid)), ' 영입') : null)), h('span', { class: 'chip ' + (cls === 'up' ? 'good' : cls === 'dn' ? 'bad' : '') }, t)); })) : h('div', { class: 'in empty' }, '아직 보낸 요청이 없습니다.'))));
+    reqLog(s, k => !TXREQ.includes(k))));
   // 선수층
   const dp = depth(s);
   if (dp) root.append(h('div', { class: 'sec' }, h('h3', null, '포지션별 선수층', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` 구단 전력 ${Math.round(c.str || 0)} 기준 · 주전급 평균이 낮으면 보강 필요`)),

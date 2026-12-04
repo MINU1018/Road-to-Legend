@@ -137,8 +137,9 @@ function valueSec() {
 }
 function valueChart(vh, W, H) {
   if (vh.length < 2) return h('div', { class: 'empty' }, '시즌이 끝나면 가치 변화가 그려집니다.');
-  const pad = { l: 46, r: 12, t: 26, b: 22 };
   const mx = Math.max(...vh.map(v => v.v)) * 1.12 || 1;
+  const tw = t => [...String(t)].reduce((a, ch) => a + (/[가-힣]/.test(ch) ? 10 : 6), 0); // v62: 축 글자 길이만큼 왼쪽 여백
+  const pad = { l: Math.max(46, 12 + Math.max(...[0, .5, 1].map(f => tw(C.fmtEUR(mx / 1.12 * f))))), r: 12, t: 26, b: 22 };
   const x = i => pad.l + i * (W - pad.l - pad.r) / (vh.length - 1), y = v => pad.t + (1 - v / mx) * (H - pad.t - pad.b);
   const pts = vh.map((v, i) => `${x(i)},${y(v.v)}`).join(' ');
   const ticks = [0, .5, 1].map(f => mx / 1.12 * f);

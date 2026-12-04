@@ -166,11 +166,11 @@ function agWorkSec(s) {
       auto ? h('span', { class: 'chip' + (cur ? ' good' : '') }, cur ? '진행 중' : '에이전트 필요') : h('button', { class: 'btn sm' + (rd.ok ? '' : ' ghost'), disabled: rd.ok ? null : true, title: rd.ok ? '' : rd.why, onclick: () => { const r = N.agDo(s, k); U.save(); res.replaceChildren(h('div', { class: 'result ' + (r.ok && !r.fail ? 'good' : 'neu') }, h('span', null, r.why || ''))); setTimeout(() => U.stay(), 1600); } }, rd.ok ? '맡기기' : (rd.why || '').replace(/\.$/, ''))); });
   return h('div', { class: 'sec' }, h('h3', null, '에이전트 업무', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, cur ? `${cur.n} · 이적이 없어도 계약·광고·생활·은퇴 후까지` : '에이전트와 계약하면 쓸 수 있습니다')), h('div', { class: 'in agwl' }, ...rows, res));
 }
+U.wcIntSec = s => { s.wc.intSeen = L().visible(s).map(x => x.c + ':' + x.lv); return intSec(s); }; // v62: 이적센터에서 씀 (열면 관심 구단 알림 확인)
 U.wcAgentTab = function (s) {
   if (!C.WCL || !s.wc) return [h('div', { class: 'empty' }, '월드 커리어에서만 쓸 수 있습니다.')];
-  s.wc.intSeen = L().visible(s).map(x => x.c + ':' + x.lv); // 관심 구단 알림 확인 (v54)
   const head = agentSec(s);
-  const left = h('div', { class: 'wclcol' }, agWorkSec(s), intSec(s), sponSec(s)), right = h('div', { class: 'wclcol' }, moneySec(s), injSec(s), contractSec(s), optSec(s), invSec(s));
+  const left = h('div', { class: 'wclcol' }, agWorkSec(s), sponSec(s), h('div', { class: 'sec' }, h('div', { class: 'in', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' } }, h('span', { class: 'mute', style: { fontSize: '12.5px' } }, '나를 지켜보는 구단·문의·이적 제의·재계약은 이적센터에서 봅니다.'), h('button', { class: 'btn ghost sm', onclick: () => U.setTab('txc') }, '이적센터 ▸')))), /* v62: 관심 구단은 이적센터로 */ right = h('div', { class: 'wclcol' }, moneySec(s), injSec(s), contractSec(s), optSec(s), invSec(s));
   if (U.wcSupPanel) right.append(U.wcSupPanel(s));
   return [head, h('div', { class: 'wclg' }, left, right)];
 };
@@ -186,7 +186,7 @@ U.wcLifeMini = function (s) {
   return h('div', { class: 'panel' }, h('div', { class: 'ph', style: { padding: '12px 16px' } }, h('b', null, '에이전트·생활'), h('button', { class: 'btn ghost sm', onclick: () => { U.st.wcpt = 'agent'; U.setTab('profile'); } }, '열기')),
     h('div', { style: { display: 'grid', gap: '6px', padding: '4px 16px 14px' } },
       row('재산', C.fmtEUR(Math.max(0, s.p.money || 0))),
-      row('관심 구단', vis.length ? h('span', null, `${vis.length}곳`, ...top.flatMap((x, i) => [i ? ', ' : ' · ', s.w.clubs[x.c] ? h('span', { class: 'lnk', onclick: () => U.openClub(x.c) }, s.w.clubs[x.c].name) : ''])) : '없음'),
+      row(h('span', { class: 'lnk', onclick: () => U.setTab('txc') }, '관심 구단'), vis.length ? h('span', null, `${vis.length}곳`, ...top.flatMap((x, i) => [i ? ', ' : ' · ', s.w.clubs[x.c] ? h('span', { class: 'lnk', onclick: () => U.openClub(x.c) }, s.w.clubs[x.c].name) : ''])) : '없음'),
       off ? h('div', { class: 'chip good', style: { justifySelf: 'start' } }, `스폰서 제안 ${off}건 — 답을 기다립니다`) : null,
       Lf.ask ? row('문의 중', (s.w.clubs[Lf.ask.c] || {}).name || '') : null));
 };

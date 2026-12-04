@@ -191,10 +191,10 @@ U.cloudSlotsBox = function (onDone) {
     box.replaceChildren(...[...CL.SLOTS, CL.AUTO].map(k => {
       const m = L[k];
       return h('div', { class: 'cslot' },
-        h('div', { class: 'cslt' }, h('b', null, names[k]), m ? h('span', null, `${m.name}${m.age ? ` · ${m.age}세` : ''}${m.club ? ` · ${m.club}` : ''} · ${m.season}`) : h('span', { class: 'mute' }, '비어 있음'), m ? h('small', { class: 'mute' }, `${fmtAt(m.at)} · ${fmtSz(m.size || 0)}`) : null),
+        h('div', { class: 'cslt' }, h('b', null, names[k]), m ? h('span', null, `${m.name}${m.age ? ` · ${m.age}세` : ''}${m.club ? ` · ${m.club}` : ''} · ${m.season}`) : h('span', { class: 'mute' }, '비어 있음'), m ? h('small', { class: 'mute' }, `${fmtAt(m.at)} · ${fmtSz(m.size || 0)}${m.raw ? ` (압축 전 ${fmtSz(m.raw)})` : ''}${m.parts ? ` · ${m.parts}조각` : ''}`) : null),
         h('div', { class: 'csltb' },
-          k !== CL.AUTO ? h('button', { class: 'btn sm', disabled: S ? null : true, onclick: async e => { if (m && !confirm(`${names[k]}에 덮어씁니다.`)) return; e.target.disabled = true; e.target.textContent = '저장 중…'; try { await CL.save(U.S(), k); toast('클라우드에 저장했습니다.'); draw(await CL.slots()); } catch (er) { toast(er.message); e.target.disabled = false; e.target.textContent = '여기에 저장'; } } }, '여기에 저장') : null,
-          m ? h('button', { class: 'btn ghost sm', onclick: async e => { if (U.S() && U.S().phase !== 'retired' && !confirm('진행 중인 커리어를 덮어씁니다.')) return; e.target.disabled = true; e.target.textContent = '받는 중…'; try { const o = await CL.load(k); await U.loadSave(o); toast('클라우드 저장을 불러왔습니다.'); if (onDone) onDone(); } catch (er) { toast(er.message); e.target.disabled = false; e.target.textContent = '불러오기'; } } }, '불러오기') : null,
+          k !== CL.AUTO ? h('button', { class: 'btn sm', disabled: S ? null : true, onclick: async e => { if (m && !confirm(`${names[k]}에 덮어씁니다.`)) return; const bt = e.target; bt.disabled = true; bt.textContent = '저장 중…'; try { await CL.save(U.S(), k, t => { bt.textContent = t + '…'; }); toast('클라우드에 저장했습니다.'); draw(await CL.slots()); } catch (er) { toast(er.message); e.target.disabled = false; e.target.textContent = '여기에 저장'; } } }, '여기에 저장') : null,
+          m ? h('button', { class: 'btn ghost sm', onclick: async e => { if (U.S() && U.S().phase !== 'retired' && !confirm('진행 중인 커리어를 덮어씁니다.')) return; const bt = e.target; bt.disabled = true; bt.textContent = '받는 중…'; try { const o = await CL.load(k, t => { bt.textContent = t; }); bt.textContent = '적용하는 중…'; await new Promise(r => setTimeout(r, 30)); await U.loadSave(o); toast('클라우드 저장을 불러왔습니다.'); if (onDone) onDone(); } catch (er) { toast(er.message); e.target.disabled = false; e.target.textContent = '불러오기'; } } }, '불러오기') : null,
           m ? h('button', { class: 'btn ghost sm', onclick: async () => { if (!confirm(`${names[k]}를 지웁니다.`)) return; try { await CL.remove(k); draw(await CL.slots()); } catch (er) { toast(er.message); } } }, '삭제') : null));
     }));
   };
@@ -227,9 +227,9 @@ function cloudCard() {
   return card('클라우드 저장', 'Supabase에 저장합니다. 저장 내용은 저장 파일 내보내기와 같고(압축), 로그인한 본인만 볼 수 있습니다.', wrap);
 }
 function saveInput(onOk) {
-  return h('input', { type: 'file', accept: '.json,.txt,application/json', style: { display: 'none' }, onchange: async e => {
+  return h('input', { type: 'file', accept: '.json,.txt,.gz,application/json,application/gzip', style: { display: 'none' }, onchange: async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    const o = G.TCG.parse((await f.text()).trim());
+    let o = null; const tt = f.size > 20e6 ? toast('저장 파일을 읽는 중…', 60000) : null; try { o = await G.TCG.parseBlob(f); } catch (er) { o = null; } if (tt) tt.remove(); // v62: 흘려 읽기 (.json · .json.gz)
     if (!o || !o.w || !o.p) { toast('저장 파일 형식이 맞지 않습니다.'); return; }
     onOk(o);
   } });
@@ -249,15 +249,16 @@ U.pickSaveFile = function () {
 // 저장 파일 다운로드: claude.ai 안에서는 downloads 기능, 그 밖(Vercel 등)에서는 브라우저 다운로드
 U.exportSave = async function (obj) {
   const S = obj || U.S(); if (!S) return;
-  const t = G.TCG.serialize(S, true) || G.TCG.serialize(Object.assign({}, S, { phase: S.mode === 'world' ? 'world' : 'window' }), true);
+  const o = G.TCG.serObj(S, true) || G.TCG.serObj(Object.assign({}, S, { phase: S.mode === 'world' ? 'world' : 'window' }), true);
+  const R = await G.TCG.saveBlob(o, false), blob = R.blob; // v62: 조각으로 만든 Blob (큰 저장도 한 문자열로 만들지 않음)
   const safe = (S.p.name || 'player').replace(/[^\w가-힣-]+/g, '_').slice(0, 24);
   const fn = S.mode === 'world' ? `RoadToLegend_관전모드_${S.w.year}.json` : `RoadToLegend_${safe}_${S.p.age}세_${S.w.year}.json`;
   try {
     const dl = G.claude && G.claude.use ? await Promise.race([G.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 2500))]) : null;
-    if (dl) { try { await dl.save({ filename: fn, data: t }); toast('저장 파일을 내보냈습니다.'); } catch (e) { if (e && e.code !== 'declined') toast('파일 저장을 할 수 없는 환경입니다.'); } return; }
+    if (dl && blob.size < 64e6) { try { await dl.save({ filename: fn, data: await blob.text() }); toast('저장 파일을 내보냈습니다.'); } catch (e) { if (e && e.code !== 'declined') toast('파일 저장을 할 수 없는 환경입니다.'); } return; }
   } catch (e) { /* 아래 방식으로 */ }
   try {
-    const url = URL.createObjectURL(new Blob([t], { type: 'application/json' }));
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = fn; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000); toast('저장 파일을 내려받았습니다.');
   } catch (e) { toast('파일 저장을 할 수 없는 환경입니다.'); }

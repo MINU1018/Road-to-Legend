@@ -231,7 +231,7 @@ TX.day = function (S, d) {
   if (!tw && !pre) { for (const o of X.deals) if (!o.done && !o.dead && !o.pre && !o.stg && o.type !== 'renew' && !(o.at && o.at > d)) { o.dead = 1; o.why = '이적시장이 닫혔다'; } return out; }
   // 진행: 구단 간 협상은 1~3일마다 한 차례
   // v58: 도착 예정 제의 (이적시장 결정 화면 대신 날짜를 두고 하나씩 도착)
-  for (const o of X.deals) if (o.at && !o.done && !o.dead && d >= o.at) { o.at = 0; o.d0 = d; o.exp = d + 21; out.push(o.type === 'loan' ? `${cname(S, o.club)}에서 임대 제의가 왔습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다 (내 구단 > 이적)`); }
+  for (const o of X.deals) if (o.at && !o.done && !o.dead && d >= o.at) { o.at = 0; o.d0 = d; o.exp = d + 21; out.push(o.type === 'loan' ? `${cname(S, o.club)}에서 임대 제의가 왔습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다 (이적센터)`); }
   for (const o of X.deals) { if (o.done || o.dead || o.at || o.type === 'renew') continue;
     if (o.cs && o.cs.st === 'talk' && d >= (o.nx || 0)) { const r = TX.clubRound(S, o); o.nx = d + 1 + Math.floor(R() * 3); maybeDefend(S, o);
       if (r === 'ok') out.push(`${cname(S, o.club)}와 내 구단이 이적료에 합의했습니다 — 개인 협상을 할 수 있습니다`); else if (r === 'no') out.push(`내 구단이 ${cname(S, o.club)}의 제의를 거절했습니다`); }

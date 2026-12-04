@@ -72,20 +72,22 @@ async function up(path, body, type) {
 }
 CL.metaOf = S => ({ name: S.mode === 'world' ? '관전 모드' : (S.p && S.p.name) || '-', age: S.p ? S.p.age : null, mode: S.wc ? 'wc' : S.mode === 'world' ? 'world' : 'career', club: S.car && S.w && S.w.clubs[S.car.club] ? S.w.clubs[S.car.club].name : '', season: S.w ? C.wLabel(S.w.year) : '', date: S.w && S.w.cal ? S.w.cal.d : null, at: Date.now(), ver: G.TC && G.TC.VERSION || '' });
 const C = G.TC;
-CL.save = async function (S, slot) {
-  await fresh(); if (!CL.sess.uid) await CL.who();
-  const t = G.TCG.serialize(S, true) || G.TCG.serialize(Object.assign({}, S, { phase: S.mode === 'world' ? 'world' : 'window' }), true);
-  const b = await gz(t), meta = Object.assign(CL.metaOf(S), { size: b.size, raw: t.length, gz: b.type === 'application/gzip' ? 1 : 0 });
-  // v61: Supabase 무료 요금제는 파일 하나에 50MB 제한 — 압축본이 40MB를 넘으면 40MB씩 나눠 올리고(.p0, .p1 …), 불러올 때 이어 붙인다
+CL.save = async function (S, slot, prog) {
+  await fresh(); if (!CL.sess.uid) await CL.who(); prog = prog || CL.prog;
+  const o = G.TCG.serObj(S, true) || G.TCG.serObj(Object.assign({}, S, { phase: S.mode === 'world' ? 'world' : 'window' }), true);
+  // v62: 저장 전체를 한 문자열로 만들지 않고 조각조각 압축한다 (큰 저장에서 메모리 부족 방지)
+  prog && prog('압축하는 중');
+  const R = await G.TCG.saveBlob(o, true), b = R.blob, meta = Object.assign(CL.metaOf(S), { size: b.size, raw: R.raw, gz: R.gz, fmt: 2 });
+  // v61: Supabase 무료 요금제는 파일 하나에 50MB 제한 — 압축본이 PART를 넘으면 나눠 올리고(.p0, .p1 …), 불러올 때 이어 붙인다
   const old = (CL.list || {})[slot] || {}, base = pathOf(slot) + '.json' + (meta.gz ? '.gz' : '');
-  if (b.size > PART) { const n = Math.ceil(b.size / PART); meta.parts = n;
-    for (let i = 0; i < n; i++) { CL.prog && CL.prog(`나눠 올리는 중 ${i + 1}/${n}`); await up(`${base}.p${i}`, b.slice(i * PART, (i + 1) * PART, b.type), b.type); }
+  if (b.size > CL.PART) { const n = Math.ceil(b.size / CL.PART); meta.parts = n;
+    for (let i = 0; i < n; i++) { prog && prog(`올리는 중 ${i + 1}/${n}`); await up(`${base}.p${i}`, b.slice(i * CL.PART, (i + 1) * CL.PART, b.type), b.type); }
     await del([base].concat(old.parts > n ? Array.from({ length: old.parts - n }, (_, i) => `${base}.p${n + i}`) : [])); }
-  else { await up(base, b, b.type); if (old.parts) await del(Array.from({ length: old.parts }, (_, i) => `${base}.p${i}`)); }
+  else { prog && prog('올리는 중'); await up(base, b, b.type); if (old.parts) await del(Array.from({ length: old.parts }, (_, i) => `${base}.p${i}`)); }
   await up(pathOf(slot) + '.meta.json', new Blob([JSON.stringify(meta)], { type: 'application/json' }), 'application/json');
   CL.list = null; return meta;
 };
-const PART = 40 * 1024 * 1024;
+CL.PART = 40 * 1024 * 1024;
 async function del(paths) { if (!paths.length) return; try { await fetch(`${CL.cfg.url}/storage/v1/object/${BUCKET}`, { method: 'DELETE', headers: H(true, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: paths }) }); } catch (e) { } }
 CL.slots = async function () {
   await fresh(); if (!CL.sess.uid) await CL.who();
@@ -96,13 +98,18 @@ CL.slots = async function () {
     try { const g = await fetch(`${CL.cfg.url}/storage/v1/object/authenticated/${BUCKET}/${CL.sess.uid}/${f.name}`, { headers: H(true), cache: 'no-store' }); if (g.ok) out[m[1]] = await g.json(); } catch (e) { } }
   CL.list = out; return out;
 };
-CL.load = async function (slot) {
-  await fresh(); const meta = (CL.list || {})[slot] || {};
+// v62: 받는 대로 압축을 풀고 항목별로 읽는다 — 예전에는 전체를 한 문자열로 만든 뒤 JSON.parse 해서, 큰 저장은 메모리 부족으로 탭이 다시 열렸다
+CL.load = async function (slot, prog) {
+  await fresh(); if (!CL.list || !CL.list[slot]) { try { await CL.slots(); } catch (e) { } } const meta = (CL.list || {})[slot] || {};
   const base = `${CL.cfg.url}/storage/v1/object/authenticated/${BUCKET}/${pathOf(slot)}.json${meta.gz === 0 ? '' : '.gz'}`;
-  let blob;
-  if (meta.parts) { const B = []; for (let i = 0; i < meta.parts; i++) { const r = await fetch(`${base}.p${i}`, { headers: H(true), cache: 'no-store' }); if (!r.ok) throw new Error(`불러오기 오류 ${r.status} (조각 ${i + 1}/${meta.parts})`); B.push(await r.blob()); } blob = new Blob(B); } // v61: 나눠 저장한 파일
-  else { const r = await fetch(base, { headers: H(true), cache: 'no-store' }); if (!r.ok) throw new Error('불러오기 오류 ' + r.status); blob = await r.blob(); }
-  const o = G.TCG.parse((await gunz(blob, meta.gz !== 0)).trim());
+  const urls = meta.parts ? Array.from({ length: meta.parts }, (_, i) => `${base}.p${i}`) : [base];
+  let k = 0, rd = null; const tot = meta.size || 0;
+  const src = new ReadableStream({ async pull(ctl) {
+    for (;;) {
+      if (!rd) { if (k >= urls.length) { ctl.close(); return; } const r = await fetch(urls[k], { headers: H(true), cache: 'no-store' }); k++; if (!r.ok) throw new Error('불러오기 오류 ' + r.status + (urls.length > 1 ? ` (조각 ${k}/${urls.length})` : '')); rd = r.body.getReader(); }
+      const x = await rd.read(); if (x.done) { rd = null; continue; } ctl.enqueue(x.value); return; } } });
+  let got = 0; const cnt = new TransformStream({ transform(ch, ctl) { got += ch.length; ctl.enqueue(ch); } });
+  const o = await G.TCG.parseStream(src.pipeThrough(cnt), meta.gz !== 0, () => { prog && prog(tot ? `받는 중 ${Math.min(99, Math.round(got / tot * 100))}%` : `받는 중 ${(got / 1048576).toFixed(0)}MB`); });
   if (!o || !o.w) throw new Error('저장 파일 형식이 맞지 않습니다.');
   return o;
 };

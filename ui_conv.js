@@ -168,7 +168,7 @@ function bellTodo(s) {
   if (U.txTodo) t.push(...U.txTodo(s));
   const sp = (L.spOff || []).length; if (sp) t.push([`스폰서 제안 ${sp}건`, '에이전트 탭에서 답하기', () => { U.st.wcpt = 'agent'; U.setTab('profile'); }]);
   // v54: 관심 구단은 '새로 생기거나 단계가 오른 구단'만 (에이전트 탭을 열면 확인한 것으로)
-  { const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], seen = new Set(s.wc.intSeen || []), nw = vis.filter(x => !seen.has(x.c + ':' + x.lv)).length; if (nw) t.push([`관심 구단 소식 ${nw}건`, '누르면 확인 처리 · 에이전트 탭에서 보기', () => { s.wc.intSeen = vis.map(x => x.c + ':' + x.lv); U.save && U.save(); U.st.wcpt = 'agent'; U.setTab('profile'); }]); }
+  { const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], seen = new Set(s.wc.intSeen || []), nw = vis.filter(x => !seen.has(x.c + ':' + x.lv)).length; if (nw) t.push([`관심 구단 소식 ${nw}건`, '이적센터에서 보기', () => { s.wc.intSeen = vis.map(x => x.c + ':' + x.lv); U.save && U.save(); U.setTab('txc'); }]); }
   const of = (s.offers || []).length; if (of && s.phase === 'window') t.push([`이적 제안 ${of}건`, '홈에서 결정', () => U.setTab('career')]);
   if (s.ss && s.ss.inj > 0) t.push(['부상 중', `복귀까지 약 ${s.ss.inj}일`, () => { U.st.wcpt = 'agent'; U.setTab('profile'); }, 1]);
   if (s.ss && s.ss.susp > 0) t.push(['출장 정지', `${s.ss.susp}경기 남음`, null, 1]);
@@ -313,7 +313,7 @@ U.wcFavSec = function (s) {
 };
 
 // ================= PC 단축키 =================
-const KEYS = [['Space', '다음 경기 진행 (중계 중에는 재생·일시정지, 장면 팝업에서는 다시 보기)'], ['← / →', '달력 이전·다음 달 (장면 팝업에서는 이전·다음 장면)'], ['Esc', '팝업·알림 닫기'], ['T', '이적 센터'], ['C', '선수 카드'], ['M', '알림·받은 소식'], ['P', '내 프로필'], ['B', '데이터센터'], ['?', '이 도움말']];
+const KEYS = [['Space', '다음 경기 진행 (중계 중에는 재생·일시정지, 장면 팝업에서는 다시 보기)'], ['← / →', '달력 이전·다음 달 (장면 팝업에서는 이전·다음 장면)'], ['Esc', '팝업·알림 닫기'], ['T', '이적센터'], ['C', '선수 카드'], ['M', '알림·받은 소식'], ['P', '내 프로필'], ['B', '데이터센터'], ['?', '이 도움말']];
 U.keyHelp = () => U.overlay(close => [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '도움말'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, 'PC 단축키')),
   h('div', { class: 'body' }, h('div', { class: 'keyh' }, ...KEYS.map(([k, t]) => h('div', { class: 'kvrow' }, h('kbd', null, k), h('span', null, t)))),
     h('div', { class: 'mute', style: { fontSize: '12px', marginTop: '10px' } }, '글자를 입력하는 칸에서는 단축키가 동작하지 않습니다.'),
@@ -335,7 +335,7 @@ document.addEventListener('keydown', e => {
     if (visible(b)) { e.preventDefault(); b.click(); }
   } else if (/^[tcmpb]$/i.test(e.key) && U.S() && U.S().wc) { // v58: T 이적 센터 · C 선수 카드 · M 받은 소식 · P 내 프로필 · B 데이터센터
     const k = e.key.toLowerCase(); e.preventDefault();
-    if (k === 't') { U.st.clubv = { tab: 'tx' }; U.setTab('club'); } else if (k === 'c') { U.cardView && U.cardView(-1); } else if (k === 'm') { const b = document.querySelector('.bell'); if (b) b.click(); } else if (k === 'p') { U.openMe && U.openMe(); } else if (k === 'b') { U.setTab('dc'); }
+    if (k === 't') { U.setTab('txc'); } else if (k === 'c') { U.cardView && U.cardView(-1); } else if (k === 'm') { const b = document.querySelector('.bell'); if (b) b.click(); } else if (k === 'p') { U.openMe && U.openMe(); } else if (k === 'b') { U.setTab('dc'); }
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     const hd = document.querySelector('#calWrap .calhd') || document.querySelector('.calhd'); if (!hd) return;
     const b = [...hd.querySelectorAll(':scope > button')].find(x => x.textContent.trim() === (e.key === 'ArrowLeft' ? '◂' : '▸'));

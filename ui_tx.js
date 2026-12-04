@@ -70,7 +70,7 @@ U.txNeg = function (o, after) {
 const termTxt = x => x ? [C.ROLELABEL[x.role], eur(x.wage), `${x.years}년`, x.sign ? '계약금 ' + ['', '8주치', '20주치'][x.sign] : '', x.bon === 2 ? '보너스 높게' : x.bon === 0 ? '보너스 없음' : '', x.bo ? '바이아웃 ' + ['', '낮게', '보통', '높게'][x.bo] : '', x.num ? `${x.num}번` : '', x.kick ? ['', 'PK 키커', 'PK·FK 키커'][x.kick] : '', x.img ? `초상권 ${x.img}%` : '', x.rel ? '강등 조항' : ''].filter(Boolean).join(' · ') : '';
 U.txTermTxt = termTxt;
 
-// 시즌 중 이적 센터 (내 구단 > 이적)
+// 시즌 중 이적 센터 (v62: 이적센터 탭)
 U.txPanel = function (s) {
   if (!TX()) return null; const X = TX().st(s), d = s.w.cal ? s.w.cal.d : 0, tw = C.txWindowAt ? C.txWindowAt(d) : null, pre = TX().preOK(s, d);
   const live = X.deals.filter(o => !o.done && !o.dead && !(o.at && o.at > d)), past = X.deals.filter(o => o.done || o.dead).slice(0, 8);
@@ -88,12 +88,46 @@ U.txPanel = function (s) {
         o.stg ? h('span', { class: 'mute', style: { fontSize: '12px' } }, o.stg === 'med' ? `메디컬 테스트 ${C.fmtDateY(o.medD)}` : `메디컬 통과 · ${C.fmtDateY(o.regD)} 공식 발표`) : h('button', { class: 'btn sm ghost', onclick: () => { o.dead = 1; o.why = '내가 거절'; U.save(); redo(); } }, '거절')));
   };
   const sub = tw ? `${tw.kind === 'winter' ? '겨울' : '여름'} 이적시장 · ${C.fmtDateY(tw.d1)} 마감 (${Math.max(0, tw.d1 - d)}일 남음) · ${tw.kind === 'winter' ? '시즌 중 보강 위주 — 제의가 적고, 구단이 주축은 잘 내주지 않음' : '새 시즌 준비 — 제의가 많고 큰 이적이 오감'}` : pre ? '계약 만료 6개월 이내 · 사전 계약(자유 이적) 협상 가능' : '이적시장이 닫혀 있습니다 (여름 6/15~9/1 · 겨울 1/1~1/31)';
-  return h('div', { class: 'sec' }, h('h3', null, '이적 센터', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, sub)),
+  return h('div', { class: 'sec' }, h('h3', null, '이적 제의·협상', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, sub)),
     h('div', { class: 'in', style: { display: 'grid', gap: '10px' } },
       h('div', { class: 'mute', style: { fontSize: '12px', lineHeight: 1.5 } }, '흐름: 구단 제의 → 내 구단과 이적료 협상(며칠에 걸쳐 오감) → 개인 협상 → 메디컬 → 이적. 바이아웃 이상 제의와 자유·사전 계약은 내 구단이 막을 수 없습니다.' + (s.car.bo ? ` 내 바이아웃: ${eur(s.car.bo)}` : '')),
       live.length ? h('div', { class: 'txlist' }, ...live.map(card)) : h('div', { class: 'mute', style: { fontSize: '13px' } }, tw || pre ? '진행 중인 거래가 없습니다.' : '이적시장이 열리면 제의가 들어옵니다.'),
       (tw || pre) ? h('div', { class: 'reqbox' }, h('div', null, h('b', null, '구단에 직접 제의'), h('div', { class: 'mute', style: { fontSize: '12px' } }, `이번 이적시장 남은 횟수 ${TX().directLeft(s)}번 · 지금 구단도 소식을 듣습니다`)), h('div', { class: 'reqbtns' }, h('button', { class: 'btn ghost sm', disabled: TX().directLeft(s) <= 0 ? true : null, onclick: () => U.txDirect() }, '구단 고르기'))) : null,
       past.length ? h('details', null, h('summary', { class: 'mute' }, `지난 거래 ${past.length}건`), h('div', { class: 'txpast' }, ...past.map(o => h('div', { class: 'kvrow' }, h('span', null, cname(o.club)), h('span', { class: 'mute' }, o.done ? (o.type === 'renew' ? '재계약' : o.pre ? '사전 계약' : '이적') : o.why || '종료'))))) : null));
+};
+// ---------- v62: 이적센터 탭 (내 선수 옆) — 이적 제의·협상, 재계약, 관심 구단, 이적·임대 요청, 이적 기록 ----------
+U.pages.txc = function () {
+  const s = S(), w = s.w, root = h('div', { class: 'wrap prof screen txc', style: { maxWidth: '1280px' } });
+  root.append(U.pageHead('이적센터', '이적 제의·협상 · 재계약 · 나를 지켜보는 구단 · 이적·임대 요청 · 이적 기록'));
+  if (!s.wc || !TX()) { root.append(h('div', { class: 'sec' }, h('div', { class: 'empty' }, '월드 커리어에서만 쓸 수 있습니다.'))); return root; }
+  const d = w.cal ? w.cal.d : 0, tw = C.txWindowAt ? C.txWindowAt(d) : null, pre = TX().preOK(s, d), car = s.car;
+  const nextWin = () => { const [, m, dd] = C.ymd(d); return (m >= 2 && m < 6) || (m === 6 && dd < 15) ? '6월 15일' : '1월 1일'; };
+  const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], live = TX().st(s).deals.filter(o => !o.done && !o.dead && !(o.at && o.at > d));
+  const yl = car.contract != null ? car.contract - w.year : null;
+  const K = [
+    [tw ? `${tw.kind === 'winter' ? '겨울' : '여름'} · ${Math.max(0, tw.d1 - d)}일 남음` : pre ? '사전 계약 가능' : '닫힘', tw ? '이적시장 열림' : pre ? '이적시장 닫힘' : `이적시장 · 다음 ${nextWin()}`],
+    [eur(TX().val(s)), '시장 가치'],
+    [car.status === 'first' && car.contract != null ? `${car.contract + 1}. 6.` : car.status === 'loan' ? '임대 중' : '-', yl != null && car.status === 'first' ? (yl <= 0 ? '계약 만료 · 이번 시즌 끝' : `계약 만료 · ${yl}년 남음`) : '계약 만료'],
+    [eur(car.wage), '주급'],
+    [car.bo ? eur(car.bo) : '없음', '바이아웃'],
+    [`${Math.round(TX().ctOf(s))}`, '구단 신뢰 (0~100)'],
+    [`${live.length}건`, '진행 중인 거래'],
+    [`${vis.length}곳`, '관심 구단']];
+  root.append(h('div', { class: 'sec' }, h('div', { class: 'in' }, h('div', { class: 'dckpi txckpi' }, ...K.map(([a, b]) => h('div', null, h('b', null, a), h('small', { class: 'mute' }, b)))))));
+  const notes = [];
+  if (TX().lockedIn(s)) notes.push(`최근 재계약했습니다 (${C.fmtDateY(s.wc.renewD + 330)}까지) — 바이아웃 이상이거나 아주 큰 제의가 아니면 구단이 이적을 막습니다.`);
+  if (car.status === 'loan' && car.parent) notes.push(`${cname(car.parent)}에서 임대 중 — 다른 구단 이적은 원소속팀이 협상합니다.`);
+  if (notes.length) root.append(h('div', { class: 'txcnote' }, ...notes.map(t => h('div', null, t))));
+  const R = U.clubTxReq ? U.clubTxReq(s) : null;
+  const left = h('div', { class: 'txccol' }, U.txPanel(s), R && R.offers);
+  const right = h('div', { class: 'txccol' }, U.wcIntSec ? U.wcIntSec(s) : null);
+  if (R) right.append(h('div', { class: 'sec' }, h('h3', null, '구단에 요청', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, '구단은 며칠 검토한 뒤 알림으로 답합니다')), h('div', { class: 'in cqgrid' }, ...R.btns)), R.log);
+  // 시장 가치 추이 · 이적 기록
+  const tl = (s.clubsJoined || []).slice().reverse().map(j => { const c = w.clubs[j.club];
+    return h('div', { class: 'txhrow' }, h('span', { class: 'mute' }, j.d ? C.fmtDateY(j.d) : j.winter ? `${j.y + 1}. 1.` : `${j.y}. 7.`), U.crest && c ? U.crest(c, 20) : h('span'), h('span', null, c ? h('b', { class: 'lnk', onclick: () => U.openClub(c.id) }, c.name) : '', h('small', { class: 'mute' }, ' · ' + ({ youth: '유스 입단', pro: '프로 계약', loan: '임대', transfer: '이적', back: '임대 복귀' }[j.type] || j.type))), h('b', { class: 'num' }, j.fee ? eur(j.fee) : j.type === 'transfer' ? '자유 이적' : '-')); });
+  right.append(h('div', { class: 'sec' }, h('h3', null, '시장 가치·이적 기록'), h('div', { class: 'in' }, (s.vh || []).length > 1 && U.valueChart ? h('div', { class: 'txcval' }, U.valueChart(s.vh, innerWidth < 640 ? 380 : 560, 200)) : h('div', { class: 'mute', style: { fontSize: '12px' } }, '시장 가치 추이는 시즌이 끝날 때마다 쌓입니다.'), tl.length ? h('div', { class: 'txhist' }, ...tl) : null)));
+  root.append(h('div', { class: 'txcgrid' }, left, right));
+  return root;
 };
 // 직접 제의: 구단 검색
 U.txDirect = function () {
@@ -106,7 +140,7 @@ U.txDirect = function () {
     const fold = t => (U.fold ? U.fold(t) : String(t || '').toLowerCase());
     const run = () => { const q = fold(inp.value); if (!q) { list.replaceChildren(); return; }
       const cs = Object.values(w.clubs).filter(c => c.lg && c.id !== s.car.club && (fold(c.name).includes(q) || fold(c.en).includes(q))).sort((a, b) => b.str - a.str).slice(0, 10);
-      list.replaceChildren(...cs.map(c => h('button', { class: 'dcsri', onclick: () => { const r = TX().direct(s, c.id, ty); U.save(); res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, r.ok ? `${c.name}이(가) 관심을 보였습니다` : `${c.name}: 관심 없음`), h('span', { class: 'mute' }, r.ok ? '이적 센터에 거래가 생겼습니다. 구단 간 협상부터 진행됩니다.' : r.why || ''))); if (r.ok) setTimeout(() => { close(); U.stay(); }, 1000); } }, U.crest ? U.crest(c, 18) : null, h('span', null, c.name), h('small', { class: 'mute' }, `${(w.lg[c.lg] || {}).name || ''} · ${c.str.toFixed(1)}`)))); };
+      list.replaceChildren(...cs.map(c => h('button', { class: 'dcsri', onclick: () => { const r = TX().direct(s, c.id, ty); U.save(); res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, r.ok ? `${c.name}이(가) 관심을 보였습니다` : `${c.name}: 관심 없음`), h('span', { class: 'mute' }, r.ok ? '이적센터에 거래가 생겼습니다. 구단 간 협상부터 진행됩니다.' : r.why || ''))); if (r.ok) setTimeout(() => { close(); U.stay(); }, 1000); } }, U.crest ? U.crest(c, 18) : null, h('span', null, c.name), h('small', { class: 'mute' }, `${(w.lg[c.lg] || {}).name || ''} · ${c.str.toFixed(1)}`)))); };
     inp.addEventListener('input', run);
     setTimeout(() => inp.focus(), 50);
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, `구단에 직접 제의 · 남은 횟수 ${TX().directLeft(s)}번`), h('h2', null, '어느 구단에 가고 싶나요?')), h('div', { class: 'body', style: { display: 'grid', gap: '10px' } }, tsel, h('small', { class: 'mute' }, '임대는 지금 구단의 허락이 먼저 필요합니다 (백업·전력 외이거나 어린 선수). 임대 중 주급은 원소속팀과 임대 구단이 나눠 내고, 직접 낮추지 않는 한 그대로 받습니다.'), inp, list, res)];
@@ -115,10 +149,10 @@ U.txDirect = function () {
 // 날마다: 새 제의·협상 결과 알림
 U.txDay = function (d) { const s = S(); if (!s || !s.wc || !TX()) return; let msgs = []; try { msgs = TX().day(s, d); } catch (e) { console.error(e); } for (const m0 of msgs) { const m = typeof m0 === 'string' ? m0 : m0.t; if (C.WC && C.WC.note) C.WC.note(s, m, 0); TX().inbox(s, { k: 'tx', t: m, go: 'tx', big: m0.big ? 1 : 0 }); } return msgs.length; };
 // 알림 할 일
-U.txTodo = function (s) { if (!TX() || !s.wc || !s.wc.tx) return []; const L = s.wc.tx.deals.filter(o => !o.done && !o.dead && !o.at && o.cs && (o.cs.st === 'ok' || o.cs.st === 'no')); return L.length ? [[`이적 거래 ${L.length}건 결정 필요`, '내 구단 > 이적', () => { U.st.clubv = Object.assign(U.st.clubv || {}, { tab: 'tx' }); U.setTab('club'); }]] : []; };
+U.txTodo = function (s) { if (!TX() || !s.wc || !s.wc.tx) return []; const L = s.wc.tx.deals.filter(o => !o.done && !o.dead && !o.at && o.cs && (o.cs.st === 'ok' || o.cs.st === 'no')); return L.length ? [[`이적 거래 ${L.length}건 결정 필요`, '이적센터', () => U.setTab('txc')]] : []; };
 // v57: 받은 소식 — 이동·확인
 U.inboxGo = function (it) { const s = S(); if (it) it.ack = 1; U.save && U.save();
-  if (!it || it.go === 'tx') { U.st.clubv = Object.assign(U.st.clubv || {}, { tab: 'tx' }); U.setTab('club'); }
+  if (!it || it.go === 'tx' || (it.go === 'req' && /재계약|이적|임대/.test(it.t || ''))) U.setTab('txc'); // v62: 이적센터 탭
   else if (it.go === 'req') { U.st.clubv = { tab: 'req' }; U.setTab('club'); }
   else if (it.go === 'agent' || it.go === 'life') { U.st.wcpt = 'agent'; U.setTab('profile'); }
   else if (it.go === 'card') { U.cardView && U.cardView(it.ci || -1, { reveal: true }); } };

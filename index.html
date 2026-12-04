@@ -1908,6 +1908,16 @@ kbd{display:inline-block;min-width:64px;text-align:center;padding:3px 8px;border
 :root[data-mode="light"] .wcmp.st{color:#178a4e}
 :root[data-mode="light"] .wcmp.sb{color:#9a6a08}
 :root[data-mode="light"] .wcdots i.dB{color:#9a6a08}
+/* v62 이적센터 */
+.txcgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.txccol{display:grid;gap:16px;min-width:0}.txccol>.sec{margin:0}
+@media (max-width:900px){.txcgrid{grid-template-columns:minmax(0,1fr)}}
+.txckpi{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}.txckpi b{font-size:15.5px;overflow-wrap:anywhere}
+.txcnote{display:grid;gap:4px;margin:0 0 14px;padding:10px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--gold,#e3b341) 45%,var(--line));background:color-mix(in srgb,var(--gold,#e3b341) 9%,var(--panel));font-size:12.5px}
+.txhist{display:grid;margin-top:10px}.txhrow{display:grid;grid-template-columns:76px 22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}.txhrow .mute{font-size:12px}
+.txcval{overflow-x:auto}.txcval svg{max-width:100%;height:auto}
+.clubsegr{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}.clubsegr .seg{flex:1 1 260px}
+@media (max-width:640px){.txckpi{grid-template-columns:repeat(2,minmax(0,1fr))}.txhrow{grid-template-columns:64px 20px minmax(0,1fr) auto}}
 </style>
 
 <div id="app"></div>

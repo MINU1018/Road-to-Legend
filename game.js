@@ -371,7 +371,9 @@ GM.summary = function (S) {
 // ---------- 저장 ----------
 const KEY = 'tc.save.v1', HOF = 'tc.hof.v1';
 // 시즌 도중(경기 진행 중)에는 저장하지 않고, 단계 사이에서만 직렬화
-GM.serialize = function (S, full) {
+GM.serialize = function (S, full) { const o = GM.serObj(S, full); return o ? JSON.stringify(o) : null; };
+// v62: 저장 객체 (문자열로 만들기 전) — 큰 저장은 GM.jsonChunks로 조각조각 써서 한 덩어리 문자열을 만들지 않는다
+GM.serObj = function (S, full) {
   if (S.phase === 'endSeason') return null;
   const o = Object.assign({}, S); delete o.lastSeason; delete o.newsQ;
   if (o.ss) { o.ss = Object.assign({}, o.ss); delete o.ss.tables; } // 순위표는 세계 달력에 있는 것을 불러올 때 다시 연결
@@ -384,8 +386,78 @@ GM.serialize = function (S, full) {
   if (o.w && !full && (o.w.arch || o.w.lastPl)) { o.w = Object.assign({}, o.w); delete o.w.arch; delete o.w.lastPl; }
   // 선수 기록(용량이 큰 부분)은 따로 저장한다: full=true면 포함 (파일 내보내기용)
   if (o.w && ((o.w.ps && !full) || o.w.mxPending || o.w.mxDrop || o.w.txPending || o.w.txDrop)) { o.w = Object.assign({}, o.w); if (!full) delete o.w.ps; delete o.w.mxPending; delete o.w.mxDrop; delete o.w.txPending; delete o.w.txDrop; delete o.w._tx; } // 경기 상세 기록도 따로 (시즌별 'mx:시즌')
-  return JSON.stringify(o);
+  if (full && o.w && o.w.lastPl) { o.w = Object.assign({}, o.w); delete o.w.lastPl; } // v62: 피로 기록은 내보내기·클라우드에도 넣지 않는다 (기기 저장과 같게)
+  return o;
 };
+// ---------- v62: 큰 저장 파일 — 조각 쓰기 · 흘려 읽기 ----------
+// 한 덩어리 문자열(수백 MB)을 만들면 휴대폰·브라우저가 메모리 부족으로 탭을 다시 불러온다.
+// 쓸 때: 아래 경로의 객체는 항목별로 따로 JSON으로 만들어 이어 붙인다 (결과는 보통 JSON과 같다).
+// 읽을 때: 받는 대로 압축을 풀고, 같은 경로의 객체는 항목 하나씩 JSON.parse 한다.
+const SEP = '\u0001', SPL = new Set(['', 'w', 'w' + SEP + 'cal', 'w' + SEP + 'cal' + SEP + 'h', 'w' + SEP + 'ps', 'w' + SEP + 'arch', 'w' + SEP + 'clubs', 'w' + SEP + 'crec', 'w' + SEP + 'mgr', 'w' + SEP + 'mo', 'w' + SEP + 'lxi', 'w' + SEP + 'ycnt', 'w' + SEP + 'lrec', 'ss', 'ss' + SEP + 'pools', 'wc', 'p']);
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v) && typeof v.toJSON !== 'function';
+GM.jsonChunks = function* (v, path) {
+  path = path || '';
+  if (isObj(v) && SPL.has(path)) {
+    yield '{'; let first = true;
+    for (const k of Object.keys(v)) { const x = v[k], p = path ? path + SEP + k : k;
+      if (isObj(x) && SPL.has(p)) { yield (first ? '' : ',') + JSON.stringify(k) + ':'; first = false; yield* GM.jsonChunks(x, p); continue; }
+      const t = JSON.stringify(x); if (t === undefined) continue; yield (first ? '' : ',') + JSON.stringify(k) + ':' + t; first = false; }
+    yield '}'; return; }
+  const t = JSON.stringify(v); yield t === undefined ? 'null' : t;
+};
+// 바이트 흐름 (1MB씩) — cnt(n)으로 원본 크기를 센다
+GM.jsonStream = function (o, cnt) { const it = GM.jsonChunks(o), enc = new TextEncoder();
+  return new ReadableStream({ pull(ctl) { let buf = '', end = false; while (buf.length < 1 << 20) { const r = it.next(); if (r.done) { end = true; break; } buf += r.value; } if (buf) { const b = enc.encode(buf); if (cnt) cnt(b.length); ctl.enqueue(b); } if (end) ctl.close(); } }); };
+// 파일·업로드용 Blob — gz면 gzip 압축 (지원하지 않는 브라우저는 압축 없이)
+GM.saveBlob = async function (o, gz) { let raw = 0;
+  if (gz && G.CompressionStream) { const b = await new Response(GM.jsonStream(o, n => { raw += n; }).pipeThrough(new CompressionStream('gzip'))).blob(); return { blob: new Blob([b], { type: 'application/gzip' }), raw, gz: 1 }; }
+  const parts = []; let buf = ''; for (const t of GM.jsonChunks(o)) { buf += t; if (buf.length >= 1 << 20) { parts.push(buf); raw += buf.length; buf = ''; } } if (buf) { parts.push(buf); raw += buf.length; }
+  return { blob: new Blob(parts, { type: 'application/json' }), raw, gz: 0 };
+};
+// 흘려 읽기 파서
+GM.JP = function () {
+  const fr = []; let top = null, root, cap = null, fin = false;
+  const RC = /["{}\[\]]/g, RS = /["\\]/g, RP = /[,}\]\s]/g, BAD = () => new Error('저장 파일 형식이 맞지 않습니다.');
+  const put = v => { if (top) { top.o[top.k] = v; top.s = 'n'; } else { root = v; fin = true; } };
+  const endCap = t => { let v; try { v = JSON.parse(t); } catch (e) { throw BAD(); } const isKey = cap.key; cap = null; if (isKey) { top.k = v; top.s = 'c'; } else put(v); };
+  this.feed = function (t) {
+    const n = t.length; let i = 0; if (cap) cap.from = 0;
+    while (i < n) {
+      if (cap) {
+        if (cap.kind === 'p') { RP.lastIndex = i; const m = RP.exec(t); if (!m) { i = n; break; } i = m.index; endCap(cap.parts.join('') + t.slice(cap.from, i)); continue; }
+        if (cap.esc) { cap.esc = false; i++; continue; }
+        if (cap.kind === 's' || cap.inStr) { RS.lastIndex = i; const m = RS.exec(t); if (!m) { i = n; break; }
+          if (m[0] === '\\') { if (m.index + 1 >= n) { cap.esc = true; i = n; break; } i = m.index + 2; continue; }
+          i = m.index + 1; if (cap.kind === 's') endCap(cap.parts.join('') + t.slice(cap.from, i)); else cap.inStr = false; continue; }
+        RC.lastIndex = i; const m = RC.exec(t); if (!m) { i = n; break; } const c = m[0]; i = m.index + 1;
+        if (c === '"') cap.inStr = true; else if (c === '{' || c === '[') cap.depth++; else if (--cap.depth === 0) endCap(cap.parts.join('') + t.slice(cap.from, i));
+        continue; }
+      const c = t[i];
+      if (c === ' ' || c === '\n' || c === '\r' || c === '\t') { i++; continue; }
+      if (fin) throw BAD();
+      const s = top ? top.s : 'v';
+      if (s === 'v') { const path = top ? (top.p ? top.p + SEP + top.k : top.k) : '';
+        if (c === '{' && SPL.has(path)) { const o = {}; if (top) { top.o[top.k] = o; top.s = 'n'; } else root = o; fr.push(top = { o, p: path, s: 'k0', k: null }); i++; continue; }
+        cap = { kind: c === '{' || c === '[' ? 'c' : c === '"' ? 's' : 'p', from: i, parts: [], depth: 0, inStr: false, esc: false }; if (cap.kind === 's') i++; continue; }
+      if (s === 'k0' || s === 'k') { if (c === '"') { cap = { kind: 's', key: 1, from: i, parts: [] }; i++; continue; } if (c === '}' && s === 'k0') { fr.pop(); top = fr[fr.length - 1] || null; if (!top) fin = true; i++; continue; } throw BAD(); }
+      if (s === 'c') { if (c !== ':') throw BAD(); top.s = 'v'; i++; continue; }
+      if (c === ',') { top.s = 'k'; i++; continue; }
+      if (c === '}') { fr.pop(); top = fr[fr.length - 1] || null; if (!top) fin = true; i++; continue; }
+      throw BAD();
+    }
+    if (cap) cap.parts.push(t.slice(cap.from));
+  };
+  this.end = function () { if (cap && cap.kind === 'p') endCap(cap.parts.join('')); if (!fin) throw BAD(); return root; };
+};
+// 바이트 흐름 → 객체 (gz면 압축 풀기). prog(받은 바이트)
+GM.parseStream = async function (stream, gz, prog) {
+  if (gz) { if (!G.DecompressionStream) throw new Error('이 브라우저는 압축된 저장을 풀 수 없습니다. 최신 크롬·사파리에서 열어 주세요.'); stream = stream.pipeThrough(new DecompressionStream('gzip')); }
+  const rd = stream.getReader(), dec = new TextDecoder(), P = new GM.JP(); let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; P.feed(dec.decode(value, { stream: true })); if (prog) prog(n); }
+  P.feed(dec.decode()); return P.end();
+};
+// 파일(Blob) → 객체: 앞 두 바이트로 gzip 여부 판단
+GM.parseBlob = async function (blob, prog) { const hd = new Uint8Array(await blob.slice(0, 2).arrayBuffer()); return GM.parseStream(blob.stream(), hd[0] === 0x1f && hd[1] === 0x8b, prog); };
 GM.parse = function (t) { try { return JSON.parse(t); } catch (e) { return null; } };
 GM.hof = function () { try { return JSON.parse(localStorage.getItem(HOF) || '[]'); } catch (e) { return []; } };
 GM.saveHof = function (S, sum) {

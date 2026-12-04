@@ -307,7 +307,7 @@ NEG.renewOffer = function (S, x) {
   const yl = TX.yearsLeft(S), ag = S.p.age, yMax = ag >= 33 ? 1 : ag >= 30 ? 2 : ag >= 28 ? 3 : 5, yrs = clamp(Math.min(x.years || yl + 2, yl + yMax), Math.min(5, yl + 1), Math.min(5, yl + yMax)); // v61: 나이에 따라 연장 기간
   const o = { type: 'renew', club: car.club, fee: 0, wage: x.wage || NEG.renewWage(S, x.def), years: yrs, role: (S.ss && S.ss.role) || 'rotation', d0: d, id: 'r' + (X.n = (X.n || 0) + 1), exp: d + (x.exp || 21), acc: true, cs: { st: 'ok', bids: [], renew: 1 }, src: x.src || 'club', why: x.why || '', def: x.def ? 1 : 0 };
   X.deals.unshift(o); if (X.deals.length > 24) X.deals.length = 24;
-  TX.inbox(S, { k: 'req', t: `${cname(S, car.club)} 재계약 제안${x.why ? ` — ${x.why}` : ''} (이적 센터에서 협상)`, go: 'tx', big: 1 });
+  TX.inbox(S, { k: 'req', t: `${cname(S, car.club)} 재계약 제안${x.why ? ` — ${x.why}` : ''} (이적센터에서 협상)`, go: 'tx', big: 1 });
   return o;
 };
 NEG.renewDone = function (S, o) {
@@ -476,7 +476,7 @@ NEG.spring = function (S, d) {
   W.rnY = S.w.year; const c = S.w.clubs[car.club]; if (!c || !C.renewDecision) return [];
   const r = C.renewDecision(S, c), RQ = W.req = W.req || { log: [], last: {}, grace: [], sign: null, n: 0 };
   if (r && r.renew) { NEG.renewOffer(S, { wage: Math.max(r.wage, NEG.renewWage(S)), years: r.years + 1, why: '계약 만료를 앞두고', exp: 35 }); // v60
-    return [`${cname(S, car.club)}이(가) 재계약을 제안했습니다 (내 구단 > 이적)`]; }
+    return [`${cname(S, car.club)}이(가) 재계약을 제안했습니다 (이적센터)`]; }
   note(S, `${cname(S, car.club)}은(는) 재계약할 생각이 없다 — 계약이 끝나면 자유 이적`, 0);
   TX.inbox(S, { k: 'req', t: `${cname(S, car.club)}이(가) 재계약하지 않기로 했습니다. 다른 구단의 사전 계약 제의를 받을 수 있습니다`, go: 'tx' });
   return [];
@@ -511,7 +511,7 @@ NEG.agDo = function (S, k) {
     const why = NEG.renewWhy(S, 'agent'); if (!why) { A[k] = today(S) - 60; return { ok: 1, fail: 1, why: '최근에 재계약했고 계약 기간·위상·몸값에 큰 변화가 없어 구단이 지금은 논의하지 않겠다고 합니다.' }; } // v60: 이유 없는 반복 재계약 불가
     if (R() < p) { const wage = r100(NEG.renewWage(S) * (1 + agA(S, 'neg') * .025)), years = Math.min(5, yl + 1 + (S.p.age <= 28 ? 1 : 0) + (R() < .4 ? 1 : 0));
       NEG.renewOffer(S, { wage, years, why: `에이전트 ${a.n} · ${why}`, src: 'agent', exp: 30 });
-      return { ok: 1, why: `재계약 조건을 받아 왔습니다 — 내 구단 > 이적에서 협상·서명할 수 있습니다.` }; }
+      return { ok: 1, why: `재계약 조건을 받아 왔습니다 — 이적센터에서 협상·서명할 수 있습니다.` }; }
     if (agA(S, 'rel') <= 0 && R() < .4) TX.ctV(S, -3, '에이전트의 강한 요구');
     return { ok: 1, fail: 1, why: `${cname(S, car.club)}은(는) 지금은 조건을 바꿀 생각이 없다고 합니다.` }; }
   if (k === 'ad') {
