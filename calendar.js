@@ -1327,6 +1327,7 @@ function dayEvents(S, d) {
   if (C.rankDaily && w.cal.started) C.rankDaily(S, d);
   if (C.crDaily && w.cal.started) C.crDaily(S, d);
   if (C.wn && w.cal.started) C.wn.day(S, d);
+  if (C.RL && w.cal.started) try { C.RL.day(S, d); } catch (e) { console.error(e); } // v66: 규정·제도 (rules.js)
 }
 
 // ================= 하루 진행 =================

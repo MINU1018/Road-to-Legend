@@ -34,7 +34,7 @@ NEG.LGROUPS = [
   ['역할·출전 비전', [['role', '합의된 출전 시간', 'role'], ['posP', '선호 포지션 기용', 'bool']]],
   ['주급', [['lw', '임대 구단 주급 부담', 'pct', 0, 100], ['cut', '임대 기간 자진 주급 삭감', 'pct', 0, 50]]],
   ['보너스', [['app', '출전 수당 (경기당)', 'eur'], ['win', '승리 수당 (경기당)', 'eur'], ['goal', '득점 보너스 (골당)', 'eur'], ['ast', '도움 보너스 (도움당)', 'eur']]],
-  ['완전 이적', [['buy', '완전 영입 조항', 'sel', [[0, '없음'], [1, '영입 옵션 (임대 구단 선택)'], [2, '의무 영입']]], ['buyFee', '완전 영입 이적료', 'eur'], ['buyWage', '완전 이적 시 주급', 'wage'], ['buyYears', '완전 이적 시 계약 기간', 'sel', [[2, '2년'], [3, '3년'], [4, '4년'], [5, '5년']]]]]
+  ['완전 이적', [['buy', '완전 영입 조항', 'sel', [[0, '없음'], [1, '영입 옵션 (임대 구단 선택)'], [3, '조건부 의무 영입 (출전 조건)'], [2, '의무 영입']]], ['buyApps', '의무 전환 조건: 임대 시즌 공식전 출전', 'num', 5, 45], ['buyFee', '완전 영입 이적료', 'eur'], ['buyWage', '완전 이적 시 주급', 'wage'], ['buyYears', '완전 이적 시 계약 기간', 'sel', [[2, '2년'], [3, '3년'], [4, '4년'], [5, '5년']]]]]
 ];
 NEG.groupsFor = o => o && o.type === 'loan' ? NEG.LGROUPS : NEG.GROUPS;
 NEG.LBL = {}; for (const [, L] of NEG.GROUPS.concat(NEG.LGROUPS)) for (const it of L) NEG.LBL[it[0]] = it;
@@ -67,7 +67,7 @@ function expect(S, role) {
 NEG.loanBase = function (S, o) {
   const c = S.w.clubs[o.club] || {}, my = S.car.wage || o.wage || 1000, cap = C.wageFor ? C.wageFor(c, C.ovrOf(S.p), (S.w.lg[c.lg] || {}).nation || c.nat) : my, val = TX.val(S);
   const lw = clamp(Math.max(Math.round(cap / Math.max(1, my) * 100 / 5) * 5, 100 - TX.loanParentMax(S)), 20, 100), w = my * lw / 100;
-  return { role: o.role, posP: 0, lw, cut: 0, wage: my, app: r100(w * .04), win: 0, goal: S.p.pos === 'GK' ? 0 : r100(w * .08), ast: S.p.pos === 'GK' ? 0 : r100(w * .04), buy: 0, buyFee: r1e4(val * 1.1), buyWage: r100(Math.max(cap, my * .9)), buyYears: S.p.age <= 23 ? 4 : 3, years: 1 };
+  return { role: o.role, posP: 0, lw, cut: 0, wage: my, app: r100(w * .04), win: 0, goal: S.p.pos === 'GK' ? 0 : r100(w * .08), ast: S.p.pos === 'GK' ? 0 : r100(w * .04), buy: 0, buyApps: 20, buyFee: r1e4(val * 1.1), buyWage: r100(Math.max(cap, my * .9)), buyYears: S.p.age <= 23 ? 4 : 3, years: 1 };
 };
 // 임대 부담 (임대 구단 입장, 임대 구단이 내는 주급 1년치 대비 %)
 NEG.loanCost = function (S, o, t) {
@@ -77,7 +77,7 @@ NEG.loanCost = function (S, o, t) {
   const up = rs.indexOf(t.role) - rs.indexOf(B.role); D += up <= 0 ? 0 : up === 1 ? 10 : 30; if (t.posP) D += 2;
   const eur = v => (v || 0) / Y * 100;
   D += eur((t.app || 0) * E.apps + (t.win || 0) * E.apps * .45 + (t.goal || 0) * E.g + (t.ast || 0) * E.a) * .85;
-  const val = TX.val(S); if (t.buy === 1) D -= 4; if (t.buy === 2) D += 6 + Math.max(0, (t.buyFee / Math.max(1, val) - .9)) * 25;
+  const val = TX.val(S); if (t.buy === 1) D -= 4; if (t.buy === 2) D += 6 + Math.max(0, (t.buyFee / Math.max(1, val) - .9)) * 25; if (t.buy === 3) D += 2 + Math.max(0, (t.buyFee / Math.max(1, val) - .9)) * 18 - Math.max(0, (t.buyApps || 20) - 20) * .25; // v66: 조건부 의무 — 조건이 쉬울수록 임대 구단 부담
   if (t.buy) { D += Math.max(0, (t.buyFee || 0) / Math.max(1, B.buyFee) - 1) * -10; D += Math.max(0, (t.buyWage || 0) / Math.max(1, B.buyWage) - 1) * 30 + Math.max(0, (t.buyYears || 3) - B.buyYears) * 2; }
   // 원소속팀이 내 주급 나머지를 내는 데 동의할지 — 지나치게 원소속 부담이 크면 원소속 쪽에서 거부(별도 판정), 여기선 임대 구단 부담만
   return D;
@@ -340,9 +340,9 @@ TX.loanParent = (S, o, t) => (1 - (t.cut || 0) / 100) * (100 - (t.lw || 0)) <= T
 TX.onJoin = function (S, o) {
   const t = Object.assign(TX.defTerms(S, o), o.terms || {}), car = S.car, c = S.w.clubs[o.club] || {};
   if (o.type === 'loan') { // 임대는 원소속 계약 조항을 건드리지 않는다
-    car.loan = { club: o.club, lw: t.lw, cut: t.cut || 0, buy: t.buy || 0, buyFee: t.buyFee || 0, buyWage: t.buyWage || 0, buyYears: t.buyYears || 3, ct: { app: t.app || 0, win: t.win || 0, goal: t.goal || 0, ast: t.ast || 0 }, role: t.role, y: S.w.year };
+    car.loan = { club: o.club, lw: t.lw, cut: t.cut || 0, buy: t.buy || 0, buyApps: t.buyApps || 20, buyFee: t.buyFee || 0, buyWage: t.buyWage || 0, buyYears: t.buyYears || 3, ct: { app: t.app || 0, win: t.win || 0, goal: t.goal || 0, ast: t.ast || 0 }, role: t.role, y: S.w.year };
     if (t.cut) note(S, `임대 기간 주급 ${t.cut}% 자진 삭감 — 뛰기 위해서`, 0);
-    if (t.buy) news(S, `${S.p.name} ${c.name} 임대 — ${t.buy === 2 ? '의무 영입' : '완전 영입 옵션'} 조항 (${C.fmtEUR(t.buyFee)})`, 'transfer');
+    if (t.buy) news(S, `${S.p.name} ${c.name} 임대 — ${t.buy === 2 ? '의무 영입' : t.buy === 3 ? `조건부 의무 영입(공식전 ${t.buyApps || 20}경기)` : '완전 영입 옵션'} 조항 (${C.fmtEUR(t.buyFee)})`, 'transfer');
     TX.ctJoin(S, o.club, o.role, 0); return; }
   car.loan = null;
   car.bo = null; car.kick = 0; car.img = 0; car.bon = 0; car.relC = 0;
@@ -456,11 +456,13 @@ NEG.autoWindow = function (S) {
   // v59: 임대 구단의 완전 영입 조항 (의무 영입은 자동, 옵션은 임대 구단이 활약을 보고 결정)
   let bought = false; const LN = S.car.loan;
   if (st.back && LN && LN.buy && LN.club === S.car.club && !st.expired) { const r = S.hist[S.hist.length - 1], good = r && r.club === LN.club && r.total && r.total.apps >= 12 && (r.rating || 0) >= 6.75;
-    if (LN.buy === 2 || R() < (good ? .75 : .18)) { const car = S.car, from = car.parent; car.parent = null; car.status = 'first'; car.contract = S.w.year + (LN.buyYears || 3) - 1; car.wage = LN.buyWage || car.wage; car.years = 1;
+    const condOK = LN.buy === 3 && r && r.club === LN.club && r.total && r.total.apps >= (LN.buyApps || 20); // v66: 조건부 의무 — 출전 조건을 채우면 자동
+    if (LN.buy === 3 && !condOK) note(S, `조건부 의무 영입 조건(공식전 ${LN.buyApps || 20}경기)을 채우지 못해 원소속팀으로 돌아간다`, 0);
+    if (LN.buy === 2 || condOK || (LN.buy === 1 && R() < (good ? .75 : .18))) { const car = S.car, from = car.parent; car.parent = null; car.status = 'first'; car.contract = S.w.year + (LN.buyYears || 3) - 1; car.wage = LN.buyWage || car.wage; car.years = 1;
       S.feeLog = (S.feeLog || []).concat({ y: S.w.year, from, to: car.club, fee: LN.buyFee || 0 }); S.car.loan = null; bought = true;
-      note(S, `${cname(S, car.club)}이(가) ${LN.buy === 2 ? '의무 영입' : '완전 영입 옵션'}으로 완전 이적 — ${C.fmtEUR(LN.buyFee || 0)}`, 1); news(S, `${cname(S, car.club)}, ${S.p.name} 완전 영입 (${C.fmtEUR(LN.buyFee || 0)})`, 'transfer');
+      note(S, `${cname(S, car.club)}이(가) ${LN.buy === 2 ? '의무 영입' : LN.buy === 3 ? '조건부 의무 영입(조건 달성)' : '완전 영입 옵션'}으로 완전 이적 — ${C.fmtEUR(LN.buyFee || 0)}`, 1); news(S, `${cname(S, car.club)}, ${S.p.name} 완전 영입 (${C.fmtEUR(LN.buyFee || 0)})`, 'transfer');
       TX.inbox(S, { k: 'tx', t: `${cname(S, car.club)}이(가) 완전 영입 조항을 발동했습니다`, go: 'tx', big: 1 }); }
-    else note(S, `${cname(S, S.car.club)}은(는) 완전 영입 옵션을 쓰지 않았다`, 0); }
+    else if (LN.buy === 1) note(S, `${cname(S, S.car.club)}은(는) 완전 영입 옵션을 쓰지 않았다`, 0); }
   if (!bought && st.back) S.car.loan = null;
   const kind = bought ? 'stay' : st.back ? 'back' : st.promote ? 'promote' : (st.youthEnd && !st.release) ? 'promote' : S.car.status === 'youth' ? 'youth' : 'stay';
   GM.decideWindow(S, { kind });

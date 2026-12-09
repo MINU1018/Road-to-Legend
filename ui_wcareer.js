@@ -414,7 +414,7 @@ function wcProfile() {
   const MT = [['ov', '개요'], ['st', '시즌'], ['car', '경력']].map(([k, l]) => [k, l, 'pf']).concat(TB.filter(([k]) => k !== 'pf').map(([k, l]) => [k, k === 'agent' ? '계약·돈' : k === 'rel' ? '관계' : k === 'story' ? '스토리' : l, k]));
   root.append(h('div', { class: 'pftabs pft7' }, ...MT.map(([k, l, view]) => h('button', { class: (view === 'pf' ? v === 'pf' && pm === k : v === view) ? 'on' : '', onclick: () => { U.st.wcpt = view; if (view === 'pf') U.st.wcpm = k; U.stay(); } }, l))));
   const vv = U.st.wcpt;
-  if (vv === 'rel') { const r = U.pages.rel(); [...r.children].slice(1).forEach(x => root.append(x)); root.append(h('div', { class: 'lbl', style: { margin: '18px 0 8px' } }, '성장'), ...growTab(s)); return root; }
+  if (vv === 'rel') { const r = U.pages.rel(); [...r.children].slice(1).forEach(x => root.append(x)); if (U.rlProfileSecs) root.append(...U.rlProfileSecs(s)); root.append(h('div', { class: 'lbl', style: { margin: '18px 0 8px' } }, '성장'), ...growTab(s)); return root; }
   if (vv === 'story') { if (U.wcStoryTab) root.append(...U.wcStoryTab(s)); root.append(h('div', { class: 'lbl', style: { margin: '18px 0 8px' } }, '커리어 일지'), ...logTab(s)); return root; }
   if (v === 'agent' && U.wcAgentTab) { root.append(...U.wcAgentTab(s)); return root; }
   const main = h('div', { class: 'pfm' }), side = h('div', { class: 'pfs' }), pf2 = h('div', { class: 'pf2' }, main, side);

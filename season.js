@@ -505,7 +505,8 @@ const startMin = (S, rotate) => (R() < (S.p.a.stamina > 75 ? .72 : .58) * (rotat
 function selection(S, kind, imp) {
   const ss = S.ss;
   if (ss.inj > 0 || ss.susp > 0) { if (ss.susp > 0 && kind !== 'N') ss.susp--; return null; }
-  if (kind !== 'N' && kind !== 'Y' && S.car.noPlay && S.w.cal && S.w.cal.d < S.car.noPlay) return null; // v60: FIFA — 이번 시즌 이미 두 구단에서 공식 경기를 뛰었다 (등록은 되지만 출전 불가)
+  if (kind !== 'N' && kind !== 'Y' && S.car.noPlay && S.w.cal && S.w.cal.d < S.car.noPlay) return null;
+  if (C.RL && C.RL.block(S, kind)) return null; // v66: 유럽대회 명단 미등록 · 국내 컵 출전 제한 // v60: FIFA — 이번 시즌 이미 두 구단에서 공식 경기를 뛰었다 (등록은 되지만 출전 불가)
   const pro = proForm(ss);
   // 구단 상황(v44): 리그 우승이 멀거나 중위권이면 컵 정예, 강등 싸움이면 컵 로테이션·리그 올인
   const fo = C.focusOf && S.w && S.w.cal ? C.focusOf(S.w, ss.club) : { lg: 0, cup: 0, cont: 0 };
@@ -622,6 +623,7 @@ async function userMatch(S, o, hooks) {
     rec.rating = matchRating(p, rec.st, res);
     if ((o.imp || 0) >= 2 && C.hasTrait && C.hasTrait(p, 'bigGame')) rec.rating = Math.min(10, +(rec.rating + .2).toFixed(1));
     if (rec.rating) { rec.st.ratingSum = rec.rating; rec.st.rated = 1; }
+    if (C.RL) try { C.RL.after(S, rec, o); } catch (e) { console.error(e); } // v66: 해외 적응 보정 · 컵 출전 기록
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
     if (rec.rating >= 8.3 || (rec.rating >= 7.9 && res > 0 && rec.st.goals + rec.st.assists >= 2)) { rec.st.motm = 1; rec.motm = true; }
     // 신뢰도·폼
@@ -635,7 +637,7 @@ async function userMatch(S, o, hooks) {
   } else {
     const [a, b] = C.quickMatch(myStr, o.oppStr, home); rec.gf = a; rec.ga = b; if (!o.home && C._qm) C._qm = C.qmSwap(C._qm); // 경기 기록은 홈 기준
     if (sel && sel.bench) { rec.bench = true; rec.why = '벤치'; }
-    else rec.why = ss.inj > 0 ? '부상' : ss.susp > 0 ? '징계' : o.kind === 'Y' ? '미출전' : o.kind !== 'N' && S.car.noPlay && o.d < S.car.noPlay ? '출전 불가 (FIFA 등록 규정)' : '명단 제외';
+    else rec.why = ss.inj > 0 ? '부상' : ss.susp > 0 ? '징계' : o.kind === 'Y' ? '미출전' : o.kind !== 'N' && S.car.noPlay && o.d < S.car.noPlay ? '출전 불가 (FIFA 등록 규정)' : (C.RL && C.RL.block(S, o.kind)) || '명단 제외';
   }
   try { afterSel(S, rec, sel, o); } catch (e) { console.error(e); }
   ss.matches.push(rec);
@@ -767,6 +769,7 @@ async function doNational(S, fx, hooks) {
     Object.assign(rec, { gf: r.gf, ga: r.ga, st: r.st, shots: r.shots, played: true, start: sel0.start, min: minutes });
     const res = rec.gf > rec.ga ? 1 : rec.gf < rec.ga ? -1 : 0;
     rec.rating = matchRating(p, rec.st, res); rec.st.ratingSum = rec.rating; rec.st.rated = rec.rating ? 1 : 0;
+    if (C.RL) try { C.RL.nt(S, rec); } catch (e) { console.error(e); } // v66: 공식 A매치 (대표팀 변경 규정)
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
   } else { const [a, b] = C.quickMatch(myS, oS, rec.home ? 1 : -1); rec.gf = a; rec.ga = b; rec.why = inj ? '부상' : outMd ? '명단 제외 (23명)' : '미출전'; }
   ss.matches.push(rec);

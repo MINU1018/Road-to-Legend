@@ -71,7 +71,6 @@ async function call(s, o, ref) {
 // 만들기 창
 AI.open = function () {
   const s = S(); if (!s || !s.p || !s.car) return;
-  if (!AI.on()) { toast('설정 → AI 프로필 사진에서 Gemini API 키를 넣어 주세요.', 4000); U.go('settings'); return; }
   const o = Object.assign({ kit: 'home', bg: 'studio', mood: 'serious', logo: true, size: '1K', extra: '' }, s.p.aiOpt || {});
   U.overlay(close => {
     const body = h('div', { class: 'body aigen' });
@@ -94,13 +93,18 @@ AI.open = function () {
           h('label', null, h('span', null, '추가 요청'), h('input', { class: 'inp', value: o.extra, placeholder: '예: 머리를 짧게, 수염 조금, 비 오는 날', oninput: e => { o.extra = e.target.value; } }))),
         err ? h('div', { class: 'aierr' }, err) : null,
         out ? h('div', { class: 'aiout' }, h('img', { src: out, alt: '' })) : null,
+        AI.on() ? null : h('div', { class: 'aiapp' }, h('b', null, 'API 키 없이 — Gemini 앱에서 만들기'),
+          h('ol', null, h('li', null, '아래 \'프롬프트 복사\'를 누릅니다.'), h('li', null, 'Gemini 앱(또는 gemini.google.com)에서 기준 사진을 올리고 복사한 글을 붙여 넣습니다. Google AI Pro 구독의 이미지 생성 한도 안에서 추가 비용 없이 만들어집니다.'), h('li', null, '만든 사진을 내려받아 \'앱에서 만든 사진 올리기\'로 넣습니다.')),
+          h('div', { class: 'aibtns' }, h('button', { class: 'btn sm', onclick: async () => { const t = prompt(s, o); try { await navigator.clipboard.writeText(t); toast('프롬프트를 복사했습니다. Gemini 앱에 기준 사진과 함께 붙여 넣으세요.', 3600); } catch (e) { U.overlay(cl => [h('div', { class: 'head' }, h('h2', null, '프롬프트')), h('div', { class: 'body' }, h('textarea', { class: 'inp', style: { width: '100%', minHeight: '180px' } }, t))], { clickClose: true }); } } }, '프롬프트 복사'),
+            ref ? h('a', { class: 'btn ghost sm', href: ref.src, download: `RTL_기준사진.jpg` }, '기준 사진 내려받기') : null,
+            h('button', { class: 'btn ghost sm', onclick: async () => { const im = await U.pickImage(); if (!im) return; close(); const url = await U.cropImage(im); if (!url) return; await U.setPhoto(url); s.p.photoAI = true; s.p.aiAt = curKey(s); const H = s.p.photoHist || []; if (H.length) H[H.length - 1].ai = 1; U.save && U.save(); U.stay && U.stay(); } }, '앱에서 만든 사진 올리기'))),
         h('div', { class: 'aibtns' },
           out ? h('button', { class: 'btn sm', onclick: () => use(out) }, '이 사진 쓰기') : null,
-          h('button', { class: out ? 'btn ghost sm' : 'btn sm', disabled: busy || !ref ? true : null, onclick: run }, busy ? '만드는 중… (보통 10~40초)' : out ? '다시 만들기' : '만들기'),
+          AI.on() ? h('button', { class: out ? 'btn ghost sm' : 'btn sm', disabled: busy || !ref ? true : null, onclick: run }, busy ? '만드는 중… (보통 10~40초)' : out ? '다시 만들기' : '만들기 (API)') : h('button', { class: 'btn ghost sm', onclick: () => { close(); U.go('settings'); } }, 'API 키 넣기 (설정)'),
           out ? h('a', { class: 'btn ghost sm', href: out, download: `RTL_${s.p.name}_${s.p.age}세_${seasonLab(s).replace('/', '-')}.png` }, '내려받기') : null,
           h('button', { class: 'btn ghost sm', onclick: () => { s.p.aiSkip = curKey(s); U.save && U.save(); close(); } }, '이번 시즌은 넘기기'),
           h('button', { class: 'btn ghost sm', onclick: () => close() }, '닫기')),
-        h('small', { class: 'mute', style: { display: 'block', marginTop: '6px' } }, `모델: ${(MODELS.find(x => x[0] === AI.model()) || [0, AI.model(), ''])[1]} · ${(MODELS.find(x => x[0] === AI.model()) || [0, 0, ''])[2]} · 요금은 내 Google 계정에 청구`));
+        AI.on() && h('small', { class: 'mute', style: { display: 'block', marginTop: '6px' } }, `모델: ${(MODELS.find(x => x[0] === AI.model()) || [0, AI.model(), ''])[1]} · ${(MODELS.find(x => x[0] === AI.model()) || [0, 0, ''])[2]} · 요금은 내 Google 계정에 청구`));
     };
     const run = async () => { const ref = AI.refOf(s); if (!ref || busy) return; busy = true; err = ''; draw(); s.p.aiOpt = Object.assign({}, o);
       try { out = await call(s, o, ref); } catch (e) { err = e.message || String(e); } busy = false; draw(); };
@@ -111,7 +115,7 @@ AI.open = function () {
 };
 // 알림(할 일): 이적·새 시즌 뒤 아직 AI 사진을 안 만들었으면
 AI.todo = function (s) {
-  if (!AI.on() || !AI.ask() || !s || !s.p || !s.car || !s.car.club || s.phase === 'retired' || !AI.refOf(s)) return [];
+  if (!AI.ask() || !s || !s.p || !s.car || !s.car.club || s.phase === 'retired' || !AI.refOf(s)) return [];
   const k = curKey(s); if (s.p.aiAt === k || s.p.aiSkip === k) return [];
   const why = s.p.aiAt && s.p.aiAt.split('|')[0] !== s.car.club ? '새 구단' : '새 시즌';
   return [[`AI 프로필 사진 (${why})`, `${s.p.age}세 · ${(s.w.clubs[s.car.club] || {}).name || ''} 유니폼으로`, () => AI.open()]];
@@ -123,7 +127,7 @@ U.aiSettingsCard = function () {
   const inp = h('input', { class: 'inp', type: 'password', autocomplete: 'off', placeholder: 'Gemini API 키 (AIza…)', style: { flex: '1 1 220px' } });
   const card = h('div', { class: 'sec' }, h('h3', null, 'AI 프로필 사진 (Gemini)'),
     h('div', { class: 'in', style: { display: 'grid', gap: '10px' } },
-      h('div', { class: 'mute', style: { fontSize: '12.5px', lineHeight: 1.6 } }, '직접 올린 얼굴 사진을 바탕으로 나이·구단·시즌에 맞춘 프로필 사진을 만듭니다. Google AI Studio에서 받은 API 키가 필요하고 요금은 그 계정에 청구됩니다. 키는 이 기기 브라우저에만 저장되며 저장 파일·클라우드·내보내기에는 들어가지 않습니다. 요청은 이 브라우저에서 Google로 바로 갑니다. Google 쪽에서 사용 한도를 정해 두는 것을 권합니다.'),
+      h('div', { class: 'mute', style: { fontSize: '12.5px', lineHeight: 1.6 } }, '직접 올린 얼굴 사진을 바탕으로 나이·구단·시즌에 맞춘 프로필 사진을 만듭니다. 키 없이도 \'프롬프트 복사\'로 Gemini 앱(구독 한도 안, 추가 비용 없음)에서 만들어 올릴 수 있습니다. 게임 안에서 바로 만들려면 Google AI Studio의 API 키가 필요하고, 요금은 그 계정에 청구됩니다(Google AI Pro는 매달 Gemini API 크레딧 $10 포함 — AI Studio에서 받기). 키는 이 기기 브라우저에만 저장되며 저장 파일·클라우드·내보내기에는 들어가지 않습니다. 요청은 이 브라우저에서 Google로 바로 갑니다. Google 쪽에서 사용 한도를 정해 두는 것을 권합니다.'),
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, inp,
         h('button', { class: 'btn sm', onclick: () => { if (!inp.value.trim()) return; AI.setKey(inp.value); inp.value = ''; show(); toast('키를 저장했습니다.'); } }, '저장'),
         h('button', { class: 'btn ghost sm', onclick: () => { AI.setKey(null); show(); toast('키를 지웠습니다.'); } }, '지우기')), st,
