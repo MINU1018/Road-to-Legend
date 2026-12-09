@@ -71,7 +71,10 @@ const termTxt = x => x ? [C.ROLELABEL[x.role], eur(x.wage), `${x.years}년`, x.s
 U.txTermTxt = termTxt;
 
 // 시즌 중 이적 센터 (v62: 이적센터 탭)
-U.txPanel = function (s) {
+// v67: 관전 모드(ui_cal.js)의 이적시장 패널과 이름이 같다 — 내 커리어가 아니면 그쪽을 쓴다 (전에는 관전 모드 화면이 오류로 멈췄다)
+const txPanelW = U.txPanel;
+U.txPanel = function (s, opt) {
+  if (!s || !s.wc) return txPanelW ? txPanelW(s, opt) : null;
   if (!TX()) return null; const X = TX().st(s), d = s.w.cal ? s.w.cal.d : 0, tw = C.txWindowAt ? C.txWindowAt(d) : null, pre = TX().preOK(s, d);
   const live = X.deals.filter(o => !o.done && !o.dead && !(o.at && o.at > d)), past = X.deals.filter(o => o.done || o.dead).slice(0, 8);
   const redo = () => U.stay();

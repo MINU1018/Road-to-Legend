@@ -5,7 +5,8 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" id="fontcss" crossorigin href="https://cdnjs.cloudflare.com/ajax/libs/pretendard/1.3.9/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /* 레이아웃: 상단 바 + 탭. '커리어' 탭은 왼쪽 선수 카드·선택 패널 / 오른쪽 나이별 커리어 표(Copero식), 나머지 탭은 FotMob식 단일 열 프로필 */
 :root {
@@ -1928,6 +1929,51 @@ kbd{display:inline-block;min-width:64px;text-align:center;padding:3px 8px;border
 .rlbox{display:grid;gap:4px;margin:6px 0 2px}.rlft{font-size:12.5px;line-height:1.5}.rlchk{font-size:12px;padding:5px 9px;border-radius:8px;background:color-mix(in srgb,var(--line) 40%,transparent)}.rlchk.ok{background:color-mix(in srgb,#3fb950 14%,var(--panel))}.rlchk.no{background:color-mix(in srgb,#e5534b 14%,var(--panel))}
 .rlin{display:grid;gap:7px}.rlsub{display:grid;gap:5px;padding-top:8px;border-top:1px solid var(--line);font-size:13px}.rlbar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.rlbar i{display:block;height:100%;background:#3fb950}.rlbar.mid i{background:var(--gold,#e3b341)}.rlbar.low i{background:#e5534b}.rlbar.lang i{background:#58a6ff}
 .aiapp{display:grid;gap:6px;padding:10px 12px;border-radius:10px;border:1px dashed var(--line);font-size:12.5px}.aiapp ol{margin:0;padding-left:18px;line-height:1.6}
+/* ===== v67 디자인 정리: 한 글꼴 · 글자 크기 단계 · 굵기 위계 · 간격 단위 =====
+   글자: xs 11 · sm 12 · md 13 · base 14 · lg 16 · xl 20 · 2xl 26 (설정의 글자 크기 %로 함께 바뀜)
+   굵기: 본문 400 · 라벨 500 · 강조·버튼 600 · 제목 700
+   간격: 4 · 8 · 12 · 16 · 20 · 24 */
+:root{--fs:1;--font-body:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;--font-display:var(--font-body);--font-brand:'Barlow Condensed','Arial Narrow',sans-serif;
+  --t-xs:.6875rem;--t-sm:.75rem;--t-md:.8125rem;--t-base:.875rem;--t-lg:1rem;--t-xl:1.25rem;--t-2xl:1.625rem;
+  --w-reg:400;--w-med:500;--w-semi:600;--w-bold:700;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;
+  --fg2:color-mix(in srgb,var(--fg) 76%,var(--mute))}
+:root[data-font="suit"]{--font-body:'SUIT Variable',SUIT,-apple-system,BlinkMacSystemFont,system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+:root[data-font="wanted"]{--font-body:'Wanted Sans Variable','Wanted Sans',-apple-system,BlinkMacSystemFont,system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+:root[data-font="plex"]{--font-body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif}
+html{font-size:calc(16px * var(--fs))}
+body{font-size:var(--t-base);line-height:1.55;letter-spacing:-.006em;font-weight:var(--w-reg)}
+b,strong{font-weight:var(--w-semi)}
+h1,h2,h3{letter-spacing:-.015em}
+.num{font-variant-numeric:tabular-nums;letter-spacing:0}
+.brand,.hero h1{font-family:var(--font-brand)}
+.lbl{font-size:var(--t-xs);letter-spacing:.04em;font-weight:var(--w-semi)}
+.pghead{margin:var(--sp-1) 0 var(--sp-4)}.pghead h1{font-family:var(--font-body);font-size:var(--t-2xl);font-weight:var(--w-bold);letter-spacing:-.025em}.pghead .mute{font-size:var(--t-md);margin-top:var(--sp-1)}
+.sec>h3{padding:var(--sp-4) var(--sp-5) 0;font-size:var(--t-lg);font-weight:var(--w-bold)}
+.sec>h3 small,.sec>h3 .mute{font-size:var(--t-sm)!important;font-weight:var(--w-reg)!important;color:var(--mute)}
+.sec .sub{padding:var(--sp-1) var(--sp-5) 0;font-size:var(--t-sm)}
+.sec .in{padding:var(--sp-3) var(--sp-5) var(--sp-5)}
+.btn{font-weight:var(--w-semi);font-size:var(--t-base);padding:10px var(--sp-5);line-height:1.25}
+.btn.sm{font-size:var(--t-md);padding:7px var(--sp-3)}
+.btn.big{font-size:var(--t-lg)}
+.chip{font-size:var(--t-sm);font-weight:var(--w-semi);padding:2px var(--sp-2);line-height:1.5}
+.kvrow{font-size:var(--t-md);gap:var(--sp-3);line-height:1.5}
+.ltable{font-size:var(--t-md)}.ltable th{font-size:var(--t-xs);font-weight:var(--w-semi)}
+.seg button{font-size:var(--t-md);font-weight:var(--w-semi)}
+.mtabs button,.pftabs button{font-size:var(--t-md);font-weight:var(--w-semi)}
+.sitem{font-size:var(--t-base);font-weight:var(--w-med)}.sitem.on{font-weight:var(--w-semi)}
+input,select{font-size:var(--t-base)}
+.empty{font-size:var(--t-md)}
+.dckpi b{font-size:var(--t-lg);font-weight:var(--w-bold)}.dckpi small{font-size:var(--t-xs)}
+.opt{padding:var(--sp-4);gap:var(--sp-2)}.opt .t{font-weight:var(--w-semi)}.opt .d{font-size:var(--t-sm);color:var(--mute)}
+.ovbox .head h2,.modal .head h2{font-size:var(--t-xl);font-weight:var(--w-bold)}
+@media (max-width:640px){.sec>h3{padding:14px var(--sp-4) 12px}.sec .in{padding:var(--sp-3) var(--sp-4) var(--sp-4)}.sec .sub{padding:var(--sp-1) var(--sp-4) 0}.pghead h1{font-size:var(--t-xl)}.btn{padding:9px var(--sp-4)}}
+/* 긴 설명은 한 줄로 (누르면 펼침) — 설정 '긴 설명 줄이기' */
+.hint{display:-webkit-box!important;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.hint:not(.open)::after{content:''}
+.hint.open{display:block!important;-webkit-line-clamp:unset;overflow:visible}
+.hint1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;cursor:pointer}.hint1.open{white-space:normal}
+@media (max-width:640px){#font{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.panel > .ph,.sec > h3{background:none}.panel > .ph::before,.sec > h3::before{display:none}.sec>h3{flex-wrap:wrap;row-gap:2px}.sec>h3>small,.sec>h3>.mute{flex-basis:100%;order:5;margin:0!important;white-space:normal}}
 </style>
 
 <div id="app"></div>

@@ -424,7 +424,20 @@ function render() {
   requestAnimationFrame(() => { app.style.minHeight = ''; });
   if (scr !== 'game' && scr !== 'settings') setAtmo(null);
   if (U.flushAch) U.flushAch();
-  navSave();
+  navSave(); tidy(app);
+}
+// v67: 긴 설명은 한 줄로 — 누르면 펼친다 (설정 '긴 설명 줄이기')
+function tidy(root) {
+  if (C.cfg && C.cfg.hint === false) return;
+  try {
+    for (const el of root.querySelectorAll('.sec .mute, .sec small, .sec .sub, .pghead .mute')) {
+      if (el.classList.contains('hint') || el.classList.contains('hint1') || el.closest('table, button, .chip, .kvrow, .seg, label, a')) continue;
+      if (el.childElementCount > 1) continue; const t = el.textContent || ''; if (t.length < 64) continue;
+      const inH = el.closest('h3'); const disp = getComputedStyle(el).display;
+      if (inH) el.classList.add('hint1'); else if (disp === 'inline') continue; else el.classList.add('hint');
+      el.title = '눌러서 전체 보기'; el.addEventListener('click', e => { e.stopPropagation(); el.classList.toggle('open'); });
+    }
+  } catch (e) { console.error(e); }
 }
 // v65: 새로고침해도 보던 화면으로 — 화면·탭·화면별 선택 상태·스크롤 위치를 이 기기에 적어 둔다
 const NAVK = 'rtl_nav'; let navT = 0;
