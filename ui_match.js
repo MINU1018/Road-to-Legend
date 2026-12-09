@@ -313,7 +313,7 @@ U.showMatch = function (o) {
         const etI = tl.findIndex(x => x.et); if (etI >= 0) rows.splice(etI, 0, h('div', { class: 'mht' }, '연장전'));
         if (ht > 0) rows.splice(ht, 0, h('div', { class: 'mht' }, '하프타임'));
         const nG = d.ev.filter(e => 'gpo'.includes(e.k)).length;
-        B.append(h('div', { class: 'msec' }, h('h4', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, '경기 이벤트', hasLn && U.goalReplay && nG ? h('button', { class: 'btn ghost sm', style: { marginLeft: 'auto' }, onclick: () => replay(null) }, `▶ 골 장면 모아보기 (${nG})`) : null), h('div', { class: 'mtl' }, ...rows)));
+        B.append(h('div', { class: 'msec' }, h('h4', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, '경기 이벤트', hasLn && U.liveMatch ? h('button', { class: 'btn ghost sm', style: { marginLeft: 'auto' }, title: '시계·이벤트·실시간 통계와 2D 장면으로 이 경기를 처음부터 봅니다', onclick: () => { const ov = document.querySelectorAll('.ov'); const top = ov[ov.length - 1]; if (top) { const x = top.querySelector('.ovx, .x, [aria-label=닫기]'); if (x) x.click(); else top.remove(); } setTimeout(() => U.liveMatch(o), 60); } }, '▶ 중계로 보기') : null, hasLn && U.goalReplay && nG ? h('button', { class: 'btn ghost sm', style: { marginLeft: U.liveMatch ? '0' : 'auto' }, onclick: () => replay(null) }, `▶ 골 장면 모아보기 (${nG})`) : null), h('div', { class: 'mtl' }, ...rows)));
       } else B.append(h('div', { class: 'mute', style: { fontSize: '13px' } }, '득점·카드 없음'));
       // 승부차기: 연장 끝까지 뛴 선수 중 공격수부터 차례로 (경기 기록으로 늘 같은 결과)
       if (o.pw && hasLn) { const so = shootout(getMs(), o.pw === o.a ? 0 : 1, o.key || ''); if (so) B.append(h('div', { class: 'msec' }, h('h4', null, `승부차기 ${so.sc[0]} - ${so.sc[1]}`),

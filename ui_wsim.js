@@ -14,9 +14,13 @@ function pLink(n, pid) { return pid ? h('span', { class: 'lnk', onclick: () => U
 const v = () => (U.st.wsv = U.st.wsv || { lg: null, day: null });
 
 // 진행: toDay(포함)까지. 화면 위쪽 진행 막대만 갱신하고 끝나면 다시 그린다
-async function runTo(toDay, label) {
-  if (running) return; running = true; stopReq = false;
+// v68: auto = '다음 경기일' 진행 — 커리어 모드처럼 큰 행사(개막·결승·이적시장 개장·마감) 전날 멈춤·배너, 결승이 끝나면 하이라이트
+async function runTo(toDay, label, auto) {
+  if (running) return;
   const s = U.S(), w = s.w, d0 = w.cal.d;
+  if (auto && U.bigNext) { const now = U.bigNext(s, d0, d0 + 1); if (now) { await U.bigBanner(s, now); } const e = U.bigNext(s, d0 + 1, toDay); if (e && e.d - 1 > d0) { toDay = Math.min(toDay, e.d - 1); label = `${e.title} 전날까지`; } }
+  else if (U.bigMarkThrough) U.bigMarkThrough(s, d0, toDay);
+  running = true; stopReq = false;
   if (w.cer && !w.cer.seen && w.cer.d > d0 && w.cer.d < toDay) { toDay = w.cer.d; label = '발롱도르 시상식'; }
   const span = Math.max(1, toDay - d0);
   runLbl = label; U.render();
@@ -35,6 +39,8 @@ async function runTo(toDay, label) {
   running = false; v().day = null; v().calM = null;
   // 화면을 먼저 그리고 저장은 뒤에서 (하루씩 넘길 때 기다림을 줄인다). 오래 진행했으면 바로 저장
   U.render(); if (span > 10) await U.saveNow(); else U.save();
+  if (s.newsQ && s.newsQ.length) { const big = s.newsQ.filter(x => x.big); s.newsQ = []; for (const x of big.slice(0, 3)) U.toast(x.t); } // v68: 큰 소식 알림 (커리어 모드와 같게)
+  if (!stopReq) { const hl = U.finalHl ? U.finalHl(s, d0, w.cal.d) : false; if (!hl && auto && U.bigNext) { const e = U.bigNext(s, w.cal.d, w.cal.d + 1); if (e) setTimeout(() => U.bigBanner(s, e), 250); } }
 }
 // 다음 경기일: 팔로우한 리그·대회·구단·선수·대표팀 경기가 있는 다음 날 (없으면 경기가 있는 다음 날)
 function nextMatchDay(s) {
@@ -107,7 +113,7 @@ function startScreen(s, root) {
 U.wsRunBar = () => running ? h('div', { class: 'runbar' },
   h('div', { class: 'rbi' }, h('span', { id: 'wsTxt' }, `${runLbl} · 진행 중…`), h('button', { class: 'btn ghost sm', onclick: e => { stopReq = true; e.currentTarget.disabled = true; e.currentTarget.textContent = '멈추는 중…'; } }, '멈춤')),
   h('div', { class: 'prog', id: 'wsProg' }, h('i')), h('div', { class: 'txtick', id: 'wsTick', style: { display: 'none' } })) : null;
-U.worldNext = () => { const s = U.S(); if (!s || s.mode !== 'world' || !s.wStart || running) return; runTo(nextMatchDay(s), '다음 경기일'); };
+U.worldNext = () => { const s = U.S(); if (!s || s.mode !== 'world' || !s.wStart || running) return; runTo(nextMatchDay(s), '다음 경기일', true); };
 U.worldRunning = () => running;
 
 // ---------- 하루 경기 ----------
@@ -206,7 +212,7 @@ U.pages.wsim = function () {
   root.append(U.pageHead(dstr(today), `관전 모드 · ${C.wLabel(w.year)} 시즌`,
     inWin ? h('span', { class: 'chip good' }, `${w.cal.win.kind === 'summer' ? '여름' : '겨울'} 이적시장 ~ ${C.fmtDate(w.cal.win.d1)}`) : null,
     C.intlBlocked(today) ? h('span', { class: 'chip blue' }, 'A매치 기간') : null,
-    running ? null : h('button', { class: 'btn', onclick: () => runTo(nmd, '다음 경기일') }, `다음 경기일 ▸ ${C.fmtDate(nmd)}`)));
+    running ? null : h('button', { class: 'btn', onclick: () => runTo(nmd, '다음 경기일', true) }, `다음 경기일 ▸ ${C.fmtDate(nmd)}`)));
   const main = h('div', { class: 'dmain' }), aside = h('div', { class: 'daside' });
   { const cb = U.cerBanner(s); if (cb) main.append(cb); }
   main.append(h('div', { class: 'sec' }, h('h3', null, '이번 주', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 팔로우한 경기 · 앞날을 누르면 그날까지 진행')), h('div', { class: 'in' }, weekStrip(s, sv, today))));
@@ -214,6 +220,7 @@ U.pages.wsim = function () {
   main.append(dayMatchesSec(s, sv, today, true));
   const tp = U.txPanel(s, { compact: true, sel: sv.txSel, onSel: d => { sv.txSel = d; U.stay(); } }); if (tp) aside.append(tp);
   const nm = U.newsMini(s, 6); if (nm) aside.append(nm);
+  if (U.wcFavSec && (s.wfav || []).length) aside.append(U.wcFavSec(s)); // v68: 관전 모드 명장면
   const lm = leagueMini(s, sv); if (lm) aside.append(lm);
   const lc = lastSeasonCard(s); if (lc) aside.append(lc);
   aside.append(U.followManager(s));

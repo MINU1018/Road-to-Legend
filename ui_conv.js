@@ -305,7 +305,7 @@ U.wcReelBar = function (compact) {
 
 // ================= 명장면 (스토리 탭) =================
 U.wcFavSec = function (s) {
-  const F = (s.wc && s.wc.fav) || [];
+  const F = U.favArr ? U.favArr(s) : ((s.wc && s.wc.fav) || []);
   const nameOf = id => C.MD && C.MD.nameOf ? C.MD.nameOf(id, s) : String(id);
   const play = i => U.scenePopup({ list: F.map(x => ({ teams: x.teams, key: x.key, title: x.title, sub: x.sub, ev: x.ev, names: x.names })), start: i, nameOf, onClose: () => U.stay && U.stay() });
   const body = F.length ? h('div', { class: 'favl' }, ...F.map((x, i) => h('div', { class: 'favr' },
@@ -314,7 +314,7 @@ U.wcFavSec = function (s) {
     h('button', { class: 'btn ghost sm', title: '목록에서 빼기', onclick: () => { F.splice(i, 1); U.save && U.save(); U.stay && U.stay(); } }, '빼기'))))
     : h('div', { class: 'empty' }, '장면 다시보기 팝업에서 ☆ 명장면 저장을 누르면 여기에 모입니다.');
   return h('div', { class: 'sec' }, h('h3', null, '명장면', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, F.length ? ` ${F.length}/30` : '')),
-    h('div', { class: 'in', style: { display: 'grid', gap: '10px' } }, U.wcReelBar(true), F.length > 1 ? h('button', { class: 'btn ghost sm', style: { justifySelf: 'start' }, onclick: () => U.scenePopup({ list: F.map(x => ({ teams: x.teams, key: x.key, title: x.title, sub: x.sub, ev: x.ev, names: x.names })), start: 0, auto: true, nameOf }) }, '▶ 명장면 이어 보기') : null, body));
+    h('div', { class: 'in', style: { display: 'grid', gap: '10px' } }, s.wc && s.ss ? U.wcReelBar(true) : null, F.length > 1 ? h('button', { class: 'btn ghost sm', style: { justifySelf: 'start' }, onclick: () => U.scenePopup({ list: F.map(x => ({ teams: x.teams, key: x.key, title: x.title, sub: x.sub, ev: x.ev, names: x.names })), start: 0, auto: true, nameOf }) }, '▶ 명장면 이어 보기') : null, body));
 };
 
 // ================= PC 단축키 =================
@@ -336,8 +336,10 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.key === ' ' && t.tagName !== 'BUTTON' && t.tagName !== 'A') {
+    if (U.S() && U.S().mode === 'world' && U.worldNext) { e.preventDefault(); U.worldNext(); return; } // v68: 관전 모드도 Space = 다음 경기일
     const b = document.querySelector('#runBtn > .btn:not(.ghost)') || document.querySelector('.top .contb');
     if (visible(b)) { e.preventDefault(); b.click(); }
+  } else if (/^b$/i.test(e.key) && U.S() && U.S().mode === 'world') { e.preventDefault(); U.st.statsK = 'dc'; U.setTab('stats');
   } else if (/^[tcmpb]$/i.test(e.key) && U.S() && U.S().wc) { // v58: T 이적 센터 · C 선수 카드 · M 받은 소식 · P 내 프로필 · B 데이터센터
     const k = e.key.toLowerCase(); e.preventDefault();
     if (k === 't') { U.setTab('txc'); } else if (k === 'c') { U.cardView && U.cardView(-1); } else if (k === 'm') { const b = document.querySelector('.bell'); if (b) b.click(); } else if (k === 'p') { U.openMe && U.openMe(); } else if (k === 'b') { U.setTab('dc'); }
@@ -424,7 +426,7 @@ U.bigBanner = function (S, e) {
   const th = Object.assign({}, TH[e.th] || TH.LG); if (e.kk) th.kk = e.kk;
   const fx = h('div', { class: 'bbfx fx-' + (e.kind === 'deadline' ? 'clock' : th.fx) });
   // v54: 떠다니는 별·입자 대신 뒤쪽 큰 앰비언트 빛 (대회 색 두 겹이 천천히 흐른다)
-  fx.append(h('b', { class: 'amb a1' }), h('b', { class: 'amb a2' }), (th.fx === 'stars' || th.fx === 'gold' || e.kind === 'final') ? h('b', { class: 'amb a3' }) : null);
+  fx.append(h('b', { class: 'amb a1' }), h('b', { class: 'amb a2' })); if (th.fx === 'stars' || th.fx === 'gold' || e.kind === 'final') fx.append(h('b', { class: 'amb a3' })); // v68: null이 글자로 찍히던 것
   const go = e.lg ? () => U.openComp({ k: 'lg', id: e.lg }) : e.ck ? () => U.openComp({ k: 'cont', id: e.ck }) : e.ik ? () => U.openComp({ k: 'intl', id: e.ik }) : e.th === 'TW' ? () => U.setTab('txm') : null;
   return U.overlay(close => [h('div', { class: 'bigban k-' + e.kind, style: U.themeStyle(th) }, fx,
     h('div', { class: 'bbin' },

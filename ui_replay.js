@@ -170,10 +170,11 @@ const U = G.TCUI, h = U.h;
 const onAtOf = (teams, m) => sd => (teams[sd].ln || []).filter(p => (p.on || 0) <= m && (p.off == null || p.off > m || (p.off >= 90 && m >= 90))).sort((a, b) => (b.role === 'GK') - (a.role === 'GK')).slice(0, 11);
 // 명장면 저장 (v51): 그 순간 그라운드에 있던 22명과 이름만 담아 둔다 (최대 30개)
 U.favKey = it => (it.key || '') + '|' + it.ev.m + '|' + it.ev.atk + '|' + (it.ev.res || (it.ev.args && it.ev.args.kind) || 'g');
-U.favHas = it => { const s = U.S && U.S(); const f = s && s.wc && s.wc.fav; return !!(f && f.some(x => x.fk === U.favKey(it))); };
+U.favArr = s => s ? (s.wc ? (s.wc.fav = s.wc.fav || []) : (s.wfav = s.wfav || [])) : []; // v68: 관전 모드는 S.wfav
+U.favHas = it => { const s = U.S && U.S(); const f = s && U.favArr(s); return !!(f && f.some(x => x.fk === U.favKey(it))); };
 U.favToggle = (it, nameOf) => {
-  const s = U.S && U.S(); if (!s || !s.wc) return false;
-  const f = s.wc.fav || (s.wc.fav = []), fk = U.favKey(it), i = f.findIndex(x => x.fk === fk);
+  const s = U.S && U.S(); if (!s) return false;
+  const f = U.favArr(s), fk = U.favKey(it), i = f.findIndex(x => x.fk === fk);
   if (i >= 0) { f.splice(i, 1); U.save && U.save(); return false; }
   const on = onAtOf(it.teams, it.ev.m), names = {};
   const teams = [0, 1].map(sd => { const ln = on(sd).map(p => ({ id: p.id, pos: p.pos, role: p.role, sl: p.sl })); for (const p of ln) names[p.id] = nameOf ? nameOf(p.id) : String(p.id); return { col: it.teams[sd].col, name: it.teams[sd].name, fm: it.teams[sd].fm, ln }; });
