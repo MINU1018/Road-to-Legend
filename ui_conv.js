@@ -75,10 +75,11 @@ function cropper(im) {
   }, { cls: 'avbox' });
 }
 U._cropTest = im => cropper(im); // 테스트용
+U.pickImage = () => pickFile(); U.cropImage = im => cropper(im); // v65: AI 사진(ui_ai.js)에서 씀
 U.pickPhoto = async () => {
   const im = await pickFile(); if (!im) return false;
   const url = await cropper(im); if (!url) return false;
-  return U.setPhoto(url);
+  const r = await U.setPhoto(url); if (U.ai) await U.ai.noteUpload(S()); return r; // v65: 직접 올린 사진은 AI 사진의 기준 얼굴
 };
 U.setPhoto = async url => { const s = S(); if (!s || !s.p || !url) return false;
   seedHist(s); s.p.photo = url; if (U._lastSrc) { s.p.photoSrc = U._lastSrc; U._lastSrc = null; } await addHist(s, url); U.save && U.save(); toast('프로필 사진을 바꿨습니다.'); U.stay && U.stay(); return true; };
@@ -118,7 +119,7 @@ U.photoHistory = function () {
           h('div', { class: 'phedit' }, h('input', { type: 'number', min: 10, max: 50, value: String(e.age), class: 'ngin sm', title: '이 사진의 나이', onchange: ev => { const v = Math.round(+ev.target.value); if (v >= 10 && v <= 50) { e.age = v; histOf(s).sort((a, b) => a.age - b.age || (a.ts || 0) - (b.ts || 0)); U.save && U.save(); draw(close, grid); } } }), h('small', { class: 'mute' }, '세'),
             h('select', { class: 'ngsel', title: '이 사진의 구단', onchange: ev => { e.club = ev.target.value || null; U.save && U.save(); draw(close, grid); } }, h('option', { value: '' }, '구단 없음'), ...[...new Set((s.clubsJoined || []).map(j => j.club).concat(s.car.club ? [s.car.club] : []))].filter(id => s.w.clubs[id]).map(id => { const o = h('option', { value: id }, clubNm(s, id)); if (id === e.club) o.selected = true; return o; })))),
         cur ? h('span', { class: 'chip good' }, '지금 사진') : h('div', { class: 'phb' },
-          h('button', { class: 'btn sm', onclick: async () => { let u = null; if (e.cl && cloudOk()) { try { u = await U.cloud.getPhoto(e.id); } catch (er) { u = null; } } u = u || e.cr || e.full || e.th; if (!u) return toast('사진을 찾지 못했습니다.'); s.p.photo = u; s.p.photoId = e.id; U.save && U.save(); toast('이 사진으로 되돌렸습니다.'); draw(close, grid); U.stay && U.stay(); } }, '이 사진으로'),
+          h('button', { class: 'btn sm', onclick: async () => { let u = null; if (e.cl && cloudOk()) { try { u = await U.cloud.getPhoto(e.id); } catch (er) { u = null; } } u = u || e.cr || e.full || e.th; if (u) S().p.photoAI = !!e.ai; if (!u) return toast('사진을 찾지 못했습니다.'); s.p.photo = u; s.p.photoId = e.id; U.save && U.save(); toast('이 사진으로 되돌렸습니다.'); draw(close, grid); U.stay && U.stay(); } }, '이 사진으로'),
           h('button', { class: 'btn ghost sm', onclick: () => { const A = histOf(s), i = A.indexOf(e); if (i >= 0) A.splice(i, 1); if (e.cl && cloudOk()) U.cloud.delPhoto(e.id).catch(() => {}); U.save && U.save(); draw(close, grid); } }, '지우기')));
     }) : [h('div', { class: 'empty' }, '아직 사진 기록이 없습니다.')]));
   };
@@ -127,7 +128,7 @@ U.photoHistory = function () {
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '프로필 사진'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, '사진 기록')),
       h('div', { class: 'body', style: { display: 'grid', gap: '12px' } },
         h('div', { class: 'mute', style: { fontSize: '12px', lineHeight: 1.5 } }, cloudOk() ? '사진을 바꿀 때마다 그때의 나이·소속과 함께 남습니다. 원본은 클라우드 계정(저장 파일과 같은 곳)에 보관되어 다른 기기에서도 되돌릴 수 있습니다.' : '사진을 바꿀 때마다 그때의 나이·소속과 함께 작은 사본이 저장 파일에 남습니다. 설정에서 클라우드에 로그인하면 원본도 계정에 보관됩니다.'),
-        grid, h('div', { style: { display: 'flex', gap: '8px' } }, h('button', { class: 'btn sm', onclick: () => { close(); setTimeout(() => U.pickPhoto(), 60); } }, '새 사진 올리기'), h('button', { class: 'btn ghost sm', onclick: () => close() }, '닫기')))];
+        grid, h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, h('button', { class: 'btn sm', onclick: () => { close(); setTimeout(() => U.pickPhoto(), 60); } }, '새 사진 올리기'), U.ai ? h('button', { class: 'btn ghost sm', onclick: () => { close(); setTimeout(() => U.ai.open(), 60); } }, 'AI로 만들기') : null, h('button', { class: 'btn ghost sm', onclick: () => close() }, '닫기')))];
   }, { cls: 'phbox', clickClose: true });
 };
 // 내 선수 > 경력: 사진 변천 (나이순 띠)
@@ -146,6 +147,7 @@ U.photoMenu = () => {
       h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center', lineHeight: 1.5 } }, '홈 카드 · 프로필 · 옆 메뉴 · 경기 중계 · 2D 장면(내 선수 원) · 스토리 · 시즌 결산에 보입니다.'),
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } },
         h('button', { class: 'btn sm', onclick: () => { close(); setTimeout(() => U.pickPhoto(), 60); } }, '다른 사진 올리기'),
+        U.ai ? h('button', { class: 'btn ghost sm', onclick: () => { close(); setTimeout(() => U.ai.open(), 60); } }, 'AI로 만들기') : null,
         h('button', { class: 'btn ghost sm', onclick: () => { close(); setTimeout(() => U.photoHistory(), 60); } }, `사진 기록${(S().p.photoHist || []).length ? ` (${S().p.photoHist.length})` : ''}`),
         h('button', { class: 'btn ghost sm', onclick: () => { const s = S(); if (s && s.p) { delete s.p.photo; U.save && U.save(); } close(); toast('프로필 사진을 지웠습니다.'); U.stay && U.stay(); } }, '사진 지우기'),
         h('button', { class: 'btn ghost sm', onclick: () => close() }, '닫기')))], { cls: 'avbox', clickClose: true });
@@ -168,6 +170,7 @@ function bellItems(s) {
 function bellTodo(s) {
   const t = [], L = s.wc.life || {};
   if (U.txTodo) t.push(...U.txTodo(s));
+  if (U.ai) t.push(...U.ai.todo(s)); // v65: 이적·새 시즌 → AI 프로필 사진
   const sp = (L.spOff || []).length; if (sp) t.push([`스폰서 제안 ${sp}건`, '에이전트 탭에서 답하기', () => { U.st.wcpt = 'agent'; U.setTab('profile'); }]);
   // v54: 관심 구단은 '새로 생기거나 단계가 오른 구단'만 (에이전트 탭을 열면 확인한 것으로)
   { const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], seen = new Set(s.wc.intSeen || []), nw = vis.filter(x => !seen.has(x.c + ':' + x.lv)).length; if (nw) t.push([`관심 구단 소식 ${nw}건`, '이적센터에서 보기', () => { s.wc.intSeen = vis.map(x => x.c + ':' + x.lv); U.save && U.save(); U.setTab('txc'); }]); }

@@ -72,6 +72,7 @@ U.viewSettings = function () {
     row('결승 하이라이트 자동 재생', '위 대회의 결승이 끝나면 경기 상세와 골 장면 모아보기를 바로 엽니다', toggle('bigFinal', cfg.bigFinal !== false, v => { cfg.bigFinal = v; saveCfg(); }))));
   root.append(logoCard());
   root.append(saveCard());
+  if (U.aiSettingsCard) root.append(U.aiSettingsCard()); // v65
   if (U.cloud) root.append(cloudCard());
   if (U.keyHelp) root.append(card('PC 단축키', 'Space 다음 경기 · ←/→ 달력 달 넘기기 · T 이적 센터 · C 선수 카드 · M 알림 · P 내 프로필 · B 데이터센터 · Esc 닫기 · ? 도움말. 장면 팝업에서는 ←/→로 이전·다음 장면, Space로 다시 보기.', h('div', null, h('button', { class: 'btn ghost sm', onclick: () => U.keyHelp() }, '단축키 모두 보기'))));
   if (U.boxesReset) { const bs = U.boxesState();

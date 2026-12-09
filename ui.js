@@ -424,7 +424,23 @@ function render() {
   requestAnimationFrame(() => { app.style.minHeight = ''; });
   if (scr !== 'game' && scr !== 'settings') setAtmo(null);
   if (U.flushAch) U.flushAch();
+  navSave();
 }
+// v65: 새로고침해도 보던 화면으로 — 화면·탭·화면별 선택 상태·스크롤 위치를 이 기기에 적어 둔다
+const NAVK = 'rtl_nav'; let navT = 0;
+function navSave() { clearTimeout(navT); navT = setTimeout(() => { try {
+  if (!S || S.viewOnly || !['game', 'settings'].includes(scr)) { if (S && scr === 'home') localStorage.removeItem(NAVK); return; }
+  const o = { scr, tab, y: Math.round(scrollY), st: {}, sid: S.p && S.p.name + '|' + (S.mode || '') };
+  for (const k in st) { if (k === 'viewIdx') continue; try { const t = JSON.stringify(st[k]); if (t && t.length < 40000) o.st[k] = st[k]; } catch (e) { } }
+  localStorage.setItem(NAVK, JSON.stringify(o)); } catch (e) { } }, 250); }
+addEventListener('scroll', () => { if (scr === 'game' || scr === 'settings') navSave(); }, { passive: true });
+function navRestore() { try {
+  const n = JSON.parse(localStorage.getItem(NAVK) || 'null'); if (!n || !S || S.phase === 'endSeason') return;
+  if (n.sid !== (S.p && S.p.name + '|' + (S.mode || ''))) return; // 다른 커리어를 불러왔으면 처음 화면부터
+  if (n.scr === 'game' && !(U.pages && U.pages[n.tab]) && !['career', 'wsim'].includes(n.tab)) return;
+  Object.assign(st, n.st || {}); scr = n.scr === 'settings' ? 'settings' : 'game'; if (scr === 'settings') prevScr = 'game'; tab = n.tab || tab;
+  if (n.y) U._keepY = { y: n.y, t: Date.now() + 1500 };
+} catch (e) { } }
 U.render = render;
 // 같은 화면 안에서 다시 그리기 (펼치기·필터·정렬·탭): 스크롤 유지 + 등장 애니메이션 없이
 U.stay = function () {
@@ -518,7 +534,8 @@ U.boot = async function () {
   // 이전 버전에서 은퇴한 현재 커리어는 상세 기록 보관을 채워 둔다
   if (S && S.phase === 'retired' && U.hof[0] && !U.hof[0].id && U.hof[0].name === S.p.name) { const id = 'c' + Date.now(); await archiveCareer(id); U.hof[0].id = id; await kvSet('hof', JSON.stringify(U.hof)); }
   if (U.loadAch) await U.loadAch();
-  render();
+  if (S) navRestore();
+  render(); if (U._keepY) setTimeout(() => { if (U._keepY && scrollY < U._keepY.y - 2) scrollTo(0, U._keepY.y); }, 600);
   // 클라우드 저장: 로그인 링크에서 돌아왔으면 슬롯 창을 연다 (v44)
   if (U.cloud) U.cloud.init().then(CL => { if (CL.justIn) { CL.justIn = false; toast('클라우드에 로그인했습니다.'); U.openCloud(); } else if (CL.err) toast('로그인 오류: ' + CL.err); render(); }).catch(e => console.error(e));
 };
