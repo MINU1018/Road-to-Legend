@@ -560,24 +560,35 @@ U.openCloud = async function () {
 U.saveHof = async function (entry) { U.hof = [entry].concat(U.hof || []).slice(0, 30); await kvSet('hof', JSON.stringify(U.hof)); };
 
 // ---------- 홈 ----------
+// v69: 엠블럼 — 방패 안에 지평선으로 뻗는 길, 끝에 별 (Road to Legend)
+let logoN = 0;
+U.logoSvg = (id) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 72"><defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1c2"/><stop offset=".5" stop-color="#f2c14e"/><stop offset="1" stop-color="#a8761b"/></linearGradient><linearGradient id="f${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2332"/><stop offset="1" stop-color="#0b0e15"/></linearGradient><clipPath id="c${id}"><path d="M32 4 57 12.5V34c0 17-11 28-25 34C18 62 7 51 7 34V12.5Z"/></clipPath></defs><path d="M32 4 57 12.5V34c0 17-11 28-25 34C18 62 7 51 7 34V12.5Z" fill="url(#f${id})"/><g clip-path="url(#c${id})"><path d="M14 70 30.6 31h2.8L50 70Z" fill="url(#g${id})" opacity=".95"/><path d="M32 66v-6M32 55v-4.5M32 46.5v-3.4M32 39.6V37" stroke="#0b0e15" stroke-width="1.7" stroke-linecap="round"/><path d="M7 31.5h50" stroke="#f2c14e" stroke-opacity=".35" stroke-width=".8"/></g><path d="M32 4 57 12.5V34c0 17-11 28-25 34C18 62 7 51 7 34V12.5Z" fill="none" stroke="url(#g${id})" stroke-width="2.6" stroke-linejoin="round"/><path d="m32 13.2 2.1 4.4 4.8.6-3.5 3.3.9 4.8-4.3-2.3-4.3 2.3.9-4.8-3.5-3.3 4.8-.6Z" fill="url(#g${id})"/></svg>`;
+U.logo = (size, cls) => { const sp = document.createElement('span'); sp.className = 'logo' + (cls ? ' ' + cls : ''); sp.innerHTML = U.logoSvg('lg' + (++logoN)); const sv = sp.firstChild; sv.setAttribute('width', Math.round(size * 64 / 72)); sv.setAttribute('height', size); sv.setAttribute('aria-hidden', 'true'); return sp; };
+try { const ln = document.querySelector('link[rel="icon"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' })); ln.type = 'image/svg+xml'; ln.href = 'data:image/svg+xml,' + encodeURIComponent(U.logoSvg('fav')); } catch (e) { }
 function viewHome() {
   const w = h('div', { class: 'screen' });
   w.append(topbar(false));
   const cont = S && S.phase !== 'retired';
   const achN = U.achCount ? U.achCount() : null;
+  const prim = [
+    cont ? h('button', { class: 'btn gold big', onclick: () => U.go('game', S.mode === 'world' ? 'wsim' : 'career') }, S.mode === 'world' ? `관전 모드 이어하기 · ${S.w.year}/${String(S.w.year + 1).slice(2)} 시즌` : `이어하기 · ${esc(S.p.name)} (${S.p.age}세)${S.wc ? '' : ' · 예전 모드'}`) : null,
+    // v58: 예전 커리어 모드(훈련·상점 방식)는 없앴다 — 새 커리어는 월드 커리어 하나 (새 선수 / 실존 선수)
+    h('button', { class: cont ? 'btn ghost big' : 'btn gold big', onclick: () => { U.wcDraft = null; U.go('wcnew'); } }, '새 커리어')].filter(Boolean);
+  const sec = [
+    h('button', { class: 'btn ghost', title: '내 선수 없이 세계 축구만 시즌마다 시뮬레이션', onclick: () => U.startWorld && U.startWorld() }, '관전 모드'),
+    h('button', { class: 'btn ghost', onclick: () => U.pickSaveFile && U.pickSaveFile() }, '저장 파일 불러오기'),
+    U.cloud && U.cloud.on() ? h('button', { class: 'btn ghost', onclick: () => U.openCloud() }, U.cloud.logged() ? '클라우드 저장' : '클라우드 로그인') : null,
+    h('button', { class: 'btn ghost', onclick: () => U.go('ach') }, '도전과제', achN ? h('span', { class: 'mute', style: { marginLeft: '6px' } }, achN) : null)].filter(Boolean);
+  if (sec.length % 2) sec[sec.length - 1].classList.add('span2');
+  // v69: 타이틀 정비 — 엠블럼 + 한 줄 워드마크, 버튼은 주 버튼(전폭)과 보조 버튼(2열)으로 나눔
   const hero = h('div', { class: 'wrap home2' },
-    h('div', { class: 'title' },
-      h('div', { class: 'tl1' }, 'ROAD TO'), h('div', { class: 'tl2' }, 'LEGEND')),
+    h('div', { class: 'title' }, U.logo(76, 'hlogo'),
+      h('div', { class: 'hwm' }, h('span', { class: 'w1' }, 'ROAD TO'), h('span', { class: 'w2' }, 'LEGEND')),
+      h('div', { class: 'tg' }, '축구 선수 커리어 · 세계 축구 시뮬레이션')),
     cont && S.mode !== 'world' ? homeCard() : null,
-    h('div', { class: 'hacts' },
-      cont ? h('button', { class: 'btn gold big', onclick: () => U.go('game', S.mode === 'world' ? 'wsim' : 'career') }, S.mode === 'world' ? `관전 모드 이어하기 · ${S.w.year}/${String(S.w.year + 1).slice(2)} 시즌` : `이어하기 · ${esc(S.p.name)} (${S.p.age}세)${S.wc ? '' : ' · 예전 모드'}`) : null,
-      // v58: 예전 커리어 모드(훈련·상점 방식)는 없앴다 — 새 커리어는 월드 커리어 하나 (새 선수 / 실존 선수)
-      h('button', { class: cont ? 'btn ghost big' : 'btn gold big', onclick: () => { U.wcDraft = null; U.go('wcnew'); } }, '새 커리어'),
-      cont && !S.wc && S.mode !== 'world' ? h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center' } }, '이 저장은 예전 커리어 모드입니다. 이어서 할 수는 있지만 새로 시작하는 커리어는 월드 커리어만 지원합니다.') : null,
-      h('button', { class: 'btn ghost', onclick: () => U.pickSaveFile && U.pickSaveFile() }, '저장 파일 불러오기'),
-      U.cloud && U.cloud.on() ? h('button', { class: 'btn ghost', onclick: () => U.openCloud() }, U.cloud.logged() ? '클라우드 저장' : '클라우드 로그인') : null,
-      h('button', { class: 'btn ghost', title: '내 선수 없이 세계 축구만 시즌마다 시뮬레이션', onclick: () => U.startWorld && U.startWorld() }, '관전 모드 (시뮬레이션만)'),
-      h('button', { class: 'btn ghost', onclick: () => U.go('ach') }, '도전과제', achN ? h('span', { class: 'mute', style: { marginLeft: '6px' } }, achN) : null)),
+    h('div', { class: 'hacts' }, ...prim,
+      cont && !S.wc && S.mode !== 'world' ? h('div', { class: 'mute hnote' }, '이 저장은 예전 커리어 모드입니다. 이어서 할 수는 있지만 새로 시작하는 커리어는 월드 커리어만 지원합니다.') : null,
+      h('div', { class: 'hsec' }, ...sec)),
     hofBlock());
   w.append(hero);
   return w;
@@ -747,7 +758,7 @@ function topbar(inGame) {
   }
   return h('div', { class: 'top' }, h('div', { class: 'wrap topw' },
     inGame ? h('button', { class: 'gear burger', 'aria-label': '메뉴', onclick: () => openNav() }, ico('menu', 20)) : null,
-    h('button', { class: 'brand', onclick: () => { if (!busy) U.go('home'); }, title: '처음 화면' }, h('span', { class: 'mk' }, 'R'), h('span', { class: 't' }, 'Road to Legend')),
+    h('button', { class: 'brand', onclick: () => { if (!busy) U.go('home'); }, title: '처음 화면' }, U.logo(28, 'mk'), h('span', { class: 't' }, 'Road to Legend')),
     inGame ? h('span', { class: 'tpage' }, TABNAME()[tab] || '') : null,
     h('div', { style: { flex: 1 } }),
     inGame && today != null ? h('span', { class: 'tdate' }, `${C.fmtDateY(today)} (${'일월화수목금토'[C.toDate(today).getUTCDay()]})`) : null,
@@ -1248,6 +1259,7 @@ function simBlock() {
   const inWin = w.cal.win && today >= w.cal.win.d0 && today <= w.cal.win.d1;
   out.push(h('div', { class: 'chg' }, ROLECHIP(ss.role), lg ? h('span', { class: 'chip' }, lg.name) : null, ss.cont ? h('span', { class: 'chip gold' }, C.COMPS[ss.cont].name) : null, ss.nt ? h('span', { class: 'chip blue' }, ss.nt.lvl === 'A' ? '국가대표 발탁' : `${ss.nt.lvl} 대표팀`) : null, ss.penTaker ? h('span', { class: 'chip' }, 'PK 전담') : null, inWin ? h('span', { class: 'chip good' }, w.cal.win.kind === 'summer' ? '여름 이적시장 진행 중' : '겨울 이적시장 진행 중') : null, ss.inj > 0 ? h('span', { class: 'chip bad' }, `부상 · ${ss.inj}일`) : null));
   const gc = goalChip(); if (gc) out.push(gc);
+  if (S.wc && U.seasonProg) { const sp = U.seasonProg(S); if (sp) out.push(sp); } // v69: 시즌 진행
   // 다음 일정
   const fx = C.userFixtures(S).filter(f => !f.done && f.d > today);
   const KN = { L: '리그', C: ss.cupName || '컵', LC: ss.lcupName || '리그컵', E: ss.cont ? C.COMPS[ss.cont].short : '대륙 대회', N: 'A매치', Y: C.yLab(S) };
@@ -1255,13 +1267,13 @@ function simBlock() {
   if (S.wc && U.wcMyRow) { const last = ss.matches.filter(m => m.comp !== 'youth' || m.played).slice(-3).reverse();
     if (last.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, '직전 경기'), h('div', { class: 'wcml', style: { padding: 0 } }, ...last.map(m => U.wcMyRow(m, U.wcOpenMine ? U.wcOpenMine(m) : null))))); }
   const lastL = fx.filter(f => f.last); // v60: 시즌 마지막 경기 (대회별)
-  if (fx.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, `다음 경기 (남은 ${fx.length}경기)`, lastL.length ? h('small', { class: 'mute', style: { marginLeft: '8px', fontWeight: 400 } }, '시즌 마지막: ' + lastL.map(f => `${f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k} ${C.fmtDate(f.d)}`).join(' · ')) : null), ...fx.slice(0, 4).map(f => h('div', { class: 'uprow' }, h('span', { class: 'mute' }, C.fmtDateY(f.d)), h('span', { class: 'chip' }, f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k, f.last ? h('b', { class: 'lastfx', title: '이번 시즌 이 대회 마지막 경기' }, f.k === 'L' ? ' 최종전' : ' 마지막') : null), h('span', null, f.nat ? h('span', null, h('span', { class: 'lnk', onclick: () => U.openNat(f.opp) }, C.natName(f.opp)), ` · ${f.stage || ''}`) : f.opp ? h('span', null, f.home ? '홈 · ' : '원정 · ', h('span', { class: w.clubs[f.opp] ? 'lnk' : '', onclick: w.clubs[f.opp] ? () => U.openClub(f.opp) : null }, (w.clubs[f.opp] || {}).name || '')) : f.stage || ''), h('span', { class: 'mute', style: { fontSize: '11px' } }, f.d - today === 1 ? '내일' : `${f.d - today}일 뒤`)))));
+  if (fx.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, `다음 경기 (남은 ${fx.length}경기)`, lastL.length ? h('small', { class: 'mute', style: { marginLeft: '8px', fontWeight: 400 } }, '시즌 마지막: ' + lastL.map(f => `${f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k} ${C.fmtDate(f.d)}`).join(' · ')) : null), ...fx.slice(0, 4).map(f => h('div', { class: 'uprow' }, h('span', { class: 'mute' }, C.fmtDateY(f.d)), h('span', { class: 'chip' }, f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k, (f.k === 'L' || f.k === 'Y') && U.fxTag(f) ? h('small', { class: 'fxrd' }, ' ' + U.fxTag(f)) : null, f.last ? h('b', { class: 'lastfx', title: '이번 시즌 이 대회 마지막 경기' }, f.k === 'L' ? ' · 최종전' : ' · 마지막 경기') : null), h('span', null, f.nat ? h('span', null, h('span', { class: 'lnk', onclick: () => U.openNat(f.opp) }, C.natName(f.opp)), ` · ${f.stage || ''}`) : f.opp ? h('span', null, f.home ? '홈 · ' : '원정 · ', h('span', { class: w.clubs[f.opp] ? 'lnk' : '', onclick: w.clubs[f.opp] ? () => U.openClub(f.opp) : null }, (w.clubs[f.opp] || {}).name || '')) : f.stage || ''), h('span', { class: 'mute', style: { fontSize: '11px' } }, f.d - today === 1 ? '내일' : `${f.d - today}일 뒤`)))));
   const big = C.calUpcoming(S, today, 40).filter(e => e.k !== 'lg' || e.nat === ss.nat).slice(0, 4);
   if (big.length) out.push(h('div', { class: 'mute', style: { fontSize: '12px' } }, '다가오는 일정: ', ...big.map(e => h('span', { class: 'chip', style: { marginRight: '4px' } }, e.d <= today && e.d2 ? `${e.t} 진행 중 (~${C.fmtDate(e.d2)})` : `${C.fmtDate(e.d)} ${e.t}`))));
   st.speed = 'fast'; // v58: 경기 연출(단계별·자동·빠르게·즉시) 선택은 없앴다 — 경기 중계 설정만 쓴다
   // 진행: 기본은 경기 단위, 달력에서 날짜를 누르면 그날까지
   const nf = fx.find(f => f.d <= end - 1);
-  const nfTxt = nf ? `${C.fmtDate(nf.d)} (${'일월화수목금토'[C.toDate(nf.d).getUTCDay()]}) ${nf.nat ? `A매치 · ${C.natName(nf.opp)}` : nf.opp ? (nf.home ? '홈 · ' : '원정 · ') + ((w.clubs[nf.opp] || {}).name || '') : (KN[nf.k] || '')}` : '';
+  const nfTxt = nf ? `${C.fmtDate(nf.d)} (${'일월화수목금토'[C.toDate(nf.d).getUTCDay()]}) ${U.fxTag(nf) && nf.k !== 'N' ? `[${(nf.k === 'E' && nf.comp ? C.COMPS[nf.comp].short : KN[nf.k] || '')} ${U.fxTag(nf)}] ` : ''}${nf.nat ? `A매치 · ${C.natName(nf.opp)}` : nf.opp ? (nf.home ? '홈 · ' : '원정 · ') + ((w.clubs[nf.opp] || {}).name || '') : (KN[nf.k] || '')}` : '';
   // v59: '시즌 끝까지'는 이번 시즌 내 마지막 경기까지만 — 그 뒤 휴식기(여름 이적시장)는 한 주씩 또는 고비마다 진행
   const lastFx = fx.length ? fx[fx.length - 1].d : null, seasonT = lastFx != null && lastFx < end - 1 ? lastFx : end - 1;
   const wk = Math.min(end - 1, today + 7), offTxt = `${endTxt}까지 (${C.fmtDate(end - 1)})`;
@@ -1337,12 +1349,37 @@ function compTag(comp, name, stage) {
   return h('span', { class: 'cpt cp-' + (COMPCLS[comp] || 'l'), title: name || '' }, lbl + (stage ? ' · ' + stage : ''));
 }
 U.compTag = compTag; U.COMPCLS = COMPCLS;
+// v69: 경기마다 대회 단계 — 리그 'n R / 38'·'최종 라운드', 컵·리그컵 'n강·결승', 대륙 대회 '리그 페이즈 n/8차전·16강 1차전'
+let fxC = null;
+U.myFx = S => { if (!S || !S.ss || !C.userFixtures) return []; const k = (S.w.cal ? S.w.cal.d : 0) + '|' + S.ss.club + '|' + S.ss.matches.length; if (!fxC || fxC.k !== k || fxC.S !== S) fxC = { k, S, L: C.userFixtures(S) }; return fxC.L; };
+const CKOF = { league: 'L', cup: 'C', lcup: 'LC', cont: 'E', nt: 'N', youth: 'Y' };
+U.fxTag = f => { if (!f) return ''; if (f.k === 'L') return f.po ? '' : f.rd === f.nR ? `최종 라운드 (${f.nR}R)` : `${f.rd}R / ${f.nR}`; if (f.k === 'Y') return f.last ? '시즌 마지막' : ''; return f.stage || ''; };
+U.mTag = (S, m) => { const k = CKOF[m.comp]; const f = k && S && S.ss ? U.myFx(S).find(x => x.k === k && x.d === m.d) : null; return f ? U.fxTag(f) : (m.stage || ''); };
+// 시즌 진행 한눈에: 리그 라운드 · 컵·리그컵·대륙 대회 현재 단계(다음 경기·탈락·우승) · 시즌 남은 날
+U.seasonProg = function (S, compact) {
+  const ss = S.ss, w = S.w; if (!ss || !w.cal) return null; const F = U.myFx(S), today = w.cal.d, rows = [];
+  const bar = (a, n) => h('div', { class: 'spbar' }, h('i', { style: { width: Math.round(a / Math.max(1, n) * 100) + '%' } }));
+  const lg = w.lg[ss.lgId], Ls = F.filter(f => f.k === 'L' && !f.po);
+  if (Ls.length) { const n = Ls[0].nR || Ls.length, dn = Ls.filter(f => f.done).length, nx = Ls.find(f => !f.done);
+    rows.push(h('div', { class: 'sprow' }, h('span', { class: 'spk' }, lg ? lg.name : '리그'), h('div', { class: 'spv' }, h('div', null, h('b', null, `${dn} / ${n} 라운드`), h('span', { class: 'mute' }, dn >= n ? ' · 리그 일정 끝' : ` · 남은 ${n - dn}경기${nx ? ` · 다음 ${nx.rd === n ? '최종 라운드' : nx.rd + 'R'} ${C.fmtDate(nx.d)}` : ''}`)), bar(dn, n)))); }
+  const comp = (k, name, won, out) => { const L = F.filter(f => f.k === k); const nx = L.find(f => !f.done && f.d >= today); let t, cls = '';
+    if (won) { t = '우승'; cls = 'good'; } else if (out) { t = `${out} 탈락`; cls = 'bad'; }
+    else if (nx) t = `다음 ${nx.stage || ''} · ${C.fmtDate(nx.d)}${nx.last ? ' (마지막 경기)' : ''}`;
+    else if (!L.length) return; else t = '일정 없음';
+    rows.push(h('div', { class: 'sprow' }, h('span', { class: 'spk' }, name), h('div', { class: 'spv' }, h('span', { class: cls }, t)))); };
+  if (ss.cupKey) comp('C', ss.cupName || '국내 컵', ss.CWon, ss.COut);
+  if (ss.lcupKey) comp('LC', ss.lcupName || '리그컵', ss.LCWon, ss.LCOut);
+  const ck = ss.cont || (F.find(f => f.k === 'E') || {}).comp; if (ck) comp('E', (C.COMPS[ck] || {}).name || '대륙 대회', ss.contWon, ss.contOut);
+  const span = Math.max(1, ss.end - ss.start), pct = Math.max(0, Math.min(100, Math.round((today - ss.start) / span * 100))), left = Math.max(0, ss.end - 1 - today);
+  rows.push(h('div', { class: 'sprow' }, h('span', { class: 'spk' }, '시즌'), h('div', { class: 'spv' }, h('div', null, h('b', null, `${pct}%`), h('span', { class: 'mute' }, ` · ${C.fmtDateY(ss.end - 1)} 종료 · ${left}일 남음 · 남은 일정 ${F.filter(f => !f.done && f.d > today).length}경기`)), bar(pct, 100))));
+  return h('div', { class: 'sprog' + (compact ? ' compact' : '') }, ...rows);
+};
 function tickRow(m) {
   const res = m.gf > m.ga ? 'W' : m.gf < m.ga ? 'L' : 'D';
   const sc = `${m.gf}-${m.ga}` + (m.et ? ' (연장)' : '') + (m.pens ? (m.pens === 'W' ? ' (P 승)' : ' (P 패)') : '');
   const info = m.played ? [m.st.goals ? `${m.st.goals}골` : '', m.st.assists ? `${m.st.assists}도움` : '', m.injury ? `부상 ${m.injury.days}일` : '', m.st.red ? '퇴장' : ''].filter(Boolean).join(' · ') : (m.why || '');
   const oppGo = m.comp === 'nt' || m.comp === 'ntY' ? (m.opp && U.openNat ? () => U.openNat(m.opp) : null) : (m.opp && U.openClub ? () => U.openClub(m.opp) : null);
-  return h('div', { class: 'tk tkc-' + (COMPCLS[m.comp] || 'l') + (U.openMine ? ' tkl' : ''), role: U.openMine ? 'button' : null, title: U.openMine ? '경기 상세 보기' : null, onclick: U.openMine ? () => U.openMine(m) : null }, h('span', { class: 'mute' }, C.fmtDate(m.d)), h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, compTag(m.comp, m.compName, m.stage), ' ', h('b', { class: oppGo ? 'lnk' : '', style: { fontWeight: 600 }, onclick: oppGo ? e => { e.stopPropagation(); oppGo(); } : null }, m.oppName), ' ', h('span', { class: 'dim' }, m.compName), info ? h('span', { style: { color: m.injury ? '#ff9a9d' : 'var(--gold)' } }, ' · ' + info) : null), h('span', { class: 'res ' + res }, sc), m.played && m.rating ? rt1(m.rating) : h('span', { class: 'rt r0' }, m.played ? '-' : '–'));
+  return h('div', { class: 'tk tkc-' + (COMPCLS[m.comp] || 'l') + (U.openMine ? ' tkl' : ''), role: U.openMine ? 'button' : null, title: U.openMine ? '경기 상세 보기' : null, onclick: U.openMine ? () => U.openMine(m) : null }, h('span', { class: 'mute' }, C.fmtDate(m.d)), h('span', { style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, compTag(m.comp, m.compName, U.mTag(S, m)), ' ', h('b', { class: oppGo ? 'lnk' : '', style: { fontWeight: 600 }, onclick: oppGo ? e => { e.stopPropagation(); oppGo(); } : null }, m.oppName), ' ', h('span', { class: 'dim' }, m.compName), info ? h('span', { style: { color: m.injury ? '#ff9a9d' : 'var(--gold)' } }, ' · ' + info) : null), h('span', { class: 'res ' + res }, sc), m.played && m.rating ? rt1(m.rating) : h('span', { class: 'rt r0' }, m.played ? '-' : '–'));
 }
 // 단계별 진행용 경기 카드
 function matchCard(m) {

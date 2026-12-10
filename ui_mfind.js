@@ -23,7 +23,7 @@ function rowsOf(w, st, sl) {
   const out = [], cid = x => typeof x === 'number' ? (w.cix || [])[x] : x;
   for (const lid in st.L || {}) { const L = st.L[lid], lg = w.lg[lid]; if (!L || !L.s) continue;
     const nm = lg ? lg.name : lid, nat = lg ? lg.nation : '';
-    for (const r of C.MD.leagueRows(w, L)) out.push({ sl, cat: 'league', ck: lid, cn: nm, nn: nat, stage: `${r.r + 1}라운드`, a: r.a, b: r.b, ga: r.ga, gb: r.gb, pw: null, date: r.d, nat: false,
+    for (const r of C.MD.leagueRows(w, L)) out.push({ sl, cat: 'league', ck: lid, cn: nm, nn: nat, stage: C.rdOf(w, lid, r.r), a: r.a, b: r.b, ga: r.ga, gb: r.gb, pw: null, date: r.d, nat: false,
       get: () => ({ d: C.MD.leagueMatch(st, L, r.i), key: lid + '|' + sl + '|' + r.i, ctx: { st, lg: lid, L, i: r.i, date: r.d } }) }); }
   for (const k in st.CUP || {}) { const [nat, kind] = k.split(':'), nm = (kind === 'lcup' ? C.LCUPNAME[nat] : C.CUPNAME[nat]) || '국내 컵';
     for (const r of st.CUP[k] || []) out.push({ sl, cat: 'cup', ck: k, cn: nm, nn: nat, stage: r[0], a: cid(r[1]), b: cid(r[2]), ga: r[3], gb: r[4], pw: r[7] != null ? cid(r[7]) : null, date: r[8], nat: false,

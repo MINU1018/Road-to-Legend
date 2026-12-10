@@ -1458,9 +1458,12 @@ C.calUpcoming = function (S, from, days) {
   return out.sort((a, b) => a.d - b.d);
 };
 // 하루 경기 목록 (화면용): 그날 치른 리그·컵·대륙·국제 경기
+// v69: 리그 라운드 표시 — '12라운드 / 38' · 마지막은 '최종 라운드 (38R)' · 스플릿·플레이오프는 따로
+C.rdOf = (w, lid, i) => { const LS = w && w.cal && w.cal.lg[lid]; return LS ? C.rdLabel(LS, i) : `${i + 1}라운드`; }; // v69: 리그 id로
+C.rdLabel = (LS, i) => { const n = LS.nreg || LS.dates.length; if (i >= n) return `${LS.nsplit ? '스플릿' : '플레이오프'} ${i - n + 1}라운드`; return i + 1 === n ? `최종 라운드 (${n}R)` : `${i + 1}라운드 / ${n}`; };
 C.calDayMatches = function (S, d) {
   const w = S.w, out = []; if (!w.cal) return out;
-  for (const id in w.cal.lg) { const LS = w.cal.lg[id], h = w.cal.h[LS.k]; if (!h || !h.d) continue; for (let i = h.d.length - 1; i >= 0 && h.d[i] >= d; i--) if (h.d[i] === d) { const [a, b, ga, gb] = h.s[i].split('.'); out.push({ k: 'L', comp: id, a: C.cidOf(w, C.MD.u62(a)), b: C.cidOf(w, C.MD.u62(b)), ga: +ga, gb: +gb, ref: { mk: 'L', lg: id, sl: LS.label, i }, stage: `${(h.r[i] || 0) + 1}라운드` }); } }
+  for (const id in w.cal.lg) { const LS = w.cal.lg[id], h = w.cal.h[LS.k]; if (!h || !h.d) continue; for (let i = h.d.length - 1; i >= 0 && h.d[i] >= d; i--) if (h.d[i] === d) { const [a, b, ga, gb] = h.s[i].split('.'); out.push({ k: 'L', comp: id, a: C.cidOf(w, C.MD.u62(a)), b: C.cidOf(w, C.MD.u62(b)), ga: +ga, gb: +gb, ref: { mk: 'L', lg: id, sl: LS.label, i }, stage: C.rdLabel(LS, h.r[i] || 0) }); } }
   const rowsOf = (mk, sk, h, base) => { if (h && h.rows) h.rows.forEach((r, ri) => { if (r[8] === d) out.push(Object.assign({ stage: r[0], a: base.nat ? r[1] : C.cidOf(w, r[1]), b: base.nat ? r[2] : C.cidOf(w, r[2]), ga: r[3], gb: r[4], pw: r[7] != null ? (base.nat ? r[7] : C.cidOf(w, r[7])) : null, ref: Object.assign({ mk, sk, ri, d, a: r[1], b: r[2] }, base.wy != null ? { wy: base.wy } : {}) }, base)); }); };
   for (const k in w.cal.cup) { const c = w.cal.cup[k]; rowsOf('C', c.nat + ':' + c.kind, w.cal.h[k], { k: 'C', comp: c.nat + ':' + c.kind, name: c.n }); }
   for (const k in w.cal.cont) { const c = w.cal.cont[k]; rowsOf('E', c.k, w.cal.h[k], { k: 'E', comp: c.k, name: c.name }); }
@@ -1471,9 +1474,9 @@ C.calDayMatches = function (S, d) {
 // 앞으로 치를 경기 (그날 대진이 정해진 것만): 리그 라운드, 대륙 대회 리그 페이즈·2차전, 국제 대회 조별리그, A매치
 C.calDayFixtures = function (S, d) {
   const w = S.w, out = []; if (!w.cal) return out;
-  for (const id in w.cal.lg) { const LS = w.cal.lg[id]; if (LS.done) continue; for (let i = LS.ri; i < LS.dates.length; i++) { if (LS.dates[i] > d) break; if (LS.dates[i] !== d) continue; for (const [a, b] of LS.R[i] || []) out.push({ k: 'L', comp: id, a: C.cidOf(w, a), b: C.cidOf(w, b), pend: 1, stage: `${i + 1}라운드` }); } }
+  for (const id in w.cal.lg) { const LS = w.cal.lg[id]; if (LS.done) continue; for (let i = LS.ri; i < LS.dates.length; i++) { if (LS.dates[i] > d) break; if (LS.dates[i] !== d) continue; for (const [a, b] of LS.R[i] || []) out.push({ k: 'L', comp: id, a: C.cidOf(w, a), b: C.cidOf(w, b), pend: 1, stage: C.rdLabel(LS, i) }); } }
   for (const k in w.cal.cont) { const cs = w.cal.cont[k]; for (let i = cs.di; i < cs.dates.length; i++) { if (cs.dates[i] !== d) continue;
-    if (i < cs.phaseN) { for (const [a, b] of cs.md[i] || []) out.push({ k: 'E', comp: cs.k, name: cs.name, stage: `리그 페이즈 ${i + 1}차전`, a, b, pend: 1 }); }
+    if (i < cs.phaseN) { for (const [a, b] of cs.md[i] || []) out.push({ k: 'E', comp: cs.k, name: cs.name, stage: i + 1 === cs.phaseN ? `리그 페이즈 최종전 (${i + 1}/${cs.phaseN})` : `리그 페이즈 ${i + 1}/${cs.phaseN}차전`, a, b, pend: 1 }); }
     else { const [ri, leg] = cs.kmap[i - cs.phaseN], rd = cs.rounds[ri]; const ties = cs.ties && cs.ties[ri];
       if (ties && ties.length) for (const t of ties) { if (t.win) continue; out.push({ k: 'E', comp: cs.k, name: cs.name, stage: rd[2] + (rd[1] ? (leg ? ' 2차전' : ' 1차전') : ''), a: leg ? t[1] : t[0], b: leg ? t[0] : t[1], pend: 1 }); }
       else out.push({ k: 'E', comp: cs.k, name: cs.name, stage: rd[2] + (rd[1] ? (leg ? ' 2차전' : ' 1차전') : ''), tbd: 1, pend: 1 }); } } }

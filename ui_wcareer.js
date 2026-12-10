@@ -458,7 +458,7 @@ U.wcMyRow = function (m, onOpen) {
   const gl = st.goals || m.g || 0, as = st.assists || m.a || 0;
   const ga = m.played ? [gl ? `⚽ ${gl}골${tms('gp').length ? ' ' + tms('gp').join(' ') : ''}` : '', as ? `🅰 ${as}도움${tms('a').length ? ' ' + tms('a').join(' ') : ''}` : '', st.red ? `🟥 퇴장${tms('r').length ? ' ' + tms('r')[0] : ''}` : '', m.injury ? `부상 ${m.injury.days}일` : ''].filter(Boolean).join(' · ') : '';
   return h('div', { class: 'wcmr' + (m.played ? '' : ' np') + (onOpen ? ' click' : ''), onclick: onOpen || null },
-    h('span', { class: 'mute d' }, C.fmtDate(m.d)), U.compTag ? U.compTag(m.comp, m.compName, m.stage) : h('span', null, m.compName),
+    h('span', { class: 'mute d' }, C.fmtDate(m.d)), U.compTag ? U.compTag(m.comp, m.compName, U.mTag ? U.mTag(s, m) : m.stage) : h('span', null, m.compName),
     h('span', { class: 'o' }, nt ? U.natCrest(m.opp, 16) : crest(oc || null, 16), h('b', null, m.oppName), h('small', { class: 'mute' }, m.home == null ? ' 중립' : m.home ? ' 홈' : ' 원정')),
     h('span', { class: 'res ' + res }, `${m.gf}-${m.ga}`, m.pens ? U.pkB() : null, m.et ? U.etB() : null), play, h('span', { class: 'ga' }, ga), m.played && m.rating ? U.rt1(m.rating) : h('span', { class: 'rt r0' }, '–'));
 };

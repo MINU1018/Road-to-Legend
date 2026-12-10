@@ -181,7 +181,7 @@ function pMatches(s, pid, label, clubs, nat) {
   const push = (o, d) => { if (!d || !d.ln) return; const side = d.ln[0].some(x => x.id === pid) ? 0 : d.ln[1].some(x => x.id === pid) ? 1 : -1; if (side < 0) return; o.side = side; o.me = d.ln[side].find(x => x.id === pid); o.d = d; out.push(o); };
   for (const lid in st.L || {}) { const L = st.L[lid]; if (!L || !L.s) continue; const lgN = (w.lg[lid] || {}).name || '리그';
     for (const r of MD.leagueRows(w, L)) { if (!cs.has(r.a) && !cs.has(r.b)) continue; const d = MD.leagueMatch(st, L, r.i);
-      push({ ck: 'L', lid, comp: lgN, stage: `${r.r + 1}라운드`, dt: r.d, a: r.a, b: r.b, ga: r.ga, gb: r.gb, pw: null, title: `${lgN} ${L.sl || label} · ${r.r + 1}라운드${r.d != null ? ' · ' + C.fmtDateY(r.d) : ''}`, ctx: { st, lg: lid, L, i: r.i, date: r.d } }, d); } }
+      push({ ck: 'L', lid, comp: lgN, stage: C.rdOf(w, lid, r.r), dt: r.d, a: r.a, b: r.b, ga: r.ga, gb: r.gb, pw: null, title: `${lgN} ${L.sl || label} · ${C.rdOf(w, lid, r.r)}${r.d != null ? ' · ' + C.fmtDateY(r.d) : ''}`, ctx: { st, lg: lid, L, i: r.i, date: r.d } }, d); } }
   const grpName = (grp, k) => grp === 'CUP' ? (() => { const [n2, kd] = String(k).split(':'); return kd === 'lcup' ? ((C.LCUPNAME || {})[n2] || `${C.natName(n2)} 리그컵`) : ((C.CUPNAME || {})[n2] || `${C.natName(n2)} 컵`); })() : ((C.COMPS && C.COMPS[k] && C.COMPS[k].name) || (C.TDEF && C.TDEF[k] && C.TDEF[k].name) || k);
   for (const grp of ['CUP', 'CONT', 'INTL']) for (const k in st[grp] || {}) for (const r of st[grp][k] || []) {
     const A = grp === 'INTL' ? r[1] : C.cidOf(w, r[1]), B = grp === 'INTL' ? r[2] : C.cidOf(w, r[2]);

@@ -51,7 +51,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .top .wrap { display: flex; align-items: center; gap: 18px; height: 56px; }
 .brand { display: flex; align-items: center; gap: 9px; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: .02em; white-space: nowrap; }
-.brand .mk { width: 26px; height: 26px; border-radius: 7px; background: var(--fg); color: var(--bg); display: grid; place-items: center; font-size: 15px; }
+.brand .mk svg { display: block; }
 .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button { padding: 7px 11px; border-radius: 8px; color: var(--mute); font-weight: 600; white-space: nowrap; position: relative; transition: color .15s, background .15s; }
@@ -450,13 +450,23 @@ svg.mini { width: 100%; max-height: 32vh; height: auto; display: block; border-r
 .ev.cross { padding: 16px; margin: -4px; border-radius: 16px; background: linear-gradient(135deg, rgba(242,193,78,.13), transparent 60%); box-shadow: inset 0 0 0 1px rgba(242,193,78,.35); }
 .ev.cross h2 { color: #ffe3a1; }
 
-.home2 { display: grid; gap: 22px; justify-items: center; padding-block: 8vh 60px; max-width: 640px; }
+.home2 { display: grid; gap: var(--sp-5, 24px); justify-items: center; padding-block: 7vh 56px; max-width: 560px; }
 .home2 > * { width: 100%; }
-.home2 .title { text-align: center; font-family: var(--font-display); font-weight: 800; line-height: .86; letter-spacing: .02em; user-select: none; animation: fadeUp .7s both; }
-.home2 .tl1 { font-size: clamp(30px, 8vw, 54px); color: var(--mute); letter-spacing: .32em; padding-left: .32em; }
-.home2 .tl2 { font-size: clamp(72px, 21vw, 150px); background: linear-gradient(180deg, #fff3cf 0%, #f2c14e 55%, #a8761b 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 10px 40px rgba(242,193,78,.25)); }
-.hacts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.hacts .big { grid-column: 1 / -1; padding: 15px; font-size: 16px; }
+/* v69: 타이틀 — 엠블럼 + 한 줄 워드마크 */
+.home2 .title { display: grid; justify-items: center; gap: 12px; text-align: center; user-select: none; animation: fadeUp .6s both; }
+.home2 .hlogo svg { display: block; filter: drop-shadow(0 6px 18px rgba(0,0,0,.35)); }
+.home2 .hwm { display: flex; align-items: baseline; gap: .32em; font-family: var(--font-brand, var(--font-display)); font-weight: 800; font-size: clamp(28px, 7.2vw, 44px); line-height: 1; letter-spacing: .06em; }
+.home2 .w1 { color: var(--fg); }
+.home2 .w2 { color: var(--gold); }
+.home2 .tg { font-size: var(--t-sm, 13px); color: var(--mute); letter-spacing: .01em; }
+.hacts { display: grid; gap: 10px; }
+.hacts .big { padding: 14px; font-size: var(--t-lg, 16px); font-weight: var(--w-semi, 600); }
+.hacts .hsec { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.hacts .hsec .btn { padding: 11px 10px; font-size: var(--t-md, 13px); }
+.hacts .hsec .span2 { grid-column: 1 / -1; }
+.hacts .hnote { font-size: var(--t-xs, 12px); text-align: center; }
+@media (max-width: 360px) { .hacts .hsec { grid-template-columns: 1fr; } }
+.logo { display: inline-grid; place-items: center; flex: none; line-height: 0; }
 
 .attrpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
 .attrpick button { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 9px; background: var(--panel2); border: 1px solid transparent; font-size: 12.5px; color: var(--mute); }
@@ -938,6 +948,15 @@ button.tsi:hover{background:var(--panel2)}.tsi.more{grid-template-columns:1fr;co
 .xic{position:relative;display:grid;justify-items:center;gap:2px;width:104px;padding:8px 4px 6px;border-radius:10px;background:rgba(8,12,18,.72);border:1px solid rgba(255,255,255,.14);cursor:pointer;text-align:center}
 .xic.me{outline:2px solid var(--gold);outline-offset:-2px}
 .lastfx{color:var(--gold);font-weight:700}
+/* v69: 시즌 진행 */
+.sprog{display:grid;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4);border:1px solid var(--line);border-radius:12px;background:var(--panel2,rgba(255,255,255,.02));margin:var(--sp-2) 0}
+.sprow{display:grid;grid-template-columns:minmax(72px,120px) 1fr;gap:var(--sp-3);align-items:center;font-size:var(--t-sm)}
+.spk{color:var(--mute);font-weight:var(--w-med);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spv{min-width:0;display:grid;gap:4px}.spv .good{color:var(--good,#4ade80);font-weight:var(--w-semi)}.spv .bad{color:var(--mute)}
+.spbar{height:4px;border-radius:4px;background:var(--line);overflow:hidden}.spbar i{display:block;height:100%;background:var(--gold);border-radius:4px}
+.fxrd{font-weight:var(--w-reg);opacity:.85}
+.sprog.compact{border:0;padding:0;background:none;margin:0;gap:var(--sp-3)}.sprog.compact .sprow{grid-template-columns:76px 1fr;font-size:var(--t-sm)}
+@media(max-width:560px){.sprow{grid-template-columns:76px 1fr;font-size:var(--t-xs)}}
 .guidel{display:grid}.guider{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:12px;padding:11px 16px;border-top:1px solid var(--line);align-items:center;font-size:13px}.guider:first-child{border-top:0}@media (max-width:640px){.guider{grid-template-columns:1fr auto}.guider>span.mute{grid-column:1;grid-row:2;font-size:12px}}
 .wcsup.tier{grid-template-columns:minmax(0,1fr)!important;gap:6px}
 .tierseg{display:grid;grid-template-columns:52px repeat(3,minmax(0,1fr));gap:4px}.tierseg button{display:grid;gap:1px;padding:6px 6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:11.5px;cursor:pointer;text-align:center;min-width:0}.tierseg button b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tierseg button small{color:var(--mute);font-size:10.5px}.tierseg button.on{border-color:var(--gold);background:rgba(240,195,80,.12)}

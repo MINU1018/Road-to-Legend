@@ -163,7 +163,7 @@ function weekStrip(s, sv, today) {
   for (let d = today - 1; d <= today + 5; d++) {
     const l = (d <= today ? C.calDayMatches(s, d) : C.calDayFixtures(s, d)).filter(m => U.isFollowMatch(m, s));
     const teams = []; for (const m of l) for (const id of [m.a, m.b]) if (id && (m.nat ? F.nat.has(id) : F.club.has(id)) && !teams.some(t => t[0] === id)) teams.push([id, m.nat]);
-    const comps = [...new Set(l.map(m => m.k === 'L' ? (w.lg[m.comp] || {}).name : U.COMPSH(m.comp)))].filter(Boolean);
+    const comps = [...new Set(l.map(m => m.k === 'L' ? (w.lg[m.comp] || {}).name : m.k === 'C' && m.name ? m.name : U.COMPSH(m.comp)))].filter(Boolean); // v69: 컵은 이름으로 (ENG:lcup 같은 키 노출 방지)
     const sel = (sv.day != null ? sv.day : today) === d, isCer = w.cer && w.cer.d === d;
     cells.push(h('button', { class: 'wk' + (isCer ? ' cer' : '') + (d === today ? ' today' : '') + (d < today ? ' past' : '') + (sel ? ' sel' : '') + (l.length ? ' has' : ''), title: d > today ? `누르면 ${C.fmtDate(d)}까지 진행` : '그날 경기 보기',
       onclick: () => { if (d > today && !running) runTo(d, `${C.fmtDate(d)}까지`); else { sv.day = d; U.stay(); } } },
@@ -188,6 +188,27 @@ function leagueMini(s, sv) {
     h('div', { class: 'in' }, h('button', { class: 'btn ghost sm', onclick: () => { U.st.wv = Object.assign(U.st.wv || {}, { mode: 'league', nat: w.lg[sv.lg].nation, lg: sv.lg, season: 'live' }); U.setTab('table'); } }, '전체 순위·기록')));
 }
 U.leagueMini = (s, sv) => leagueMini(s, sv);
+// v69: 시즌 진행 — 팔로우 리그의 라운드 진행·남은 경기·최종 라운드, 팔로우 대륙 대회·컵의 현재 단계
+U.contStage = (cs, i) => { if (i < cs.phaseN) return i + 1 === cs.phaseN ? `리그 페이즈 최종전 (${i + 1}/${cs.phaseN})` : `리그 페이즈 ${i + 1}/${cs.phaseN}차전`; const km = cs.kmap && cs.kmap[i - cs.phaseN], rd = km && cs.rounds && cs.rounds[km[0]]; return rd ? rd[2] + (rd[1] ? (km[1] ? ' 2차전' : ' 1차전') : '') : '토너먼트'; };
+function progressSec(s, today) {
+  const w = s.w, f = U.follow(s), rows = [];
+  const bar = (a, n) => h('div', { class: 'spbar' }, h('i', { style: { width: Math.round(a / Math.max(1, n) * 100) + '%' } }));
+  const row = (k, v1, v2, b) => rows.push(h('div', { class: 'sprow' }, h('span', { class: 'spk', title: k }, k), h('div', { class: 'spv' }, h('div', null, v1, v2 ? h('span', { class: 'mute' }, v2) : null), b || null)));
+  const lgs = f.lg.map(id => w.lg[id]).filter(Boolean).slice(0, 6);
+  for (const lg of lgs) { const LS = w.cal.lg[lg.id]; if (!LS) continue; const n = LS.nreg || LS.dates.length, dn = Math.min(LS.ri, n), nx = LS.ri < LS.dates.length ? LS.ri : -1;
+    const nxt = nx < 0 ? ' · 시즌 끝' : nx < n ? ` · 남은 ${n - dn}R · 다음 ${nx + 1 === n ? '최종 라운드' : (nx + 1) + 'R'} ${C.fmtDate(LS.dates[nx])}` : ` · ${C.rdLabel(LS, nx)} ${C.fmtDate(LS.dates[nx])}`;
+    row(lg.name, h('b', null, LS.ri === 0 && LS.dates[0] > today ? `개막 ${C.fmtDate(LS.dates[0])}` : `${dn} / ${n}R`), LS.ri === 0 && LS.dates[0] > today ? ` · ${n}라운드` : nxt, bar(dn, n)); }
+  for (const k in w.cal.cont) { const cs = w.cal.cont[k]; if (!f.comp.includes(cs.k)) continue; const nm = (C.COMPS[cs.k] || {}).short || cs.name || cs.k;
+    if (cs.done) { row(nm, h('b', { class: 'good' }, '종료'), cs.winner ? ' · 우승 ' + ((w.clubs[cs.winner] || {}).name || '') : ''); continue; }
+    if (cs.di >= cs.dates.length) continue; row(nm, h('b', null, U.contStage(cs, cs.di)), ' · ' + C.fmtDate(cs.dates[cs.di]), bar(cs.di, cs.dates.length)); }
+  const nats = [...new Set(lgs.map(l => l.nation))];
+  for (const k in w.cal.cup) { const st = w.cal.cup[k]; if (!nats.includes(st.nat)) continue; const nm = st.n;
+    if (st.ri >= st.rounds.length) { row(nm, h('b', { class: 'good' }, '종료'), ''); continue; }
+    row(nm, h('b', null, st.rounds[st.ri].n), ' · ' + C.fmtDate(st.dates[st.ri]), bar(st.ri, st.rounds.length)); }
+  if (!rows.length) return null;
+  return h('div', { class: 'sec' }, h('h3', null, '시즌 진행', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 팔로우한 리그·대회')), h('div', { class: 'in' }, h('div', { class: 'sprog compact' }, ...rows)));
+}
+U.wProgress = (s, today) => progressSec(s, today);
 // 지난 시즌 한 줄 요약
 function lastSeasonCard(s) {
   const w = s.w, r = (s.ws || [])[(s.ws || []).length - 1]; if (!r) return null;
@@ -218,6 +239,7 @@ U.pages.wsim = function () {
   main.append(h('div', { class: 'sec' }, h('h3', null, '이번 주', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 팔로우한 경기 · 앞날을 누르면 그날까지 진행')), h('div', { class: 'in' }, weekStrip(s, sv, today))));
   const hero = U.tourHero(s); if (hero) main.append(hero);
   main.append(dayMatchesSec(s, sv, today, true));
+  { const pg = progressSec(s, today); if (pg) aside.append(pg); } // v69: 시즌 진행은 사이드 맨 위
   const tp = U.txPanel(s, { compact: true, sel: sv.txSel, onSel: d => { sv.txSel = d; U.stay(); } }); if (tp) aside.append(tp);
   const nm = U.newsMini(s, 6); if (nm) aside.append(nm);
   if (U.wcFavSec && (s.wfav || []).length) aside.append(U.wcFavSec(s)); // v68: 관전 모드 명장면

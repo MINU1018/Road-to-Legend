@@ -27,7 +27,7 @@ function liveRows(S, scope) {
     const x = C.liveLeagueRows && C.liveLeagueRows(S, sc.key); if (!x) return null;
     const lgN = (w.lg[sc.key] || {}).name || '리그', sl = (w.cal && w.cal.lg[sc.key] || {}).label || '';
     const rows = C.MD.leagueRows(w, x.L).filter(r => r.det).sort((a, b) => (a.d || 0) - (b.d || 0) || a.i - b.i)
-      .map(r => ({ a: r.a, b: r.b, ga: r.ga, gb: r.gb, d: r.d, i: r.i, dd: () => C.MD.leagueMatch(st, x.L, r.i), key: sc.key + '|live|' + r.i, title: `${lgN} ${sl} · ${r.r + 1}라운드${r.d != null ? ' · ' + C.fmtDateY(r.d) : ''}`, ctx: { st, lg: sc.key, L: x.L, i: r.i, date: r.d } }));
+      .map(r => ({ a: r.a, b: r.b, ga: r.ga, gb: r.gb, d: r.d, i: r.i, dd: () => C.MD.leagueMatch(st, x.L, r.i), key: sc.key + '|live|' + r.i, title: `${lgN} ${sl} · ${C.rdOf(w, sc.key, r.r)}${r.d != null ? ' · ' + C.fmtDateY(r.d) : ''}`, ctx: { st, lg: sc.key, L: x.L, i: r.i, date: r.d } }));
     return { rows, st, nat: false, name: lgN };
   }
   const list = (st[sc.k] || {})[sc.key]; if (!list) return null;
