@@ -169,7 +169,8 @@ function payMonth(S) {
   // 스폰서 (시즌 계약액 ÷ 12)
   const y = year(S); for (const x of Lf.spon || []) if (x.y0 <= y && x.y1 >= y) { const v = Math.round(x.inc / 12); p.money += v; L.led(S, 'spon', `${x.n}${x.ag ? ' (에이전트 계약)' : ''}`, v); x.paidM = (x.paidM || 0) + 1; }
   // 에이전트 수수료 (계약 기간 동안 매달 나눠서)
-  const AC = W.agC; if (W.sup && W.sup.agent && AC && AC.mon && AC.until > d && (AC.paid || 0) < (AC.total || 0)) { const v = Math.min(AC.mon, AC.total - (AC.paid || 0)); p.money -= v; AC.paid = (AC.paid || 0) + v; const a = C.WC.agOf(S); L.led(S, 'agent', `에이전트 ${a ? a.n : ''} 수수료`, -v); }
+  const AC = W.agC; if (W.sup && W.sup.agent && AC && AC.mon && AC.until > d && (AC.paid || 0) < (AC.total || 0)) { const v0 = Math.min(AC.mon, AC.total - (AC.paid || 0)), cr = Math.min(v0, W.agCr || 0); if (cr) W.agCr -= cr; const v = v0 - cr; p.money -= v; // v70: 구단이 대신 낸 수수료(크레딧)부터 쓴다
+    AC.paid = (AC.paid || 0) + v0; const a = C.WC.agOf(S); L.led(S, 'agent', `에이전트 ${a ? a.n : ''} 수수료`, -v); }
   // 지원 스태프·생활 지출 (한 시즌 비용 ÷ 12)
   for (const k in W.sup || {}) if (W.sup[k] && k !== 'agent' && C.WC.SUP && C.WC.SUP[k]) { const v = Math.round(C.WC.supCost(S, k) / 12); p.money -= v; L.led(S, 'staff', C.WC.SUP[k][0], -v); }
   for (const k in Lf.opt || {}) if (Lf.opt[k]) { const v = Math.round(L.optCost(S, k) / 12); p.money -= v; L.led(S, 'life', OPT[k][0], -v); }

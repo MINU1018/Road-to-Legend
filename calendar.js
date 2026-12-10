@@ -150,7 +150,7 @@ C.calStore = curStore; C.calArch = curArch;
 const resAdd = (w, id, v) => { const r = w.cal.resAdj || (w.cal.resAdj = {}); r[id] = (r[id] || 0) + v; };
 // 내 선수가 뛰는 중인가 (커리어 모드, 시즌 진행 단계)
 function meClub(S) { const ss = S.ss; return S.mode !== 'world' && ss && ss.on && ss.club ? ss.club : null; }
-function uArg(S, side, rec) { if (C.famSync && S.ss) C.famSync(S); return rec && (rec.played || rec.bench) ? { side, rec, pos: S.p.pos, ovr: C.effOvr(S.p) } : null; } // 벤치(미출전)도 교체 명단에 남긴다
+function uArg(S, side, rec) { if (C.famSync && S.ss) C.famSync(S); return rec && (rec.played || rec.bench) ? { side, rec, pos: S.p.pos, ovr: rec.pp && C.effAt ? Math.round(C.effAt(S.p, rec.pp)) : C.effOvr(S.p) } : null; } // 벤치(미출전)도 교체 명단에 남긴다
 // 선수별 대회 기록 (P.c): "시즌|대회|경기|골|도움|평점×100|출전 분|클린시트;"
 function writeC(w, key, agg) {
   const yOff = w.year - 2000;
@@ -814,7 +814,7 @@ async function intlDay(S, T, d, hooks) {
       [ga, gb] = C.quickMatch(sa, sb, 0);
       if (ko) { const k = C.koFinish(sa, sb, ga, gb); if (k.et) { ga += k.ea; gb += k.eb; etG = [k.ea, k.eb]; } win = k.winA ? a : b; if (k.pens) pw = win; }
     }
-    const u = urec && urec.played ? { side: a === me ? 0 : 1, rec: urec, pos: S.p.pos, ovr: C.effOvr(S.p) } : null;
+    const u = urec && urec.played ? { side: a === me ? 0 : 1, rec: urec, pos: S.p.pos, ovr: urec.pp && C.effAt ? Math.round(C.effAt(S.p, urec.pp)) : C.effOvr(S.p) } : null;
     C.MD.ctx = { w, d, kind: 'intl', ck: 'I:' + T.k, sl: String(T.y) };
     C.MD.nextET = etG;
     const r = C.MD.play(dictOf(w), C.MD.natSide(w, a, pools, w.year), C.MD.natSide(w, b, pools, w.year), ga, gb, u);
@@ -999,7 +999,7 @@ async function amDay(S, d, hooks) {
     if (me && (f.a === me || f.b === me)) {
       const home = f.a === me, opp = home ? f.b : f.a;
       urec = await C.doNational(S, { d, k: 'N', opp, stage: f.stage, compName: f.c === 'UNL' ? 'UEFA 네이션스리그' : 'A매치', home: f.n ? null : home, oppStr: AM.str[opp] }, hooks);
-      if (urec) { ga = home ? urec.gf : urec.ga; gb = home ? urec.ga : urec.gf; if (urec.played) u = { side: home ? 0 : 1, rec: urec, pos: S.p.pos, ovr: C.effOvr(S.p) }; }
+      if (urec) { ga = home ? urec.gf : urec.ga; gb = home ? urec.ga : urec.gf; if (urec.played) u = { side: home ? 0 : 1, rec: urec, pos: S.p.pos, ovr: urec.pp && C.effAt ? Math.round(C.effAt(S.p, urec.pp)) : C.effOvr(S.p) }; }
     }
     if (ga == null) [ga, gb] = C.quickMatch(sa, sb, f.n ? 0 : 1);
     // 토너먼트 승자 (v55: 비기면 연장 → 승부차기)
@@ -1203,6 +1203,7 @@ function rollover(S) {
   // 경기 상세 기록은 진행 중인 해 + 지난 3년
   const st = w.mxPending && w.mxPending[lb]; if (st) st._dirty = 1;
   amFinalize(S);
+  try { if (C.PF) C.PF.season(S); } catch (e) { console.error('pf', e); } // v70: 포지션 숙련도 정리·포변
   w.year++; sidesReset();
   if (w.vf && C.TM) C.TM.vfYear(w); // FC27+TFMKT 시장가치 보정은 해마다 옅어진다
   if (C.newSeasonForm) C.newSeasonForm(w);
@@ -1358,6 +1359,7 @@ async function playDay(S, d, hooks) {
 }
 // 지정한 날(포함)까지 진행. onDay(d)로 진행 상황을 알린다. stop()이 참이면 멈춘다
 C.calRun = async function (S, toDay, hooks, onDay, stop) {
+  C.PFW = S.w.pf || (S.w.pf = {}); // v70: 포지션 숙련도 (이 세계)
   const w = S.w; if (!w.cal) C.calInit(S);
   while (w.cal.d < toDay) {
     if (stop && stop()) break;

@@ -174,9 +174,9 @@ const mateAvg = S => { const L = mates(S); return L.length ? L.reduce((a, m) => 
 const mvv = S => (S.wc.rel.mgr || {}).v || 0;
 const lastWins = S => { const L = (S.ss && S.ss.matches || []).filter(m => m.comp === 'league' && m.d != null).slice(-3); return L.length === 3 && L.every(m => m.gf > m.ga); };
 // 주장 선거
-WEV.capVote = { w: S => S.car.status === 'first' && S.p.age >= 24 && S.car.years >= 2 && S.ss && ['key', 'starter'].includes(S.ss.role) && S.wc.capY !== S.w.year && !S.wc.capT ? (has(S, 'leader') ? 1.5 : .6) : 0, build: S => ({ title: '주장 선거', desc: `${(myClub(S) || {}).name} 선수단이 새 주장을 뽑습니다. 몇몇 동료가 당신에게 출마를 권합니다.`, icon: 'band', opts: [
-  { label: '출마한다', desc: '라커룸을 이끌겠다', out: [O(pr(.42, mateAvg(S) * .5 + mvv(S) * .25 + (has(S, 'leader') ? .15 : 0)), '주장으로 뽑혔다', 1, { rep: 3, morale: 6 }, '이제 완장은 당신의 것입니다.', { mgr: .1, mates: .05, cap: 1, capT: 1, lean: { leader: 1 } }), O(1, '베테랑에게 밀렸다', -1, { morale: -4 }, null, { lean: { leader: .3 } })] },
-  { label: '베테랑을 지지한다', desc: '아직은 때가 아니다', out: [O(1, '선배들이 고마워했다', 1, {}, null, { mates: .06, lean: { humble: .5 } })] }] }) };
+WEV.capVote = { w: S => S.car.status === 'first' && S.p.age >= 24 && S.car.years >= 2 && S.ss && ['key', 'starter'].includes(S.ss.role) && !ST.capFull(S) && S.wc.capVY !== S.w.year ? (has(S, 'leader') ? 1.5 : .6) : 0, build: S => ({ title: '주장 선거', desc: `${(myClub(S) || {}).name} 선수단이 새 주장을 뽑습니다. 몇몇 동료가 당신에게 출마를 권합니다.`, icon: 'band', opts: [
+  { label: '출마한다', desc: '라커룸을 이끌겠다', out: [O(pr(.42, mateAvg(S) * .5 + mvv(S) * .25 + (has(S, 'leader') ? .15 : 0)), '주장으로 뽑혔다', 1, { rep: 3, morale: 6 }, '이제 완장은 당신의 것입니다.', { mgr: .1, mates: .05, capSet: 'full', capVY: 1, lean: { leader: 1 } }), O(1, `${(ST.capHolder(S) || {}).n || '베테랑'}에게 밀렸다`, -1, { morale: -4 }, null, { capVY: 1, lean: { leader: .3 } })] },
+  { label: `${(ST.capHolder(S) || {}).n || '베테랑'}을(를) 지지한다`, desc: '아직은 때가 아니다', out: [O(1, '선배들이 고마워했다', 1, {}, null, { mates: .06, capVY: 1, lean: { humble: .5 } })] }] }) };
 // 외국인 동료 적응
 WEV.foreignMate = { w: S => { const n = nationOf(S.w, myClub(S)); return S.car.status === 'first' && sq(S).some(e => e[5] !== n && e[5] !== S.p.nat && e[3] <= 24) ? .7 : 0; }, build: S => { const n = nationOf(S.w, myClub(S)); const e = pick(sq(S).filter(x => x[5] !== n && x[5] !== S.p.nat && x[3] <= 24)); const nn = nm(S, e); return { title: `겉도는 ${nn}`, desc: `${C.natName(e[5])} 출신 ${nn}(${e[3]}세)이 말이 통하지 않아 훈련장에서 혼자 지냅니다.`, icon: 'party', e, opts: [
   { label: '먼저 다가간다', desc: '식사도 같이, 통역도 대신', out: [O(.8, `${nn}과 가까워졌다`, 1, { morale: 3 }, null, { mate: { k: 'friend', v: .4 }, mgr: .04, lean: { leader: .4, mentor: .2 } }), O(1, '쑥스러워하며 피했다', 0, {}, null, { mate: { k: 'friend', v: .1 } })] },
@@ -220,19 +220,108 @@ WEV.rvMedia = { w: S => { const R0 = S.wc.rv; if (!R0 || S.car.status !== 'first
 WEV.ntDebut = { w: 0, build: S => ({ title: '대표팀 데뷔전을 마치고', desc: `${C.natName(S.p.nat)} 유니폼을 입고 처음 경기를 뛰었습니다. 믹스트존에서 기자들이 소감을 묻습니다.`, icon: 'flag', opts: [
   { label: '"가족에게 이 영광을"', desc: '감사를 전한다', out: [O(1, '훈훈한 인터뷰', 1, { morale: 5 }, null, { nt: .05, lean: { humble: .3 } })] },
   { label: '"이제 시작일 뿐"', desc: '다음을 말한다', out: [O(1, '야망 있는 신예라는 평', 1, { rep: 1 }, null, { nt: .06, lean: { amb: .3 } })] }] }) };
-WEV.ntTour = { w: 0, build: (S, m, q) => { const t = ntS(S).tours.find(x => x.k === (q && q.k)); const gk = S.p.pos === 'GK'; return { title: `${(q && q.n) || '메이저 대회'} 최종 명단`, desc: `${C.natName(S.p.nat)} 대표팀 최종 명단에 이름을 올렸습니다. 대회를 앞두고 등번호와 각오를 정할 시간입니다.`, icon: 'flag', opts: [
-  { label: gk ? '1번을 달고 싶다고 말한다' : '10번을 달고 싶다고 말한다', desc: '상징적인 번호', out: [O(pr(.3, (S.wc.rel.nt || 0) * .5 + (S.p.rep - 50) * .006), '등번호를 받았다', 1, { rep: 2 }, null, { nt: .04, ntNum: gk ? 1 : 10, tk: q && q.k, lean: { amb: .4 } }), O(1, '선배가 이미 달고 있다', 0, {}, null, { nt: -.02, lean: { amb: .2 } })] },
+WEV.ntTour = { w: 0, build: (S, m, q) => { const t = ntS(S).tours.find(x => x.k === (q && q.k)); const gk = S.p.pos === 'GK'; const NN = ST.ntNum(S, t); return { title: `${(q && q.n) || '메이저 대회'} 최종 명단`, desc: `${C.natName(S.p.nat)} 대표팀 최종 명단에 이름을 올렸습니다. 대회를 앞두고 등번호와 각오를 정할 시간입니다.`, icon: 'flag', opts: [
+  NN.have ? { label: `${NN.num}번을 그대로 단다`, desc: '지난 대회와 같은 번호', out: [O(1, `${NN.num}번을 이어 받았다`, 1, {}, null, { nt: .02, ntNum: NN.num, tk: q && q.k })] }
+  : { label: `${NN.num}번을 달고 싶다고 말한다`, desc: NN.holder ? `지금은 ${NN.holder.n}(${NN.holder.o})의 번호` : `${NN.role}의 상징적인 번호`, out: [O(NN.p, '등번호를 받았다', 1, { rep: 1 }, null, { nt: .04, ntNum: NN.num, tk: q && q.k, lean: { amb: .4 } }), O(1, NN.holder ? `${NN.holder.n}이(가) 계속 단다` : '감독이 다른 선수에게 줬다', 0, {}, null, { nt: -.02, ntNum: NN.alt, tk: q && q.k, lean: { amb: .2 } })] },
   { label: '"어떤 역할이든 하겠다"', desc: '팀이 먼저', out: [O(1, '감독이 믿음을 보였다', 1, {}, null, { nt: .1, lean: { humble: .4 } })] },
   { label: '"주전으로 뛰겠다"', desc: '각오를 밝힌다', out: [O(.55, '자신감이 화제가 됐다', 1, { rep: 1 }, null, { nt: .05, lean: { amb: .4 } }), O(1, '부담을 자초했다는 평', -1, {}, null, { nt: -.04, lean: { hot: .2 } })] }] }; } };
 WEV.ntSnub = { w: 0, build: (S, m, q) => ({ title: '명단 탈락', desc: `${(q && q.n) || '대회'} 최종 명단에서 빠졌습니다. 기자들이 반응을 기다립니다.`, icon: 'rain', opts: [
   { label: '아쉬움을 솔직히 말한다', desc: '"납득하기 어렵다"', out: [O(.4, '팬 여론이 내 편이 됐다', 0, {}, null, { nt: -.08, fans: .05, lean: { hot: .4 } }), O(1, '감독과 각을 세웠다는 기사', -1, {}, null, { nt: -.18, lean: { hot: .5 } })] },
   { label: '대표팀을 응원한다', desc: 'SNS에 짧게', out: [O(1, '성숙한 태도라는 평', 1, {}, null, { nt: .08, lean: { humble: .4 } })] },
   { label: '소속팀에서 증명한다', desc: '말없이 훈련', out: [O(1, '독기를 품었다', 0, { morale: -3 }, null, { nt: .03, lean: { comp: .4, pro: .3 } })] }] }) };
+// ================= v70: 포지션 · 주장 · 등번호 (선택하면 실제로 바뀐다) =================
+// 등번호: 포지션에 맞는 번호
+const NUMS = { GK: [1], CB: [4, 5, 3], LB: [3, 2], RB: [2, 3], LWB: [3], RWB: [2], CDM: [6, 4], CM: [8, 6], CAM: [10, 8], LM: [11, 7], RM: [7, 11], LW: [11, 7], RW: [7, 11], ST: [9, 10] };
+const ROLEN = { 1: '골키퍼', 2: '측면 수비', 3: '측면 수비', 4: '수비', 5: '수비', 6: '수비형 미드필더', 7: '측면 공격', 8: '중앙 미드필더', 9: '스트라이커', 10: '플레이메이커', 11: '측면 공격' };
+const NUMPOS = { 1: ['GK'], 2: ['RB', 'RWB', 'LB'], 3: ['LB', 'LWB', 'RB', 'CB'], 4: ['CB', 'CDM'], 5: ['CB'], 6: ['CDM', 'CM'], 7: ['RW', 'RM', 'LW', 'LM'], 8: ['CM', 'CAM'], 9: ['ST'], 10: ['CAM', 'ST', 'LW', 'RW', 'CM'], 11: ['LW', 'LM', 'RW', 'RM'] };
+// 대표팀 번호: 지난 대회 번호가 있으면 그대로, 없으면 포지션 번호 — 지금 그 번호를 가진 선수(같은 포지션군 최고 OVR)는 대회 동안 같은 사람
+ST.ntNum = function (S, t) {
+  const N0 = ntS(S), prev = N0.tours.filter(x => x !== t && x.num).pop();
+  if (prev && (NUMS[S.p.pos] || []).concat([prev.num]).includes(prev.num) && prev.num) return { have: 1, num: prev.num };
+  const num = (NUMS[S.p.pos] || [8])[0], pool = S.ss && S.ss.pools && S.ss.pools[S.p.nat], me = C.ovrOf(S.p);
+  N0.numH = N0.numH || {};
+  let H = N0.numH[num];
+  if (!H || H.y < S.w.year - 1) { const c = pool ? pool.all.filter(e => e[0] !== 'ME' && (NUMPOS[num] || []).includes(e[1])).sort((a, b) => b[2] - a[2])[0] : null; H = N0.numH[num] = c ? { id: String(c[0]), n: C.pName(S.w, c), o: c[2], y: S.w.year } : { y: S.w.year }; }
+  const holder = H.n ? H : null, alt = (NUMS[S.p.pos] || [])[1] || (num === 10 ? 20 : num + 10);
+  const p = pr(holder ? .3 + (me - holder.o) * .06 : .55, (S.wc.rel.nt || 0) * .5 + (S.p.rep - 50) * .004);
+  return { num, holder, alt, p, role: ROLEN[num] || '' };
+};
+// 주장
+ST.capOn = S => { const c = S.wc && S.wc.cap; return !!(c && c.club === S.car.club && (c.k === 'full' || (c.d1 || 0) >= (S.w.cal ? S.w.cal.d : 0))); };
+ST.capFull = S => ST.capOn(S) && S.wc.cap.k === 'full';
+WC.capOn = ST.capOn;
+// 지금 주장(내가 아니면): 구단에서 오래 뛴 베테랑 중 OVR 높은 선수
+ST.capHolder = S => { const L = sq(S).filter(e => e[3] >= 26).sort((a, b) => (b[3] + b[2] * .5) - (a[3] + a[2] * .5)); const e = L[0]; return e ? { e, n: nm(S, e) } : null; };
+function capSet(S, k) {
+  const d = S.w.cal ? S.w.cal.d : 0, c = myClub(S);
+  if (S.wc.cap && S.wc.cap.k === 'full' && k === 'acting') return;
+  S.wc.cap = { club: S.car.club, k, d0: d, d1: k === 'acting' ? d + rint(21, 45) : null, y: S.w.year };
+  (S.wc.capH = S.wc.capH || []).push({ club: S.car.club, k, y: S.w.year });
+  C.news(S, `${S.p.name}, ${c ? c.name : ''} ${k === 'full' ? '주장 선임' : '임시 주장'}`, 'mile', k === 'full');
+  feed(S, 'media', k === 'full' ? `${S.p.name}, ${c ? c.name : ''}의 새 주장` : `${S.p.name}, 당분간 주장 완장`, 1, null, k === 'full');
+}
+ST.capSet = capSet;
+// 경기마다: 주장이면 라커룸·팬과의 관계가 조금씩 좋아지고 명성이 오른다. 대행 기간이 끝나거나 이적하면 완장을 내려놓는다
+function capTick(S, m) {
+  const c = S.wc.cap; if (!c) return; const d = S.w.cal ? S.w.cal.d : 0;
+  if (c.club !== S.car.club) { S.wc.cap = null; WC.note(S, '이적하며 주장 완장을 내려놓았다', 0); return; }
+  if (c.k === 'acting' && d > c.d1) { S.wc.cap = null; WC.note(S, '주장이 돌아와 완장을 돌려줬다', 0); feed(S, 'media', `${S.p.name}, 임시 주장 역할 마무리`, 0); return; }
+  if (m && m.played && m.comp !== 'youth' && m.comp !== 'nt' && m.comp !== 'ntY') { for (const x of (S.wc.rel.mates || [])) if (x.c === S.car.club) x.v = clamp(x.v + .004, -1, 1); WC.fansV(S, .004); S.p.rep = clamp(S.p.rep + .04, 0, 100); }
+}
+ST.capSeason = function (S) { const c = S.wc && S.wc.cap; if (!c || c.k !== 'full' || !S.ss) return; if (['backup', 'reserve'].includes(S.ss.role)) { S.wc.cap = null; WC.note(S, '출전이 줄어 주장 완장이 다른 선수에게 갔다', -1); C.news(S, `${S.p.name}, 주장 완장 반납`, 'info', true); } };
+// 감독의 주장 선임
+WEV.capOffer = { w: S => S.car.status === 'first' && S.ss && ['key', 'starter'].includes(S.ss.role) && !ST.capFull(S) && (S.car.years >= 2 || S.p.age >= 28) && S.p.age >= (has(S, 'leader') ? 22 : 25) && mvv(S) > .25 && S.wc.capOY !== S.w.year ? (has(S, 'leader') ? 1.2 : .6) : 0, build: S => { const H = ST.capHolder(S); S.wc.capOY = S.w.year; return { title: '주장을 맡아 달라는 감독', desc: `${(S.wc.rel.mgr || {}).n || '감독'} 감독이 당신을 새 주장으로 쓰고 싶어 합니다.${H ? ` 지금 완장은 ${H.n}(${H.e[3]}세)이(가) 차고 있습니다.` : ''}`, icon: 'band', opts: [
+  { label: '완장을 받는다', desc: '팀을 이끈다', out: [O(1, '주장이 됐다', 1, { rep: 3, morale: 5 }, '경기마다 라커룸·팬과의 관계가 조금씩 좋아지고, 감독은 웬만해선 주장을 빼지 않습니다. 출전이 크게 줄면 완장을 잃습니다.', { mgr: .08, capSet: 'full', lean: { leader: .8 } })] },
+  { label: H ? `${H.n}에게 계속 맡기자고 한다` : '아직 이르다고 말한다', desc: '선배를 존중한다', out: [O(1, '선배들이 고마워했다', 1, {}, null, { mates: .06, mgr: -.02, lean: { humble: .5 } })] }] }; } };
+// 포지션: 감독이 다른 자리에서 계속 쓰고 있을 때 (실제 기용 4경기 연속)
+WEV.posUse = { w: 0, build: (S, m, q) => { const z = q.q, F = C.famOf(S.p); return { title: `${z} 자리에서 뛰는 요즘`, desc: `${(S.wc.rel.mgr || {}).n || '감독'} 감독이 최근 ${q.n}경기 연속 당신을 ${C.POSKO[z] || z}(${z})에 세웠습니다. 주 포지션은 ${S.p.pos}, ${z} 숙련도는 ${C.FAMLV(F[z] || 0)[0]} 단계입니다.`, icon: 'tactic', opts: [
+  { label: `${z}에서 계속 뛴다`, desc: '감독 구상에 맞춘다', out: [O(1, `${z}에서 계속 기용된다`, 1, {}, `감독이 당분간 ${z} 쪽을 먼저 봅니다. 그 자리에서 뛸수록 숙련도가 오르고, 한 시즌 대부분을 ${z}에서 뛰면 주 포지션이 바뀔 수 있습니다.`, { mgr: .07, posPlan: z, lean: { pro: .3 } })] },
+  { label: `${S.p.pos}로 돌려 달라고 한다`, desc: '원래 자리를 원한다', out: [O(pr(.5, mvv(S) * .4 + (S.ss && S.ss.role === 'key' ? .15 : 0)), `감독이 ${S.p.pos}로 돌려보내기로 했다`, 1, {}, `${S.p.pos} 자리 경쟁에서 밀리면 출전이 줄 수 있습니다.`, { mgr: -.03, posPref: S.p.pos }), O(1, '"팀에 필요한 자리는 지금 거기다"', -1, {}, null, { mgr: -.1, posPlan: z, lean: { hot: .2 } })] }] }; } };
+// 포지션: 한 시즌 대부분을 다른 자리에서 뛰었을 때 (시즌 끝)
+WEV.posSwitch = { w: 0, build: (S, m, q) => { const z = q.q; return { title: '주 포지션을 바꿀까', desc: `지난 시즌 ${q.tot}경기 중 ${q.n}경기를 ${C.POSKO[z] || z}(${z})에서 뛰었습니다. 코치진이 ${z}를 주 포지션으로 등록하자고 합니다. (${S.p.pos} ${Math.round(C.effAt(S.p, S.p.pos))} · ${z} ${Math.round(C.effAt(S.p, z))})`, icon: 'tactic', opts: [
+  { label: `${z}로 바꾼다`, desc: '새 자리가 내 자리', out: [O(1, `주 포지션 ${z}`, 1, {}, `${S.p.pos}는 익숙한 다른 자리로 남습니다. 성장도 ${z} 기준 능력치 중심으로 이뤄집니다.`, { mgr: .05, posMain: z })] },
+  { label: `${S.p.pos}를 지킨다`, desc: '원래 자리에서 증명한다', out: [O(1, `${S.p.pos}로 남는다`, 0, {}, null, { posPref: S.p.pos, mgr: -.02 })] }] }; } };
+// 포지션: 출전이 적을 때 감독의 새 자리 제안 (해 본 적 없는 가까운 자리)
+WEV.posTry = { w: S => { if (S.car.status !== 'first' || !S.ss || !['backup', 'rotation', 'reserve'].includes(S.ss.role) || S.p.pos === 'GK' || S.wc.posTY === S.w.year) return 0; return ST.posTryOf(S) ? 1.3 : 0; }, build: S => { const z = ST.posTryOf(S); if (!z) return null; S.wc.posTY = S.w.year; return { title: '새 자리를 해 보자는 감독', desc: `${(S.wc.rel.mgr || {}).n || '감독'} 감독이 ${S.p.pos} 자리 경쟁이 치열하다며 ${C.POSKO[z] || z}(${z})를 해 보자고 합니다. 지금 능력치로 ${z}는 ${Math.round(C.ovrOf(S.p, z))}입니다 (${S.p.pos} ${Math.round(C.ovrOf(S.p))}).`, icon: 'tactic', opts: [
+  { label: `${z}를 배운다`, desc: '출전 기회를 넓힌다', out: [O(1, `${z} 훈련 시작`, 1, {}, `${z} 숙련도가 '가능' 단계에서 시작합니다. 감독은 당분간 ${z} 쪽 기용도 봅니다.`, { mgr: .1, famAdd: [z, 42], posPlan: z, lean: { humble: .3 } })] },
+  { label: '지금 자리에서 경쟁한다', desc: `${S.p.pos}를 고집한다`, out: [O(1, '감독이 알겠다고 했다', 0, {}, null, { mgr: -.05, posPref: S.p.pos, lean: { comp: .3 } })] }] }; } };
+ST.posTryOf = S => { const p = S.p, F = C.famOf(p), NB = C.NEARPOS && C.NEARPOS[p.pos] || {}; let best = null; for (const z in NB) { if ((F[z] || 0) >= 40 || NB[z] < .84) continue; const v = C.ovrOf(p, z) - C.ovrOf(p); if (v >= -2 && (!best || v > best[1])) best = [z, v]; } return best ? best[0] : null; };
+// 클럽 등번호: 포지션에 맞는 번호가 비었을 때
+WEV.clubNum = { w: S => { if (S.car.status !== 'first' || !S.ss || !['key', 'starter'].includes(S.ss.role)) return 0; const L = NUMS[S.p.pos] || []; if (!L.length || L.includes(S.p.num) || (S.wc.numO || {})[S.car.club]) return 0; return S.p.rep >= 20 || S.car.years >= 1 ? .7 : 0; }, build: S => { const num = (NUMS[S.p.pos] || [])[0]; (S.wc.numO = S.wc.numO || {})[S.car.club] = 1; return { title: `${num}번이 비었다`, desc: `${(myClub(S) || {}).name} 장비 담당이 다음 시즌 ${num}번(${ROLEN[num]} 번호)을 달 생각이 있느냐고 묻습니다. 지금 번호는 ${S.p.num}번입니다.`, icon: 'band', opts: [
+  { label: `${num}번을 단다`, desc: '자리에 맞는 번호', out: [O(.75, `${num}번을 달았다`, 1, { rep: 1 }, '유니폼·카드·AI 사진에 새 번호가 들어갑니다.', { num, fans: .04 }), O(1, `${num}번을 달았지만 부담이 됐다`, 0, { form: -1, formWhy: '새 번호의 무게' }, null, { num })] },
+  { label: `${S.p.num}번을 지킨다`, desc: '내 번호가 있다', out: [O(1, `${S.p.num}번을 계속 단다`, 0, {}, null, { fans: .02, lean: { loyal: .3 } })] }] }; } };
+// 같은 자리 동료의 실제 장기 부상 → 기회
+WEV.mateInj = { w: 0, build: (S, m, q) => { const e = sq(S).find(x => String(x[0]) === q.pid); if (!e || !e[14]) return null; const n = nm(S, e), days = Math.max(1, e[14] - S.w.cal.d); return { title: `${n} 부상`, desc: `같은 자리의 ${n}(OVR ${e[2]})이(가) 약 ${Math.round(days / 7)}주 동안 빠집니다.`, icon: 'medic', e, opts: [
+  { label: '이 기회를 잡는다', desc: '훈련에서 전력을 다한다', out: [O(pr(.6, mvv(S) * .3), '감독이 당분간 선발로 쓰겠다고 했다', 1, {}, null, { chance: Math.min(5, Math.max(2, Math.round(days / 9))), mgr: .04, lean: { comp: .3 } }), O(1, '기회는 다른 선수에게 갔다', -1, {}, null, { mgr: -.02 })] },
+  { label: '병문안을 간다', desc: '동료를 먼저 챙긴다', out: [O(1, `${n}이(가) 고마워했다`, 1, {}, null, { mate: { k: 'friend', v: .25 }, mates: .03, chance: 1, lean: { leader: .3, humble: .2 } })] }] }; } };
+function mateInjCheck(S) {
+  if (S.car.status !== 'first' || !S.ss || !['rotation', 'backup', 'reserve'].includes(S.ss.role)) return;
+  const d = S.w.cal ? S.w.cal.d : 0, slot = C.SLOT[S.p.pos], seen = S.wc.injSeen = S.wc.injSeen || {};
+  const e = sq(S).find(x => x[14] && x[14] - d >= 21 && C.SLOT[x[1]] === slot && x[2] >= C.ovrOf(S.p) - 1 && !seen[String(x[0]) + ':' + x[14]]);
+  if (!e) return; seen[String(e[0]) + ':' + e[14]] = 1; if (S.wc.q.length < 3) S.wc.q.push({ id: 'mateInj', pid: String(e[0]) });
+}
+// 포지션 기용 흐름 (경기마다)
+function posTick(S, m) {
+  if (!m || !m.played || m.comp === 'youth' || m.comp === 'nt' || m.comp === 'ntY') return;
+  const q = m.pp || S.p.pos, W = S.wc;
+  if (q === S.p.pos) { W.posRun = null; return; }
+  W.posRun = W.posRun && W.posRun.q === q ? { q, n: W.posRun.n + 1 } : { q, n: 1 };
+  const asked = (W.posAsk = W.posAsk || {}), k = S.car.club + ':' + q;
+  if (W.posRun.n >= 4 && !asked[k] && !(W.posPlan && W.posPlan.q === q && W.posPlan.club === S.car.club)) { asked[k] = S.w.year; W.q.push({ id: 'posUse', q, n: W.posRun.n }); }
+}
 // 결과에 붙는 효과 (wcareer applyWC가 모르는 키)
 ST.applyX = function (S, b, x) {
   if (!x) return;
   if (x.capT) S.wc.capT = S.w.year;
+  if (x.capVY) S.wc.capVY = S.w.year;
+  if (x.capSet) capSet(S, x.capSet);
   if (x.ntNum && x.tk) { const t = ntS(S).tours.find(z => z.k === x.tk); if (t) t.num = x.ntNum; }
+  if (x.num) S.p.num = x.num;
+  if (x.famAdd) { const F = C.famOf(S.p); F[x.famAdd[0]] = Math.max(F[x.famAdd[0]] || 0, x.famAdd[1]); }
+  if (x.posPlan) { S.wc.posPlan = { q: x.posPlan, club: S.car.club, y: S.w.year }; if (S.wc.posPref && S.wc.posPref.q !== x.posPlan) S.wc.posPref = null; }
+  if (x.posPref) { S.wc.posPref = { q: x.posPref, club: S.car.club, y: S.w.year }; S.wc.posPlan = null; }
+  if (x.posMain) { const F = C.famOf(S.p), old = S.p.pos; S.p.prevPos = old; S.p.pos = x.posMain; F[old] = Math.max(F[old] || 0, 95); F[x.posMain] = Math.max(F[x.posMain] || 0, 90); S.wc.posPlan = null; S.wc.posPref = null; C.news(S, `${S.p.name}, 주 포지션 ${old} → ${x.posMain}`, 'mile', true); feed(S, 'media', `${S.p.name}, ${x.posMain}로 포지션 변경`, 1, null, true); }
+  if (S.ss && (x.posPlan || x.posPref || x.posMain || x.famAdd || x.capSet)) C.updateRole(S);
 };
 
 // ================= 연결 =================
@@ -242,15 +331,15 @@ WC.onMatch = function (S, m) {
   if (!S.wc || !S.ss) return r;
   try {
     if (!S.wc.rv && S.car.status === 'first' && m.comp !== 'youth') pickRival(S);
-    rvMatch(S, m); ntMatch(S, m); ntTourCheck(S);
+    rvMatch(S, m); ntMatch(S, m); ntTourCheck(S); capTick(S, m); posTick(S, m); mateInjCheck(S);
     if (m.comp !== 'youth' && m.comp !== 'ntY' && (m.played || WC.isBig(S, m))) matchFeed(S, m);
     // 대기열에 들어온 이야기 사건이 있으면 이번 경기 뒤에 바로 보여 준다
-    if (!r.ev && S.wc.q.length && ['ntDebut', 'ntTour', 'ntSnub'].includes(S.wc.q[0].id)) { const q = S.wc.q.shift(); const b = WEV[q.id] && WEV[q.id].build(S, m, q); if (b) { b.id = 'wc_' + q.id; b.wc = 1; r.ev = WC.qualEvent ? WC.qualEvent(b) : b; } }
+    if (!r.ev && S.wc.q.length && ['ntDebut', 'ntTour', 'ntSnub', 'posUse', 'posSwitch', 'mateInj'].includes(S.wc.q[0].id)) { const q = S.wc.q.shift(); const b = WEV[q.id] && WEV[q.id].build(S, m, q); if (b) { b.id = 'wc_' + q.id; b.wc = 1; r.ev = WC.qualEvent ? WC.qualEvent(b) : b; } }
   } catch (e) { console.error(e); }
   return r;
 };
 const es0 = GM.endSeason;
-GM.endSeason = function (S) { const r = es0(S); if (S.wc && r) { try { rvEndSeason(S, r); } catch (e) { console.error(e); } } return r; };
+GM.endSeason = function (S) { if (S.wc) try { ST.capSeason(S); } catch (e) { console.error(e); } const r = es0(S); if (S.wc && r) { try { rvEndSeason(S, r); } catch (e) { console.error(e); } } return r; };
 // 이적: 피드에 남긴다
 const dw0 = GM.decideWindow;
 GM.decideWindow = function (S, d) { const before = S.car.club; const r = dw0(S, d); if (S.wc && S.car.club && S.car.club !== before) { const c = myClub(S); if (c) { feed(S, 'media', `${S.p.name}, ${c.name} 입단 확정`, 0, null, true); feed(S, 'fan', pick(['"환영합니다!"', '"이 영입 기대된다"', '"이적료 값을 할지 지켜보자"']), 0, c.name + ' 팬'); } } return r; };

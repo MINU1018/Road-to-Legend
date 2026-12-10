@@ -22,7 +22,26 @@ const curKey = s => `${s.car && s.car.club || ''}|${s.w.year}`;
 const seasonLab = s => `${s.w.year}/${String((s.w.year + 1) % 100).padStart(2, '0')}`;
 const POSN = { GK: 'goalkeeper', CB: 'centre-back', LB: 'left-back', RB: 'right-back', LWB: 'left wing-back', RWB: 'right wing-back', CDM: 'defensive midfielder', CM: 'central midfielder', CAM: 'attacking midfielder', LM: 'left midfielder', RM: 'right midfielder', LW: 'left winger', RW: 'right winger', CF: 'centre-forward', ST: 'striker' };
 const KIT = [['home', '홈 유니폼'], ['away', '원정 유니폼'], ['nt', '대표팀 유니폼'], ['train', '훈련복'], ['suit', '정장 (시상식)']];
-const BG = [['studio', '미디어데이 스튜디오'], ['stadium', '경기장'], ['training', '훈련장']];
+const BG = [['white', '완전 흰 배경'], ['studio', '미디어데이 스튜디오'], ['stadium', '경기장'], ['training', '훈련장']];
+// v70: 시즌마다 유니폼 디자인·스폰서 (구단·시즌으로 고정 — 같은 시즌은 늘 같고, 스폰서는 몇 시즌, 용품사는 더 길게 간다)
+const MAKERS = ['Nike', 'Adidas', 'Puma', 'New Balance', 'Kappa', 'Macron', 'Umbro', 'Hummel', 'Joma', 'Castore', 'Errea'];
+const SPA = ['Aero', 'Nova', 'Vertex', 'Lumen', 'Orion', 'Strata', 'Kairo', 'Helix', 'Zentra', 'Altus', 'Meridian', 'Solace', 'Arden', 'Velo', 'Northstar', 'Corva', 'Bluecrest', 'Ionix', 'Tessar', 'Quanta'];
+const SPB = ['Air', 'Bank', 'Mobile', 'Motors', 'Energy', 'Pay', 'Tech', 'Logistics', 'Travel', 'Systems', 'Insurance', 'Telecom', 'Cloud', 'Foods', 'Airways'];
+const PAT = [['solid', 'single main colour with a clean, minimal body', '단색', 30], ['trim', 'main colour body with contrasting trim on the collar, cuffs and side panels', '포인트 배색', 22], ['vstripe', 'bold vertical stripes in the two club colours', '세로 줄무늬', 9], ['hoops', 'horizontal hoops in the two club colours', '가로 줄무늬', 5], ['sash', 'a diagonal sash across the chest in the secondary colour', '사선 띠', 6], ['pin', 'thin pinstripes in the secondary colour', '핀스트라이프', 8], ['fade', 'a subtle tonal gradient from top to bottom', '그라데이션', 8], ['tone', 'a subtle tone-on-tone geometric pattern woven into the fabric', '톤온톤 패턴', 8], ['shoulder', 'contrasting shoulder yoke in the secondary colour', '어깨 배색', 4]];
+const COLL = [['crew', 'a ribbed crew neck', '라운드넥'], ['v', 'a V-neck', 'V넥'], ['polo', 'a buttoned polo collar', '폴로 칼라'], ['wrap', 'a wrap-over crossover collar', '교차 칼라']];
+const sr = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1e6) / 1e6; }; };
+const wp = (r, L) => { let t = 0; for (const x of L) t += x[3]; let v = r() * t; for (const x of L) { v -= x[3]; if (v <= 0) return x; } return L[0]; };
+AI.kitSpec = function (cid, year, kind, roll) {
+  const base = sr('kitc|' + cid), off = Math.floor(base() * 6), sdur = 2 + Math.floor(base() * 3), mdur = 4 + Math.floor(base() * 4);
+  const ep = Math.floor((year + off) / sdur), em = Math.floor((year + off * 2) / mdur);
+  const rs = sr(`spon|${cid}|${ep}`), rm = sr(`mk|${cid}|${em}`), rd = sr(`kit|${cid}|${year}|${kind}|${roll || 0}`);
+  const spon = SPA[Math.floor(rs() * SPA.length)] + ' ' + SPB[Math.floor(rs() * SPB.length)], sleeve = SPA[Math.floor(rs() * SPA.length)] + ' ' + SPB[Math.floor(rs() * SPB.length)];
+  const pat = wp(rd, PAT), coll = COLL[Math.floor(rd() * COLL.length)];
+  return { maker: MAKERS[Math.floor(rm() * MAKERS.length)], spon, sleeve, pat, coll, sEnd: (Math.floor((year + off) / sdur) + 1) * sdur - off - 1 };
+};
+const SPONS = [['auto', '시즌 자동 (가상 스폰서)'], ['real', '그 시즌 실제 스폰서'], ['custom', '직접 입력'], ['none', '스폰서 없음']];
+const DESIGN = [['auto', '시즌 새 디자인'], ['keep', '지난 사진 디자인 유지'], ['real', 'AI에 맡김']];
+const COMP = [['keep', '지난 사진 구도 유지'], ['free', '새 구도']];
 const MOOD = [['serious', '진지하게'], ['smile', '미소'], ['proud', '팔짱 낀 자신감']];
 // 기준 얼굴 사진: 직접 올린 사진(AI 사진은 기준이 되지 않음 — 만들수록 얼굴이 흐트러지지 않게)
 AI.refOf = s => (s.p.aiRef && s.p.aiRef.src) ? s.p.aiRef : (s.p.photoSrc || s.p.photo) && !s.p.photoAI ? { src: s.p.photoSrc || s.p.photo, age: s.p.age } : null;
@@ -31,25 +50,37 @@ AI.noteUpload = async function (s) { // 직접 사진을 올렸을 때 (ui_conv�
   try { s.p.aiRef = { src: await toJpeg(src, 1024, .9), age: s.p.age }; } catch (e) { }
 };
 function prompt(s, o) {
-  const c = s.w.clubs[s.car.club] || {}, ref = AI.refOf(s), age = s.p.age, ra = ref && ref.age ? ref.age : null;
+  const c = s.w.clubs[s.car.club] || {}, ref = AI.refOf(s), age = s.p.age, ra = ref && ref.age ? ref.age : null, prev = AI.prevOf(s);
   const nat = (C.natName && C.natName(s.p.nat)) || s.p.nat || '', clubN = c.en ? (c.name && c.name !== c.en ? `${c.en} (${c.name})` : c.en) : (c.name || 'a professional club');
-  const kit = o.kit === 'nt' ? `the ${nat} national team ${o.logo ? 'official' : 'plain'} shirt` : o.kit === 'train' ? `the ${clubN} training top${o.logo ? ' with crest and sponsor' : ''}` : o.kit === 'suit' ? 'a smart dark suit and tie, as at an awards ceremony' : `the ${clubN} ${o.kit === 'away' ? 'away' : 'home'} kit for the ${seasonLab(s)} season${o.logo ? ', with the club crest and the shirt sponsor of that era' : ', plain without logos or sponsor'} (club colours ${c.c1 || ''} and ${c.c2 || ''})`;
-  const bg = { studio: 'a club media-day studio backdrop with soft lighting', stadium: `the pitch of ${clubN}'s stadium with stands softly blurred behind`, training: 'the club training ground with soft daylight' }[o.bg];
+  const K = AI.kitSpec(s.car.club, s.w.year, o.kit, (s.p.kitRoll || {})[s.w.year + o.kit]), cols = `club colours ${c.c1 || ''} and ${c.c2 || ''}`;
+  const sp = !o.logo || o.spon === 'none' ? 'no shirt sponsor' : o.spon === 'custom' && o.sponN ? `the front shirt sponsor wordmark "${o.sponN}"` : o.spon === 'real' ? 'the real shirt sponsor of that era' : `the front shirt sponsor wordmark "${K.spon}" and a small sleeve sponsor "${K.sleeve}"`;
+  const des = o.design === 'keep' && prev ? 'exactly the same shirt design, sponsor and kit manufacturer as in the previous profile photo' : o.design === 'real' ? `the ${seasonLab(s)} season design` : `a new ${seasonLab(s)} season design by ${K.maker}: ${K.pat[1]}, ${K.coll[1]}`;
+  const kit = o.kit === 'nt' ? `the ${nat} national team ${o.logo ? 'official' : 'plain'} shirt${o.design === 'auto' ? ` (${seasonLab(s)} design by ${K.maker}, ${K.pat[1]}, ${K.coll[1]})` : ''}` : o.kit === 'train' ? `the ${clubN} training top${o.logo ? ` with the club crest and ${sp}` : ''}` : o.kit === 'suit' ? 'a smart dark suit and tie, as at an awards ceremony'
+    : `the ${clubN} ${o.kit === 'away' ? 'away' : 'home'} kit for the ${seasonLab(s)} season — ${des} (${cols})${o.logo ? `, with the club crest${o.design === 'keep' && prev ? '' : `, the ${K.maker} logo and ${sp}`}` : ', plain without logos or sponsor'}`;
+  const bg = { white: 'a pure, solid white background (#FFFFFF) with no shadows, gradient, floor line or props — like a cut-out studio shot', studio: 'a club media-day studio backdrop with soft lighting', stadium: `the pitch of ${clubN}'s stadium with stands softly blurred behind`, training: 'the club training ground with soft daylight' }[o.bg] || 'a pure white background';
   const mood = { serious: 'A focused, serious expression', smile: 'A natural, confident smile', proud: 'Arms folded with a proud, confident look' }[o.mood];
+  const keep = o.comp === 'keep' && prev;
   const L = [
-    'Use the person in the reference photo as the subject. Keep the same face, identity, facial features, skin tone, eye colour and hairline so they are clearly recognisable.',
+    `Use the person in the ${keep ? 'first ' : ''}reference photo as the subject. Keep the same face, identity, facial features, skin tone, eye colour and hairline so they are clearly recognisable.`,
+    keep ? 'The second image is their previous profile photo: keep exactly the same composition, framing, crop, camera angle, camera distance, body pose, head position and lighting as that photo, and change only what is described below (age, kit, sponsor, background).' : '',
     ra && ra !== age ? `In the reference photo the person is about ${ra} years old; show them at age ${age}${age > ra ? ' with natural, subtle ageing' : ' looking slightly younger'}.` : `Show them at age ${age}.`,
     `They are a professional football (soccer) ${POSN[s.p.pos] || 'player'} for ${o.kit === 'nt' ? 'the ' + nat + ' national team' : clubN}.`,
-    `Wearing ${kit}${o.kit !== 'suit' && s.p.num ? `, shirt number ${s.p.num}` : ''}.`,
-    `Setting: ${bg}. ${mood}. Chest-up portrait, facing the camera, head and shoulders centred with some space above the head.`,
-    'Photorealistic, like an official club photo. No added text, captions, borders or watermarks.'];
+    `Wearing ${kit}${o.kit !== 'suit' && s.p.num ? `, shirt number ${s.p.num}` : ''}${o.kit !== 'suit' && o.kit !== 'nt' && s.wc && s.wc.cap && s.wc.cap.club === s.car.club ? ', with a captain\'s armband on the left arm' : ''}.`,
+    `Setting: ${bg}. ${mood}.${keep ? '' : ' Chest-up portrait, facing the camera, head and shoulders centred with some space above the head.'}`,
+    o.bg === 'white' ? 'The background must stay completely plain white edge to edge so the player can be cut out cleanly.' : '',
+    'Photorealistic, like an official club photo. The shirt fabric, crest and sponsor print should look like a real manufactured football shirt. No added text, captions, borders or watermarks.'].filter(Boolean);
   if (o.extra) L.push('Additional request: ' + o.extra);
   return L.join(' ');
 }
+AI.prompt = (s, o) => prompt(s, o);
+// 지난 프로필 사진 (구도 기준): 지금 쓰는 사진이 AI 사진이면 그것
+AI.prevOf = s => s.p.photoAI && (s.p.photoSrc || s.p.photo) ? (s.p.photoSrc || s.p.photo) : null;
 async function call(s, o, ref) {
   const key = AI.key(); if (!key) throw new Error('설정에서 Gemini API 키를 먼저 넣어 주세요.');
   const m = ref.src.match(/^data:([^;]+);base64,(.*)$/); if (!m) throw new Error('기준 사진을 읽지 못했습니다.');
-  const body = JSON.stringify({ contents: [{ parts: [{ text: prompt(s, o) }, { inline_data: { mime_type: m[1], data: m[2] } }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:5', imageSize: o.size || '1K' } } });
+  const prev = o.comp === 'keep' || o.design === 'keep' ? AI.prevOf(s) : null, pm = prev && prev.match(/^data:([^;]+);base64,(.*)$/);
+  const parts = [{ text: prompt(s, o) }, { inline_data: { mime_type: m[1], data: m[2] } }]; if (pm) parts.push({ inline_data: { mime_type: pm[1], data: pm[2] } });
+  const body = JSON.stringify({ contents: [{ parts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:5', imageSize: o.size || '1K' } } });
   let last = null;
   for (const ver of ['v1', 'v1beta']) {
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 150000);
@@ -71,11 +102,16 @@ async function call(s, o, ref) {
 // 만들기 창
 AI.open = function () {
   const s = S(); if (!s || !s.p || !s.car) return;
-  const o = Object.assign({ kit: 'home', bg: 'studio', mood: 'serious', logo: true, size: '1K', extra: '' }, s.p.aiOpt || {});
+  const o = Object.assign({ kit: 'home', bg: 'white', mood: 'serious', logo: true, size: '1K', extra: '', spon: 'auto', sponN: '', design: 'auto', comp: 'keep' }, s.p.aiOpt || {}); if (!s.p.aiOpt || !s.p.aiOpt.v70) { o.bg = 'white'; o.v70 = 1; }
   U.overlay(close => {
     const body = h('div', { class: 'body aigen' });
     const seg = (L, k) => h('div', { class: 'aiseg' }, ...L.map(([v, l]) => h('button', { class: o[k] === v ? 'on' : '', onclick: () => { o[k] = v; draw(); } }, l)));
     let busy = false, out = null, err = '';
+    const kitLine = () => { const K = AI.kitSpec(s.car.club, s.w.year, o.kit, (s.p.kitRoll || {})[s.w.year + o.kit]);
+      const t = o.design === 'keep' ? '지난 사진과 같은 디자인' : o.design === 'real' ? 'AI가 시즌에 맞게 정함' : `${K.maker} · ${K.pat[2]} · ${K.coll[2]}`;
+      const sp = !o.logo || o.spon === 'none' ? '스폰서 없음' : o.spon === 'custom' ? (o.sponN || '(이름 입력)') : o.spon === 'real' ? '실제 스폰서' : `${K.spon} (${K.sEnd}/${String((K.sEnd + 1) % 100).padStart(2, '0')}까지) · 소매 ${K.sleeve}`;
+      return h('div', { class: 'aikit' }, h('div', null, h('b', null, `${seasonLab(s)} ${o.kit === 'away' ? '원정' : o.kit === 'nt' ? '대표팀' : o.kit === 'train' ? '훈련복' : '홈'}`), h('span', { class: 'mute' }, ` · ${t} · ${sp}`)),
+        o.design === 'auto' ? h('button', { class: 'btn ghost sm', onclick: () => { s.p.kitRoll = s.p.kitRoll || {}; const k = s.w.year + o.kit; s.p.kitRoll[k] = (s.p.kitRoll[k] || 0) + 1; draw(); } }, '↻ 다른 디자인') : null); };
     const draw = () => {
       const ref = AI.refOf(s), c = s.w.clubs[s.car.club] || {};
       U.rc(body,
@@ -89,14 +125,19 @@ AI.open = function () {
           h('label', null, h('span', null, '배경'), seg(BG, 'bg')),
           h('label', null, h('span', null, '표정'), seg(MOOD, 'mood')),
           h('label', null, h('span', null, '엠블럼·스폰서'), seg([[true, '넣기'], [false, '빼기']], 'logo')),
+          h('label', null, h('span', null, '구도'), seg(COMP, 'comp'), !AI.prevOf(s) && o.comp === 'keep' ? h('small', { class: 'mute' }, '지난 AI 사진이 없어 새 구도로 만듭니다.') : null),
+          o.kit !== 'suit' ? h('label', null, h('span', null, '유니폼 디자인'), seg(DESIGN, 'design')) : null,
+          o.kit !== 'suit' && o.logo ? h('label', null, h('span', null, '스폰서'), seg(SPONS, 'spon'), o.spon === 'custom' ? h('input', { class: 'inp', value: o.sponN, placeholder: '스폰서 이름 (영문 권장)', oninput: e => { o.sponN = e.target.value; } }) : null) : null,
+          o.kit !== 'suit' ? kitLine() : null,
           h('label', null, h('span', null, '화질'), seg([['1K', '1K'], ['2K', '2K (요금 더 높음)']], 'size')),
           h('label', null, h('span', null, '추가 요청'), h('input', { class: 'inp', value: o.extra, placeholder: '예: 머리를 짧게, 수염 조금, 비 오는 날', oninput: e => { o.extra = e.target.value; } }))),
         err ? h('div', { class: 'aierr' }, err) : null,
         out ? h('div', { class: 'aiout' }, h('img', { src: out, alt: '' })) : null,
         AI.on() ? null : h('div', { class: 'aiapp' }, h('b', null, 'API 키 없이 — Gemini 앱에서 만들기'),
-          h('ol', null, h('li', null, '아래 \'프롬프트 복사\'를 누릅니다.'), h('li', null, 'Gemini 앱(또는 gemini.google.com)에서 기준 사진을 올리고 복사한 글을 붙여 넣습니다. Google AI Pro 구독의 이미지 생성 한도 안에서 추가 비용 없이 만들어집니다.'), h('li', null, '만든 사진을 내려받아 \'앱에서 만든 사진 올리기\'로 넣습니다.')),
+          h('ol', null, h('li', null, '아래 \'프롬프트 복사\'를 누릅니다.'), h('li', null, (o.comp === 'keep' || o.design === 'keep') && AI.prevOf(s) ? 'Gemini 앱(또는 gemini.google.com)에 기준 사진을 먼저, 지난 사진을 두 번째로 올리고 복사한 글을 붙여 넣습니다. Google AI Pro 구독의 이미지 생성 한도 안에서 추가 비용 없이 만들어집니다.' : 'Gemini 앱(또는 gemini.google.com)에서 기준 사진을 올리고 복사한 글을 붙여 넣습니다. Google AI Pro 구독의 이미지 생성 한도 안에서 추가 비용 없이 만들어집니다.'), h('li', null, '만든 사진을 내려받아 \'앱에서 만든 사진 올리기\'로 넣습니다.')),
           h('div', { class: 'aibtns' }, h('button', { class: 'btn sm', onclick: async () => { const t = prompt(s, o); try { await navigator.clipboard.writeText(t); toast('프롬프트를 복사했습니다. Gemini 앱에 기준 사진과 함께 붙여 넣으세요.', 3600); } catch (e) { U.overlay(cl => [h('div', { class: 'head' }, h('h2', null, '프롬프트')), h('div', { class: 'body' }, h('textarea', { class: 'inp', style: { width: '100%', minHeight: '180px' } }, t))], { clickClose: true }); } } }, '프롬프트 복사'),
             ref ? h('a', { class: 'btn ghost sm', href: ref.src, download: `RTL_기준사진.jpg` }, '기준 사진 내려받기') : null,
+            AI.prevOf(s) && (o.comp === 'keep' || o.design === 'keep') ? h('a', { class: 'btn ghost sm', href: AI.prevOf(s), download: `RTL_지난사진.jpg` }, '지난 사진 내려받기 (두 번째로 첨부)') : null,
             h('button', { class: 'btn ghost sm', onclick: async () => { const im = await U.pickImage(); if (!im) return; close(); const url = await U.cropImage(im); if (!url) return; await U.setPhoto(url); s.p.photoAI = true; s.p.aiAt = curKey(s); const H = s.p.photoHist || []; if (H.length) H[H.length - 1].ai = 1; U.save && U.save(); U.stay && U.stay(); } }, '앱에서 만든 사진 올리기'))),
         h('div', { class: 'aibtns' },
           out ? h('button', { class: 'btn sm', onclick: () => use(out) }, '이 사진 쓰기') : null,

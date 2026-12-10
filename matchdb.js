@@ -190,6 +190,7 @@ function discCx(cx, sd, kind) {
   return { ban, fat };
 }
 function discAfter(cx, kind, sides, P, ev) {
+  if (C.PF && cx.w && kind !== 'intl' && kind !== 'am') { try { C.PFW = cx.w.pf || (cx.w.pf = {}); C.PF.learn(cx.w, P[0].concat(P[1])); } catch (e) { } } // v70: 포지션 숙련도
   const w = cx.w, SU = w.susp = w.susp || {}, LP = w.lastPl = w.lastPl || {}, YC = w.ycnt = w.ycnt || {};
   for (let s = 0; s < 2; s++) for (const p of P[s]) {
     if (p.id === 'ME' || !w.clubs[sides[s].key]) continue;

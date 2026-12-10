@@ -46,7 +46,7 @@ async function start(d) {
   let nS = null;
   try {
     nS = WC().create(d.mode === 'real' ? { real: d.pick, club: d.club, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch }
-      : { name: d.name.trim(), num: d.num, foot: d.foot, nat: d.nat, pos: d.pos, height: d.height, style: d.style, age: d.age, club: d.club, start: d.start, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch });
+      : { name: d.name.trim(), num: d.num, foot: d.foot, nat: d.nat, pos: d.pos, subs: Object.assign({}, d.subs || {}), height: d.height, style: d.style, age: d.age, club: d.club, start: d.start, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch });
   } catch (e) { console.error(e); }
   if (t && t.remove) t.remove();
   if (!nS) { toast('이 조건으로는 시작할 수 없습니다.'); return; }
@@ -59,24 +59,39 @@ async function start(d) {
 function newSec(d) {
   const jwrap = h('div', { class: 'jersey' }, U.jersey(d));
   const upd = () => { jwrap.replaceChildren(U.jersey(d)); };
+  // v70: 국적에 맞는 이름 추천 (그 나라 실제 선수 이름 빈도 풀에서) — 누르면 이름 칸에 들어간다
+  const nameIn = h('input', { value: d.name, maxlength: 18, placeholder: '예: 손 / KIM', oninput: e => { d.name = e.target.value; upd(); } });
+  const sugBox = h('div', { class: 'namesug' });
+  const sugFill = () => { const L = []; for (let k = 0; k < 40 && L.length < 4; k++) { const n = C.genName(d.nat); if (n && n.length <= 18 && !L.includes(n)) L.push(n); }
+    sugBox.replaceChildren(h('span', { class: 'lbl' }, `${C.natName(d.nat)} 이름 추천`), ...L.map(n => h('button', { class: 'chip', onclick: () => { d.name = n; nameIn.value = n; upd(); } }, n)), h('button', { class: 'btn sm ghost', title: '다른 이름', onclick: sugFill }, '↻ 다시')); };
+  U._wcNameSug = sugFill; sugFill();
   const s1 = h('section', null, h('h3', null, '신상'), jwrap,
     h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px' } }, h('label', { class: 'lbl' }, '이름 (등록명)'), h('label', { class: 'lbl' }, '등번호'),
-      h('input', { value: d.name, maxlength: 18, placeholder: '예: 손 / KIM', oninput: e => { d.name = e.target.value; upd(); } }),
+      nameIn,
       h('input', { type: 'number', min: 1, max: 99, value: d.num, style: { width: '80px' }, oninput: e => { d.num = Math.max(1, Math.min(99, +e.target.value || 1)); upd(); } })),
+    sugBox,
     h('div', { class: 'lbl', style: { textAlign: 'center' } }, '주발'), seg([['L', '왼발'], ['R', '오른발']], d.foot, k => { d.foot = k; }),
     (() => { const lab = h('b', { class: 'num' }, d.height + 'cm'); return h('div', { style: { display: 'grid', gap: '4px' } }, h('div', { style: { display: 'flex', justifyContent: 'space-between' } }, h('span', { class: 'lbl' }, '키'), lab), h('input', { type: 'range', min: 162, max: 200, value: d.height, style: { padding: 0 }, oninput: e => { d.height = +e.target.value; lab.textContent = d.height + 'cm'; } })); })());
   const list = h('div', { class: 'natlist' });
-  const fill = () => { list.replaceChildren(); const q = d.nq.trim(); U.NATCHOICES().filter(c => !q || C.natName(c).includes(q) || c.toLowerCase().includes(q.toLowerCase())).forEach(c => list.append(h('button', { class: d.nat === c ? 'on' : '', onclick: () => { d.nat = c; fill(); } }, flag(c), h('span', null, C.natName(c)), d.nat === c ? h('span', { style: { marginLeft: 'auto' } }, '✓') : null))); };
+  const fill = () => { list.replaceChildren(); const q = d.nq.trim(); U.NATCHOICES().filter(c => !q || C.natName(c).includes(q) || c.toLowerCase().includes(q.toLowerCase())).forEach(c => list.append(h('button', { class: d.nat === c ? 'on' : '', onclick: () => { d.nat = c; fill(); if (U._wcNameSug) U._wcNameSug(); } }, flag(c), h('span', null, C.natName(c)), d.nat === c ? h('span', { style: { marginLeft: 'auto' } }, '✓') : null))); };
   fill();
   const s2 = h('section', null, h('h3', null, '국적'), h('input', { placeholder: '국가 검색', value: d.nq, oninput: e => { d.nq = e.target.value; fill(); } }), list);
-  const pitch = h('div', { class: 'pitchpick' }), styles = h('div', { class: 'styles' });
+  const pitch = h('div', { class: 'pitchpick' }), styles = h('div', { class: 'styles' }), pmode = h('div'), subInfo = h('div', { class: 'subinfo' });
+  // v70: 서브 포지션 (최대 2개 · 능숙/익숙). 시작 숙련도가 되고, 이후에는 기용에 따라 늘거나 줄어든다
+  d.subs = d.subs || {}; d.pm = d.pm || 'main';
+  const tapSub = q => { if (q === d.pos || q === 'GK' || d.pos === 'GK') return; const cur = d.subs[q]; if (!cur) { if (Object.keys(d.subs).length >= 2) { U.toast('서브 포지션은 2개까지입니다.'); return; } d.subs[q] = 'p'; } else if (cur === 'p') d.subs[q] = 'f'; else delete d.subs[q]; drawPos(); };
   const drawPos = () => {
+    if (d.subs[d.pos]) delete d.subs[d.pos]; if (d.pos === 'GK') d.subs = {};
+    pmode.replaceChildren(seg([['main', '주 포지션'], ['sub', `서브 포지션 (${Object.keys(d.subs).length}/2)`]], d.pm, k => { d.pm = k; drawPos(); }));
+    const sl = Object.entries(d.subs);
+    subInfo.replaceChildren(...(sl.length ? sl.map(([q, l]) => h('span', { class: 'chip' + (l === 'p' ? ' gold' : '') }, `${q} · ${l === 'p' ? '능숙' : '익숙'}`)) : [h('span', { class: 'mute' }, d.pos === 'GK' ? '골키퍼는 서브 포지션이 없습니다.' : '서브 포지션 없음')]),
+      h('small', { class: 'mute' }, d.pm === 'sub' ? '자리를 누를 때마다 능숙 → 익숙 → 해제. 감독은 서열이 더 나은 자리에 세우고, 뛴 자리는 늘고 안 쓰는 자리는 줄어듭니다.' : '서브 포지션을 고르려면 위에서 \'서브 포지션\'을 누르세요.'));
     pitch.replaceChildren(U.svg('<svg viewBox="0 0 68 90" style="position:absolute;inset:0;width:100%;height:100%" fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".5"><rect x="14" y="0" width="40" height="14"/><rect x="25" y="0" width="18" height="5"/><line x1="0" y1="45" x2="68" y2="45"/><circle cx="34" cy="45" r="8"/><rect x="14" y="76" width="40" height="14"/><rect x="25" y="85" width="18" height="5"/></svg>'));
-    for (const p of C.POS) { const [x, y] = U.POSXY[p]; pitch.append(h('button', { class: 'pb' + (d.pos === p ? ' on' : ''), style: { left: x + '%', top: y + '%' }, onclick: () => { d.pos = p; d.style = 0; drawPos(); } }, p)); }
+    for (const p of C.POS) { const [x, y] = U.POSXY[p], sb = d.subs[p]; pitch.append(h('button', { class: 'pb' + (d.pos === p ? ' on' : '') + (sb ? ' sub ' + sb : ''), title: sb ? (sb === 'p' ? '서브 · 능숙' : '서브 · 익숙') : '', style: { left: x + '%', top: y + '%' }, onclick: () => { if (d.pm === 'sub') { tapSub(p); return; } d.pos = p; d.style = 0; drawPos(); } }, p)); }
     styles.replaceChildren(...C.STYLES[C.styleKey(d.pos)].map((s, i) => h('button', { class: d.style === i ? 'on' : '', onclick: () => { d.style = i; drawPos(); } }, h('b', null, s[0]), h('span', null, s[1]))));
   };
   drawPos();
-  const s3 = h('section', null, h('h3', null, '포지션'), pitch, h('div', { class: 'lbl' }, '플레이 성향'), styles, h('p', { class: 'mute', style: { margin: 0, fontSize: '12px' } }, d.pos === 'GK' ? '골키퍼는 다이빙·핸들링·킥력·반사신경·스피드·위치 선정 6개 대분류가 움직입니다.' : '필드 선수는 스피드·슈팅·패스·드리블·수비·피지컬 6개 대분류가 움직입니다.'));
+  const s3 = h('section', null, h('h3', null, '포지션'), pmode, pitch, subInfo, h('div', { class: 'lbl' }, '플레이 성향'), styles, h('p', { class: 'mute', style: { margin: 0, fontSize: '12px' } }, d.pos === 'GK' ? '골키퍼는 다이빙·핸들링·킥력·반사신경·스피드·위치 선정 6개 대분류가 움직입니다.' : '필드 선수는 스피드·슈팅·패스·드리블·수비·피지컬 6개 대분류가 움직입니다.'));
   return h('div', { class: 'cgrid' }, s1, s2, s3);
 }
 function realSec(d) {
@@ -319,8 +334,14 @@ function infoCard(s) {
     ...[main].concat(others).map((k, i) => { const xy = PXY2[k] || [50, 50], L = i ? lvOf(k) : C.FAMLV(FAM[p.pos] == null ? 100 : FAM[p.pos]); return h('span', { class: 'pfpm' + (i ? ' alt' : ' main'), title: `${k} · ${L[0]}`, style: { left: xy[0] + '%', top: xy[1] + '%', opacity: i ? L[1] : 1 } }, k); }));
   const tags = [h('span', { class: 'chip' }, WC().stageOf(p.age, car.status))].concat(s.wc.per.map(k => h('span', { class: 'chip', title: WC().PER[k][1] }, `성격: ${WC().PER[k][0]}`)));
   if (s.ss && s.ss.role) tags.push(h('span', { class: 'chip' }, `팀 내 역할: ${C.ROLELABEL[s.ss.role] || s.ss.role}`));
+  // v70: 주장 · 감독 기용 구상 · 이번 시즌 자리별 출전
+  if (WC().capOn && WC().capOn(s)) { const cp = s.wc.cap; tags.push(h('span', { class: 'chip gold', title: '감독이 웬만해선 빼지 않고, 경기마다 동료·팬 관계와 명성이 조금씩 오른다' }, cp.k === 'full' ? 'Ⓒ 주장' : `Ⓒ 임시 주장 (~${fmtD(cp.d1)})`)); }
+  else if (s.wc.vcap && s.wc.vcap.club === car.club) tags.push(h('span', { class: 'chip' }, '부주장'));
+  if (s.wc.posPlan && s.wc.posPlan.club === car.club) tags.push(h('span', { class: 'chip' }, `감독 구상: ${s.wc.posPlan.q} 우선`));
+  else if (s.wc.posPref && s.wc.posPref.club === car.club) tags.push(h('span', { class: 'chip' }, `요청: ${s.wc.posPref.q} 기용`));
+  const PN = s.ss && s.ss.posN ? Object.entries(s.ss.posN).sort((a, b) => b[1] - a[1]) : [];
   return h('div', { class: 'sec pfinfo' }, h('div', { class: 'pfig' }, ...cells.map(([v, l]) => h('div', null, h('b', null, v), h('small', { class: 'mute' }, l)))), h('div', { class: 'pftags' }, ...tags),
-    h('div', { class: 'pfpos' }, h('div', null, h('div', { class: 'lbl' }, '포지션'), h('div', null, h('small', { class: 'mute' }, '기본'), h('b', null, C.POSKO[p.pos] || p.pos), C.famPen && C.famPen(p) ? h('small', { class: 'mute' }, ` · 적응 중 (OVR −${C.famPen(p)})`) : null), h('small', { class: 'mute', style: { fontSize: '11px' } }, '진할수록 익숙한 자리 · 뛸수록 익숙해집니다')), pitch));
+    h('div', { class: 'pfpos' }, h('div', null, h('div', { class: 'lbl' }, '포지션'), h('div', null, h('small', { class: 'mute' }, '기본'), h('b', null, C.POSKO[p.pos] || p.pos), C.famPen && C.famPen(p) ? h('small', { class: 'mute' }, ` · 적응 중 (OVR −${C.famPen(p)})`) : null), h('small', { class: 'mute', style: { fontSize: '11px' } }, '진할수록 익숙한 자리 · 뛸수록 익숙해지고 안 쓰면 줄어듭니다'), famL.length ? h('div', { class: 'famlv' }, ...famL.slice(0, 5).map(([x, f]) => h('span', null, h('b', null, x), ' ', C.FAMLV(f)[0], ' ', h('small', { class: 'mute' }, Math.round(f))))) : null, PN.length ? h('small', { class: 'mute', style: { fontSize: '11px' } }, '이번 시즌 선 자리: ' + PN.map(([q, n]) => `${q} ${n}`).join(' · ')) : null), pitch));
 }
 function sixCard(s) {
   return h('div', { class: 'sec' }, h('h3', null, '능력치', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, s.p.pos === 'GK' ? ' 골키퍼 6개 대분류' : ' 6개 대분류')), h('div', { class: 'dbstats' }, ...WC().six(s.p).map(([k, l, v]) => h('div', { class: 'dbst' }, h('small', { class: 'mute' }, l), h('b', { style: { color: U.barCol(v) } }, v)))));
@@ -605,6 +626,7 @@ U.wcEvent = function (b) {
       if (U.save) try { U.save(); } catch (e) { console.error(e); }
       body.append(h('div', { class: 'result neu' }, h('b', null, log.chip), log.text ? h('span', { class: 'mute', style: { fontSize: '13px' } }, log.text) : null,
         log.six && log.six.length ? h('div', { class: 'chg' }, ...log.six.map(([k, v]) => h('span', { class: 'chip' }, `${k} ${v > 0 ? '+' : ''}${v}`))) : null,
+        log.fx && log.fx.length ? h('div', { class: 'chg evfx' }, ...log.fx.map(([t, g]) => h('span', { class: 'chip' + (g > 0 ? ' good' : g < 0 ? ' bad' : '') }, t))) : null,
         h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, h('button', { class: 'btn sm', onclick: () => close('go') }, '계속 진행'), h('button', { class: 'btn ghost sm', onclick: () => close('stop') }, '여기서 멈추기'))));
     };
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, `${fmtD(s.w.cal.d)} · ${(s.w.clubs[s.car.club] || {}).name || ''}`), h('h2', null, b.title)), body];

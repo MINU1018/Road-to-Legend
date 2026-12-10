@@ -89,7 +89,7 @@ U.txNeg = function (o, after) {
       const grp = NEG().groupsFor(o).map(([gl, L]) => { const R2 = L.filter(it => NEG().usable(s, o, it[0])); if (!R2.length) return null;
         return h('div', { class: 'nggrp' }, h('div', { class: 'ngh' }, h('b', null, gl), h('span', { class: 'mute' }, '현재 계약'), h('span', { class: 'mute' }, locked ? '합의' : ng.club ? '구단 수정안' : '구단 제안'), h('span', { class: 'mute' }, locked ? '' : '내 요구')),
           ...R2.map(it => { const [k, lbl, kind] = it, red = ch.has(k);
-            const el = h('div', { class: 'ngrow' + (red ? ' red' : '') }, h('span', { class: 'ngl' }, lbl), h('span', { class: 'ngc mute' }, curTxt(s, k, cur)),
+            const el = h('div', { class: 'ngrow' + (red ? ' red' : '') }, h('span', { class: 'ngl', title: (NEG().TIP || {})[k] || null }, lbl, (NEG().TIP || {})[k] ? h('small', { class: 'mute ngtip' }, NEG().TIP[k]) : null), h('span', { class: 'ngc mute' }, curTxt(s, k, cur)),
               h('span', { class: 'ngk' }, vtxt(s, k, clubT[k]), red && ng.mine ? h('small', null, `요구 ${vtxt(s, k, ng.mine[k])}`) : null), h('span', { class: 'ngm' }, locked ? null : input(k, kind, it)));
             rows[k] = el; return el; })); }).filter(Boolean);
       const pat = Math.max(0, ng.pat);

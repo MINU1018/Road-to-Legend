@@ -36,6 +36,8 @@ NEG.LGROUPS = [
   ['보너스', [['app', '출전 수당 (경기당)', 'eur'], ['win', '승리 수당 (경기당)', 'eur'], ['goal', '득점 보너스 (골당)', 'eur'], ['ast', '도움 보너스 (도움당)', 'eur']]],
   ['완전 이적', [['buy', '완전 영입 조항', 'sel', [[0, '없음'], [1, '영입 옵션 (임대 구단 선택)'], [3, '조건부 의무 영입 (출전 조건)'], [2, '의무 영입']]], ['buyApps', '의무 전환 조건: 임대 시즌 공식전 출전', 'num', 5, 45], ['buyFee', '완전 영입 이적료', 'eur'], ['buyWage', '완전 이적 시 주급', 'wage'], ['buyYears', '완전 이적 시 계약 기간', 'sel', [[2, '2년'], [3, '3년'], [4, '4년'], [5, '5년']]]]]
 ];
+// v70: 항목 설명 (협상 화면에 작게)
+NEG.TIP = { agent: '구단이 내 에이전트에게 대신 내는 돈. 받은 만큼 내가 에이전트에게 낼 남은 수수료가 줄고, 남으면 다음 수수료에서 빠진다. 많이 요구할수록 구단 부담이 커져 다른 조건 여지가 줄어든다.', capt: '주장: 입단하면서 바로 완장(감독이 웬만해선 빼지 않음·동료·팬 관계 상승). 부주장: 주장이 빠지면 먼저 완장을 찬다.', posP: '감독이 주 포지션 쪽 기용을 먼저 본다.' };
 NEG.groupsFor = o => o && o.type === 'loan' ? NEG.LGROUPS : NEG.GROUPS;
 NEG.LBL = {}; for (const [, L] of NEG.GROUPS.concat(NEG.LGROUPS)) for (const it of L) NEG.LBL[it[0]] = it;
 // 이 거래에서 쓸 수 있는 항목
@@ -310,6 +312,19 @@ NEG.renewOffer = function (S, x) {
   TX.inbox(S, { k: 'req', t: `${cname(S, car.club)} 재계약 제안${x.why ? ` — ${x.why}` : ''} (이적센터에서 협상)`, go: 'tx', big: 1 });
   return o;
 };
+// 구단이 낸 에이전트 수수료: 내 에이전트 계약의 남은 비용을 먼저 갚고, 남으면 다음 달 수수료에서 빠지는 크레딧
+NEG.agentPaid = function (S, v, cn) {
+  v = Math.round(v || 0); if (!v || !S.wc) return; const W = S.wc, AC = W.agC; let left = v, cov = 0;
+  if (AC && AC.total) { cov = Math.min(left, Math.max(0, AC.total - (AC.paid || 0))); AC.paid = (AC.paid || 0) + cov; left -= cov; }
+  if (left > 0) W.agCr = (W.agCr || 0) + left;
+  note(S, `${cn || '구단'}이(가) 에이전트 수수료 ${C.fmtEUR(v)}를 대신 냈다${cov ? ` · 남은 수수료 ${C.fmtEUR(cov)} 정산` : ''}${left > 0 ? ` · ${C.fmtEUR(left)}는 다음 수수료에서 차감` : ''}`, 1);
+  if (C.WCL && C.WCL.led) C.WCL.led(S, 'agent', `${cn || '구단'} 대납 에이전트 수수료 (내 비용 감소)`, 0);
+};
+// 주장단 조항: 2 주장(입단과 함께 완장) · 1 부주장
+NEG.captTerm = function (S, k, club) {
+  if (!S.wc || !k) return; if (k === 2 && C.WCS && C.WCS.capSet) { const keep = S.car.club; S.car.club = club; C.WCS.capSet(S, 'full'); S.car.club = keep; S.wc.cap.club = club; }
+  if (k === 1) S.wc.vcap = { club, y: S.w.year };
+};
 NEG.renewDone = function (S, o) {
   const car = S.car; if (o.club !== car.club || car.status !== 'first') { o.dead = 1; o.why = '이제 그 구단 소속이 아니다'; return { no: 1, why: '이제 그 구단 소속이 아니라 이 재계약은 무효입니다.' }; }
   if (!o.neg) TX.applyTerms(S, o, TX.defTerms(S, o));
@@ -319,6 +334,7 @@ NEG.renewDone = function (S, o) {
   car.bo = t.bo > 0 ? t.bo : null; car.boK = t.boK || 'all'; car.relF = t.relF || 0; car.npF = t.npF || 0;
   const K0 = car.ct || {}; car.ct = Object.assign({}, K0, { app: t.app || 0, unused: t.unused || 0, goal: t.goal || 0, ast: t.ast || 0, csb: t.csb || 0, sg: t.sg || null, toty: t.toty || 0, promo: t.promo || 0, title: t.title || 0, cont: t.cont || 0, rise: t.rise || 0, top: t.top || 0, appsR: t.appsR && t.appsR.n ? Object.assign({ done: 0 }, t.appsR) : null, capsR: t.capsR && t.capsR.n ? Object.assign({ done: 0 }, t.capsR) : null, noSale: t.noSale || 0, capt: t.capt || 0, coach: t.coach || 0 });
   if (t.num) S.p.num = +t.num;
+  NEG.agentPaid(S, t.agent, c.name); NEG.captTerm(S, t.capt, o.club);
   const rs = ROLES(); if (rs.indexOf(t.role) > rs.indexOf((S.ss && S.ss.role) || 'rotation') && S.ss) { S.ss.chance = Math.max(S.ss.chance || 0, 4); S.wc.rb = (S.wc.rb || 0) + .6; if (C.updateRole) C.updateRole(S); }
   o.done = 1; o.stg = 'fin';
   S.wc.renewD = d; S.wc.renewL = { d, role: (S.ss && S.ss.role) || t.role, val: TX.val(S), wage: t.wage }; S.wc.renewN = (S.wc.renewN || 0) + 1;
@@ -350,6 +366,7 @@ TX.onJoin = function (S, o) {
   if (t.bo > 0) car.bo = t.bo; else if (lgOf(S, c).nation === 'ESP') car.bo = r1e4(TX.val(S) * 3.2); // 스페인은 바이아웃 의무
   car.boK = t.boK || 'all'; car.relF = t.relF || 0; car.npF = t.npF || 0; car.sellOn = t.sellOn || 0;
   if (t.num) S.p.num = +t.num;
+  NEG.agentPaid(S, t.agent, c.name); NEG.captTerm(S, t.capt, o.club);
   car.ct = { app: t.app || 0, unused: t.unused || 0, goal: t.goal || 0, ast: t.ast || 0, csb: t.csb || 0, sg: t.sg || null, toty: t.toty || 0, promo: t.promo || 0, title: t.title || 0, cont: t.cont || 0, rise: t.rise || 0, top: t.top || 0, appsR: t.appsR && t.appsR.n ? Object.assign({ done: 0 }, t.appsR) : null, promoR: t.promoR || 0, relegC: t.relegC || 0, capsR: t.capsR && t.capsR.n ? Object.assign({ done: 0 }, t.capsR) : null, optExt: t.optExt || 0, autoApps: t.autoApps || 0, autoPromo: t.autoPromo || 0, coach: t.coach || 0, noSale: t.noSale ? S.w.year + 1 : 0, posP: t.posP ? S.p.pos : null, capt: t.capt || 0, squad: t.squad || 0, y0: S.w.year };
   car.lgAt = c.lg || null; car.relLg = c.lg || null;
   if (t.capt) news(S, `${S.p.name}, ${c.name} ${t.capt === 2 ? '주장' : '부주장'}으로 선임`, 'info');

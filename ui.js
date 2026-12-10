@@ -776,8 +776,12 @@ function gradeCls(o) { return o >= 85 ? 'g4' : o >= 75 ? 'g3' : o >= 65 ? 'g2' :
 // ---------- 생성 ----------
 let draft = null;
 function jersey(d) {
-  const nm = esc((d.name || 'PLAYER').toUpperCase().slice(0, 12));
-  return svg(`<svg viewBox="0 0 240 230" width="240" height="230" style="max-width:100%"><defs><linearGradient id="jg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset="1" stop-color="#d9dde3"/></linearGradient></defs><path d="M78 10c8 10 26 14 42 14s34-4 42-14l52 22 22 52-34 16-10-20v138H58V80L48 100 14 84l22-52z" fill="url(#jg)"/><path d="M78 10c8 10 26 14 42 14s34-4 42-14l6 3c-7 13-26 19-48 19s-41-6-48-19z" fill="#2b2f36"/><path d="M14 84l34 16 4-8-34-16zM226 84l-34 16-4-8 34-16z" fill="#2b2f36"/><text x="120" y="74" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="${nm.length > 9 ? 18 : 22}" fill="#23272e" letter-spacing="1">${nm}</text><text x="120" y="158" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="84" fill="#23272e">${d.num}</text></svg>`);
+  const n0 = (d.name || 'PLAYER').trim(), nm = esc((n0.length > 12 && n0.includes(' ') ? n0.split(/\s+/).pop() : n0).toUpperCase().slice(0, 12)); // v70: 긴 이름은 성(마지막 단어)
+  // v70: 좌우 소매를 같은 좌표에서 대칭으로 그린다 (오른쪽 소맷단이 소매 밖으로 튀어나오던 것)
+  const L = [[84, 12], [34, 30], [12, 80], [44, 98], [60, 78], [60, 220]], M = ([x, y]) => [240 - x, y], P = q => q.map(([x, y]) => `${x} ${y}`).join(' L');
+  const body = `M84 12 Q120 38 156 12 L${P(L.slice(1).map(M))} L${P(L.slice(1).reverse())} Z`;
+  const cuff = (a, b, s) => { const ux = (34 - 12) / 54.6 * 9 * s, uy = (30 - 80) / 54.6 * 9; return `M${a[0]} ${a[1]} L${b[0]} ${b[1]} L${(b[0] + ux).toFixed(1)} ${(b[1] + uy).toFixed(1)} L${(a[0] + ux).toFixed(1)} ${(a[1] + uy).toFixed(1)} Z`; };
+  return svg(`<svg viewBox="0 0 240 230" width="240" height="230" style="max-width:100%"><defs><linearGradient id="jg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset="1" stop-color="#d9dde3"/></linearGradient></defs><path d="${body}" fill="url(#jg)" stroke="#c4c9d1" stroke-width="1" stroke-linejoin="round"/><path d="M84 12 Q120 38 156 12 L165 16 Q120 48 75 16 Z" fill="#2b2f36"/><path d="${cuff([12, 80], [44, 98], 1)}" fill="#2b2f36"/><path d="${cuff([228, 80], [196, 98], -1)}" fill="#2b2f36"/><text x="120" y="74" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="${nm.length > 9 ? 18 : 22}" fill="#23272e" letter-spacing="1">${nm}</text><text x="120" y="158" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="84" fill="#23272e">${d.num}</text></svg>`);
 }
 const NATCHOICES = () => {
   const codes = Object.keys(C.NAT).filter(c => G.FMWORLD.NAMES[(C.NAT[c] || [])[1]]);

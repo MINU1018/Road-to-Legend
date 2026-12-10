@@ -245,6 +245,8 @@ WC.create = function (o) {
       growCore(S, { minShare: share, rating: N(6.72, .25) });
     }
     p.age = A; p.born = w.year - A;
+    // v70: 서브 포지션 (능숙 75 · 익숙 50) — 경기에서 실제로 비교·기용되는 시작 숙련도
+    if (p.pos !== 'GK') { const F = { [p.pos]: 100 }; for (const [q, l] of Object.entries(o.subs || {}).slice(0, 2)) if (C.POS.includes(q) && q !== 'GK' && q !== p.pos) F[q] = l === 'p' ? 75 : 50; p.fam = F; p.famV = 58; }
   } else WC.initOff(p);
   // 시작 구단
   const cid = o.club && w.clubs[o.club] && w.clubs[o.club].lg ? o.club : S.car.club;
@@ -498,8 +500,8 @@ const WEV = {
     { label: '"여기서 행복하다"', desc: '소문을 일축한다', out: [O(1, '팬과 구단이 안도했다', 1, {}, null, { fans: .12, mgr: .06, lean: { loyal: .6 } })] },
     { label: '여지를 남긴다', desc: '"축구는 모르는 일"', out: [O(1, '제안이 들어올 가능성이 커졌다', 0, { transferReq: 1 }, null, { fans: -.1, mgr: -.06, lean: { amb: .6 } })] },
     { label: '에이전트에게 맡긴다', desc: '말을 아낀다', out: [O(1, '조용히 지나갔다', 0, {}, null, { lean: { quiet: .2 } })] }] }; } },
-  captain: { w: S => S.car.status === 'first' && S.p.age >= 23 && ['key', 'starter'].includes(S.ss.role) && mv(S) > .1 && !S.wc.capY ? (has(S, 'leader') ? 1.4 : .5) : 0, build: S => ({ title: '주장 대행', desc: '주장이 부상으로 빠졌습니다. 감독이 당분간 완장을 맡아 달라고 합니다.', icon: 'band', opts: [
-    { label: '맡는다', desc: '책임을 진다', out: [O(.75, '라커룸을 잘 이끌었다', 1, { rep: 2 }, null, { mgr: .12, mates: .06, lean: { leader: .8 }, cap: 1 }), O(1, '부담감에 흔들렸다', -1, { form: -1, formWhy: '주장 부담' }, null, { mgr: .03, lean: { leader: .3 }, cap: 1 })] },
+  captain: { w: S => S.car.status === 'first' && S.p.age >= 23 && ['key', 'starter'].includes(S.ss.role) && mv(S) > .1 && S.wc.capY !== S.w.year && !(WC.capOn && WC.capOn(S)) ? (has(S, 'leader') ? 1.4 : .5) * (S.wc.vcap && S.wc.vcap.club === S.car.club ? 2.5 : 1) : 0, build: S => ({ title: '주장 대행', desc: '주장이 부상으로 빠졌습니다. 감독이 당분간 완장을 맡아 달라고 합니다.', icon: 'band', opts: [
+    { label: '맡는다', desc: '책임을 진다', out: [O(.75, '라커룸을 잘 이끌었다', 1, { rep: 2 }, '주장이 돌아올 때까지(3~6주) 완장을 찹니다.', { mgr: .12, mates: .06, lean: { leader: .8 }, cap: 1, capSet: 'acting' }), O(1, '부담감에 흔들렸다', -1, { form: -1, formWhy: '주장 부담' }, '주장이 돌아올 때까지 완장을 찹니다.', { mgr: .03, lean: { leader: .3 }, cap: 1, capSet: 'acting' })] },
     { label: '사양한다', desc: '내 경기에 집중', out: [O(1, '감독이 아쉬워했다', 0, {}, null, { mgr: -.04, lean: { quiet: .3 } })] }] }) },
   ntCall: { w: S => S.ss && S.ss.nt && S.ss.nt.lvl === 'A' && !S.wc.ntMet ? 2 : 0, build: S => { const M = C.ntMgrOf ? C.ntMgrOf(S.w, S.p.nat) : null; return { title: '대표팀 감독의 전화', desc: `${M ? M.n + ' ' : ''}대표팀 감독이 직접 연락했습니다. 다음 소집에 부를 생각이라고 합니다.`, icon: 'flag', opts: [
     { label: '어떤 역할이든 하겠다', desc: '헌신을 약속한다', out: [O(1, '감독이 좋아했다', 1, {}, null, { nt: .25, ntMet: 1, lean: { humble: .3 } })] },
@@ -544,7 +546,9 @@ WC.applyWC = applyWC;
 // ---------- 기존 사건에서 고를 것 ----------
 // 훈련·상점·돈으로 능력치를 사는 사건, 가짜 경질 사건은 뺀다
 // v60: 다른 기능과 겹치는 선택지는 뺀다 — 에이전트(에이전트 탭)·연봉 재협상/고정급 인상(재계약·개인 협상)·스폰서 제안(스폰서 탭)
-const KEEP = ['feud', 'mentor', 'poschange', 'party', 'sns', 'slump', 'rival', 'captain', 'callup', 'bet', 'charity', 'rumor', 'veteran', 'family', 'derby', 'bench', 'injrush', 'interview', 'heat', 'language', 'homesick', 'pain', 'newrole', 'mentee', 'fanclash', 'tour', 'number', 'critique', 'teammateinj', 'redcard', 'poach', 'stream', 'double'];
+// v70: 상대가 누군지 없는 '동료와 불화'(feud), 바로 주 포지션을 바꾸던 'poschange', 효과가 남지 않던 'captain'·'number', 가짜 '주전 부상'(teammateinj),
+// 월드 커리어 사건과 겹치는 rumor·derby·bench는 뺐다 — 같은 상황은 실명 동료·실제 부상·실제 완장/번호/기용이 바뀌는 월드 커리어 사건이 맡는다
+const KEEP = ['mentor', 'party', 'sns', 'slump', 'rival', 'callup', 'bet', 'charity', 'veteran', 'family', 'injrush', 'interview', 'heat', 'language', 'homesick', 'pain', 'newrole', 'mentee', 'fanclash', 'tour', 'critique', 'redcard', 'poach', 'stream', 'double'];
 // 칩의 숫자를 말로 바꾼다 (감독 신뢰·사기·명성·성장세)
 function qual(t) {
   if (!t) return t;
@@ -599,9 +603,43 @@ C.resolveEvent = function (S, b, oi) {
   log.six = six1.map((x, i) => [x[1], x[2] - six0[i][2]]).filter(x => x[1]);
   log.dOvr = C.ovrOf(S.p) - o0;
   log.changes = (log.changes || []).filter(([k]) => !['감독 신뢰', '명성', '재산'].includes(k) && !C.ALABEL_SET.has(k) && k !== 'OVR');
+  log.fx = o ? WC.fxOf(S, b, o) : [];
   return log;
 };
 C.ALABEL_SET = new Set(Object.values(C.ALABEL));
+// v70: 선택 결과가 실제로 바꾼 것을 짧은 말로 (보이지 않던 관계·기회·성향 변화도 드러낸다)
+WC.fxOf = function (S, b, o) {
+  const e = o.eff || {}, x = o.wc || {}, L = [], ud = (v, up, dn) => L.push([v > 0 ? up : dn, v > 0 ? 1 : -1]);
+  if (e.rep) ud(e.rep, '명성 ▲', '명성 ▼');
+  if (e.morale) ud(e.morale, '기분 ▲', '기분 ▼');
+  if (e.trust) ud(e.trust, '감독 평가 ▲', '감독 평가 ▼');
+  if (e.form) ud(e.form, '한동안 컨디션 ▲', '한동안 컨디션 ▼');
+  if (e.money) L.push([`재산 ${e.money > 0 ? '+' : '−'}${C.fmtEUR(Math.abs(e.money))}`, e.money > 0 ? 1 : -1]);
+  if (e.pot) ud(e.pot, '성장 여지 ▲', '성장 여지 ▼');
+  if (e.inj) L.push([`부상 ${e.inj}일`, -1]);
+  if (e.susp) L.push([`출전 정지 ${e.susp}경기`, -1]);
+  if (e.injp && e.injp < 1) L.push(['부상 위험 ▼', 1]);
+  if (e.lon && e.lon < 1) L.push(['노쇠화 늦춤', 1]);
+  if (e.transferReq) L.push(['다음 이적시장 제의 늘어남', 0]);
+  if (e.loanReq) L.push(['임대처 알아봄', 0]);
+  if (x.mgr) ud(x.mgr, '감독과의 관계 ▲', '감독과의 관계 ▼');
+  if (x.mates) ud(x.mates, '선수단 분위기 ▲', '선수단 분위기 ▼');
+  if (x.mate && b.e) ud(x.mate.v || .01, `${C.pName(S.w, b.e)}와의 관계 ▲`, `${C.pName(S.w, b.e)}와의 관계 ▼`);
+  if (x.fans) ud(x.fans, '팬 여론 ▲', '팬 여론 ▼');
+  if (x.nt) ud(x.nt, '대표팀 감독 평가 ▲', '대표팀 감독 평가 ▼');
+  if (x.chance) L.push([`다음 ${x.chance}경기 선발`, 1]);
+  if (x.rb) ud(x.rb, '출전 서열 ▲', '출전 서열 ▼');
+  if (x.capSet) L.push([x.capSet === 'full' ? '주장 완장' : '임시 주장 완장', 1]);
+  if (x.num) L.push([`등번호 ${x.num}번`, 0]);
+  if (x.ntNum) L.push([`대표팀 ${x.ntNum}번`, 0]);
+  if (x.posPlan) L.push([`${x.posPlan} 기용 우선`, 0]);
+  if (x.posPref) L.push([`${x.posPref} 기용 요청`, 0]);
+  if (x.posMain) L.push([`주 포지션 ${x.posMain}`, 0]);
+  if (x.famAdd) L.push([`${x.famAdd[0]} 숙련 '가능'`, 1]);
+  if (x.ask) L.push(['에이전트가 문의 시작', 0]);
+  if (x.lean) { const k = Object.keys(x.lean).sort((a, c) => x.lean[c] - x.lean[a])[0]; if (k && PER[k]) L.push([`성향: ${PER[k][0]} 쪽으로`, 0]); }
+  return L;
+};
 
 // ---------- 진행 단계 자동 처리 ----------
 // 훈련 계획·시즌 목표는 없다. 결정적 순간(경기 중 개입)도 없다

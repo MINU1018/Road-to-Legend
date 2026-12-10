@@ -15,7 +15,7 @@ U.bootIcon = (size = 14) => { const sv = document.createElementNS(NS, 'svg'); sv
   return sv; };
 // 선수 이름 (실존·생성 선수는 눌러서 선수 정보로)
 function pname(id, close, mine) {
-  const n = nameOf(id) + (id === 'ME' ? ' (나)' : '');
+  const n = nameOf(id) + (id === 'ME' ? ((C.WC && C.WC.capOn && U.S() && C.WC.capOn(U.S())) ? ' Ⓒ (나)' : ' (나)') : '');
   const linkable = id && id !== 'ME' && id[0] !== '~';
   return h('span', { class: (linkable ? 'lnk ' : '') + (id === 'ME' ? 'meName' : ''), onclick: linkable ? () => { U.openPlayer(id); } : id === 'ME' ? () => { U.openMe(); } : null }, n);
 }

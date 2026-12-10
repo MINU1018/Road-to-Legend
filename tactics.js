@@ -53,8 +53,64 @@ function posSet(x) {
   else { const p = norm(x.pos); if (p === 'LW' || p === 'RW') s.add(p === 'LW' ? 'LM' : 'RM'); if (p === 'LB' || p === 'RB') s.add(p === 'LB' ? 'LWB' : 'RWB'); }
   Object.defineProperty(x, '_ps', { value: s, enumerable: false }); return s;
 }
-const fit = (x, slot) => { const p = norm(x.pos); if (p === slot) return 1; if (slot === 'GK' || p === 'GK') return .3; if (posSet(x).has(slot)) return .97; return (NEAR[p] && NEAR[p][slot]) || .72; };
-C.posFit = fit;
+// v70: 자리 적합도는 선수별 포지션 숙련도(0~100)로 — FC27 소화 포지션 95, 생성 선수의 소화 포지션 55~88에서 시작해 실제로 선 자리만큼 늘고 안 쓰는 자리는 줄어든다
+const famV = (x, slot) => { if (C.famAt) return C.famAt(x, slot); return posSet(x).has(slot) ? 95 : 0; };
+const fit = (x, slot) => { const p = norm(x.pos); if (p === slot) return 1; if (slot === 'GK' || p === 'GK') return .3; const v = famV(x, slot), f1 = v > 0 ? Math.min(.985, .72 + v * .0026) : 0; return Math.max(f1, (NEAR[p] && NEAR[p][slot]) || .72); };
+C.posFit = fit; C.posSetOf = posSet; C.NEARPOS = NEAR;
+// ---------- v70: 포지션 숙련도 (모든 선수) ----------
+// w.pf[pid] = { 포지션: 0~100 } — 주 포지션 밖에서 뛰어 본 선수의, 뛰어서 달라진 자리만 저장 (나머지는 기본값: FC27 소화 포지션 95 · 생성 선수 소화 포지션 88/70/55)
+// w.pfs[pid] = { 포지션: 이번 시즌 선발·주요 출전 수 } — 시즌이 끝나면 쓰고 지운다
+// 실축 포변처럼: 다른 자리에서 꾸준히 뛰면 그 자리가 늘고(옆 자리도 조금), 시즌 대부분을 그 자리에서 뛰면 주 포지션이 바뀐다. 안 쓰는 자리는 시즌마다 줄어든다
+const PFB = new Map();
+const isGen = id => id && !/^\d+$/.test(id) && id[0] !== '~' && id !== 'ME';
+function famBase(x) {
+  const id = String(x.id), p = norm(x.pos), k = id + '|' + p; let b = PFB.get(k); if (b) return b;
+  b = {}; const ps = posSet(x); for (const q of ps) if (q !== p) b[q] = 95;
+  if (isGen(id) && C.altPosGen) C.altPosGen(id, p).forEach((q, i) => { q = norm(q === 'DM' ? 'CDM' : q === 'AM' ? 'CAM' : q); if (q !== p && FAMK.includes(q)) b[q] = Math.max(b[q] || 0, [88, 70, 55][i] || 50); });
+  if (PFB.size > 60000) PFB.clear(); PFB.set(k, b); return b;
+}
+C.famBase = famBase;
+C.famAt = (x, slot) => { const W = C.PFW, st = W && W[String(x.id)]; if (st && st[slot] != null) return st[slot]; return famBase(x)[slot] || 0; };
+// 표시용: [주 포지션, [포지션, 값]...] 높은 순
+C.famList = (w, id, pos) => { const x = { id: String(id), pos }, p = norm(pos), st = (w.pf || {})[String(id)] || {}, b = famBase(x), m = Object.assign({}, b, st); delete m[p]; return Object.entries(m).filter(e => e[1] >= 15).sort((a, b) => b[1] - a[1]); };
+C.famLv = v => v >= 90 ? '자연스러움' : v >= 65 ? '능숙' : v >= 40 ? '가능' : v >= 15 ? '미숙' : '';
+const PF = C.PF = {};
+// 경기 뒤: 선 자리(pos)와 본래 포지션(bp)이 다르면 그 자리가 늘고, 그 자리와 아주 가까운 자리도 조금 는다 (예: CDM에서 계속 뛰면 CM·CB)
+PF.learn = function (w, list) {
+  const W = w.pf || (w.pf = {}), T = w.pfs || (w.pfs = {});
+  for (const p of list) {
+    const id = String(p.id); if (id === 'ME' || id[0] === '~') continue;
+    const min = (p.off || 0) - (p.on || 0); if (min < 25 || !p.pos || !p.bp) continue;
+    const slot = norm(p.pos), base = norm(p.bp);
+    if (slot === base) { if (T[id]) T[id][slot] = (T[id][slot] || 0) + 1; continue; }
+    if (slot === 'GK' || base === 'GK') continue;
+    const B = famBase({ id, pos: base }); let F = W[id]; if (!F) { F = W[id] = {}; T[id] = T[id] || {}; T[id][base] = T[id][base] || 0; }
+    const g = min / 90 * 2.4, cur = F[slot] != null ? F[slot] : (B[slot] || 0); if (cur < 97) F[slot] = Math.min(97, Math.round((cur + g) * 10) / 10);
+    if (cur >= 40) { const nb = NEAR[slot] || {}; for (const k in nb) { if (nb[k] < .9 || k === base) continue; const c2 = F[k] != null ? F[k] : (B[k] || 0); if (c2 < 45) F[k] = Math.min(45, Math.round((c2 + g * .1) * 10) / 10); } }
+    (T[id] = T[id] || {})[slot] = (T[id][slot] || 0) + 1;
+  }
+};
+// 시즌이 바뀔 때: 주 포지션 변경(그 자리 출전이 원래 자리의 1.6배 이상·14경기 이상·숙련 70 이상) → 안 쓴 자리 감소
+PF.season = function (S) {
+  const w = S.w, W = w.pf || {}, T = w.pfs || {}, idx = new Map();
+  for (const cid in w.clubs) { const c = w.clubs[cid]; if (!c.sq) continue; for (const e of c.sq) if (e[0] !== 'ME' && (W[String(e[0])] || T[String(e[0])])) idx.set(String(e[0]), [e, c]); }
+  const moved = [];
+  for (const id in T) { const t = T[id], hit = idx.get(id); if (!hit) continue; const [e, c] = hit, base = norm(e[1]), F = W[id] || {};
+    let bs = null, bn = 0; const SQ = { LWB: 'LB', RWB: 'RB' }; for (const q0 in t) { const q = SQ[q0] || q0; if (q !== base && t[q0] > bn) { bn = t[q0]; bs = q; } } // 명단 포지션 코드(12개)로
+    if (bs && bn >= 14 && bn >= (t[base] || 0) * 1.6 && Math.max(F[bs] || 0, F[bs === 'LB' ? 'LWB' : bs === 'RB' ? 'RWB' : bs] || 0) >= 70 && C.POS.includes(bs)) {
+      F[base] = Math.max(F[base] || 0, 92); delete F[bs]; e[1] = bs; W[id] = F;
+      if (w.ps && w.ps[id]) w.ps[id].pos = bs;
+      moved.push([e, c, base, bs]);
+    } }
+  for (const id in W) { const F = W[id], t = T[id] || {}, hit = idx.get(id), main = hit ? norm(hit[0][1]) : null;
+    const B = famBase({ id, pos: main || '' });
+    for (const q in F) { if (q === main) { delete F[q]; continue; } if (t[q]) continue; const fl = Math.min(60, B[q] || 0); F[q] = Math.max(fl, Math.round(F[q] - 7)); if (F[q] < 12 || Math.abs(F[q] - (B[q] || 0)) < 1) delete F[q]; }
+    for (const q in F) F[q] = Math.round(F[q]); // 시즌이 끝나면 정수로 (저장 크기)
+    if (!Object.keys(F).length) delete W[id]; }
+  w.pfs = {};
+  if (C.wn) for (const [e, c, a, b] of moved.filter(m => m[0][2] >= 72).slice(0, 12)) C.wn.push(S, { d: w.cal ? w.cal.d : 0, c: 'gossip', imp: e[2] >= 80 ? 2 : 1, h: `${C.pName(w, e)}, ${a}에서 ${b}로 포지션 변경`, s: `${c.name}에서 지난 시즌 대부분을 ${b} 자리에서 뛴 ${C.pName(w, e)}(${e[3]}세)이(가) 이제 ${b}로 분류된다.`, p: [String(e[0])], cl: [c.id] });
+  return moved;
+};
 // 그 자리에서 낼 수 있는 실력 (적합도가 낮을수록 OVR이 깎인다)
 const eff = (x, slot) => { const f = fit(x, slot); return x.ovr - (1 - f) * 30 - Math.max(0, .84 - f) * 70; }; // 비슷한 자리는 조금, 전혀 다른 자리(예: 공격수 → 센터백)는 크게 깎인다
 C.posEff = eff;

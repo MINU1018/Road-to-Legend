@@ -209,9 +209,22 @@ C.matchRating = matchRating;
 // ---------- 스쿼드 내 역할 ----------
 const ROLELABEL = { key: '핵심 선수', starter: '주전', rotation: '로테이션', backup: '백업', reserve: '스쿼드 외', youth: '유스' };
 C.ROLELABEL = ROLELABEL;
+// v70: 내 선수도 여러 자리 중 감독이 쓸 자리에 선다 — 주 포지션 + 숙련 40 이상(가능·능숙) 자리를 비교해 서열이 가장 좋은 곳
+const famPenAt = (p, q) => { const f = p.fam && p.fam[q] != null ? p.fam[q] : (q === p.pos ? 100 : 0); return f >= 65 ? 0 : Math.round((65 - f) / 65 * 6); };
+C.famPenAt = famPenAt;
+C.effAt = (p, q) => C.ovrOf(p, q) + C.modSum(p) - famPenAt(p, q);
+C.posCands = S => { const p = S.p; if (p.pos === 'GK') return ['GK']; const F = C.famOf(p), L = [p.pos]; for (const q of Object.keys(F).sort((a, b) => F[b] - F[a])) if (q !== p.pos && q !== 'GK' && F[q] >= 40 && L.length < 5) L.push(q); return L; };
+// 주 포지션이 아닌 자리는 조금 덜 고려된다. 감독과 정한 자리(posPlan)·내가 원한 자리(posPref)는 치우침
+C.posBias = (S, q) => { const W = S.wc || {}; let b = (q === S.p.pos ? 0 : -1.2) + (C.WC && C.WC.capOn && C.WC.capOn(S) ? .8 : W.vcap && W.vcap.club === S.car.club ? .3 : 0); /* 주장은 감독이 웬만해선 빼지 않는다 */ if (W.posPlan && W.posPlan.q === q && W.posPlan.club === S.car.club) b += 2.2; if (W.posPref && W.posPref.club === S.car.club && W.posPref.q !== q) b -= 1.4; return b; };
+const RKX = ['reserve', 'backup', 'rotation', 'starter', 'key'];
 function squadRole(S, clubId) {
-  const p = S.p, c = S.w.clubs[clubId], slot = C.SLOT[p.pos];
-  const me = C.effOvr(p) + (S.car.trust - 50) * .06 + (S.car.formAdj || 0) + (S.car.bias || 0) + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) // 월드 커리어: 감독과의 관계가 작은 치우침으로
+  const L = C.posCands(S); let best = null;
+  for (const q of L) { const r = squadRole1(S, clubId, q); r.pos = q; const sc = RKX.indexOf(r.role) * 10 - r.rank + (q === S.p.pos ? .5 : 0); if (!best || sc > best.sc) { best = r; best.sc = sc; } }
+  return best;
+}
+function squadRole1(S, clubId, q0) {
+  const p = S.p, c = S.w.clubs[clubId], q = q0 || p.pos, slot = C.SLOT[q];
+  const me = C.effAt(p, q) + C.posBias(S, q) + (S.car.trust - 50) * .06 + (S.car.formAdj || 0) + (S.car.bias || 0) + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) // 월드 커리어: 감독과의 관계가 작은 치우침으로
     + (S.wc && C.perfEdge && S.hist ? C.perfEdge(S, c) : 0); // v60: 직전·이번 시즌 활약(평점·출전·수상)도 서열에 들어간다 — 리그 베스트가 다음 시즌 갑자기 백업이 되지 않게
   const riv = c.lite ? C.liteRivals(c, slot, S.w.year) : c.sq.filter(e => C.SLOT[e[1]] === slot).map(e => e[2]).sort((a, b) => b - a);
   const rank = riv.filter(v => v > me + .5).length;
@@ -401,10 +414,21 @@ C.famOf = function (p) {
 };
 // 경기에서 실제로 선 자리(rec.pp)에서 뛴 시간·평점만큼 익숙해진다 (미숙 → 익숙 → 능숙). 한 시즌 주전이면 대략 미숙 → 능숙
 C.famSync = function (S) {
-  const ss = S.ss, p = S.p; if (!ss || !p) return; const F = C.famOf(p);
+  const ss = S.ss, p = S.p; if (!ss || !p) return; const F = C.famOf(p), NB = C.NEARPOS || {}, N = ss.posN = ss.posN || {};
   for (const m of ss.matches) { if (!m.played || m.ppd) continue; m.ppd = 1; const q = m.pp || p.pos; if (!q) continue;
     const g = (m.min || 0) / 90 * clamp(2.6 + ((m.rating || 6.6) - 6.6) * 2.2, .6, 5.5), old = F[q] || 0; F[q] = Math.min(100, old + g);
+    if (m.comp !== 'youth' && (m.start || (m.min || 0) >= 45)) N[q] = (N[q] || 0) + 1;
+    // v70: 아주 가까운 자리도 조금 익숙해진다 (CDM에서 계속 뛰면 CM·CB 쪽으로 분화)
+    if (q !== 'GK' && (F[q] || 0) >= 40) for (const k in NB[q] || {}) if (NB[q][k] >= .9 && k !== p.pos && (F[k] || 0) < 45) F[k] = Math.min(45, (F[k] || 0) + g * .1);
     const L0 = C.FAMLV(old)[0], L1 = C.FAMLV(F[q])[0]; if (L0 !== L1 && F[q] >= 15 && C.news) C.news(S, `${p.name}, ${q} 자리가 ${L1} 단계가 됐다`, 'info', false); }
+};
+// v70: 시즌 끝 — 안 쓴 자리는 줄고(능숙한 다른 자리는 많아야 2개: 덜 쓴 쪽이 더 빨리 준다), 한 시즌 대부분을 다른 자리에서 뛰었으면 주 포지션 변경을 묻는다
+C.famSeason = function (S) {
+  const ss = S.ss, p = S.p; if (!ss || !p || p.pos === 'GK') return; C.famSync(S); const F = C.famOf(p), N = ss.posN || {}, main = p.pos;
+  let bq = null, bn = 0, tot = 0; for (const q in N) { tot += N[q]; if (q !== main && N[q] > bn) { bn = N[q]; bq = q; } }
+  if (bq && bn >= 15 && bn >= tot * .55 && (F[bq] || 0) >= 75 && S.wc) S.wc.q.push({ id: 'posSwitch', q: bq, n: bn, tot, force: 1 });
+  const hi = Object.keys(F).filter(q => q !== main && F[q] >= 65).sort((a, b) => (N[b] || 0) - (N[a] || 0) || F[b] - F[a]);
+  for (const q of Object.keys(F)) { if (q === main) continue; const n = N[q] || 0; let d = n >= 6 ? 0 : n >= 3 ? 2 : n ? 4 : 7; if (hi.indexOf(q) >= 2) d += 8; F[q] = Math.max(0, F[q] - d); if (F[q] < 10) delete F[q]; }
 };
 // ---------- 시즌 진행 ----------
 // hooks.moment(ctx) → Promise<{goal?, saved?, ok}>  (없으면 자동 처리)
@@ -478,16 +502,22 @@ C.proForm = proForm;
 const RKI = { reserve: 0, backup: 1, rotation: 2, starter: 3, key: 4 };
 function moOf(S) { return clamp(((S.ss && S.ss.mo) || [0, 0])[1], -5, 5); }
 function standing(S, kind) {
-  const ss = S.ss, p = S.p, w = S.w, c = w.clubs[ss.club], slot = C.SLOT[p.pos], n = C.SLOTN[slot] || 1, MD = C.MD;
+  const ss = S.ss, p = S.p, w = S.w, c = w.clubs[ss.club], MD = C.MD;
   const prev = MD && MD.prevXI ? MD.prevXI(w, c.id) : null, SU = w.susp || {};
-  const nz = () => N(0, .35);
-  let riv;
-  if (c.lite || !c.sq) riv = C.liteRivals(c, slot, w.year).map(v => v + nz());
-  else riv = c.sq.filter(e => C.SLOT[e[1]] === slot && !e[14] && !SU[String(e[0])]).map(e => { const id = String(e[0]); return e[2] + (MD ? MD.moOf(w, id) * .75 + MD.prefOf(c.id, id, w.year) + (prev ? (prev.get(id) || 0) * 1.7 : 0) : 0) + nz(); });
-  riv.sort((a, b) => b - a);
-  const car = S.car;
-  const me = C.effOvr(p) + moOf(S) * .75 + (car.trust - 50) * .05 + (car.formAdj || 0) * .6 * Math.min(1, (ss.recent || []).length / 4) + (car.bias || 0) * .5 + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) + (ss.xs === 'S' ? 1.7 : ss.xs === 'R' ? 1 : 0) + nz();
-  return { rank: riv.filter(v => v > me).length, n, me, riv };
+  const nz = () => N(0, .35), car = S.car;
+  const base = moOf(S) * .75 + (car.trust - 50) * .05 + (car.formAdj || 0) * .6 * Math.min(1, (ss.recent || []).length / 4) + (car.bias || 0) * .5 + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) + (ss.xs === 'S' ? 1.7 : ss.xs === 'R' ? 1 : 0);
+  let best = null;
+  for (const q of C.posCands(S)) {
+    const slot = C.SLOT[q], n = C.SLOTN[slot] || 1; let riv;
+    if (c.lite || !c.sq) riv = C.liteRivals(c, slot, w.year).map(v => v + nz());
+    else riv = c.sq.filter(e => C.SLOT[e[1]] === slot && !e[14] && !SU[String(e[0])]).map(e => { const id = String(e[0]); return e[2] + (MD ? MD.moOf(w, id) * .75 + MD.prefOf(c.id, id, w.year) + (prev ? (prev.get(id) || 0) * 1.7 : 0) : 0) + nz(); });
+    riv.sort((a, b) => b - a);
+    const me = C.effAt(p, q) + C.posBias(S, q) + base + nz(), rank = riv.filter(v => v > me).length;
+    const sc = (n - rank) * 10 + (me - (riv[n - 1] != null ? riv[n - 1] : me - 3)) * .3 + (q === p.pos ? .6 : 0);
+    if (!best || sc > best.sc) best = { rank, n, me, riv, pos: q, sc };
+  }
+  ss._mp = best.pos; // 이번 경기에 설 자리
+  return best;
 }
 C.standing = standing;
 // 이적 때 약속받은 역할이 지금 살아 있는가: 최근 5경기 평균 평점 6.25 미만이면 약속도 끝난다
@@ -599,7 +629,10 @@ async function userMatch(S, o, hooks) {
   let rec = { d: o.d, comp: o.compKey, compName: o.compName, stage: o.stage || '', opp: o.opp, oppName: o.oppName, home: o.home, gf: 0, ga: 0, played: false, club: S.car.club || ss.club }; // v57: 시즌 중 이적 — 경기마다 뛴 구단
   if (sel && !sel.bench) {
     C._qm = null; // 내가 뛴 경기는 내 경기 결과를 쓴다
-    const r = playerMatch(p, { adj: (o.adj || (ss.breakout && ss.role === 'youth' ? 4 : 0)) + (o.kind === 'Y' ? 0 : moOf(S)), lamT, lamO, minutes: sel.minutes, start: sel.start, sT: myStr, sO: o.oppStr, penTaker: ss.penTaker && sel.start, fkTaker: ss.fkTaker && sel.start, comp: o.kind });
+    // v70: 이번 경기에 선 자리 (감독 기용). 기록·평점·포지션 숙련도·라인업이 이 자리 기준
+    const mp = o.kind === 'N' || o.kind === 'Y' ? p.pos : (ss._mp || (ss.sr && ss.sr.pos) || p.pos); ss._mp = null;
+    const pq = mp === p.pos ? p : Object.assign(Object.create(p), { pos: mp }); rec.pp = mp; rec.pos = mp;
+    const r = playerMatch(pq, { adj: (o.adj || (ss.breakout && ss.role === 'youth' ? 4 : 0)) + (o.kind === 'Y' ? 0 : moOf(S)), lamT, lamO, minutes: sel.minutes, start: sel.start, sT: myStr, sO: o.oppStr, penTaker: ss.penTaker && sel.start, fkTaker: ss.fkTaker && sel.start, comp: o.kind });
     rec.gf = r.gf; rec.ga = r.ga; rec.st = r.st; rec.shots = r.shots; rec.played = true; rec.start = sel.start; rec.min = r.st.min; rec.on = sel.start ? 0 : 90 - sel.minutes; // 퇴장이면 그 순간까지
     // 결정적 순간
     // 결정적 순간: 유스·친선전·대승/대패 경기는 제외하고, 승부가 걸린 접전에서만
@@ -620,7 +653,7 @@ async function userMatch(S, o, hooks) {
       }
     }
     const res = rec.gf > rec.ga ? 1 : rec.gf < rec.ga ? -1 : 0;
-    rec.rating = matchRating(p, rec.st, res);
+    rec.rating = matchRating(pq, rec.st, res);
     if ((o.imp || 0) >= 2 && C.hasTrait && C.hasTrait(p, 'bigGame')) rec.rating = Math.min(10, +(rec.rating + .2).toFixed(1));
     if (rec.rating) { rec.st.ratingSum = rec.rating; rec.st.rated = 1; }
     if (C.RL) try { C.RL.after(S, rec, o); } catch (e) { console.error(e); } // v66: 해외 적응 보정 · 컵 출전 기록
@@ -808,6 +841,7 @@ C.lgMinApps = gp => Math.max(3, Math.ceil((gp || 30) * .15));
 function finishSeason(S) {
   const ss = S.ss, w = S.w, p = S.p;
   ss.on = false;
+  try { if (C.famSeason) C.famSeason(S); } catch (e) { console.error(e); } // v70
   // 내 리그 시즌 결과 (세계 달력이 시즌을 마감할 때 남긴 값)
   const lgD = ss.lgDone;
   const lg = lgD ? w.lg[lgD.id] : leagueOf(S, ss.club);

@@ -33,8 +33,12 @@ U.pfInfoCard = function (s, pid, e, c, P) {
   const main = F ? F[2] : pos ? (pos === 'CDM' ? 'DM' : pos === 'CAM' ? 'AM' : pos) : null;
   let others = F ? FAMK.filter((k, i) => (F[3] >> i) & 1 && k !== main) : [];
   if (!others.length && pos && C.altPosGen) others = C.altPosGen(pid, pos).filter(k => k !== main); // v60: 다른 포지션 정보가 없는 선수
+  // v70: 경기에서 실제로 쓰는 포지션 숙련도 (뛴 자리는 늘고 안 쓰면 준다) — 주 포지션은 지금 소속 명단 기준
+  const curMain = e ? e[1] : pos, FL = curMain && C.famList ? C.famList(w, pid, curMain) : null, SH = k => k === 'CDM' ? 'DM' : k === 'CAM' ? 'AM' : k;
+  const famOf = {}; let mainX = main;
+  if (FL) { mainX = SH(curMain); others = FL.map(([k]) => SH(k)).filter(k => k !== mainX).slice(0, 5); for (const [k, v] of FL) famOf[SH(k)] = v; }
   const pitch = h('div', { class: 'pfpitch' }, U.svg('<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" fill="none" stroke="rgba(255,255,255,.14)" stroke-width=".8"><rect x="1" y="1" width="98" height="98" rx="3"/><line x1="1" y1="50" x2="99" y2="50"/><circle cx="50" cy="50" r="10"/><rect x="25" y="1" width="50" height="14"/><rect x="25" y="85" width="50" height="14"/></svg>'),
-    ...[main].concat(others).filter(Boolean).map((k, i) => { const xy = PXY[k] || [50, 50]; return h('span', { class: 'pfpm' + (i ? ' alt' : ' main'), title: i ? '소화 가능' : '주 포지션', style: { left: xy[0] + '%', top: xy[1] + '%', opacity: i ? .6 : 1 } }, PSH[k] || k); }));
+    ...[mainX].concat(others).filter(Boolean).map((k, i) => { const xy = PXY[k] || [50, 50], v = famOf[k]; return h('span', { class: 'pfpm' + (i ? ' alt' : ' main'), title: i ? (v != null ? `${C.famLv(v)} (${Math.round(v)})` : '소화 가능') : '주 포지션', style: { left: xy[0] + '%', top: xy[1] + '%', opacity: i ? (v != null ? Math.max(.3, Math.min(.85, v / 110)) : .6) : 1 } }, PSH[k] || k); }));
   if (e && c && C.mkt) { const bo = e[24] || (C.mkt && w.lg[c.lg] && w.lg[c.lg].nation === 'ESP' ? C.mkt.buyout(w, e, c) : 0); if (bo) cells.push([C.fmtEUR(bo * 1e4), '바이아웃 조항']); }
   const tags = [];
   if (e && C.mkt) {
