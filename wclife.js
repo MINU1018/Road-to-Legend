@@ -97,11 +97,11 @@ function interestTick(S) {
   // 새로 지켜보기 시작하는 구단
   const want = clamp(Math.round(1.5 + form * 1.6 + (S.p.rep || 0) / 30 + agA(S, 'net') * .4 - Math.max(0, S.p.age - 29) * .4), 0, 7);
   if (next.length < want) {
-    const lo = pv - 3, hi = pv + 6.5;
+    const IV = C.TX && C.TX.invest ? C.TX.invest(S) : { gap: 0, tgt: pv }, lo = pv - 3, hi = Math.max(pv + 6.5, IV.gap >= 6 ? IV.tgt + 3 : 0); // v71: 잠재력 높은 유망주는 위 수준 구단도 지켜본다
     const X = C.TX && C.TX.st ? C.TX.st(S) : null, v0 = C.TX ? C.TX.val(S) : 0;
     const cands = Object.values(w.clubs).filter(c => c.lg && c.id !== me && !old.has(c.id) && !next.some(x => x.c === c.id) && c.str >= lo && c.str <= hi && w.lg[c.lg] && w.lg[c.lg].tier <= 2 && !(X && X.cool && X.cool[c.id] > S.w.cal.d) && !(C.TX && C.TX.afford(S, c) < v0 * .5));
     for (let i = next.length; i < want && cands.length; i++) {
-      const c = wpick(cands, c => { let x = 1; const n = w.lg[c.lg].nation; if (n === S.p.nat) x *= 1.5; if (C.leagueOf(S) && n === C.leagueOf(S).nation) x *= 1.4; if (c.str > (cur.str || 0)) x *= 1.5; if (c.str < (cur.str || 0) - 5) x *= .5; x *= lgW(w, c.lg); if (C.rivalOf && C.rivalOf(me, c.id) >= 2) x *= .35; return x * Math.exp(C.N(0, .4)); });
+      const c = wpick(cands, c => { let x = 1; const n = w.lg[c.lg].nation; if (n === S.p.nat) x *= 1.5; if (C.leagueOf(S) && n === C.leagueOf(S).nation) x *= 1.4; if (c.str > (cur.str || 0)) x *= 1.5; if (c.str < (cur.str || 0) - 5) x *= .5; x *= lgW(w, c.lg); if (C.TX && C.TX.geo) x *= C.TX.geo(S, c, 'transfer'); if (C.rivalOf && C.rivalOf(me, c.id) >= 2) x *= .35; return x * Math.exp(C.N(0, .4)); });
       if (!c) break; cands.splice(cands.indexOf(c), 1);
       next.push({ c: c.id, s: rnd(.7, 1.5) + Math.max(0, form) * .4, d: S.w.cal.d, why: pick(form > .4 ? ['최근 활약', '경기력 상승', '스카우트 보고'] : ['스카우트 보고', '포지션 보강', '장기 관찰']) });
     }

@@ -715,7 +715,8 @@ function genOffers(S, win) {
   const last = S.hist[S.hist.length - 1];
   const rating = last && last.total && last.total.rated >= 8 ? last.rating : last && last.youth && last.youth.rated >= 8 ? Math.min(7.1, last.youthRating - .3) : 6.75;
   const pe = C.potEstimate(p);
-  let lam = 2.1 + clamp((rating - 6.85) * 2.6, -1.4, 3) + (age <= 22 && pe.est >= C.ovrOf(p) + 6 ? 1.2 : 0) - Math.max(0, age - 29) * .38 + (S.flags.transferReq ? 1.5 : 0) + (S.flags.superAgent ? 1 : 0);
+  const IV = C.TX && C.TX.invest ? C.TX.invest(S) : { gap: 0, tgt: C.ovrOf(p) };
+  let lam = 2.1 + clamp((rating - 6.85) * 2.6, -1.4, 3) + (age <= 22 && pe.est >= C.ovrOf(p) + 6 ? 1.2 + Math.min(1.5, (IV.gap - 6) * .12) : 0) - Math.max(0, age - 29) * .38 + (S.flags.transferReq ? 1.5 : 0) + (S.flags.superAgent ? 1 : 0);
   lam *= C.diff().off;
   if (win === 'winter') lam *= .45;
   if (car.status === 'free') lam += 1;
@@ -724,14 +725,14 @@ function genOffers(S, win) {
   if (age <= 18 && car.status === 'youth') n = Math.min(n, 3);
   const cands = Object.values(w.clubs).filter(c => c.lg && c.id !== car.club && !(car.parent && c.id === car.parent));
   const sig = 3.2;
-  const target = pv + (age <= 23 ? 1.5 : 0);
+  const target0 = pv + (age <= 23 ? 1.5 : 0);
   const out = [];
   for (let i = 0; i < n; i++) {
+    const inv = IV.gap >= 6 && i % 2 === 1, target = inv ? Math.max(target0, IV.tgt) : target0; // v71: 둘 중 하나는 투자형 (잠재력을 보고 사는 위 수준 구단)
     const c = wpick(cands, c => {
-      let x = Math.exp(-Math.pow(c.str - target, 2) / (2 * sig * sig));
+      let x = Math.exp(-Math.pow(c.str - target, 2) / (2 * sig * sig)) * (C.TX && C.TX.geo ? C.TX.geo(S, c, 'transfer') : 1);
       const ln = w.lg[c.lg].nation;
-      if (ln === p.nat) x *= 1.7;
-      if (C.leagueOf(S) && ln === C.leagueOf(S).nation) x *= 1.4;
+      if (!(C.TX && C.TX.geo)) { if (ln === p.nat) x *= 1.7; if (C.leagueOf(S) && ln === C.leagueOf(S).nation) x *= 1.4; }
       if (age >= 31 && ['SAU', 'USA', 'QAT', 'CHN'].includes(ln)) x *= 2.6;
       if (age >= 33 && w.lg[c.lg].tier >= 2) x *= 1.5;
       if (age <= 21 && c.str >= 80 && pe.est >= 84 && rating >= 7) x *= 1.5;
@@ -763,10 +764,11 @@ function genOffers(S, win) {
   // 임대 제안 (젊고 출전이 적을 때)
   const contractOK = car.status === 'youth' ? true : car.contract >= w.year;
   const st0 = S.stance || {};
-  if (car.status !== 'free' && contractOK && !st0.expired && !st0.release && !st0.youthEnd && age <= 22 && (S.flags.loanReq || ['backup', 'reserve'].includes(S.lastRole) || car.status === 'youth' && age >= 18)) {
+  if (car.status !== 'free' && contractOK && !st0.expired && !st0.release && !st0.youthEnd && age <= 22 && (S.flags.loanReq || ['backup', 'reserve'].includes(S.lastRole) || (S.lastRole === 'rotation' && age <= 20) || car.status === 'youth' && age >= 18)) {
     const me = C.ovrOf(p);
-    const lc = Object.values(w.clubs).filter(c => c.lg && c.id !== car.club && c.str < w.clubs[car.club].str - 2 && Math.abs(c.str - (me + 2)) < 5);
-    shuffle(lc).slice(0, rint(1, 3)).forEach(c => out.push({ type: 'loan', club: c.id, fee: 0, wage: Math.round(car.wage), years: 1, role: roleAt(S, c) }));
+    // v71: 같은 나라 하부 리그·가까운 큰 리그 위주 (전 세계 아무 구단이 아니라)
+    if (C.TX && C.TX.pickLoan) { const have = new Set(out.map(o => o.club)), k = rint(2, win === 'winter' ? 2 : 4); for (let i = 0; i < k; i++) { const c = C.TX.pickLoan(S, have); if (!c) break; have.add(c.id); out.push({ type: 'loan', club: c.id, fee: 0, wage: Math.round(car.wage), years: 1, role: roleAt(S, c) }); } }
+    else { const lc = Object.values(w.clubs).filter(c => c.lg && c.id !== car.club && c.str < w.clubs[car.club].str - 2 && Math.abs(c.str - (me + 2)) < 5); shuffle(lc).slice(0, rint(1, 3)).forEach(c => out.push({ type: 'loan', club: c.id, fee: 0, wage: Math.round(car.wage), years: 1, role: roleAt(S, c) })); }
   }
   S.flags.loanReq = 0; S.flags.transferReq = 0;
   return out;
@@ -780,7 +782,7 @@ function fallbackOffers(S, k, pv, opt) {
   const cands = Object.values(w.clubs).filter(c => c.lg && c.id !== car.club && !(car.parent && c.id === car.parent) && c.str >= lo && c.str <= hi && !(S.offers || []).some(o => o.club === c.id));
   const out = [], free = car.status === 'free' || (car.contract < w.year && car.status !== 'youth');
   for (let i = 0; i < k && cands.length; i++) {
-    const c = wpick(cands, c => { const ln = w.lg[c.lg].nation; let x = 1; if (ln === p.nat) x *= 2; if (C.leagueOf(S) && ln === C.leagueOf(S).nation) x *= 1.6; if (age >= 30 && ['KSA', 'USA', 'QAT', 'CHN', 'AUS', 'JPN'].includes(ln)) x *= 1.8; if (w.lg[c.lg].tier >= 4) x *= .4; return x * Math.exp(N(0, .4)); });
+    const c = wpick(cands, c => { const ln = w.lg[c.lg].nation; let x = C.TX && C.TX.geo ? C.TX.geo(S, c, 'transfer') : 1; if (ln === p.nat) x *= 2; if (C.leagueOf(S) && ln === C.leagueOf(S).nation) x *= 1.6; if (age >= 30 && ['KSA', 'USA', 'QAT', 'CHN', 'AUS', 'JPN'].includes(ln)) x *= 1.8; if (w.lg[c.lg].tier >= 4) x *= .4; return x * Math.exp(N(0, .4)); });
     if (!c) break; cands.splice(cands.indexOf(c), 1);
     const nation = w.lg[c.lg].nation;
     let wage = wageFor(c, ovr, nation);

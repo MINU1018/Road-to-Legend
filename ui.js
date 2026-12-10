@@ -657,7 +657,7 @@ function navGroups() {
     ['관전', [['wsim', '홈', 'home'], ['news', '뉴스', 'news'], ['sched', '일정', 'cal']]],
     ['세계 축구', [['table', '대회', 'cup'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['stats', '데이터·랭킹', 'chart'], ['db', '선수·팀', 'search']]]];
   return [
-    S && S.wc ? ['내 커리어', [['career', '홈', 'home'], ['profile', '내 선수', 'user'], ['txc', '이적센터', 'swap'], ['club', '내 구단', 'shield'], ['mx', '내 경기', 'play']]] :
+    S && S.wc ? ['내 커리어', [['career', '홈', 'home'], ['profile', '내 선수', 'user'], ['txc', '이적센터', 'swap'], ['club', '내 구단', 'shield'], ['mx', '내 경기', 'play'], ['cards', '카드 컬렉션', 'award']]] :
     ['내 커리어', [['career', '홈', 'home'], ['profile', '선수 프로필', 'user'], ['attrs', '능력치', 'bars'], ['records', '시즌 기록', 'list'], ['mx', '내 경기', 'play'], ['value', '이적·가치', 'coin'], ['trophies', '트로피', 'cup'], ['ach', '도전과제', 'star'], ['inj', '부상', 'plus']]],
     ['세계 축구', [['news', '뉴스', 'news'], ['sched', '일정', 'cal'], ['table', '대회', 'cup'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['stats', '데이터·랭킹', 'chart'], ['db', '선수·팀', 'search']]], // v61: 데이터센터·파워랭킹·경기 탐색은 '데이터·랭킹' 한 곳에
     ['도움말', [['guide', '어디서 보나요?', 'list']]]];
@@ -690,7 +690,7 @@ function guidePage() {
     ['발롱도르·골든보이·역대 수상 (선정 이유)', '시상·역사', go('hist')],
     ['데이터센터·파워랭킹·경기 탐색', '데이터·랭킹', go('stats')],
     ['다른 선수·구단·감독 찾기', '선수·팀 (위 검색창)', go('db')],
-    ['선수 카드', '내 선수 위쪽 \'선수 카드\' 버튼 · 단축키 C', null],
+    ['선수 카드·카드 컬렉션', '내 커리어 > 카드 컬렉션 · 단축키 C', go('cards')],
     ['스킨·화이트 모드·화면 크기', '설정 (톱니바퀴)', null]];
   return h('div', { class: 'wrap screen' }, h('div', { class: 'ehead', style: { margin: '18px 0 12px' } }, h('h1', null, '어디서 보나요?'), h('div', { class: 'mute' }, '찾는 정보가 어느 화면에 있는지')),
     h('div', { class: 'panel' }, h('div', { class: 'guidel' }, ...R.map(([a, b, l]) => h('div', { class: 'guider' }, h('b', null, a), h('span', { class: 'mute' }, b), l || h('span'))))));
@@ -1263,30 +1263,42 @@ function simBlock() {
   const inWin = w.cal.win && today >= w.cal.win.d0 && today <= w.cal.win.d1;
   out.push(h('div', { class: 'chg' }, ROLECHIP(ss.role), lg ? h('span', { class: 'chip' }, lg.name) : null, ss.cont ? h('span', { class: 'chip gold' }, C.COMPS[ss.cont].name) : null, ss.nt ? h('span', { class: 'chip blue' }, ss.nt.lvl === 'A' ? '국가대표 발탁' : `${ss.nt.lvl} 대표팀`) : null, ss.penTaker ? h('span', { class: 'chip' }, 'PK 전담') : null, inWin ? h('span', { class: 'chip good' }, w.cal.win.kind === 'summer' ? '여름 이적시장 진행 중' : '겨울 이적시장 진행 중') : null, ss.inj > 0 ? h('span', { class: 'chip bad' }, `부상 · ${ss.inj}일`) : null));
   const gc = goalChip(); if (gc) out.push(gc);
-  if (S.wc && U.seasonProg) { const sp = U.seasonProg(S); if (sp) out.push(sp); } // v69: 시즌 진행
-  // 다음 일정
+  // v71: 정보 위계 — ① 다음 경기 카드 + 진행 버튼(주 행동) ② 더 멀리 진행(접기) ③ 일정·직전 경기·시즌 진행은 한 번에 하나만 (전환)
   const fx = C.userFixtures(S).filter(f => !f.done && f.d > today);
   const KN = { L: '리그', C: ss.cupName || '컵', LC: ss.lcupName || '리그컵', E: ss.cont ? C.COMPS[ss.cont].short : '대륙 대회', N: 'A매치', Y: C.yLab(S) };
-  // 월드 커리어: 직전 경기(내 출전·평점·골 시간)를 진행 버튼 바로 위에
-  if (S.wc && U.wcMyRow) { const last = ss.matches.filter(m => m.comp !== 'youth' || m.played).slice(-3).reverse();
-    if (last.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, '직전 경기'), h('div', { class: 'wcml', style: { padding: 0 } }, ...last.map(m => U.wcMyRow(m, U.wcOpenMine ? U.wcOpenMine(m) : null))))); }
-  const lastL = fx.filter(f => f.last); // v60: 시즌 마지막 경기 (대회별)
-  if (fx.length) out.push(h('div', { class: 'upnext' }, h('div', { class: 'lbl' }, `다음 경기 (남은 ${fx.length}경기)`, lastL.length ? h('small', { class: 'mute', style: { marginLeft: '8px', fontWeight: 400 } }, '시즌 마지막: ' + lastL.map(f => `${f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k} ${C.fmtDate(f.d)}`).join(' · ')) : null), ...fx.slice(0, 4).map(f => h('div', { class: 'uprow' }, h('span', { class: 'mute' }, C.fmtDateY(f.d)), h('span', { class: 'chip' }, f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k, (f.k === 'L' || f.k === 'Y') && U.fxTag(f) ? h('small', { class: 'fxrd' }, ' ' + U.fxTag(f)) : null, f.last ? h('b', { class: 'lastfx', title: '이번 시즌 이 대회 마지막 경기' }, f.k === 'L' ? ' · 최종전' : ' · 마지막 경기') : null), h('span', null, f.nat ? h('span', null, h('span', { class: 'lnk', onclick: () => U.openNat(f.opp) }, C.natName(f.opp)), ` · ${f.stage || ''}`) : f.opp ? h('span', null, f.home ? '홈 · ' : '원정 · ', h('span', { class: w.clubs[f.opp] ? 'lnk' : '', onclick: w.clubs[f.opp] ? () => U.openClub(f.opp) : null }, (w.clubs[f.opp] || {}).name || '')) : f.stage || ''), h('span', { class: 'mute', style: { fontSize: '11px' } }, f.d - today === 1 ? '내일' : `${f.d - today}일 뒤`)))));
-  const big = C.calUpcoming(S, today, 40).filter(e => e.k !== 'lg' || e.nat === ss.nat).slice(0, 4);
-  if (big.length) out.push(h('div', { class: 'mute', style: { fontSize: '12px' } }, '다가오는 일정: ', ...big.map(e => h('span', { class: 'chip', style: { marginRight: '4px' } }, e.d <= today && e.d2 ? `${e.t} 진행 중 (~${C.fmtDate(e.d2)})` : `${C.fmtDate(e.d)} ${e.t}`))));
+  const cname = f => f.k === 'E' && f.comp ? C.COMPS[f.comp].short : KN[f.k] || f.k;
   st.speed = 'fast'; // v58: 경기 연출(단계별·자동·빠르게·즉시) 선택은 없앴다 — 경기 중계 설정만 쓴다
-  // 진행: 기본은 경기 단위, 달력에서 날짜를 누르면 그날까지
   const nf = fx.find(f => f.d <= end - 1);
-  const nfTxt = nf ? `${C.fmtDate(nf.d)} (${'일월화수목금토'[C.toDate(nf.d).getUTCDay()]}) ${U.fxTag(nf) && nf.k !== 'N' ? `[${(nf.k === 'E' && nf.comp ? C.COMPS[nf.comp].short : KN[nf.k] || '')} ${U.fxTag(nf)}] ` : ''}${nf.nat ? `A매치 · ${C.natName(nf.opp)}` : nf.opp ? (nf.home ? '홈 · ' : '원정 · ') + ((w.clubs[nf.opp] || {}).name || '') : (KN[nf.k] || '')}` : '';
+  const dow = d => '일월화수목금토'[C.toDate(d).getUTCDay()];
+  const nfTxt = nf ? `${C.fmtDate(nf.d)} (${dow(nf.d)}) ${nf.nat ? `A매치 · ${C.natName(nf.opp)}` : nf.opp ? (nf.home ? '홈 · ' : '원정 · ') + ((w.clubs[nf.opp] || {}).name || '') : (KN[nf.k] || '')}` : '';
   // v59: '시즌 끝까지'는 이번 시즌 내 마지막 경기까지만 — 그 뒤 휴식기(여름 이적시장)는 한 주씩 또는 고비마다 진행
   const lastFx = fx.length ? fx[fx.length - 1].d : null, seasonT = lastFx != null && lastFx < end - 1 ? lastFx : end - 1;
   const wk = Math.min(end - 1, today + 7), offTxt = `${endTxt}까지 (${C.fmtDate(end - 1)})`;
-  out.push(h('div', { class: 'nextbtn', id: 'runBtn' },
-    h('button', { class: 'btn', onclick: () => runTo(Math.min(nf ? nf.d : wk, end - 1)) }, nf ? `다음 경기 ▸  ${nfTxt}` : wk < end - 1 ? `1주 진행 ▸  ${C.fmtDate(wk)}` : `${endTxt}까지 ▸`),
-    nf ? h('button', { class: 'btn ghost sm', title: '이번 시즌 내 마지막 경기까지 진행합니다 (휴식기·이적시장은 넘기지 않습니다)', onclick: () => runTo(seasonT) }, lastFx != null && lastFx < end - 1 ? `마지막 경기까지 (${C.fmtDate(lastFx)})` : `${endTxt}까지`)
-      : wk < end - 1 ? h('button', { class: 'btn ghost sm', title: '휴식기와 이적시장을 한 번에 넘깁니다', onclick: () => runTo(end - 1) }, offTxt) : null));
-  // v58: 이적시장·A매치 기간·큰 대회 기준으로 끊어 진행
-  if (S.wc) { const ms = milestones(today, end); if (ms.length) out.push(h('div', { class: 'msrow' }, h('span', { class: 'lbl' }, '고비까지 진행'), h('div', { class: 'msbtns' }, ...ms.map(x => h('button', { class: 'btn ghost sm', title: x.why, onclick: () => runTo(x.d) }, h('b', null, x.t), h('small', { class: 'mute' }, ` ${C.fmtDate(x.d)}`)))))); }
+  const oppEl = f => f.nat ? h('span', { class: 'lnk', onclick: () => U.openNat(f.opp) }, natCrest(f.opp, 22), ' ', C.natName(f.opp)) : f.opp && w.clubs[f.opp] ? h('span', { class: 'lnk', onclick: () => U.openClub(f.opp) }, crest(w.clubs[f.opp], 22), ' ', w.clubs[f.opp].name) : h('span', null, f.stage || KN[f.k] || '');
+  const hero = h('div', { class: 'nexthero' },
+    nf ? h('div', { class: 'nhtop' }, h('span', { class: 'chip' }, cname(nf), U.fxTag(nf) && nf.k !== 'N' ? h('small', { class: 'fxrd' }, ' ' + U.fxTag(nf)) : nf.stage ? h('small', { class: 'fxrd' }, ' ' + nf.stage) : null, nf.last ? h('b', { class: 'lastfx' }, nf.k === 'L' ? ' · 최종전' : ' · 마지막 경기') : null), h('span', { class: 'mute' }, `${C.fmtDate(nf.d)} (${dow(nf.d)}) · ${nf.d - today === 1 ? '내일' : nf.d - today + '일 뒤'}`)) : h('div', { class: 'nhtop' }, h('span', { class: 'mute' }, fx.length ? `다음 경기는 ${endTxt} 뒤 (${C.fmtDate(fx[0].d)})` : '남은 경기 없음')),
+    nf ? h('div', { class: 'nhopp' }, h('span', { class: 'mute' }, nf.nat ? 'A매치' : nf.home ? '홈' : nf.home === false ? '원정' : '중립'), oppEl(nf)) : null,
+    h('div', { class: 'nextbtn', id: 'runBtn' },
+      h('button', { class: 'btn', onclick: () => runTo(Math.min(nf ? nf.d : wk, end - 1)) }, nf ? '다음 경기 ▸' : wk < end - 1 ? `1주 진행 ▸  ${C.fmtDate(wk)}` : `${endTxt}까지 ▸`),
+      nf ? h('button', { class: 'btn ghost sm', title: '이번 시즌 내 마지막 경기까지 진행합니다 (휴식기·이적시장은 넘기지 않습니다)', onclick: () => runTo(seasonT) }, lastFx != null && lastFx < end - 1 ? `마지막 경기까지 (${C.fmtDate(lastFx)})` : `${endTxt}까지`)
+        : wk < end - 1 ? h('button', { class: 'btn ghost sm', title: '휴식기와 이적시장을 한 번에 넘깁니다', onclick: () => runTo(end - 1) }, offTxt) : null));
+  // 더 멀리 진행: 이적시장·A매치 기간·큰 대회 기준 (기본 접힘)
+  if (S.wc) { const ms = milestones(today, end); if (ms.length) { const open = !!st.msOpen;
+    hero.append(h('div', { class: 'msfold' }, h('button', { class: 'msfoldb', 'aria-expanded': open ? 'true' : 'false', onclick: () => { st.msOpen = !open; U.stay(); } }, `고비까지 진행 ${open ? '▴' : '▾'}`, h('small', { class: 'mute' }, ` ${ms.length}곳 · 가장 가까운 곳 ${ms[0].t} ${C.fmtDate(ms[0].d)}`)),
+      open ? h('div', { class: 'msbtns' }, ...ms.map(x => h('button', { class: 'btn ghost sm', title: x.why, onclick: () => runTo(x.d) }, h('b', null, x.t), h('small', { class: 'mute' }, ` ${C.fmtDate(x.d)}`)))) : null)); } }
+  out.push(hero);
+  // 정보 패널: 남은 일정 · 직전 경기 · 시즌 진행 (한 번에 하나)
+  const last3 = S.wc && U.wcMyRow ? ss.matches.filter(m => m.comp !== 'youth' || m.played).slice(-3).reverse() : [];
+  const sp = S.wc && U.seasonProg ? U.seasonProg(S) : null;
+  const TABS = [['fx', `남은 일정 ${fx.length}`], last3.length ? ['last', '직전 경기'] : null, sp ? ['prog', '시즌 진행'] : null].filter(Boolean);
+  let tk = st.hubInfo && TABS.some(t => t[0] === st.hubInfo) ? st.hubInfo : TABS[0][0];
+  const lastL = fx.filter(f => f.last), big = C.calUpcoming(S, today, 40).filter(e => e.k !== 'lg' || e.nat === ss.nat).slice(0, 4);
+  const body = tk === 'last' ? h('div', { class: 'wcml', style: { padding: 0 } }, ...last3.map(m => U.wcMyRow(m, U.wcOpenMine ? U.wcOpenMine(m) : null)))
+    : tk === 'prog' ? sp
+    : h('div', { class: 'hubfx' }, fx.length ? h('div', { class: 'uplist' }, ...fx.slice(nf && fx[0] === nf ? 1 : 0, (nf && fx[0] === nf ? 1 : 0) + 5).map(f => h('div', { class: 'uprow' }, h('span', { class: 'mute' }, C.fmtDate(f.d)), h('span', { class: 'chip' }, cname(f), (f.k === 'L' || f.k === 'Y') && U.fxTag(f) ? h('small', { class: 'fxrd' }, ' ' + U.fxTag(f)) : null, f.last ? h('b', { class: 'lastfx', title: '이번 시즌 이 대회 마지막 경기' }, f.k === 'L' ? ' · 최종전' : ' · 마지막 경기') : null), h('span', null, f.nat ? h('span', null, h('span', { class: 'lnk', onclick: () => U.openNat(f.opp) }, C.natName(f.opp)), ` · ${f.stage || ''}`) : f.opp ? h('span', null, f.home ? '홈 · ' : '원정 · ', h('span', { class: w.clubs[f.opp] ? 'lnk' : '', onclick: w.clubs[f.opp] ? () => U.openClub(f.opp) : null }, (w.clubs[f.opp] || {}).name || '')) : f.stage || ''), h('span', { class: 'mute', style: { fontSize: '11px' } }, f.d - today === 1 ? '내일' : `${f.d - today}일 뒤`)))) : h('div', { class: 'mute' }, '남은 경기가 없습니다.'),
+      lastL.length ? h('div', { class: 'hubmeta' }, h('span', { class: 'lbl' }, '대회별 마지막 경기'), h('span', null, lastL.map(f => `${cname(f)} ${C.fmtDate(f.d)}`).join(' · '))) : null,
+      big.length ? h('div', { class: 'hubmeta' }, h('span', { class: 'lbl' }, '다가오는 큰 일정'), h('span', { class: 'chg' }, ...big.map(e => h('span', { class: 'chip' }, e.d <= today && e.d2 ? `${e.t} 진행 중 (~${C.fmtDate(e.d2)})` : `${C.fmtDate(e.d)} ${e.t}`)))) : null);
+  out.push(h('div', { class: 'hubinfo' }, TABS.length > 1 ? h('div', { class: 'seg hubseg' }, ...TABS.map(([k, l]) => h('button', { class: k === tk ? 'on' : '', onclick: () => { st.hubInfo = k; U.stay(); } }, l))) : null, body));
   // 월드 커리어: 진행 중 화면(내가 뛴 경기)을 버튼 바로 아래, 달력은 그 밑에
   if (S.wc) { out.push(h('div', { id: 'live', style: { display: 'grid', gap: '10px' } })); out.push(h('div', { id: 'calWrap' }, careerCal(today, end, fx))); return out; }
   out.push(h('div', { id: 'calWrap' }, careerCal(today, end, fx)));

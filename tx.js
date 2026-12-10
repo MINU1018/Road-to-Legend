@@ -35,6 +35,40 @@ TX.val = S => Math.max(2e5, S.value || (C.curValueLive ? C.curValueLive(S) : 1e6
 TX.afford = (S, c) => { if (!c) return 0; const rev = c.rev || Math.exp(((c.str || 65) - 60) / 5) * 4e6; return Math.max(0, (c.cash || 0) * .65 + rev * .32); };
 // v60: 시장이 보는 내 수준 — OVR만이 아니라 활약·수상·명성까지 (빅클럽 관심의 기준)
 TX.pv = S => { const n = 3; let a = 0; for (let i = 0; i < n; i++) a += C.perceived ? C.perceived(S) : C.ovrOf(S.p); return a / n; };
+// ---------- v71: 이적 시장의 지리·투자 ----------
+// 행선지 가중치: 지금 리그의 나라가 가장 많이 보고, 같은 대륙의 큰 리그·준척급 리그, 자기 국적 나라 순. 다른 대륙 리그는 나이 든 선수나 그 대륙 출신이 아니면 거의 오지 않는다
+// 임대는 더 좁다: 같은 나라 하부 리그가 대부분이고, 해외는 큰 리그와 유럽 준척급 리그 정도
+const BIG5 = new Set(['ENG', 'ESP', 'GER', 'ITA', 'FRA']), EUR2 = new Set(['POR', 'NED', 'BEL', 'SCO', 'TUR', 'AUT', 'SUI', 'DEN', 'GRE', 'CZE', 'CRO', 'SRB', 'NOR', 'SWE', 'POL', 'UKR']), RICH = new Set(['SAU', 'KSA', 'QAT', 'UAE', 'USA', 'CHN', 'JPN']);
+TX.geo = function (S, c, kind) {
+  const w = S.w, lg = c && w.lg[c.lg]; if (!lg) return 0; const ln = lg.nation, my = w.clubs[S.car.club], myL = my && w.lg[my.lg], myN = myL ? myL.nation : S.p.nat, age = S.p.age, nat = S.p.nat;
+  const cf = C.confOf, cm = cf(ln), cMy = cf(myN), cNat = cf(nat);
+  let x;
+  if (ln === myN) x = kind === 'loan' ? 7 : age <= 21 ? 4 : 3;
+  else if (ln === nat) x = kind === 'loan' ? .9 : 1.8;
+  else if (cm === cMy) x = BIG5.has(ln) ? (kind === 'loan' ? .8 : 1.3) : EUR2.has(ln) ? (kind === 'loan' ? .5 : .8) : (kind === 'loan' ? .03 : .25);
+  else if (cm === cNat) x = kind === 'loan' ? .02 : RICH.has(ln) ? (age >= 26 ? .45 : .15) : .02; // 고향 대륙: 돈 많은 리그만
+  else x = age >= 30 && RICH.has(ln) ? 1.1 : kind === 'loan' ? .005 : .04;
+  const t = lg.tier || 1; if (ln !== myN) x *= t === 1 ? 1 : t === 2 ? .35 : t === 3 ? .05 : .01; // 해외 하부 리그(독일 4부 지역 리그 등)는 거의 보지 않는다
+  return x;
+};
+// 투자 가치: 21세 이하이고 잠재력이 높으면 지금 OVR보다 위 수준 구단도 '유망주 영입'으로 본다 (지금 쓰려는 게 아니라 키우려고)
+TX.invest = function (S) {
+  const p = S.p, o = C.ovrOf(p); if (p.age > 22 || !C.potEstimate) return { gap: 0, tgt: o };
+  const pe = C.potEstimate(p), gap = Math.max(0, pe.est - o), k = p.age <= 18 ? .7 : p.age <= 20 ? .55 : p.age <= 21 ? .4 : .25;
+  return { gap, tgt: o + gap * k, est: pe.est };
+};
+// 임대 행선지: 지금 구단보다 약하고, 가서 뛸 수 있는 수준(내 OVR −4 ~ +5), 같은 나라 하부 리그 위주
+TX.pickLoan = function (S, have) {
+  const w = S.w, par = w.clubs[S.car.club]; if (!par) return null; const me = C.ovrOf(S.p), X = T0(S), d = today(S);
+  const cand = Object.values(w.clubs).filter(c => c.lg && c.id !== par.id && !(have && have.has(c.id)) && c.str < par.str - 2 && c.str >= me - 6 && c.str <= me + 7 && w.lg[c.lg] && (w.lg[c.lg].tier || 1) <= 6 && !((X.ban[c.id] || -1) > d) && !(X.cool && X.cool[c.id] > d) && !(C.rivalOf && C.rivalOf(par.id, c.id) >= 2));
+  if (!cand.length) return null;
+  const wt = c => Math.exp(-Math.pow(c.str - (me + 2.5), 2) / 12) * TX.geo(S, c, 'loan') * (1 + (6 - Math.min(6, w.lg[c.lg].tier || 1)) * .1);
+  let tot = 0; for (const c of cand) tot += wt(c); if (!(tot > 0)) return null; let x = R() * tot; for (const c of cand) { x -= wt(c); if (x <= 0) return c; } return cand[cand.length - 1];
+};
+TX.loanOffer = function (S, c) {
+  const o = mk(S, c.id, { loan: 1 }); if (!o) return null;
+  return Object.assign(o, { type: 'loan', fee: 0, wage: S.car.wage, years: 1, acc: true, cs: { st: 'ok', bids: [], loanFee: Math.round(TX.val(S) * (S.p.age <= 21 ? .02 : .05) / 1e4) * 1e4 } });
+};
 // v60: 재계약 직후에는 웬만한 제의는 거절 (압도적인 금액이나 바이아웃만)
 TX.lockedIn = S => !!(S.wc && S.wc.renewD != null && today(S) - S.wc.renewD < 330);
 
@@ -242,7 +276,7 @@ TX.day = function (S, d) {
   X.cool = X.cool || {}; for (const o of X.deals) if (o.dead && !o.coolSet && o.club) { o.coolSet = 1; const k = o.why === '내가 거절' ? 330 : o.cs && o.cs.st === 'no' ? 240 : /결렬/.test(o.why || '') ? 300 : 150; X.cool[o.club] = Math.max(X.cool[o.club] || 0, d + k); }
   if (TX.movedIn(S, d)) { for (const o of X.deals) if (!o.done && !o.dead && o.type !== 'loan' && o.type !== 'renew') { o.dead = 1; o.why = '이번 이적시장에 이미 이적했다'; } return out; }
   // 하이재킹: 개인 협상 중 다른 구단이 끼어든다
-  for (const o of X.deals) if (!o.done && !o.dead && o.type !== 'renew' && o.cs && o.cs.st === 'ok' && !o.neg && !o.hj && !o.hijack && R() < .015) { o.hj = 1; const c0 = S.w.clubs[o.club]; const cand = Object.values(S.w.clubs).filter(c => c.lg && c.id !== o.club && c.id !== S.car.club && c0 && Math.abs(c.str - c0.str) < 3 && !X.deals.some(x => x.club === c.id && !x.dead)); if (cand.length) { const c = cand[Math.floor(R() * cand.length)]; const nd = mk(S, c.id, { fee: o.fee, hijack: o.club }); if (nd) { nd.wage = Math.round(o.wage * rnd(1.02, 1.12) / 100) * 100; out.push(`${c.name}이(가) ${cname(S, o.club)}의 거래를 가로채려 비슷한 조건으로 제의했습니다`); } } }
+  for (const o of X.deals) if (!o.done && !o.dead && o.type !== 'renew' && o.cs && o.cs.st === 'ok' && !o.neg && !o.hj && !o.hijack && R() < .015) { o.hj = 1; const c0 = S.w.clubs[o.club]; const cand = Object.values(S.w.clubs).filter(c => c.lg && c.id !== o.club && c.id !== S.car.club && c0 && Math.abs(c.str - c0.str) < 3 && !X.deals.some(x => x.club === c.id && !x.dead)); if (cand.length) { const wt = z => TX.geo(S, z, 'transfer'); let tot = 0; for (const z of cand) tot += wt(z); let q = R() * tot, c = cand[0]; for (const z of cand) { q -= wt(z); if (q <= 0) { c = z; break; } } /* v71: 가로채기도 같은 지리 가중치 */ const nd = mk(S, c.id, { fee: o.fee, hijack: o.club }); if (nd) { nd.wage = Math.round(o.wage * rnd(1.02, 1.12) / 100) * 100; out.push(`${c.name}이(가) ${cname(S, o.club)}의 거래를 가로채려 비슷한 조건으로 제의했습니다`); } } }
   // 새 제의
   const live = X.deals.filter(o => !o.done && !o.dead && o.type !== 'renew').length; if (live >= 6) return out;
   const r = (S.ss.recent || []), rt = r.length ? r.reduce((a, b) => a + b, 0) / r.length : 6.7, ag = C.WC.agA ? C.WC.agA(S, 'net') : 0;
@@ -250,7 +284,13 @@ TX.day = function (S, d) {
   const hasAg = C.WC.agOf && C.WC.agOf(S) ? 1 : 0; // v58: 에이전트가 있으면 제의가 더 자주 (에이전트 능력 '인맥'만큼 더)
   let lam = (tw ? (tw.kind === 'winter' ? .9 : 2.2) : .8) * (1 + clamp((rt - 6.8) * .9, -.6, 1.4)) * (1 + hasAg * .35 + ag * .12) * (S.p.age >= 31 ? .6 : 1) * (S.flags.transferReq ? 1.6 : 1);
   if (pre && !tw) lam = 1.2 * (1 + clamp((rt - 6.8) * .9, -.6, 1.4));
+  const IV = TX.invest(S); if (IV.gap > 4) lam *= 1 + Math.min(1.1, (IV.gap - 4) * .09); // v71: 잠재력 높은 유망주는 문의가 더 잦다
   const late = tw && d >= tw.d1 - 4; if (late) lam *= 2.4; // 마감일 효과: 막판까지 기다리던 구단이 들어온다
+  // v71: 임대 제의 (23세 이하 · 지금 구단이 임대를 허락하는 역할) — 이적시장마다 2~4건 정도
+  if (tw && S.p.age <= 23 && !X.deals.some(o => o.type === 'loan' && !o.dead && !o.done && o.d0 === d)) { const lk = TX.loanOK(S);
+    if (lk.ok) { const rl = (S.ss && S.ss.role) || 'reserve', lw = (tw.kind === 'winter' ? 1.6 : 3) * ({ reserve: 1.3, backup: 1.1, rotation: .6 }[rl] || .35) * (S.p.age <= 20 ? 1.2 : 1) * (S.flags.loanReq ? 1.6 : 1);
+      const nL = X.deals.filter(o => o.type === 'loan' && !o.dead && !o.done).length;
+      if (nL < 4 && R() < lw / days) { const c = TX.pickLoan(S, new Set(X.deals.filter(o => !o.dead).map(o => o.club))); const o = c ? TX.loanOffer(S, c) : null; if (o) out.push(`${c.name}(${(S.w.lg[c.lg] || {}).name || ''})에서 임대 제의가 왔습니다`); } } }
   if (R() < lam / days && !(C.NEG && C.NEG.regLeft && C.NEG.regLeft(S) <= 0 && !pre)) { const o = pre && (!tw || R() < .5) ? mkPre(S) : mkOffer(S, late); if (o) out.push(o.bo ? `${cname(S, o.club)}이(가) 바이아웃 금액을 지불하겠다고 제의했습니다` : o.pre ? `${cname(S, o.club)}이(가) 사전 계약(자유 이적)을 제안했습니다` : (o.late ? `마감 직전 — ${cname(S, o.club)}에서 이적 제의가 왔습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다`)); }
   // 바이아웃: 활약이 좋고 바이아웃이 가치에 가까우면 빅클럽이 그대로 지불하기도
   if (tw && S.car.bo && rt >= 7.2 && TX.val(S) >= S.car.bo * .75 && !X.deals.some(o => o.bo && !o.dead) && R() < .02) { const big = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && c.str >= (S.w.clubs[S.car.club] || { str: 70 }).str + 3).sort((a, b) => b.str - a.str).slice(0, 8); if (big.length) { const c = big[Math.floor(R() * big.length)]; const o = mk(S, c.id, { fee: S.car.bo, bo: 1 }); if (o) out.push(`${c.name}이(가) 바이아웃 ${Math.round(S.car.bo / 1e5) / 10}백만을 지불하겠다고 제의했습니다`); } }
@@ -261,7 +301,7 @@ function mk(S, cid, x) {
   C.materialize(S.w, c);
   // v60: 이적료는 구단 자금 안에서, 주급은 지금 받는 주급을 기준으로 (구단 급여 수준을 크게 넘으면 못 맞춘다)
   const nat = (S.w.lg[c.lg] || {}).nation || c.nat, v0 = TX.val(S), af = TX.afford(S, c);
-  if (!x.pre && !x.bo && af < v0 * .55) return null; // v60: 자금이 없는 구단은 제의하지 못한다
+  if (!x.pre && !x.bo && !x.loan && af < v0 * .55) return null; // v60: 자금이 없는 구단은 제의하지 못한다
   const pv = TX.pv(S), wf = C.wageFor(c, Math.max(C.ovrOf(S.p), pv), nat), cw = S.car.status === 'first' || S.car.status === 'loan' ? S.car.wage || 0 : 0;
   const ag = S.p.age, cwk = ag >= 33 ? rnd(.6, .9) : ag >= 31 ? rnd(.75, 1.02) : rnd(1.02, 1.3); let wg = Math.max(wf * rnd(.86, 1.22), cw * cwk); // v61: 나이 든 선수에게는 지금 주급보다 낮게 제시하기도 const ceil = C.wageFor(c, Math.min(99, pv + 6), nat) * 1.7; if (wg > ceil) wg = Math.max(ceil, cw * rnd(.9, 1.02));
   const twk = C.txWindowAt ? C.txWindowAt(today(S)) : null, wint = twk && twk.kind === 'winter'; // v60: 겨울엔 즉시 전력감에 웃돈
@@ -283,9 +323,11 @@ function pickClub(S, late) {
   if (ints.length && R() < .7) return ints.sort((a, b) => b.lv - a.lv)[0].c;
   // 수준이 비슷하거나 조금 위인 구단 (같은 나라 리그·자국 리그 가중)
   const pv = TX.pv(S) + (S.p.age <= 23 ? 1.5 : 0) + (late ? 2.5 : 0), my = S.w.clubs[S.car.club], myN = my && S.w.lg[my.lg] ? S.w.lg[my.lg].nation : null; // v60: 활약·수상·명성을 반영한 평가
-  const cand = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && !have.has(c.id) && S.w.lg[c.lg] && S.w.lg[c.lg].tier <= 2 && Math.abs(c.str - pv) < 6 && ok(c));
+  // v71: 젊고 잠재력이 높으면 절반쯤은 '투자형' — 지금 수준보다 위 구단이 키우려고 산다
+  const IV = TX.invest(S), inv = IV.gap >= 6 && R() < .5, tg = inv ? Math.max(pv, IV.tgt) : pv;
+  const cand = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && !have.has(c.id) && S.w.lg[c.lg] && (S.w.lg[c.lg].tier <= 2 || (S.w.lg[c.lg].nation === myN && S.w.lg[c.lg].tier <= 3)) && Math.abs(c.str - tg) < (inv ? 7 : 6) && ok(c));
   if (!cand.length) return null;
-  const wt = c => Math.exp(-Math.pow(c.str - pv - 1, 2) / 18) * ((S.w.lg[c.lg].nation === myN) ? 1.5 : 1) * ((S.w.lg[c.lg].nation === S.p.nat) ? 1.4 : 1);
+  const wt = c => Math.exp(-Math.pow(c.str - tg - 1, 2) / 18) * TX.geo(S, c, 'transfer') * (inv && (S.w.lg[c.lg].tier || 1) === 1 ? 1.6 : 1);
   let tot = 0; for (const c of cand) tot += wt(c); let x = R() * tot; for (const c of cand) { x -= wt(c); if (x <= 0) return c.id; } return cand[0].id;
 }
 function mkOffer(S, late) { const cid = pickClub(S, late); const o = cid ? mk(S, cid, {}) : null; if (o && late) o.late = 1; return o; }

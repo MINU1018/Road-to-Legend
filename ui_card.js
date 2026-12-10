@@ -249,4 +249,52 @@ U.cardSec = function (s) {
       return h('button', { class: 'pcmini t-' + t + (T.dark ? ' dark' : ''), style: { '--pa': T.a, '--pb': T.b, '--pi': T.ink }, title: `${D.clubName} · ${D.label} · ${T.l}`, onclick: () => U.cardView(i) },
         h('b', null, String(D.ovr)), h('span', null, D.pos), D.photo ? h('img', { src: D.photo, alt: '' }) : h('i', null, String(s.p.name || '?').slice(0, 1)), h('small', null, D.now ? '현재' : D.label), h('em', null, D.clubName)); }))));
 };
+// ---------- v71: 카드 컬렉션 (카드팩 모음처럼) ----------
+// 입단·이적·임대·새 시즌 카드 + 우승·수상으로 얻는 특별 카드. 티어 도감·구단 세트·정렬
+const TORD = ['bronze', 'silver', 'gold', 'rare', 'elite', 'best'];
+const SPK = { league: ['리그 우승', 'sp-league'], cup: ['컵 우승', 'sp-cup'], lcup: ['리그컵 우승', 'sp-cup'], cont: ['대륙 대회 우승', 'sp-cont'], nt: ['국가대표 우승', 'sp-nt'], boot: ['득점왕', 'sp-award'], assist: ['도움왕', 'sp-award'], mvp: ['올해의 선수', 'sp-mvp'], young: ['영플레이어', 'sp-award'], tots: ['올해의 팀', 'sp-tots'], ballon: ['발롱도르', 'sp-ballon'] };
+function specials(s) {
+  const out = [];
+  for (const r of s.hist || []) {
+    for (const t of r.trophies || []) out.push({ k: t.k, t: trTxt(t), y: t.y || r.label || r.y, club: r.club, sy: r.y });
+    for (const a of r.awards || []) out.push({ k: a.k, t: trTxt(a), v: a.v, y: a.y || r.label || r.y, club: r.club, sy: r.y });
+    if (r.ballon && r.ballon <= 10) out.push({ k: 'ballon', t: r.ballon === 1 ? '발롱도르 수상' : `발롱도르 ${r.ballon}위`, y: r.label || r.y, club: r.club, sy: r.y, top: r.ballon });
+  }
+  return out;
+}
+U.pages = U.pages || {};
+U.pages.cards = function () {
+  const s = S(); const root = h('div', { class: 'wrap screen pccolpg' });
+  if (!s || !s.wc) { root.append(h('div', { class: 'empty' }, '월드 커리어에서 볼 수 있습니다.')); return root; }
+  const L = C.cards(s), v = U.st.pccol = U.st.pccol || { sort: 'new', club: '' };
+  const D = L.map((_, i) => U.cardData(s, i)).filter(Boolean).map(d => Object.assign(d, { tier: tierOf(d.ovr, d.best) }));
+  const SP = specials(s);
+  const cnt = {}; for (const d of D) cnt[d.tier] = (cnt[d.tier] || 0) + 1;
+  const best = D.slice().sort((a, b) => b.ovr - a.ovr)[0];
+  root.append(h('div', { class: 'ehead', style: { margin: '18px 0 12px' } }, h('h1', null, '카드 컬렉션'), h('div', { class: 'mute' }, `${s.p.name} · 선수 카드 ${D.length}장 · 특별 카드 ${SP.length}장`)));
+  // 요약 + 티어 도감
+  const dex = h('div', { class: 'pcdex' }, ...TORD.map(t => { const T = TIERS[t], n = cnt[t] || 0; return h('div', { class: 'pcdexi' + (n ? '' : ' off') + (T.dark ? ' dark' : ''), style: { '--pa': T.a, '--pb': T.b, '--pi': T.ink }, title: n ? `${T.l} ${n}장` : `${T.l} — 아직 없음` }, h('i'), h('b', null, n ? String(n) : '?'), h('small', null, T.l)); }));
+  root.append(h('div', { class: 'sec' }, h('h3', null, '티어 도감', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, 'OVR 65 실버 · 75 골드 · 82 레어 골드 · 87 엘리트 · 활약이 뚜렷한 시즌은 레전드 시즌')),
+    h('div', { class: 'in pcsum' }, dex, best ? h('div', { class: 'pcbest' }, h('span', { class: 'mute' }, '최고 카드'), h('b', null, `${best.ovr} ${best.pos}`), h('span', null, `${best.clubName} · ${best.label}`), h('button', { class: 'btn sm ghost', onclick: () => U.cardView(best.i) }, '보기')) : null)));
+  // 구단 세트
+  const sets = new Map(); for (const d of D) { const k = d.club; const x = sets.get(k) || { club: k, n: 0, y0: d.card.y, y1: d.card.y, top: 0, name: d.clubName }; x.n++; x.y0 = Math.min(x.y0, d.card.y); x.y1 = Math.max(x.y1, d.card.y); x.top = Math.max(x.top, d.ovr); sets.set(k, x); }
+  root.append(h('div', { class: 'sec' }, h('h3', null, '구단 세트'), h('div', { class: 'in pcsets' }, ...[...sets.values()].map(x => { const c = s.w.clubs[x.club]; return h('button', { class: 'pcset' + (v.club === x.club ? ' on' : ''), onclick: () => { v.club = v.club === x.club ? '' : x.club; U.stay(); } }, c && U.crest ? U.crest(c, 28) : null, h('div', null, h('b', null, x.name), h('small', { class: 'mute' }, `${x.n}장 · ${x.y0 === x.y1 ? x.y0 : x.y0 + '–' + x.y1} · 최고 ${x.top}`))); }))));
+  // 정렬·목록
+  const ORD = { new: (a, b) => b.i - a.i, old: (a, b) => a.i - b.i, ovr: (a, b) => b.ovr - a.ovr || b.i - a.i, tier: (a, b) => TORD.indexOf(b.tier) - TORD.indexOf(a.tier) || b.ovr - a.ovr };
+  const list = D.filter(d => !v.club || d.club === v.club).sort(ORD[v.sort] || ORD.new);
+  const segB = h('div', { class: 'seg' }, ...[['new', '최신순'], ['old', '오래된 순'], ['ovr', 'OVR순'], ['tier', '티어순']].map(([k, l]) => h('button', { class: v.sort === k ? 'on' : '', onclick: () => { v.sort = k; U.stay(); } }, l)));
+  root.append(h('div', { class: 'sec' }, h('h3', null, '선수 카드', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, v.club ? `${(s.w.clubs[v.club] || {}).name || ''} · ${list.length}장` : `${list.length}장 · 입단·이적·임대·새 시즌마다 발급`)),
+    h('div', { class: 'in' }, h('div', { class: 'pccolbar' }, segB, v.club ? h('button', { class: 'btn sm ghost', onclick: () => { v.club = ''; U.stay(); } }, '전체 보기') : null),
+      list.length ? h('div', { class: 'pcgrid' }, ...list.map(d => { const T = TIERS[d.tier], c = s.w.clubs[d.club];
+        return h('button', { class: 'pccard t-' + d.tier + (T.dark ? ' dark' : ''), style: { '--pa': T.a, '--pb': T.b, '--pi': T.ink }, title: `${d.clubName} · ${d.label} ${typeL(d.type)} · ${T.l}`, onclick: () => U.cardView(d.i) },
+          h('b', null, String(d.ovr)), h('span', { class: 'pos' }, d.pos), c && U.crest ? h('span', { class: 'cr' }, U.crest(c, 18)) : null,
+          d.photo ? h('img', { src: d.photo, alt: '' }) : h('i', null, String(s.p.name || '?').slice(0, 1)),
+          h('em', null, nm(s).slice(0, 14)), h('small', null, `${d.now ? '현재' : d.label} · ${typeL(d.type)}`), h('u', null, T.l)); })) : h('div', { class: 'empty' }, '카드가 없습니다.'))));
+  // 특별 카드
+  root.append(h('div', { class: 'sec' }, h('h3', null, '특별 카드', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, '우승·수상할 때마다 한 장')),
+    h('div', { class: 'in' }, SP.length ? h('div', { class: 'pcgrid sp' }, ...SP.slice().reverse().map(x => { const K = SPK[x.k] || ['수상', 'sp-award'], c = s.w.clubs[x.club];
+      return h('div', { class: 'pcsp ' + K[1], title: `${x.t} · ${x.y}` }, h('span', { class: 'k' }, K[0]), c && U.crest && x.k !== 'nt' ? h('span', { class: 'cr' }, U.crest(c, 30)) : h('span', { class: 'cr' }, '★'), h('b', null, x.t), x.v ? h('small', null, x.v) : null, h('em', null, String(x.y))); }))
+      : h('div', { class: 'empty' }, '아직 특별 카드가 없습니다. 우승하거나 시즌 상을 받으면 생깁니다.'))));
+  return root;
+};
 })(window);
