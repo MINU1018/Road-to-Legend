@@ -56,6 +56,8 @@ function stintStats(s, card, next) {
   for (const r of s.hist) { if (r.y < y0 || r.y > y1 || r.club !== card.club) continue; tro.push(...(r.trophies || [])); aw.push(...(r.awards || [])); if (r.ballon && (!ballon || r.ballon < ballon)) ballon = r.ballon; }
   t.rating = t.rn ? t.rs / t.rn : 0; return { t, tro, aw, ballon };
 }
+// v74: 그 시즌 국가대표 기록
+function ntStats(s, y) { const t = { apps: 0, goals: 0, assists: 0, min: 0, rs: 0, rn: 0, motm: 0 }; for (const x of allLogs(s)) { if (x.sy !== y || x.c !== 'nt' || !x.p) continue; t.apps++; t.goals += x.g || 0; t.assists += x.a || 0; t.min += x.mi || 0; if (x.r) { t.rs += x.r; t.rn++; } if (x.mo) t.motm++; } t.rating = t.rn ? t.rs / t.rn : 0; return { t, tro: [], aw: [], ballon: 0 }; }
 function photoAt(s, age, club) { const H = (s.p.photoHist || []).filter(e => e.th || e.full || e.md); if (!H.length || age == null) return s.p.photo || null; const pick = L => L.filter(e => e.age <= age).sort((a, b) => a.age - b.age).pop(); const c = (club && pick(H.filter(e => e.club === club))) || pick(H); return c ? (c.md || c.full || c.th) : (s.p.photo || H[0].th); } // v60: 그 카드의 구단·나이에 맞는 사진
 U.cardData = function (s, i) {
   const L = C.cards(s); if (!L.length) return null; i = i == null || i < 0 ? L.length - 1 : i; const card = L[i]; if (!card) return null;
@@ -95,7 +97,7 @@ function front(s, D, T) {
     h('div', { class: 'pcl' }, h('b', { class: 'pcovr' }, String(D.ovr)), h('span', { class: 'pcpos' }, D.pos), h('i', { class: 'pcsep' }),
       h('span', { class: 'pcflag' }, U.flag ? U.flag(s.p.nat, 38) : null), cl && U.crest ? h('span', { class: 'pccrest' }, U.crest(cl, 42)) : null),
     h('div', { class: 'pcname' }, nm(s)),
-    h('div', { class: 'pcsix' }, ...D.six.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, String(Math.round(v)))))),
+    h('div', { class: 'pcsix' }, ...D.six.map(([k, v]) => h('div', null, h('b', null, String(Math.round(v))), h('span', null, k)))), // 크게 볼 때는 3 × 2
     h('div', { class: 'pcfoot' }, h('span', null, D.sp ? D.sp.ko : T.l), h('i'), h('span', null, D.label)),
     ...layers().slice(2));
 }
@@ -248,11 +250,12 @@ U.cardPhoto = function (ci, after) {
 // ---------- v73 특별 카드: 우승·수상마다 한 장 — 종류마다 고유한 디자인, 눌러서 3D로 보고 사진도 따로 ----------
 // th: 카드 색 (a·b·e 금속 테두리, ink 글자, foil 반짝임, bg 앞면 배경)
 const SPT = {
-  league: { en: 'CHAMPIONS', ko: '리그 우승', a: '#0d3b24', b: '#3fae73', e: '#04140c', ink: '#f6e7b4', foil: .9, dark: 1, bg: 'repeating-conic-gradient(from 0deg at 50% 16%,rgba(255,214,120,.12) 0 5deg,transparent 5deg 15deg),radial-gradient(120% 70% at 50% 0,#3fae73 0,#0f4a2c 46%,#04140c 100%)' },
+  // 우승
+  league: { en: 'CHAMPIONS', ko: '리그 우승', a: '#0d3b24', b: '#3fae73', e: '#04140c', ink: '#f6e7b4', foil: .9, dark: 1, bg: 'repeating-radial-gradient(circle at 50% 118%,rgba(255,214,120,.13) 0 2px,transparent 2px 17px),radial-gradient(120% 70% at 50% 0,#3fae73 0,#0f4a2c 46%,#04140c 100%)' },
   cup: { en: 'CUP WINNERS', ko: '컵 우승', a: '#5a0614', b: '#e0233f', e: '#2a0209', ink: '#fff3ee', foil: .7, dark: 1, bg: 'repeating-linear-gradient(125deg,rgba(255,255,255,.09) 0 9px,transparent 9px 26px),linear-gradient(160deg,#e0233f,#6a0718 58%,#2a0209)' },
   lcup: { en: 'LEAGUE CUP', ko: '리그컵 우승', a: '#053a3a', b: '#18a7a0', e: '#021818', ink: '#eafffd', foil: .7, dark: 1, bg: 'repeating-linear-gradient(55deg,rgba(255,255,255,.08) 0 8px,transparent 8px 24px),linear-gradient(160deg,#22c3b8,#0a5a5a 55%,#021818)' },
   cont: { en: 'CONTINENTAL NIGHTS', ko: '대륙 대회 우승', a: '#0a1a4a', b: '#3d6fe0', e: '#030a20', ink: '#eaf2ff', foil: 1, dark: 1, bg: 'radial-gradient(1.4px 1.4px at 18% 22%,#fff,transparent),radial-gradient(1px 1px at 72% 14%,#fff,transparent),radial-gradient(1.2px 1.2px at 84% 40%,#cfe0ff,transparent),radial-gradient(1px 1px at 30% 48%,#fff,transparent),radial-gradient(1.3px 1.3px at 58% 30%,#e8f0ff,transparent),radial-gradient(60% 40% at 50% 36%,rgba(110,170,255,.45),transparent 70%),linear-gradient(172deg,#2550c8,#0a1a4a 55%,#030a20)' },
-  nt: { en: 'NATIONAL HERO', ko: '국가대표 우승', a: '#3a0812', b: '#a0182c', e: '#1c040a', ink: '#ffe6ad', foil: .9, dark: 1, bg: 'linear-gradient(118deg,transparent 54%,rgba(255,206,110,.32) 54% 58%,transparent 58%),linear-gradient(165deg,#b01e34,#3a0812 62%,#1c040a)' },
+  // 시즌 상
   boot: { en: 'GOLDEN BOOT', ko: '득점왕', a: '#14100a', b: '#6b5428', e: '#070504', ink: '#f4d68a', foil: 1, dark: 1, bg: 'repeating-linear-gradient(115deg,rgba(240,200,110,.13) 0 2px,transparent 2px 13px),radial-gradient(80% 50% at 50% 30%,rgba(240,200,110,.28),transparent 70%),linear-gradient(160deg,#2c2414,#0b0905 62%)' },
   assist: { en: 'PLAYMAKER', ko: '도움왕', a: '#2d5f86', b: '#e2f4ff', e: '#16354d', ink: '#0b2236', foil: .6, bg: 'repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 1px,transparent 1px 18px),linear-gradient(160deg,#eaf7ff,#8cc2e6 55%,#2d5f86)' },
   mvp: { en: 'PLAYER OF THE YEAR', ko: '올해의 선수', a: '#22074a', b: '#ff57dc', e: '#12032a', ink: '#ffffff', foil: 1, dark: 1, bg: 'radial-gradient(70% 45% at 70% 20%,rgba(255,120,230,.55),transparent 70%),linear-gradient(155deg,#ff57dc,#7a1fd1 46%,#22074a)' },
@@ -260,14 +263,39 @@ const SPT = {
   young: { en: 'YOUNG STAR', ko: '영플레이어', a: '#04202e', b: '#22f0c8', e: '#021018', ink: '#eafffb', foil: .9, dark: 1, bg: 'linear-gradient(180deg,transparent 58%,rgba(34,240,200,.22) 58% 59%,transparent 59%),radial-gradient(60% 40% at 50% 30%,rgba(34,240,200,.4),transparent 70%),linear-gradient(160deg,#18c9a8,#0b5f70 46%,#04202e)' },
   tots: { en: 'TEAM OF THE SEASON', ko: '올해의 팀', a: '#081a55', b: '#4aa3ff', e: '#040d2c', ink: '#ffffff', foil: 1, dark: 1, bg: 'repeating-linear-gradient(100deg,rgba(255,255,255,.11) 0 1px,transparent 1px 21px),radial-gradient(70% 45% at 50% 24%,rgba(140,200,255,.5),transparent 70%),linear-gradient(160deg,#4aa3ff,#1446c8 46%,#081a55)' },
   potm: { en: 'PLAYER OF THE MONTH', ko: '이달의 선수', a: '#1b0a4a', b: '#9b6bff', e: '#0c0526', ink: '#ffffff', foil: .8, dark: 1, bg: 'repeating-radial-gradient(circle at 50% 30%,rgba(255,255,255,.06) 0 2px,transparent 2px 14px),linear-gradient(160deg,#9b6bff,#4b23b8 50%,#1b0a4a)' },
-  gotm: { en: 'GOAL OF THE MONTH', ko: '이달의 골', a: '#5a1500', b: '#ffb347', e: '#2a0a00', ink: '#fff6ea', foil: .8, dark: 1, bg: 'conic-gradient(from 210deg at 70% 28%,rgba(255,255,255,.18),transparent 25%,rgba(255,255,255,.1) 40%,transparent 60%),linear-gradient(160deg,#ffb347,#f0601f 46%,#5a1500)' },
+  gotm: { en: 'GOAL OF THE MONTH', ko: '이달의 골', a: '#5a1500', b: '#ffb347', e: '#2a0a00', ink: '#fff6ea', foil: .8, dark: 1, bg: 'repeating-linear-gradient(165deg,rgba(255,255,255,.12) 0 3px,transparent 3px 11px,rgba(255,255,255,.06) 11px 13px,transparent 13px 30px),linear-gradient(160deg,#ffb347,#f0601f 46%,#5a1500)' },
   fanv: { en: "FANS' CHOICE", ko: '팬 선정 올해의 선수', a: '#4a0420', b: '#ff7aa8', e: '#240210', ink: '#ffffff', foil: .8, dark: 1, bg: 'radial-gradient(50% 30% at 30% 20%,rgba(255,255,255,.22),transparent 70%),linear-gradient(160deg,#ff7aa8,#d81b60 50%,#4a0420)' },
-  ballon: { en: 'GOLDEN BALL', ko: '발롱도르', a: '#c9a85a', b: '#fffaf0', e: '#8a6a24', ink: '#3a2a06', foil: 1, bg: 'radial-gradient(55% 35% at 50% 28%,rgba(255,226,140,.65),transparent 72%),repeating-conic-gradient(from 0deg at 50% 28%,rgba(201,168,90,.16) 0 4deg,transparent 4deg 12deg),linear-gradient(160deg,#fffaf0,#f1e3bf 52%,#c9a85a)' }
+  ballon: { en: 'GOLDEN BALL', ko: '발롱도르', a: '#c9a85a', b: '#fffaf0', e: '#8a6a24', ink: '#3a2a06', foil: 1, bg: 'radial-gradient(55% 35% at 50% 28%,rgba(255,226,140,.65),transparent 72%),repeating-linear-gradient(45deg,rgba(201,168,90,.14) 0 1px,transparent 1px 12px),repeating-linear-gradient(-45deg,rgba(201,168,90,.14) 0 1px,transparent 1px 12px),linear-gradient(160deg,#fffaf0,#f1e3bf 52%,#c9a85a)' },
+  // 경기 활약 (v74)
+  totw: { en: 'TEAM OF THE WEEK', ko: '이주의 팀', a: '#0c0c0e', b: '#3a3a40', e: '#050506', ink: '#f0d78c', foil: .85, dark: 1, bg: 'repeating-linear-gradient(135deg,rgba(240,215,140,.07) 0 1px,transparent 1px 9px),radial-gradient(80% 50% at 50% 22%,rgba(255,255,255,.12),transparent 70%),linear-gradient(160deg,#34343a,#111114 58%,#050506)' },
+  motm: { en: 'MATCH HERO', ko: '경기 최우수 (컵)', a: '#431407', b: '#ff8a3d', e: '#220a03', ink: '#fff4ea', foil: .8, dark: 1, bg: 'repeating-linear-gradient(60deg,rgba(255,255,255,.08) 0 2px,transparent 2px 18px),repeating-linear-gradient(-60deg,rgba(255,255,255,.08) 0 2px,transparent 2px 18px),linear-gradient(160deg,#ff8a3d,#c2410c 55%,#431407)' },
+  hat: { en: 'HAT-TRICK', ko: '해트트릭', a: '#1a0408', b: '#e11d48', e: '#0a0204', ink: '#ffe9ee', foil: .85, dark: 1, bg: 'linear-gradient(118deg,transparent 30%,rgba(255,255,255,.14) 30% 34%,transparent 34% 44%,rgba(255,255,255,.14) 44% 48%,transparent 48% 58%,rgba(255,255,255,.14) 58% 62%,transparent 62%),linear-gradient(160deg,#e11d48,#5b0716 55%,#1a0408)' },
+  debut: { en: 'FIRST GOAL', ko: '데뷔골', a: '#0f5132', b: '#d8fff0', e: '#073020', ink: '#0b2a1d', foil: .6, bg: 'radial-gradient(60% 40% at 50% 28%,rgba(255,255,255,.7),transparent 70%),repeating-linear-gradient(0deg,rgba(15,81,50,.07) 0 1px,transparent 1px 14px),linear-gradient(170deg,#f2fff9,#9ee8c6 55%,#2f8f66)' },
+  cent: { en: 'CENTURION', ko: '센추리온', a: '#2e1609', b: '#e8b07a', e: '#170b04', ink: '#fff2e2', foil: .9, dark: 1, bg: 'repeating-radial-gradient(ellipse at 50% 130%,rgba(255,220,170,.12) 0 2px,transparent 2px 22px),linear-gradient(160deg,#e8b07a,#8a4b22 55%,#2e1609)' },
+  fstar: { en: 'FUTURE STAR', ko: '퓨처 스타', a: '#1e0a3c', b: '#b6ff3a', e: '#0e051e', ink: '#f4ffe0', foil: 1, dark: 1, bg: 'radial-gradient(1.3px 1.3px at 22% 30%,#f4ffe0,transparent),radial-gradient(1.2px 1.2px at 76% 18%,#f4ffe0,transparent),radial-gradient(1px 1px at 64% 44%,#f4ffe0,transparent),linear-gradient(200deg,rgba(182,255,58,.0) 40%,rgba(182,255,58,.35) 41% 43%,rgba(182,255,58,0) 44%),linear-gradient(160deg,#7c3aed,#3b0f7a 50%,#1e0a3c)' },
+  eoae: { en: 'END OF AN ERA', ko: '한 시대의 끝', a: '#2a1446', b: '#ffb08a', e: '#140a22', ink: '#fff5ee', foil: .8, dark: 1, bg: 'radial-gradient(70% 30% at 50% 62%,rgba(255,190,140,.55),transparent 70%),linear-gradient(180deg,#5b8def 0%,#b46fd6 40%,#ff9a76 62%,#2a1446 100%)' },
+  globe: { en: 'GLOBETROTTER', ko: '글로브트로터', a: '#063b3b', b: '#2fd4c0', e: '#031d1d', ink: '#eafffb', foil: .8, dark: 1, bg: 'repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,transparent 1px 22px),repeating-radial-gradient(ellipse 60% 100% at 50% 50%,rgba(255,255,255,.06) 0 1px,transparent 1px 26px),linear-gradient(160deg,#2fd4c0,#0b6464 55%,#031d1d)' },
+  shape: { en: 'SHAPESHIFTER', ko: '셰이프시프터', a: '#102a43', b: '#f0abfc', e: '#081522', ink: '#ffffff', foil: 1, dark: 1, bg: 'linear-gradient(135deg,rgba(240,171,252,.55) 0 49.5%,rgba(34,211,238,.55) 50.5% 100%),linear-gradient(160deg,#3b1d5a,#0f2a44)' },
+  // 국가대표 (v74)
+  ntc: { en: 'INTERNATIONAL', ko: '국가대표', a: '#0a1630', b: '#4b6cb7', e: '#050b18', ink: '#f3e7c4', foil: .9, dark: 1, bg: 'repeating-linear-gradient(45deg,rgba(243,231,196,.06) 0 1px,transparent 1px 14px),repeating-linear-gradient(-45deg,rgba(243,231,196,.06) 0 1px,transparent 1px 14px),radial-gradient(70% 45% at 50% 22%,rgba(120,150,230,.35),transparent 70%),linear-gradient(165deg,#1d3264,#0a1630 58%,#050b18)' },
+  nt: { en: 'NATIONAL HERO', ko: '국가대표 우승', a: '#3a0812', b: '#a0182c', e: '#1c040a', ink: '#ffe6ad', foil: .9, dark: 1, bg: 'linear-gradient(118deg,transparent 54%,rgba(255,206,110,.32) 54% 58%,transparent 58%),linear-gradient(165deg,#b01e34,#3a0812 62%,#1c040a)' },
+  ntdeb: { en: 'INTERNATIONAL DEBUT', ko: 'A매치 데뷔', a: '#0b1d3a', b: '#e9eef8', e: '#05101f', ink: '#0b1d3a', foil: .6, bg: 'linear-gradient(90deg,transparent 46%,rgba(11,29,58,.12) 46% 54%,transparent 54%),radial-gradient(60% 40% at 50% 28%,#fff,transparent 70%),linear-gradient(170deg,#ffffff,#c9d6ee 55%,#6d86b8)' },
+  ntgoal: { en: 'FIRST INTERNATIONAL GOAL', ko: 'A매치 첫 골', a: '#0a1630', b: '#e7c46b', e: '#050b18', ink: '#fff6dc', foil: .9, dark: 1, bg: 'radial-gradient(55% 35% at 50% 30%,rgba(231,196,107,.45),transparent 70%),linear-gradient(165deg,#22386e,#0a1630 60%)' },
+  ntcap: { en: 'CENTURY CLUB', ko: 'A매치 기록', a: '#062a20', b: '#d4af37', e: '#031510', ink: '#fbefc2', foil: 1, dark: 1, bg: 'repeating-radial-gradient(circle at 50% 30%,rgba(212,175,55,.1) 0 1px,transparent 1px 12px),linear-gradient(160deg,#0e5a44,#062a20 55%,#031510)' },
+  rtg: { en: 'ROAD TO GLORY', ko: '영광의 길', a: '#1a1033', b: '#ffd166', e: '#0d081a', ink: '#fff8e1', foil: .9, dark: 1, bg: 'linear-gradient(180deg,transparent 0 40%,rgba(255,209,102,.0) 40%),radial-gradient(40% 70% at 50% 100%,rgba(255,209,102,.45),transparent 70%),repeating-linear-gradient(90deg,rgba(255,209,102,.07) 0 1px,transparent 1px 20px),linear-gradient(170deg,#3a2a6e,#1a1033 60%)' }
 };
 const SPALIAS = { pfaY: 'young', other: 'potm' };
 const spTheme = k => SPT[SPALIAS[k] || k] || SPT.potm;
 const SPCLS = k => 'sp-' + (SPT[SPALIAS[k] || k] ? (SPALIAS[k] || k) : 'potm');
-// 지난 시즌(기록) + 이번 시즌(진행 중) 우승·수상
+// 지난 시즌(기록) + 이번 시즌(진행 중) 우승·수상 + v74: 경기 기록에서 뽑는 카드(이주의 팀·컵 경기 최우수·해트트릭·데뷔골·센추리온·국가대표)와 시즌 기록에서 뽑는 카드(퓨처 스타·셰이프시프터·한 시대의 끝·글로브트로터·영광의 길·국가대표 시즌)
+const NTK = ['ntc', 'ntdeb', 'ntgoal', 'ntcap', 'rtg', 'nt'];
+function allLogs(s) {
+  const out = [];
+  for (const r of s.hist || []) for (const x of r.log || []) out.push(Object.assign({ sy: r.y, cl: x.cl || r.club }, x));
+  const ss = s.ss; if (ss && ss.matches) for (const m of ss.matches) { if (!m.played && !(m.d <= (s.w.cal ? s.w.cal.d : 0))) continue; out.push({ sy: s.w.year, cl: m.club || ss.club, d: m.d, c: m.comp, cn: m.compName, s: m.stage, o: m.oppName, p: m.played ? 1 : 0, r: m.rating || 0, g: m.played && m.st ? m.st.goals || 0 : 0, a: m.played && m.st ? m.st.assists || 0 : 0, mo: m.motm ? 1 : 0, mi: m.min || 0, cur: 1 }); }
+  return out.sort((a, b) => (a.d || 0) - (b.d || 0));
+}
+const natOf = (s, cid) => { const c = s.w.clubs[cid]; return c ? ((s.w.lg[c.lg] || {}).nation || c.nat) : null; };
 function specials(s) {
   const out = [];
   const push = (x, r) => out.push(Object.assign({ club: r.club, sy: r.y }, x));
@@ -277,18 +305,54 @@ function specials(s) {
     if (r.ballon && r.ballon <= 10) push({ k: 'ballon', t: r.ballon === 1 ? '발롱도르 수상' : `발롱도르 ${r.ballon}위`, y: r.label || r.y, top: r.ballon }, r);
   }
   const ss = s.ss; if (ss && s.car) { const r = { club: ss.club || s.car.club, y: s.w.year, label: ss.label }; for (const t of ss.trophies || []) push({ k: t.k, t: trTxt(t), y: ss.label || s.w.year, cur: 1 }, r); for (const a of (ss.mAw || []).concat(ss.awards || [])) push({ k: a.k, t: trTxt(a), v: a.v, y: ss.label || s.w.year, cur: 1 }, r); }
-  const seen = new Set(); return out.filter(x => { const k = spKey(x); if (seen.has(k)) return false; seen.add(k); return true; });
+  // 경기 기록
+  const L = allLogs(s), capp = {}, cgl = {}, ntSeason = {}; let tg = 0, ta = 0, nta = 0, deb = 0, ntd = 0, ntg = 0;
+  const clubNm = id => (s.w.clubs[id] || {}).name || '';
+  for (const x of L) {
+    if (x.y || x.c === 'youth' || x.c === 'ntY' || !x.p) continue;
+    const r = { club: x.cl, y: x.sy }, vs = x.o ? `vs ${x.o}` : '';
+    if (x.c === 'nt') { nta++; ntSeason[x.sy] = (ntSeason[x.sy] || 0) + 1;
+      if (!ntd) { ntd = 1; push({ k: 'ntdeb', t: 'A매치 데뷔', v: vs, d: x.d }, r); }
+      if (x.g > 0 && !ntg) { ntg = 1; push({ k: 'ntgoal', t: 'A매치 첫 골', v: vs, d: x.d }, r); }
+      if ([50, 100, 150].includes(nta)) push({ k: 'ntcap', t: `A매치 ${nta}경기`, v: nta >= 100 ? '센추리 클럽' : '', d: x.d }, r);
+      if (x.g >= 3) push({ k: 'hat', t: '국가대표 해트트릭', v: `${vs} · ${x.g}골`, d: x.d }, r);
+      continue; }
+    capp[x.cl] = (capp[x.cl] || 0) + 1; ta++; cgl[x.cl] = (cgl[x.cl] || 0) + (x.g || 0); const tg0 = tg; tg += x.g || 0;
+    if (x.g > 0 && !deb) { deb = 1; push({ k: 'debut', t: '프로 데뷔골', v: `${clubNm(x.cl)} ${vs}`, d: x.d }, r); }
+    if (x.g >= 3) push({ k: 'hat', t: x.g >= 4 ? `${x.g}골 경기` : '해트트릭', v: `${vs} · ${x.cn || ''}`, d: x.d }, r);
+    if (x.c === 'league' && x.r >= 8.7) push({ k: 'totw', t: '이주의 팀', v: `${vs} · 평점 ${(+x.r).toFixed(1)}`, d: x.d }, r);
+    if (x.c !== 'league' && x.mo && x.r >= 8) push({ k: 'motm', t: `${x.cn || '컵'} 경기 최우수`, v: `${vs}${x.s ? ' · ' + x.s : ''} · 평점 ${(+x.r).toFixed(1)}`, d: x.d }, r);
+    if ([100, 200, 300].includes(capp[x.cl])) push({ k: 'cent', t: `${clubNm(x.cl)} ${capp[x.cl]}경기`, v: '한 구단 출전 기록', d: x.d }, r);
+    if (cgl[x.cl] >= 100 && cgl[x.cl] - (x.g || 0) < 100) push({ k: 'cent', t: `${clubNm(x.cl)} 100골`, v: '한 구단 득점 기록', d: x.d }, r);
+    for (const n of [100, 200, 300, 400, 500]) if (tg0 < n && tg >= n) push({ k: 'cent', t: `통산 ${n}골`, v: '프로 통산', d: x.d }, r);
+    if (ta === 500) push({ k: 'cent', t: '통산 500경기', v: '프로 통산', d: x.d }, r);
+  }
+  // 시즌 기록
+  const H = (s.hist || []).filter(r => r.club); const nats = []; let run = 1;
+  H.forEach((r, i) => { const pv = H[i - 1], nx = H[i + 1];
+    if (r.age <= 21 && r.total && (r.total.apps || 0) >= 15 && (r.rating || 0) >= 7) push({ k: 'fstar', t: '퓨처 스타', v: `${r.age}세 · ${r.total.apps}경기 · 평점 ${(+r.rating).toFixed(2)}` }, r);
+    if (pv && pv.pos && r.pos && pv.pos !== r.pos) push({ k: 'shape', t: `${pv.pos} → ${r.pos}`, v: '주 포지션 변경' }, r);
+    run = pv && pv.club === r.club ? run + 1 : 1;
+    if (nx && nx.club !== r.club && run >= 5 && nx.status !== 'loan') push({ k: 'eoae', t: `${r.clubName || clubNm(r.club)}에서 ${run}시즌`, v: '오래 뛴 구단을 떠나며' }, r);
+    const n = natOf(s, r.club); if (n && !nats.includes(n)) { nats.push(n); if (nats.length === 3 || nats.length === 5) push({ k: 'globe', t: `${nats.length}개국 리그`, v: nats.map(z => C.natName ? C.natName(z) : z).join(' · ') }, r); }
+    if (r.tourn && (r.tourn.won || /결승|4강|준결승/.test(r.tourn.stage || ''))) push({ k: 'rtg', t: `${r.tourn.name} ${r.tourn.won ? '우승' : r.tourn.stage}`, v: '국가대표 대회' }, r);
+  });
+  for (const y in ntSeason) out.push({ k: 'ntc', t: `국가대표 ${seasonL(+y)}`, v: `A매치 ${ntSeason[y]}경기`, club: null, sy: +y, y });
+  const seen = new Set(); return out.filter(x => { const k = spKey(x); if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => (a.sy - b.sy) || ((a.d || 1e9) - (b.d || 1e9)));
 }
-const spKey = x => `${x.k}|${x.sy}|${x.t}`;
+const spKey = x => `${x.k}|${x.sy}|${x.t}${x.d ? '|' + x.d : ''}`;
 const spStore = (s, key) => { const W = s.wc; const M = W.spc = W.spc || {}; return M[key] = M[key] || { key, clubName: '' }; };
 U.spData = function (s, i) {
   const L = specials(s); if (!L.length) return null; i = i == null || i < 0 ? L.length - 1 : Math.min(i, L.length - 1); const x = L[i], key = spKey(x), st = spStore(s, key), th = spTheme(x.k);
   const r = (s.hist || []).find(z => z.y === x.sy && z.club === x.club) || (s.hist || []).find(z => z.y === x.sy) || null, cur = !r;
   const ovr = cur ? C.ovrOf(s.p) : (r.ovr1 || r.ovr0 || C.ovrOf(s.p)), cl = s.w.clubs[x.club] || {};
   const six = six0(s.p).map(([k, v]) => [k, Math.round(v - (C.ovrOf(s.p) - ovr))]);
-  const stt = stintStats(s, { d: 0, y: x.sy, club: x.club }, { d: 1e9, y: x.sy });
+  const ntk = NTK.includes(x.k), nat = s.p.nat;
+  const stt = ntk ? ntStats(s, x.sy) : stintStats(s, { d: 0, y: x.sy, club: x.club }, { d: 1e9, y: x.sy });
   const photo = st.img || (cur ? (s.p.photoSrc || s.p.photo) : photoAt(s, r.age, x.club));
-  const D = { i, n: L.length, now: cur, card: st, label: seasonL(x.sy), age: cur ? s.p.age : r.age, ovr, ovr0: ovr, pos: cur ? s.p.pos : (r.pos || s.p.pos), club: x.club, clubName: cl.name || '', c1: cl.c1, c2: cl.c2,
+  const NC = U.NATCOL && U.NATCOL[nat];
+  const D = { i, n: L.length, now: cur, card: st, label: seasonL(x.sy), age: cur ? s.p.age : r.age, ovr, ovr0: ovr, pos: cur ? s.p.pos : (r.pos || s.p.pos), club: ntk ? null : x.club, clubName: ntk ? `${C.natName ? C.natName(nat) : nat} 국가대표` : (cl.name || ''), c1: ntk ? (NC ? NC[0] : '#c8102e') : cl.c1, c2: cl.c2,
     six, t: stt.t, tro: [], aw: [], ballon: 0, best: 0, type: 'special', photo, sp: { k: x.k, t: x.t, v: x.v || '', en: th.en, ko: th.ko, cls: SPCLS(x.k), th }, key };
   D.cut = !!(st.img && (st.imgCut || st.imgA)) || isAlphaUrl(photo); st.clubName = `${th.ko}`;
   return D;
@@ -321,7 +385,7 @@ function packOpen(holder, s, D, st, done) {
     setTimeout(() => { pk.classList.add('drop');
       rv = h('div', { class: 'pkrv', style: { '--pa': T.a, '--pb': T.b } }, h('div', { class: 'pkbeams' }), h('div', { class: 'pkstep' }));
       holder.classList.add('revealing'); holder.append(rv);
-      const step = rv.querySelector('.pkstep'), seq = big ? [() => U.flag ? U.flag(s.p.nat, 96) : null, () => h('b', { class: 'pkpos' }, D.pos), () => cl && U.crest ? h('div', { class: 'pkcr' }, U.crest(cl, 96)) : null] : [];
+      const step = rv.querySelector('.pkstep'), seq = big ? [() => U.flag ? U.flag(s.p.nat, 96) : null, () => h('b', { class: 'pkpos' }, D.pos), () => cl && U.crest ? h('div', { class: 'pkcr' }, U.crest(cl, 110)) : null] : [];
       let k = 0; const nx = () => { if (!rv.isConnected) return; if (k >= seq.length) return setTimeout(finish, big ? 200 : 500); const el = seq[k++](); step.replaceChildren(el ? h('div', { class: 'pkin' }, el) : ''); setTimeout(nx, 780); };
       setTimeout(nx, big ? 650 : 250); }, 380); };
   pk.addEventListener('pointerdown', e => { x0 = e.clientX; });
@@ -332,8 +396,9 @@ function packOpen(holder, s, D, st, done) {
 let fontData = null;
 async function fontCss() { if (fontData !== null) return fontData; try { const b = await (await fetch('fonts/anton.woff')).blob(); fontData = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(`@font-face{font-family:'RTLCard';src:url(${fr.result}) format('woff');}`); fr.onerror = () => r(''); fr.readAsDataURL(b); }); } catch (e) { fontData = ''; } return fontData; }
 const PSEUDO = ['::before', '::after'];
+const TXT = new Set(['SPAN', 'B', 'EM', 'SMALL', 'U', 'STRONG']), SZ = new Set(['width', 'height', 'inline-size', 'block-size', 'min-width', 'min-height']);
 function inline(src, dst) {
-  const cs = getComputedStyle(src); let t = ''; for (let i = 0; i < cs.length; i++) { const k = cs[i]; t += `${k}:${cs.getPropertyValue(k)};`; } dst.setAttribute('style', t);
+  const cs = getComputedStyle(src), tx = (TXT.has(src.tagName) && cs.position !== 'absolute') || src.classList.contains('pcrib'); let t = ''; for (let i = 0; i < cs.length; i++) { const k = cs[i]; if (tx && SZ.has(k)) continue; t += `${k}:${cs.getPropertyValue(k)};`; } if (tx) t += 'white-space:nowrap;'; dst.setAttribute('style', t); // v74: 이미지 안 글꼴이 달라도 글자가 줄바꿈되거나 상자 밖으로 나가지 않게
   const a = [...src.children], b = [...dst.children]; for (let i = 0; i < a.length; i++) if (b[i]) inline(a[i], b[i]);
   for (const ps of PSEUDO) { const pc = getComputedStyle(src, ps), ct = pc.getPropertyValue('content'); if (!ct || ct === 'none' || ct === 'normal') continue; const el = document.createElement('span'); let u = ''; for (let i = 0; i < pc.length; i++) { const k = pc[i]; u += `${k}:${pc.getPropertyValue(k)};`; } el.setAttribute('style', u); el.textContent = ct.replace(/^["']|["']$/g, ''); if (ps === '::before') dst.insertBefore(el, dst.firstChild); else dst.appendChild(el); }
 }
@@ -396,7 +461,7 @@ U.pages.cards = function () {
   const cnt = {}; for (const d of D) cnt[d.tier] = (cnt[d.tier] || 0) + 1;
   const best = D.slice().sort((a, b) => b.ovr - a.ovr)[0];
   const sub = t => h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, t);
-  root.append(h('div', { class: 'ehead', style: { margin: '18px 0 12px' } }, h('h1', null, '카드 컬렉션'), h('div', { class: 'mute' }, `${s.p.name} · 선수 카드 ${D.length}장 · 특별 카드 ${SPD.length}장`)));
+  root.append(h('div', { class: 'ehead', style: { margin: '18px 0 12px' } }, h('h1', null, '카드 컬렉션'), h('div', { class: 'mute' }, `${s.p.name} · 선수 카드 ${D.length}장 · 국가대표·특별 카드 ${SPD.length}장`)));
   const dex = h('div', { class: 'pcdex' }, ...TORD.map(t => { const T = TIERS[t], n = cnt[t] || 0; return h('div', { class: 'pcdexi' + (n ? '' : ' off') + (T.dark ? ' dark' : ''), style: { '--pa': T.a, '--pb': T.b, '--pi': T.ink }, title: n ? `${T.l} ${n}장` : `${T.l} — 아직 없음` }, h('i'), h('b', null, n ? String(n) : '?'), h('small', null, T.l)); }));
   root.append(h('div', { class: 'sec' }, h('h3', null, '티어 도감', sub('OVR 65 실버 · 75 골드 · 82 레어 골드 · 87 엘리트 · 활약이 뚜렷한 시즌은 레전드 시즌')),
     h('div', { class: 'in pcsum' }, dex, best ? h('div', { class: 'pcbest' }, h('span', { class: 'mute' }, '최고 카드'), h('b', null, `${best.ovr} ${best.pos}`), h('span', null, `${best.clubName} · ${best.label}`), h('button', { class: 'btn sm ghost', onclick: () => U.cardView(best.i) }, '보기')) : null)));
@@ -408,9 +473,15 @@ U.pages.cards = function () {
   root.append(h('div', { class: 'sec' }, h('h3', null, '선수 카드', sub(v.club ? `${(s.w.clubs[v.club] || {}).name || ''} · ${list.length}장` : `${list.length}장 · 입단·이적·임대·새 시즌마다 발급`)),
     h('div', { class: 'in' }, h('div', { class: 'pccolbar' }, segB, v.club ? h('button', { class: 'btn sm ghost', onclick: () => { v.club = ''; U.stay(); } }, '전체 보기') : null),
       list.length ? h('div', { class: 'pcgrid' }, ...list.map(d => mini(s, d, () => U.cardView(d.i)))) : h('div', { class: 'empty' }, '카드가 없습니다.'))));
-  root.append(h('div', { class: 'sec' }, h('h3', null, '특별 카드', sub('우승·수상할 때마다 한 장 · 종류마다 디자인이 다릅니다 · 눌러서 보고 사진을 따로 넣을 수 있습니다')),
-    h('div', { class: 'in' }, SPD.length ? h('div', { class: 'pcgrid' }, ...SPD.slice().reverse().map(d => mini(s, d, () => U.cardView(d.i, { sp: 1 }))))
-      : h('div', { class: 'empty' }, '아직 특별 카드가 없습니다. 우승하거나 시즌·이달의 상을 받으면 생깁니다.'))));
+  const NTD = SPD.filter(d => d.sp.k === 'ntc'), SPX = SPD.filter(d => d.sp.k !== 'ntc'), v2 = U.st.pcspf = U.st.pcspf || 'all';
+  const GRP = { all: null, win: ['league', 'cup', 'lcup', 'cont', 'nt'], aw: ['boot', 'assist', 'mvp', 'pfa', 'pfaY', 'young', 'tots', 'potm', 'gotm', 'fanv', 'ballon'], match: ['totw', 'motm', 'hat', 'debut'], mile: ['cent', 'fstar', 'eoae', 'globe', 'shape'], ntx: ['ntdeb', 'ntgoal', 'ntcap', 'rtg', 'nt'] };
+  const SPF = SPX.filter(d => !GRP[v2] || GRP[v2].includes(d.sp.k));
+  if (NTD.length) root.append(h('div', { class: 'sec' }, h('h3', null, '국가대표 카드', sub(`${NTD.length}장 · A매치를 뛴 시즌마다 한 장`)), h('div', { class: 'in' }, h('div', { class: 'pcgrid' }, ...NTD.slice().reverse().map(d => mini(s, d, () => U.cardView(d.i, { sp: 1 })))))));
+  root.append(h('div', { class: 'sec' }, h('h3', null, '특별 카드', sub(`${SPX.length}장 · 우승·수상·경기 활약·기록마다 · 종류마다 디자인이 다릅니다`)),
+    h('div', { class: 'in' }, h('div', { class: 'pccolbar' }, h('div', { class: 'seg' }, ...[['all', '전체'], ['win', '우승'], ['aw', '시즌·이달의 상'], ['match', '경기 활약'], ['mile', '기록·커리어'], ['ntx', '국가대표']].map(([k, l]) => h('button', { class: v2 === k ? 'on' : '', onclick: () => { U.st.pcspf = k; U.stay(); } }, l)))),
+      SPF.length ? h('div', { class: 'pcgrid' }, ...SPF.slice().reverse().map(d => mini(s, d, () => U.cardView(d.i, { sp: 1 }))))
+      : h('div', { class: 'empty' }, '아직 이 종류의 특별 카드가 없습니다.'),
+      h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '8px' } }, '우승 · 시즌·이달의 상 · 이주의 팀(리그 평점 8.7 이상) · 컵 경기 최우수(평점 8.0 이상) · 해트트릭 · 프로 데뷔골 · 센추리온(한 구단 100·200·300경기, 한 구단 100골, 통산 100골 단위·500경기) · 퓨처 스타(21세 이하 15경기·평점 7.0 이상 시즌) · 셰이프시프터(주 포지션 변경) · 한 시대의 끝(5시즌 이상 뛴 구단을 떠날 때) · 글로브트로터(3·5개국 리그) · A매치 데뷔·첫 골·50·100경기 · 영광의 길(국가대표 대회 4강 이상)'))));
   if (U.photoHistSec) { const ph = U.photoHistSec(s); if (ph) root.append(ph); }
   if (U.albumSec) root.append(U.albumSec(s));
   return root;
