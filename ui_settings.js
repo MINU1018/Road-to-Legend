@@ -10,12 +10,12 @@ U.FONTS = [['pretendard', 'Pretendard', 'https://cdnjs.cloudflare.com/ajax/libs/
   ['wanted', 'Wanted Sans', 'https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css'],
   ['plex', '예전 글꼴', 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap']];
 U.applyCfg = function () {
-  const de = document.documentElement; de.dataset.skin = C.cfg.skin || 'base'; // v58: 스킨
-  const md = C.cfg.mode === 'auto' ? (G.matchMedia && G.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : (C.cfg.mode || 'dark'); de.dataset.mode = md; // v61: 다크/화이트
-  { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = md === 'light' ? '#f4f5f7' : '#0b0d11'; }
+  const de = document.documentElement;
+  if (U.themeMigrate && U.themeMigrate()) U.kvSet('cfg', JSON.stringify(C.cfg)); // v72: 예전 스킨 → 기본 테마 + 직접 고른 색
+  if (U.themeApply) U.themeApply(); // v72: 테마 · 라이트/다크 · 직접 고른 색 · 글꼴 3칸
   de.style.zoom = C.cfg.uiScale && C.cfg.uiScale !== 100 ? C.cfg.uiScale / 100 : ''; // v58: 화면 크기
-  // v67: 글꼴 · 글자 크기
-  { const F = U.FONTS.find(x => x[0] === (C.cfg.font || 'pretendard')) || U.FONTS[0]; de.dataset.font = F[0]; const ln = document.getElementById('fontcss'); if (ln && F[2] && ln.getAttribute('href') !== F[2]) ln.setAttribute('href', F[2]); }
+  // v67: 한글 글꼴 (영문 글꼴은 테마가 불러온다) · 글자 크기
+  { const F = U.FONTS.find(x => x[0] === (C.cfg.font || 'pretendard')) || U.FONTS[0]; const ln = document.getElementById('fontcss'); if (ln && F[2] && ln.getAttribute('href') !== F[2]) ln.setAttribute('href', F[2]); }
   de.style.setProperty('--fs', String((C.cfg.fs || 100) / 100));
   de.classList.toggle('nohint', C.cfg.hint === false);
   document.documentElement.classList.toggle('reduce', C.cfg.anim === 'reduced');
@@ -50,51 +50,59 @@ U.viewSettings = function () {
   const cfg = C.cfg;
   const root = h('div', { class: 'wrap prof screen' });
   root.append(h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' } }, h('h2', { style: { fontSize: '24px' } }, '설정'), h('button', { class: 'btn ghost sm', onclick: () => U.back() }, '← 돌아가기')));
+  // v72: 탭으로 나눔 — 화면(테마·색·글꼴) · 게임(돈·밸런스·연출) · 저장 · 기타
+  const TAB = { look: [], game: [], save: [], etc: [] }, add = (k, el) => { if (el) TAB[k].push(el); };
+  const saveR = () => { saveCfg(); U.render(); };
   // 통화
   const sample = h('b', { class: 'num', style: { fontSize: '18px' } });
   const upd = () => { sample.textContent = `${C.fmtEUR(45e6)} · ${C.fmtWage(85000)}`; };
   const rateIn = (cur, lbl) => h('label', { style: { display: 'flex', gap: '6px', alignItems: 'center', fontSize: '13px' } }, `1€ =`, h('input', { id: 'rate' + cur, type: 'number', step: 'any', min: 0, value: cfg.rates[cur], style: { width: '100px' }, onchange: e => { const v = +e.target.value; if (v > 0) { cfg.rates[cur] = v; saveCfg(); upd(); } } }), lbl);
   upd();
-  root.append(card('돈 표시', '게임 안의 금액은 유로 기준으로 계산하고, 표시할 때만 환율을 곱합니다.',
+  add('game', card('돈 표시', '게임 안의 금액은 유로 기준으로 계산하고, 표시할 때만 환율을 곱합니다.',
     row('통화', null, seg('cur', cfg.currency, [['KRW', '원'], ['EUR', '€'], ['USD', '$'], ['GBP', '£'], ['JPY', '¥']], v => { cfg.currency = v; saveCfg(); upd(); })),
     row('급여 단위', '계약·선수 정보·이적 기록에 표시되는 급여 (통화 설정을 따름)', seg('wage', cfg.wageMode, [['day', '일급'], ['week', '주급'], ['month', '월급'], ['year', '연봉']], v => { cfg.wageMode = v; saveCfg(); upd(); })),
     row('환율', '기본값은 대략적인 값입니다. 원하는 값으로 바꿀 수 있습니다.', h('div', { style: { display: 'grid', gap: '6px' } }, rateIn('KRW', '원'), rateIn('USD', '$'), rateIn('GBP', '£'), rateIn('JPY', '¥'))),
     row('예시', '시장 가치 4,500만 유로 · 주급 8만 5천 유로', sample)));
   // 게임 밸런스
-  root.append(card('게임 밸런스', '새 시즌부터 적용됩니다.',
+  add('game', card('게임 밸런스', '새 시즌부터 적용됩니다.',
     row('난이도', '커리어를 시작할 때 정하며, 진행 중인 커리어에서는 바꿀 수 없습니다', h('b', null, (() => { const S0 = U.S(); return S0 && S0.diff ? ((C.DIFF[S0.diff] || {}).name || '보통') + ' (현재 커리어)' : '새 커리어 화면에서 선택'; })())),
     row('부상 빈도', null, seg('inj', cfg.injuries, [['low', '적게'], ['normal', '보통'], ['high', '많이']], v => { cfg.injuries = v; saveCfg(); })),
     legacyRow('시즌 이벤트 빈도', '프리시즌·겨울 휴식기마다 나오는 선택지 개수', seg('evf', cfg.events, [['off', '끄기'], ['low', '적게'], ['normal', '보통'], ['high', '많이']], v => { cfg.events = v; saveCfg(); })),
     legacyRow('결정적 순간 빈도', '경기 중 직접 차고 막는 장면', seg('mom', cfg.moments, [['off', '끄기'], ['low', '적게'], ['normal', '보통'], ['high', '많이']], v => { cfg.moments = v; saveCfg(); })),
     legacyRow('선택지 확률 표시', '이벤트 결과 옆에 확률(%)을 보여 줍니다', toggle('odds', cfg.showOdds, v => { cfg.showOdds = v; saveCfg(); }))));
   // 화면·연출
-  root.append(card('글꼴·글자', '바로 적용되고 이 브라우저에 기억합니다.',
-    row('글꼴', null, seg('font', cfg.font || 'pretendard', U.FONTS.map(([k, l]) => [k, l]), v => { cfg.font = v; saveCfg(); })),
+  add('look', card('테마', '디자인 시스템을 바탕으로 한 화면 분위기. 테마마다 라이트·다크가 있고, 색은 아래에서 바꿀 수 있습니다.',
+    U.themePicker(saveR),
+    row('밝기', '다크·라이트 (기기 설정 따르기)', seg('mode', cfg.mode || 'dark', [['dark', '다크'], ['light', '라이트'], ['auto', '기기 설정']], v => { cfg.mode = v; saveR(); }))));
+  add('look', card('색', '지금 테마의 지금 모드에만 기억합니다. 다른 테마·모드는 각자 따로입니다.', ...U.themeColorRows(saveR, row)));
+  add('look', card('글꼴·글자', '영문 글꼴에 한글이 없으면 한글은 한글 글꼴로 나옵니다.',
+    ...U.fontRows(saveR, row, seg),
     row('글자 크기', '글자만 키우거나 줄입니다 (상자 크기는 그대로)', seg('fsz', String(cfg.fs || 100), [['90', '작게'], ['100', '기본'], ['110', '크게'], ['120', '아주 크게']], v => { cfg.fs = +v; saveCfg(); U.render(); })),
+    row('화면 배율', '글자와 상자를 함께 키우거나 줄입니다', seg('uis', String(cfg.uiScale || 100), [['90', '작게'], ['100', '기본'], ['110', '크게'], ['120', '아주 크게']], v => { cfg.uiScale = +v; saveCfg(); })),
     row('긴 설명 줄이기', '긴 안내 문구를 한 줄로 줄이고, 누르면 펼칩니다', toggle('hint', cfg.hint !== false, v => { cfg.hint = v; saveCfg(); U.render(); }))));
-  root.append(card('스킨·화면 크기', null,
-    row('밝기', '어두운 화면·밝은 화면 (기기 설정 따르기)', seg('mode', cfg.mode || 'dark', [['dark', '다크'], ['light', '화이트'], ['auto', '기기 설정']], v => { cfg.mode = v; saveCfg(); })),
-    row('스킨', '배경·상자·강조 색', h('div', { class: 'skinsel' }, ...U.SKINS.map(([k, l, bg, ac]) => h('button', { class: 'skinb' + ((cfg.skin || 'base') === k ? ' on' : ''), style: { '--sb': bg, '--sa': ac }, onclick: e => { cfg.skin = k; saveCfg(); e.currentTarget.parentNode.querySelectorAll('.skinb').forEach(b => b.classList.toggle('on', b === e.currentTarget)); } }, h('i'), h('span', null, l))))),
-    row('화면 배율', '글자와 상자를 함께 키우거나 줄입니다', seg('uis', String(cfg.uiScale || 100), [['90', '작게'], ['100', '기본'], ['110', '크게'], ['120', '아주 크게']], v => { cfg.uiScale = +v; saveCfg(); }))));
-  root.append(card('화면·연출', null,
+  add('look', card('움직임', null,
     row('애니메이션', '줄이면 화면 전환·숫자 카운트 연출이 빨라집니다', seg('anim', cfg.anim, [['full', '전체'], ['reduced', '줄이기']], v => { cfg.anim = v; saveCfg(); })),
-    row('꽃가루 효과', null, toggle('conf', cfg.confetti, v => { cfg.confetti = v; saveCfg(); })),
+    row('꽃가루 효과', null, toggle('conf', cfg.confetti, v => { cfg.confetti = v; saveCfg(); }))));
+  add('game', card('연출·진행', null,
     row('우승·수상 연출', '끄면 시즌 결산 화면에 목록으로만 보입니다', toggle('cer', cfg.ceremonies, v => { cfg.ceremonies = v; saveCfg(); })),
     row('큰 행사 멈춤·배너', "'다음 경기'로 진행할 때 이적시장 개장·마감, 내 리그·팔로우한 리그의 개막·최종 라운드, 내 대회·팔로우한 대회의 개막·결승 전날 멈추고 배너를 띄웁니다", toggle('bigBan', cfg.bigBan !== false, v => { cfg.bigBan = v; saveCfg(); })),
     row('결승 하이라이트 자동 재생', '위 대회의 결승이 끝나면 경기 상세와 골 장면 모아보기를 바로 엽니다', toggle('bigFinal', cfg.bigFinal !== false, v => { cfg.bigFinal = v; saveCfg(); }))));
-  root.append(logoCard());
-  root.append(saveCard());
-  if (U.aiSettingsCard) root.append(U.aiSettingsCard()); // v65
-  if (U.cloud) root.append(cloudCard());
-  if (U.keyHelp) root.append(card('PC 단축키', 'Space 다음 경기 · ←/→ 달력 달 넘기기 · T 이적 센터 · C 선수 카드 · M 알림 · P 내 프로필 · B 데이터센터 · Esc 닫기 · ? 도움말. 장면 팝업에서는 ←/→로 이전·다음 장면, Space로 다시 보기.', h('div', null, h('button', { class: 'btn ghost sm', onclick: () => U.keyHelp() }, '단축키 모두 보기'))));
+  add('etc', logoCard());
+  add('save', saveCard());
+  if (U.aiSettingsCard) add('etc', U.aiSettingsCard()); // v65
+  if (U.cloud) add('save', cloudCard());
+  if (U.keyHelp) add('etc', card('PC 단축키', 'Space 다음 경기 · ←/→ 달력 달 넘기기 · T 이적 센터 · C 선수 카드 · M 알림 · P 내 프로필 · B 데이터센터 · Esc 닫기 · ? 도움말. 장면 팝업에서는 ←/→로 이전·다음 장면, Space로 다시 보기.', h('div', null, h('button', { class: 'btn ghost sm', onclick: () => U.keyHelp() }, '단축키 모두 보기'))));
   if (U.boxesReset) { const bs = U.boxesState();
-    root.append(card('화면 상자', '상자 머리의 ▾로 접고 펴며, 홈 화면에서는 ⋮⋮ 손잡이를 끌어 순서를 바꿉니다. 이 브라우저에 기억합니다.', h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+    add('etc', card('화면 상자', '상자 머리의 ▾로 접고 펴며, 홈 화면에서는 ⋮⋮ 손잡이를 끌어 순서를 바꿉니다. 이 브라우저에 기억합니다.', h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       h('button', { class: 'btn ghost sm', onclick: () => { U.boxesReset('fold'); toast('접은 상자를 모두 펼쳤습니다.'); } }, `접은 상자 모두 펼치기 (${bs.folds})`),
       h('button', { class: 'btn ghost sm', onclick: () => { U.boxesReset('ord'); toast('홈 화면 상자 순서를 처음대로 되돌렸습니다.'); } }, '홈 상자 순서 되돌리기')),
       U.boxesPreset ? h('div', { style: { display: 'grid', gap: '6px', marginTop: '10px' } }, h('div', { class: 'lbl' }, '홈 배치 프리셋 (월드 커리어)'),
         h('div', { class: 'seg' }, ...U.BOX_PRESETS.map(([k, l]) => { const cur = (bs.preset || 'base').replace(/\*$/, ''); return h('button', { class: cur === k ? 'on' : '', onclick: () => { U.boxesPreset(k); toast(`홈 배치: ${l}`); U.stay ? U.stay() : null; } }, l + (cur === k && /\*$/.test(bs.preset || '') ? ' (수정됨)' : '')); })),
         h('div', { class: 'mute', style: { fontSize: '12px' } }, '경기 위주: 진행·경기 전 브리핑·내 경기를 왼쪽 위로. 이적 위주: 이적시장·관계·생활을 왼쪽 위로.')) : null)); }
-  root.append(h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, h('button', { class: 'btn ghost sm', onclick: async () => { C.setCfg(null); await saveCfg(); toast('설정을 기본값으로 되돌렸습니다.'); U.render(); } }, '설정 기본값으로')));
+  add('etc', h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, h('button', { class: 'btn ghost sm', onclick: async () => { C.setCfg(null); await saveCfg(); toast('설정을 기본값으로 되돌렸습니다.'); U.render(); } }, '설정 기본값으로')));
+  const TABS = [['look', '화면'], ['game', '게임'], ['save', '저장'], ['etc', '기타']], cur = TAB[U.st.setTab] ? U.st.setTab : 'look';
+  root.append(h('div', { class: 'stabs', role: 'tablist' }, ...TABS.map(([k, l]) => h('button', { class: k === cur ? 'on' : '', role: 'tab', 'aria-selected': k === cur ? 'true' : 'false', onclick: () => { U.st.setTab = k; U.render(); } }, l))));
+  root.append(...TAB[cur]);
   return root;
 };
 

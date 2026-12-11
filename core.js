@@ -344,6 +344,7 @@ const CFG_DEFAULT = {
   difficulty: 'normal', moments: 'normal', events: 'normal', injuries: 'normal', showOdds: true,
   anim: 'full', confetti: true, ceremonies: true, bigBan: true, bigFinal: true, simSpeed: 'auto', autoSave: true,
   font: 'pretendard', fs: 100, hint: true, // v67: 글꼴 · 글자 크기(%) · 긴 설명 한 줄로 줄이기
+  theme: null, tc: {}, fontEn: 'theme', fontHd: 'theme', // v72: 테마 · 테마·모드별 강조/배경색 · 영문 본문/제목 글꼴
   dataset: 'fc27' // 새 게임 데이터셋: fc27 / tm (FC27 + Transfermarkt 게임 이전 기록)
 };
 C.CFG_DEFAULT = CFG_DEFAULT;
