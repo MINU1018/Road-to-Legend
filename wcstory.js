@@ -318,7 +318,7 @@ ST.applyX = function (S, b, x) {
   if (x.ntNum && x.tk) { const t = ntS(S).tours.find(z => z.k === x.tk); if (t) t.num = x.ntNum; }
   if (x.num) S.p.num = x.num;
   if (x.famAdd) { const F = C.famOf(S.p); F[x.famAdd[0]] = Math.max(F[x.famAdd[0]] || 0, x.famAdd[1]); }
-  if (x.posPlan) { S.wc.posPlan = { q: x.posPlan, club: S.car.club, y: S.w.year }; if (S.wc.posPref && S.wc.posPref.q !== x.posPlan) S.wc.posPref = null; }
+  if (x.posPlan) { S.wc.posPlan = { q: x.posPlan, club: S.car.club, y: S.w.year, until: x.posPlanDays && S.w.cal ? S.w.cal.d + x.posPlanDays : null }; if (S.wc.posPref && S.wc.posPref.q !== x.posPlan) S.wc.posPref = null; }
   if (x.posPref) { S.wc.posPref = { q: x.posPref, club: S.car.club, y: S.w.year }; S.wc.posPlan = null; }
   if (x.posMain) { const F = C.famOf(S.p), old = S.p.pos; S.p.prevPos = old; S.p.pos = x.posMain; F[old] = Math.max(F[old] || 0, 95); F[x.posMain] = Math.max(F[x.posMain] || 0, 90); S.wc.posPlan = null; S.wc.posPref = null; C.news(S, `${S.p.name}, 주 포지션 ${old} → ${x.posMain}`, 'mile', true); feed(S, 'media', `${S.p.name}, ${x.posMain}로 포지션 변경`, 1, null, true); }
   if (S.ss && (x.posPlan || x.posPref || x.posMain || x.famAdd || x.capSet)) C.updateRole(S);

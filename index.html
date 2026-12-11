@@ -120,6 +120,8 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .ngtip { display: block; font-size: 11px; line-height: 1.45; font-weight: 400; margin-top: 2px; }
 .pitchpick .pb.sub.p { background: color-mix(in srgb, var(--gold) 35%, transparent); border-color: var(--gold); color: var(--fg); }
 .pitchpick .pb.sub.f { background: color-mix(in srgb, var(--gold) 14%, transparent); border: 1px dashed var(--gold); color: var(--fg); }
+.pitchpick .pb.sub.m { background: rgba(255,255,255,.06); border: 1px dotted rgba(255,255,255,.55); color: var(--fg); }
+.pitchpick .pb .pbl { display:block; font-size:8.5px; font-weight:600; opacity:.8; letter-spacing:0; line-height:1; margin-top:1px }
 .famlv { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; margin-top: 4px; }
 .subinfo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .subinfo small { width: 100%; font-size: 11.5px; }
@@ -2179,6 +2181,70 @@ input,select,textarea{border-radius:var(--r-sm)}
 .pcgl span{position:absolute;font-size:9.5px;font-weight:700;color:#22d3ee;background:rgba(0,0,0,.6);border-radius:3px;padding:0 3px;opacity:0;transition:opacity .15s}.pcgl.h span{right:2px;top:-8px}.pcgl.v span{top:2px;left:8px}
 .pcgl:hover span,.pcgl.drag span{opacity:1}.pcgl.del::after{background:var(--bad)}.pcgl.del span{color:var(--bad)}
 @media(max-width:560px){.pcedwrap,.pcedcv{width:220px;height:242px}}
+
+/* v73 카드: 능력치 한 줄 · 특별 카드 · 카드팩 */
+.pcl{gap:2px}.pcpos{margin-top:-2px}
+.pcsix{top:264px;left:20px;right:20px;grid-template-columns:repeat(6,1fr);gap:0}
+.pcsix div{flex-direction:column;align-items:center;gap:1px}
+.pcsix span{font-size:10.5px;letter-spacing:.4px;opacity:.72}.pcsix b{font-size:21px}
+.pc3.sp .pcbg{background:var(--spbg)}
+.pc3.sp .pcbg::before{background:radial-gradient(120% 60% at 50% 0,rgba(255,255,255,.18),transparent 60%)}
+.pcrib{position:absolute;left:50%;top:13px;transform:translateX(-50%);z-index:4;font-family:var(--font-display);font-size:9.5px;font-weight:800;letter-spacing:.16em;white-space:nowrap;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--pi) 16%,transparent);border:1px solid color-mix(in srgb,var(--pi) 35%,transparent);color:var(--pi)}
+.pccard.sp{background:var(--spbg)}
+.pccard b{top:6%;font-size:30px}
+.pccard .pos{top:20.5%;font-size:13px;line-height:1}
+.pccard .cr{top:29%}
+.pccard img.cut{background:none;border-radius:0}
+.pccard em{top:56%;font-size:13.5px}
+.pccard .msx{position:absolute;left:7%;right:7%;top:68%;display:grid;grid-template-columns:repeat(6,1fr);text-align:center;font-size:11px;line-height:1.05;z-index:2}
+.pccard .msx span{display:flex;flex-direction:column;align-items:center}.pccard .msx small{position:static;font-size:6.8px;font-family:var(--font-display);font-weight:700;letter-spacing:.02em;opacity:.7;top:auto}
+.pccard u{bottom:8.5%;font-size:9px}
+.pccard .rib{position:absolute;left:9%;right:9%;top:1.8%;text-align:center;font-family:var(--font-display);font-size:6.2px;font-weight:800;letter-spacing:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9;z-index:3}
+@media(max-width:560px){.pccard b{font-size:22px}.pccard .pos{font-size:10.5px;top:21%}.pccard .cr{top:28%}.pccard em{font-size:10.5px;top:55%}.pccard .msx{top:66%;font-size:8.6px}.pccard .msx small{font-size:5.4px}.pccard u{font-size:7.5px;bottom:8%}.pccard .rib{font-size:4.8px;letter-spacing:.04em}}
+/* 카드팩 */
+.pcwrap.pack .pcstage,.pcwrap.revealing .pcstage{opacity:0}
+.pkx{position:absolute;z-index:8;left:50%;top:22px;width:250px;height:380px;transform:translateX(-50%);cursor:grab;touch-action:none;filter:drop-shadow(0 24px 34px rgba(0,0,0,.55));animation:pkin .55s cubic-bezier(.2,.9,.3,1.2) both;color:var(--pi);user-select:none}
+.pkx:active{cursor:grabbing}
+.pkt,.pkf{position:absolute;left:0;right:0;height:30px;background:linear-gradient(90deg,var(--pe),var(--pb) 30%,#fff9 50%,var(--pb) 70%,var(--pe));background-size:200% 100%;animation:pkshine 3s linear infinite}
+.pkt{top:0;clip-path:polygon(0 30%,4% 0,8% 30%,12% 0,16% 30%,20% 0,24% 30%,28% 0,32% 30%,36% 0,40% 30%,44% 0,48% 30%,52% 0,56% 30%,60% 0,64% 30%,68% 0,72% 30%,76% 0,80% 30%,84% 0,88% 30%,92% 0,96% 30%,100% 0,100% 100%,0 100%);transform-origin:100% 100%;transition:transform .45s cubic-bezier(.5,0,.8,.4),opacity .45s}
+.pkf{bottom:0;clip-path:polygon(0 0,100% 0,100% 70%,96% 100%,92% 70%,88% 100%,84% 70%,80% 100%,76% 70%,72% 100%,68% 70%,64% 100%,60% 70%,56% 100%,52% 70%,48% 100%,44% 70%,40% 100%,36% 70%,32% 100%,28% 70%,24% 100%,20% 70%,16% 100%,12% 70%,8% 100%,4% 70%,0 100%)}
+.pkt::after,.pkf::after{content:'';position:absolute;left:0;right:0;height:6px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.25) 0 2px,transparent 2px 5px)}.pkt::after{bottom:6px}.pkf::after{top:6px}
+.pkcut{position:absolute;left:6px;right:6px;bottom:-1px;border-bottom:1px dashed rgba(255,255,255,.55)}
+.pkb{position:absolute;left:0;right:0;top:28px;bottom:28px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(100deg,var(--pe) 0%,var(--pb) 22%,var(--pa) 48%,var(--pb) 72%,var(--pe) 100%);box-shadow:inset 10px 0 18px rgba(0,0,0,.25),inset -10px 0 18px rgba(0,0,0,.25)}
+.pkb::before{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.4) 46%,transparent 58%);background-size:250% 100%;animation:pkshine 2.6s ease-in-out infinite}
+.pkpat{position:absolute;inset:0;opacity:.14;background:repeating-linear-gradient(135deg,currentColor 0 1px,transparent 1px 16px),repeating-linear-gradient(45deg,currentColor 0 1px,transparent 1px 16px)}
+.pklogo{position:relative;width:110px;height:110px;border-radius:50%;border:5px solid currentColor;display:grid;place-items:center;box-shadow:0 0 0 1px rgba(0,0,0,.15),0 6px 20px rgba(0,0,0,.25)}
+.pklogo b{font-family:'RTLCard',var(--font-display);font-size:40px;letter-spacing:1px;font-style:italic;font-weight:400}
+.pkn{position:relative;font-family:'RTLCard',var(--font-display);font-size:22px;letter-spacing:3px}
+.pks{position:relative;font-size:12px;font-weight:700;opacity:.85;text-align:center;padding:0 16px}
+.pkh{position:relative;font-size:10.5px;opacity:.65;margin-top:6px}
+.pkx.torn,.pkx.drop{animation:none}
+.pkx.torn .pkt{transform:translate(70px,-90px) rotate(28deg);opacity:0}
+.pkx.torn .pkb::after{content:'';position:absolute;left:0;right:0;top:0;height:40px;background:linear-gradient(180deg,#fff,rgba(255,255,255,0));animation:pkglow .5s ease-out forwards}
+.pkx.drop{transition:transform .5s cubic-bezier(.6,0,.9,.5),opacity .5s;transform:translate(-50%,240px) scale(.92);opacity:0}
+.pkrv{position:absolute;inset:0;z-index:7;display:grid;place-items:center;pointer-events:none;overflow:hidden}
+.pkbeams{position:absolute;left:50%;top:50%;width:900px;height:900px;margin:-450px 0 0 -450px;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--pb) 55%,transparent) 0 6deg,transparent 6deg 20deg);-webkit-mask-image:radial-gradient(circle,#000 0,transparent 60%);mask-image:radial-gradient(circle,#000 0,transparent 60%);animation:pkspin 6s linear infinite,pkfade .5s ease-out both}
+.pkstep{position:relative;display:grid;place-items:center;min-height:120px}
+.pkin{animation:pkpop .7s cubic-bezier(.2,.9,.3,1.3) both;filter:drop-shadow(0 8px 24px rgba(0,0,0,.5))}
+.pkin svg,.pkin img{display:block}
+.pkpos{font-family:'RTLCard',var(--font-display);font-size:84px;font-weight:400;color:#fff;text-shadow:0 0 30px var(--pb)}
+.pkcr{background:rgba(255,255,255,.94);border-radius:26px;padding:14px;box-shadow:0 0 40px var(--pb)}
+.pkskip{position:absolute;right:8px;bottom:6px;z-index:9}
+@keyframes pkin{from{transform:translateX(-50%) translateY(30px) scale(.85);opacity:0}to{transform:translateX(-50%) translateY(0) scale(1);opacity:1}}
+@keyframes pkshine{from{background-position:200% 0}to{background-position:-50% 0}}
+@keyframes pkglow{from{opacity:1}to{opacity:0}}
+@keyframes pkspin{to{transform:rotate(360deg)}}
+@keyframes pkfade{from{opacity:0}to{opacity:1}}
+@keyframes pkpop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.pkx,.pkbeams,.pkin,.pkt,.pkb::before{animation:none!important}}
+@media (max-width:420px){.pkx{top:10px;transform:translateX(-50%) scale(.9)}}
+/* 앨범 */
+.albg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.albsy{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--mute);margin-top:6px}
+.albt{position:relative;aspect-ratio:1;border:1px solid var(--line);border-radius:10px;overflow:hidden;padding:0;background:var(--panel2);cursor:pointer}
+.albt img{width:100%;height:100%;object-fit:cover;display:block}.albt small{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;font-size:10.5px;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.albview{display:grid;gap:10px;justify-items:center}.albbig{max-width:100%;max-height:62vh;border-radius:10px;object-fit:contain}.albcap{width:100%;max-width:520px}.albmeta{font-size:12px;color:var(--mute)}
+@media(max-width:560px){.albg{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}}
 </style>
 
 <div id="app"></div>
@@ -2219,7 +2285,7 @@ input,select,textarea{border-radius:var(--r-sm)}
 <script src="shop.js"></script>
 <script src="wcareer.js"></script><script src="tx.js"></script><script src="neg.js"></script>
 <script src="wclife.js"></script><script src="agents.js"></script>
-<script src="wcstory.js"></script><script src="hier.js"></script><script src="rules.js"></script>
+<script src="wcstory.js"></script><script src="hier.js"></script><script src="posplan.js"></script><script src="rules.js"></script>
 <script src="achievements.js"></script>
 <script src="bio.js"></script>
 <script src="logos_pack.js"></script>
@@ -2257,5 +2323,5 @@ input,select,textarea{border-radius:var(--r-sm)}
 <script src="ui_wcstory.js"></script>
 <script src="ui_conv.js"></script><script src="ui_ai.js"></script>
 <script src="ui_dc.js"></script>
-<script src="ui_club.js"></script><script src="ui_tx.js"></script><script src="ui_neg.js"></script><script src="ui_card.js"></script><script src="ui_hier.js"></script><script src="ui_rules.js"></script>
+<script src="ui_club.js"></script><script src="ui_tx.js"></script><script src="ui_neg.js"></script><script src="ui_card.js"></script><script src="ui_hier.js"></script><script src="ui_album.js"></script><script src="ui_rules.js"></script>
 <script>TCUI.boot();</script>

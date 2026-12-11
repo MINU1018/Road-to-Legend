@@ -63,7 +63,7 @@ function cropper(im) {
       o2.drawImage(im, ((V - w) / 2 + ox) * k, ((V - hh) / 2 + oy) * k, w * k, hh * k);
       let url = ''; try { url = out.toDataURL('image/jpeg', .88); } catch (e) { toast('이 사진은 쓸 수 없습니다.'); return close(null); }
       // v58: 원본도 (긴 변 1400px까지) 보관 → 선수 카드 사진을 고화질로
-      try { const M = 1400, sc = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight)), oc = h('canvas', { width: Math.round(im.naturalWidth * sc), height: Math.round(im.naturalHeight * sc) }), x3 = oc.getContext('2d'); x3.imageSmoothingQuality = 'high'; x3.drawImage(im, 0, 0, oc.width, oc.height); U._lastSrc = oc.toDataURL('image/jpeg', .9); } catch (e) { U._lastSrc = null; }
+      try { const M = 1400, sc = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight)), oc = h('canvas', { width: Math.round(im.naturalWidth * sc), height: Math.round(im.naturalHeight * sc) }), x3 = oc.getContext('2d'); x3.imageSmoothingQuality = 'high'; x3.drawImage(im, 0, 0, oc.width, oc.height); U._lastSrc = enc(oc, .9); } catch (e) { U._lastSrc = null; }
       close(url);
     };
     setTimeout(draw, 0);
@@ -75,6 +75,10 @@ function cropper(im) {
   }, { cls: 'avbox' });
 }
 U._cropTest = im => cropper(im); // 테스트용
+// v73: 투명 배경(PNG·WebP) 사진은 투명도를 지켜 저장한다 — JPEG로 바꾸면 투명한 곳이 검게 채워져 카드에 네모가 보였다
+const hasAlpha = cv => { try { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 4 * 61) if (d[i] < 250) return true; } catch (e) { /* */ } return false; };
+const enc = (cv, q) => { if (hasAlpha(cv)) { let u = ''; try { u = cv.toDataURL('image/webp', .9); } catch (e) { /* */ } return /^data:image\/webp/.test(u) ? u : cv.toDataURL('image/png'); } return cv.toDataURL('image/jpeg', q || .88); };
+U.encImg = enc; U.hasAlpha = hasAlpha;
 U.pickImage = () => pickFile(); U.cropImage = im => cropper(im); // v65: AI 사진(ui_ai.js)에서 씀
 U.pickPhoto = async () => {
   const im = await pickFile(); if (!im) return false;
@@ -84,7 +88,7 @@ U.pickPhoto = async () => {
 U.setPhoto = async url => { const s = S(); if (!s || !s.p || !url) return false;
   seedHist(s); s.p.photo = url; if (U._lastSrc) { s.p.photoSrc = U._lastSrc; U._lastSrc = null; } await addHist(s, url); U.save && U.save(); toast('프로필 사진을 바꿨습니다.'); U.stay && U.stay(); return true; };
 // ---------- v54 사진 기록: 바꿀 때마다 작은 사본(게임 날짜·나이·소속)을 저장 파일에, 로그인돼 있으면 원본을 클라우드에 ----------
-const scaleTo = (url, M, q) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { const k = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', q || .86)); }; im.onerror = rej; im.src = url; });
+const scaleTo = (url, M, q) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { const k = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); res(enc(c, q || .86)); }; im.onerror = rej; im.src = url; });
 const thumb = (url, N) => new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = N || 112; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); try { res(c.toDataURL('image/jpeg', .82)); } catch (e) { res(null); } }; im.onerror = () => res(null); im.src = url; });
 const cloudOk = () => !!(U.cloud && U.cloud.on && U.cloud.on() && U.cloud.logged && U.cloud.logged());
 function histOf(s) { return s.p.photoHist || (s.p.photoHist = []); }

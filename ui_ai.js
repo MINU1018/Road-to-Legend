@@ -16,7 +16,7 @@ const AI = U.ai = {
   on: () => !!AI.key()
 };
 const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('이미지를 읽지 못했습니다')); im.src = src; });
-async function toJpeg(src, M, q) { const im = await loadImg(src), k = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q || .9); }
+async function toJpeg(src, M, q) { const im = await loadImg(src), k = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return U.encImg ? U.encImg(c, q || .9) : c.toDataURL('image/jpeg', q || .9); } // v73: 투명 배경 유지
 // 지금 구단·시즌 — 이 값이 지난 AI 사진과 다르면 '새 사진' 제안
 const curKey = s => `${s.car && s.car.club || ''}|${s.w.year}`;
 const seasonLab = s => `${s.w.year}/${String((s.w.year + 1) % 100).padStart(2, '0')}`;

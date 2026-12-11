@@ -82,12 +82,12 @@ if (WC && WC.WEV) {
   const first = S => S.car.status === 'first' && S.ss;
   // 팀 리더가 어린 나를 챙긴다
   WEV.hierMentor = { w: S => first(S) && HI.me(S) >= 3 && S.p.age <= 23 && S.wc.hmY !== S.w.year ? .5 : 0, build: S => { const L = lead(S, true) || lead(S); if (!L) return null; S.wc.hmY = S.w.year; const n = C.pName(S.w, L.e);
-    return { e: L.e, title: `${n}의 조언`, desc: `팀 리더 ${n}(${L.e[3]}세)이(가) 훈련이 끝난 뒤 따로 이야기를 나누자고 합니다. 라커룸에서 말발이 가장 센 선수 중 한 명입니다.`, icon: 'band', opts: [
+    return { e: L.e, title: `${n}의 조언`, desc: `팀 리더 ${n}(${L.e[3]}세)이(가) 훈련이 끝난 뒤 따로 이야기를 나누자고 합니다. 라커룸에서 말발이 가장 센 선수 중 한 명입니다.`, icon: 'mentor', opts: [
       { label: '귀 기울여 듣는다', desc: '배울 건 배운다', out: [O(.8, `${n}이(가) 나를 챙기기 시작했다`, 1, { form: 1, formWhy: '리더의 조언' }, '동료들 사이에서 입지가 조금 단단해집니다.', { mates: .05, mate: { k: 'friend', v: .2 }, lean: { humble: .3 } }), O(1, '좋은 이야기였다', 0, {}, null, { mates: .02 })] },
       { label: '정중히 사양한다', desc: '내 방식이 있다', out: [O(1, `${n}이(가) 조금 서운해했다`, 0, {}, null, { mates: -.02, lean: { free: .2 } })] }] }; } };
   // 낮은 계층인데 리더와 부딪힌다 (승부욕·자유로운 영혼일수록)
   WEV.hierClash = { w: S => first(S) && HI.me(S) >= 3 && ['key', 'starter', 'rotation'].includes(S.ss.role) ? (has(S, 'comp') || has(S, 'free') ? .45 : .15) : 0, build: S => { const L = lead(S, true) || lead(S); if (!L) return null; const n = C.pName(S.w, L.e);
-    return { e: L.e, title: `${n}과(와) 언쟁`, desc: `훈련 중 압박 강도를 두고 팀 리더 ${n}이(가) 공개적으로 나를 지적했습니다. 동료들이 지켜보고 있습니다.`, icon: 'warn', opts: [
+    return { e: L.e, title: `${n}과(와) 언쟁`, desc: `훈련 중 압박 강도를 두고 팀 리더 ${n}이(가) 공개적으로 나를 지적했습니다. 동료들이 지켜보고 있습니다.`, icon: 'feud', opts: [
       { label: '받아들인다', desc: '리더의 말이니 따른다', out: [O(1, '분위기는 금방 가라앉았다', 0, {}, '리더의 신뢰를 조금 얻었습니다.', { mates: .03, lean: { humble: .3 } })] },
       { label: '맞받아친다', desc: '물러서지 않는다', out: [O(.3, '오히려 존중을 얻었다', 1, { form: 1, formWhy: '자존심' }, null, { mates: .02, lean: { comp: .4 } }), O(1, `${n} 편에 선 동료가 많았다`, -1, { form: -1, formWhy: '라커룸 갈등' }, '리더와 사이가 틀어지면 동료 관계가 나빠지고 감독도 신경을 씁니다.', { mates: -.07, mgr: -.03, mate: { k: 'rival', v: .3 }, lean: { comp: .4 } })] },
       { label: '감독에게 말한다', desc: '공식적으로 정리한다', out: [O(.45, '감독이 둘을 불러 정리했다', 0, {}, null, { mgr: .02, mates: -.02 }), O(1, '고자질로 보였다', -1, {}, null, { mates: -.06 })] }] }; } };

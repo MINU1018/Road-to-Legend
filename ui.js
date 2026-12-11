@@ -36,7 +36,7 @@ function idb() { return new Promise((res, rej) => { try { const r = indexedDB.op
 async function kvSet(k, v) { try { const d = await idb(); await new Promise((res, rej) => { const tx = d.transaction(STN, 'readwrite'); tx.objectStore(STN).put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); return true; } catch (e) { try { localStorage.setItem(k, v); return true; } catch (e2) { return false; } } }
 async function kvGet(k) { try { const d = await idb(); return await new Promise((res, rej) => { const r = d.transaction(STN, 'readonly').objectStore(STN).get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); }); } catch (e) { try { return localStorage.getItem(k); } catch (e2) { return null; } } }
 async function kvDel(k) { try { const d = await idb(); await new Promise(res => { const tx = d.transaction(STN, 'readwrite'); tx.objectStore(STN).delete(k); tx.oncomplete = res; tx.onerror = res; }); } catch (e) { } try { localStorage.removeItem(k); } catch (e) { } }
-U.kvSet = kvSet; U.kvGet = kvGet;
+U.kvSet = kvSet; U.kvGet = kvGet; U.kvDel = kvDel;
 // v62: 선수 기록(w.ps)은 4MB 안팎 조각으로 나눠 저장 — 한 덩어리 문자열(수십~수백 MB)은 휴대폰에서 메모리 부족을 일으킨다
 // 'psk' = '<세대>:<조각 수>' · 조각 키 'ps<세대>:<번호>'. 새 세대를 다 쓴 뒤 psk를 바꾸므로 중간에 멈춰도 이전 기록이 남는다
 async function psWrite(ps) {

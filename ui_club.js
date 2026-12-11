@@ -59,12 +59,15 @@ function situation(s) {
 // ---------- 즉시 답하는 요청 ----------
 function doMins(s) {
   const x = situation(s), M = x.mgr;
-  if (['key', 'starter'].includes(x.role) && x.starts >= 4) return ['cond', '"지금도 충분히 기회를 받고 있다. 이대로 계속 보여 줘라."'];
+  if (['key', 'starter'].includes(x.role) && x.starts >= 4) return ['cond', '"지금도 충분히 기회를 받고 있다. 이대로 계속 보여 줘라." (이미 주전급이라 따로 약속할 것이 없습니다 · 불이익 없음)'];
   const gap = x.rival ? (x.me - x.rival.ovr) / 3 : .5;
   const p = clamp(sig(gap + (M ? M.v * 1.6 : 0) + (x.rt - 6.75) * 1.5 + (x.trust - 50) / 40 - .2 + HB(s)), .06, .9);
   if (R() < p) { s.ss.chance = Math.max(s.ss.chance || 0, 2 + (R() < .4 ? 1 : 0)); s.wc.rb = (s.wc.rb || 0) + .3; if (C.updateRole) C.updateRole(s); RQ(s).promise = { d: today(s), n: s.ss.chance, k: 'mins' }; return ['ok', `"알겠다. 다음 ${s.ss.chance}경기는 선발로 기회를 주겠다."`]; }
   if (R() < .5) { if (C.WC.mgrV) C.WC.mgrV(s, -.04); return ['no', `"${x.rival ? C.MD.nameOf(x.rival.id) + '이(가) 지금 더 낫다.' : '지금은 바꿀 생각이 없다.'} 훈련에서 증명해라."`]; }
-  return ['cond', '"훈련에서 더 보여 주면 생각해 보겠다."'];
+  // v73: 조건부 = 실제 조건. 5주 안에 나온 경기(교체 포함)에서 평점 기준을 두 번 넘기면 선발 기회 — 경기마다 확인하고 결과를 알림으로
+  const need = Math.round(clamp(6.9 + (x.rival ? (x.rival.ovr - x.me) * .03 : 0) - (M ? M.v * .3 : 0), 6.7, 7.4) * 10) / 10;
+  RQ(s).cond = { k: 'mins', d: today(s), until: today(s) + 35, need, n: 2, got: 0, club: s.car.club };
+  return ['cond', `"훈련에서 보여 주는 걸로는 부족하다. 앞으로 5주 동안 나오는 경기에서 평점 ${need.toFixed(1)} 이상을 두 번 보여 주면 선발로 쓰겠다." (조건 진행은 이 화면과 알림으로 확인)`];
 }
 function doPos(s, pos) {
   const dp = depth(s), g = GRP(pos), x = situation(s), M = x.mgr;
@@ -273,6 +276,7 @@ U.pages.club = function () {
   const btns = reqBtns(s, Object.keys(REQ).filter(k => !TXREQ.includes(k)));
   root.append(h('div', { class: 'dcgrid' },
     h('div', { class: 'sec' }, h('h3', null, '감독·구단에 요청', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 감독은 그 자리에서, 구단은 며칠 검토 뒤 알림으로 답합니다')), h('div', { class: 'in cqgrid' }, ...btns),
+      q.cond && q.cond.club === s.car.club ? h('div', { class: 'in', style: { fontSize: '12.5px' } }, h('span', { class: 'chip gold' }, '조건 진행 중'), ` 출전 시간 — 평점 ${q.cond.need.toFixed(1)} 이상 ${q.cond.got}/${q.cond.n}번 · ${Math.max(0, q.cond.until - today(s))}일 남음`) : null,
       q.sign ? h('div', { class: 'in mute', style: { fontSize: '12px' } }, `보강 진행 중: ${SUB[q.sign.sub]} · ${C.txWindowAt(today(s)) ? '이적시장에서 찾는 중' : '다음 이적시장 첫날부터 추진'}`) : null,
       q.grace.filter(z => today(s) - z.d <= 120).length ? h('div', { class: 'in mute', style: { fontSize: '12px' } }, '보강 요청을 거절당한 지 120일이 안 됐습니다 · 지금 불만을 드러내도 불이익이 없습니다.') : null),
     reqLog(s, k => !TXREQ.includes(k))));

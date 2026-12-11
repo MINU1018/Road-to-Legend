@@ -46,7 +46,7 @@ async function start(d) {
   let nS = null;
   try {
     nS = WC().create(d.mode === 'real' ? { real: d.pick, club: d.club, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch }
-      : { name: d.name.trim(), num: d.num, foot: d.foot, nat: d.nat, pos: d.pos, subs: Object.assign({}, d.subs || {}), height: d.height, style: d.style, age: d.age, club: d.club, start: d.start, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch });
+      : { name: d.name.trim(), num: d.num, foot: d.foot, nat: d.nat, pos: d.pos, subs: Object.assign({}, d.subs || {}), pl: (d.pl || []).map(x => x.slice()), height: d.height, style: d.style, age: d.age, club: d.club, start: d.start, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch });
   } catch (e) { console.error(e); }
   if (t && t.remove) t.remove();
   if (!nS) { toast('이 조건으로는 시작할 수 없습니다.'); return; }
@@ -77,17 +77,23 @@ function newSec(d) {
   fill();
   const s2 = h('section', null, h('h3', null, '국적'), h('input', { placeholder: '국가 검색', value: d.nq, oninput: e => { d.nq = e.target.value; fill(); } }), list);
   const pitch = h('div', { class: 'pitchpick' }), styles = h('div', { class: 'styles' }), pmode = h('div'), subInfo = h('div', { class: 'subinfo' });
-  // v70: 서브 포지션 (최대 2개 · 능숙/익숙). 시작 숙련도가 되고, 이후에는 기용에 따라 늘거나 줄어든다
-  d.subs = d.subs || {}; d.pm = d.pm || 'main';
-  const tapSub = q => { if (q === d.pos || q === 'GK' || d.pos === 'GK') return; const cur = d.subs[q]; if (!cur) { if (Object.keys(d.subs).length >= 2) { U.toast('서브 포지션은 2개까지입니다.'); return; } d.subs[q] = 'p'; } else if (cur === 'p') d.subs[q] = 'f'; else delete d.subs[q]; drawPos(); };
+  // v73: 포지션은 주/서브 구분 없이 1~3개 — 자리를 누를 때마다 능숙 → 가능 → 미숙 → 해제. 가장 높은 단계(같으면 먼저 고른 자리)가 플레이 성향 기준.
+  //  여러 자리를 고를수록 유망주 때 감독이 이 자리 저 자리 실험할 일이 많아지고, 뛰는 만큼 자리가 잡힌다
+  const LVN = { p: '능숙', f: '가능', m: '미숙' }, LVO = { p: 0, f: 1, m: 2 };
+  if (!d.pl) { d.pl = [[d.pos, 'p']].concat(Object.entries(d.subs || {}).map(([q, l]) => [q, l === 'p' ? 'p' : 'f'])).filter(([q]) => q); }
+  const syncPL = () => { if (!d.pl.length) d.pl = [[d.pos || 'ST', 'p']]; const top = d.pl.slice().sort((a, b) => LVO[a[1]] - LVO[b[1]])[0]; if (d.pos !== top[0]) { d.pos = top[0]; d.style = 0; } d.subs = Object.fromEntries(d.pl.filter(([q]) => q !== d.pos).map(([q, l]) => [q, l])); };
+  const tapPos = q => { const i = d.pl.findIndex(x => x[0] === q);
+    if (q === 'GK' || (d.pl.length === 1 && d.pl[0][0] === 'GK')) { d.pl = [[q, 'p']]; syncPL(); drawPos(); return; }
+    if (i < 0) { if (d.pl.length >= 3) { U.toast('포지션은 3개까지 고를 수 있습니다.'); return; } d.pl.push([q, 'p']); }
+    else { const l = d.pl[i][1]; if (l === 'p') d.pl[i][1] = 'f'; else if (l === 'f') d.pl[i][1] = 'm'; else { if (d.pl.length === 1) { d.pl[i][1] = 'p'; U.toast('포지션은 하나 이상 있어야 합니다.'); } else d.pl.splice(i, 1); } }
+    syncPL(); drawPos(); };
   const drawPos = () => {
-    if (d.subs[d.pos]) delete d.subs[d.pos]; if (d.pos === 'GK') d.subs = {};
-    pmode.replaceChildren(seg([['main', '주 포지션'], ['sub', `서브 포지션 (${Object.keys(d.subs).length}/2)`]], d.pm, k => { d.pm = k; drawPos(); }));
-    const sl = Object.entries(d.subs);
-    subInfo.replaceChildren(...(sl.length ? sl.map(([q, l]) => h('span', { class: 'chip' + (l === 'p' ? ' gold' : '') }, `${q} · ${l === 'p' ? '능숙' : '익숙'}`)) : [h('span', { class: 'mute' }, d.pos === 'GK' ? '골키퍼는 서브 포지션이 없습니다.' : '서브 포지션 없음')]),
-      h('small', { class: 'mute' }, d.pm === 'sub' ? '자리를 누를 때마다 능숙 → 익숙 → 해제. 감독은 서열이 더 나은 자리에 세우고, 뛴 자리는 늘고 안 쓰는 자리는 줄어듭니다.' : '서브 포지션을 고르려면 위에서 \'서브 포지션\'을 누르세요.'));
+    syncPL();
+    pmode.replaceChildren(h('div', { class: 'mute', style: { fontSize: '12px' } }, `자리를 누를 때마다 능숙 → 가능 → 미숙 → 해제 · 최대 3개 (${d.pl.length}/3)`));
+    subInfo.replaceChildren(...d.pl.map(([q, l]) => h('span', { class: 'chip' + (l === 'p' ? ' gold' : '') }, `${q} · ${LVN[l]}${q === d.pos ? ' · 성향 기준' : ''}`)),
+      h('small', { class: 'mute' }, d.pos === 'GK' ? '골키퍼는 한 자리만 고릅니다.' : d.pl.length > 1 ? '여러 자리를 고르면 어린 시절 감독이 이 자리 저 자리 실험하는 일이 잦아집니다. 많이 뛴 자리는 늘고, 안 뛰는 자리는 줄다가 몇 시즌 지나면 사라집니다.' : '한 자리만 고르면 그 자리에서 자연스럽게 시작합니다. 다른 자리는 감독 구상이나 출전으로 생깁니다.'));
     pitch.replaceChildren(U.svg('<svg viewBox="0 0 68 90" style="position:absolute;inset:0;width:100%;height:100%" fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".5"><rect x="14" y="0" width="40" height="14"/><rect x="25" y="0" width="18" height="5"/><line x1="0" y1="45" x2="68" y2="45"/><circle cx="34" cy="45" r="8"/><rect x="14" y="76" width="40" height="14"/><rect x="25" y="85" width="18" height="5"/></svg>'));
-    for (const p of C.POS) { const [x, y] = U.POSXY[p], sb = d.subs[p]; pitch.append(h('button', { class: 'pb' + (d.pos === p ? ' on' : '') + (sb ? ' sub ' + sb : ''), title: sb ? (sb === 'p' ? '서브 · 능숙' : '서브 · 익숙') : '', style: { left: x + '%', top: y + '%' }, onclick: () => { if (d.pm === 'sub') { tapSub(p); return; } d.pos = p; d.style = 0; drawPos(); } }, p)); }
+    for (const p of C.POS) { const [x, y] = U.POSXY[p], it = d.pl.find(z => z[0] === p), l = it && it[1]; pitch.append(h('button', { class: 'pb' + (p === d.pos ? ' on' : '') + (l && p !== d.pos ? ' sub ' + l : ''), title: l ? LVN[l] : '', style: { left: x + '%', top: y + '%' }, onclick: () => tapPos(p) }, p, l && p !== d.pos ? h('small', { class: 'pbl' }, LVN[l]) : null)); }
     styles.replaceChildren(...C.STYLES[C.styleKey(d.pos)].map((s, i) => h('button', { class: d.style === i ? 'on' : '', onclick: () => { d.style = i; drawPos(); } }, h('b', null, s[0]), h('span', null, s[1]))));
   };
   drawPos();
@@ -466,8 +472,7 @@ function wcProfile() {
   if (U.pfCareer && path.length) { try { side.append(tag(U.pfCareer(s, 'ME', P, path, seasons), 'car')); } catch (e) { console.error(e); } }
   const tr = trophySec(s); if (tr) side.append(tag(tr, 'car'));
   side.append(...awardSec(s).map(x => tag(x, 'car'))); // v73: 부상 이력은 부상 탭으로
-  if (U.cardSec) { const cs = U.cardSec(s); if (cs) side.append(tag(cs, 'car')); }
-  if (U.photoHistSec) { const ph = U.photoHistSec(s); if (ph) side.append(tag(ph, 'car')); }
+  // v73: 선수 카드·사진 기록은 '카드 컬렉션' 탭으로 옮김
   // 그 탭에 보일 게 없으면 (예: 부상 이력 없음) 안내
   for (const k of ['ov', 'st', 'car', 'inj']) if (![...main.children, ...side.children].some(el => el.dataset.pt === k)) main.append(tag(h('div', { class: 'sec' }, h('div', { class: 'empty' }, k === 'st' ? '이번 시즌 경기 기록이 아직 없습니다.' : k === 'inj' ? '부상 이력이 없습니다.' : '기록이 없습니다.')), k));
   return root;

@@ -246,7 +246,10 @@ WC.create = function (o) {
     }
     p.age = A; p.born = w.year - A;
     // v70: 서브 포지션 (능숙 75 · 익숙 50) — 경기에서 실제로 비교·기용되는 시작 숙련도
-    if (p.pos !== 'GK') { const F = { [p.pos]: 100 }; for (const [q, l] of Object.entries(o.subs || {}).slice(0, 2)) if (C.POS.includes(q) && q !== 'GK' && q !== p.pos) F[q] = l === 'p' ? 75 : 50; p.fam = F; p.famV = 58; }
+    // v73: 1~3개 자리를 능숙(p)·가능(f)·미숙(m)으로 — 한 자리만이면 100, 여럿이면 기준 자리 92 · 능숙 80 · 가능 55 · 미숙 30
+    if (p.pos !== 'GK') { const pl = (o.pl && o.pl.length ? o.pl : [[p.pos, 'p']].concat(Object.entries(o.subs || {}))).filter(([q]) => C.POS.includes(q) && q !== 'GK').slice(0, 3), n = pl.length;
+      const lvMain = (pl.find(x => x[0] === p.pos) || [p.pos, 'p'])[1], F = { [p.pos]: n <= 1 ? 100 : ({ p: 92, f: 75, m: 62 })[lvMain] || 92 };
+      for (const [q, l] of pl) if (q !== p.pos) F[q] = ({ p: 80, f: 55, m: 30 })[l] || 55; p.fam = F; p.famV = 58; p.versa = n; }
   } else WC.initOff(p);
   // 시작 구단
   const cid = o.club && w.clubs[o.club] && w.clubs[o.club].lg ? o.club : S.car.club;
@@ -403,6 +406,12 @@ WC.onMatch = function (S, m) {
   }
   // 높은 주급: 부진하면 팬 시선이 더 빨리 차가워진다 / 홍보팀: 좋은 경기 뒤 명성이 조금 더
   if (r && !nt && !youth) { if (S.wc.star && r < 6.5) fansV(S, (r - 6.8) * .02); if (S.wc.sup && S.wc.sup.pr && r >= 7.3) S.p.rep = clamp(S.p.rep + .25 * WC.supEf(S, 'pr'), 0, 100); if (r >= 7.3 && WC.agA(S, 'med') >= 2) S.p.rep = clamp(S.p.rep + .05 * WC.agA(S, 'med'), 0, 100); }
+  // v73: 출전 시간 요청의 조건 (평점 기준 n번 · 기한)
+  { const Q = S.wc.req && S.wc.req.cond; if (Q && !nt && !youth) { const dd = S.w.cal ? S.w.cal.d : 0;
+    if (Q.club !== S.car.club) S.wc.req.cond = null;
+    else { if (m.played && r >= Q.need) Q.got++;
+      if (Q.got >= Q.n) { S.ss.chance = Math.max(S.ss.chance || 0, 2); S.wc.rb = (S.wc.rb || 0) + .3; mgrV(S, .03); S.wc.req.promise = { d: dd, n: 2, k: 'mins' }; S.wc.req.cond = null; WC.note(S, `조건 달성 — 감독이 다음 2경기 선발을 약속했다`, 1); if (C.TX && C.TX.inbox) C.TX.inbox(S, { k: 'req', t: '출전 시간 조건을 채웠습니다. 다음 2경기는 선발입니다.' }); }
+      else if (dd > Q.until) { S.wc.req.cond = null; WC.note(S, `출전 시간 조건 미달 (평점 ${Q.need.toFixed(1)} 이상 ${Q.got}/${Q.n}번)`, -1); if (C.TX && C.TX.inbox) C.TX.inbox(S, { k: 'req', t: `출전 시간 조건을 채우지 못했습니다 (${Q.got}/${Q.n}).` }); } } } }
   // 약속받은 역할 확인 (리그 10경기 뒤 한 번)
   const P = S.wc.promise;
   if (P && !P.chk && P.club === S.car.club && !nt && !youth) { const lgm = S.ss.matches.filter(x => x.comp === 'league'); if (lgm.length >= 10) { P.chk = 1; const stt = lgm.slice(-10).filter(x => x.start).length; if (stt < (P.role === 'key' ? 7 : 5)) W.q.push({ id: 'promise', force: 1 }); else WC.note(S, '약속받은 역할대로 뛰고 있다', 1); } }

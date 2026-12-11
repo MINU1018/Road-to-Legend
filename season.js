@@ -213,9 +213,11 @@ C.ROLELABEL = ROLELABEL;
 const famPenAt = (p, q) => { const f = p.fam && p.fam[q] != null ? p.fam[q] : (q === p.pos ? 100 : 0); return f >= 65 ? 0 : Math.round((65 - f) / 65 * 6); };
 C.famPenAt = famPenAt;
 C.effAt = (p, q) => C.ovrOf(p, q) + C.modSum(p) - famPenAt(p, q);
-C.posCands = S => { const p = S.p; if (p.pos === 'GK') return ['GK']; const F = C.famOf(p), L = [p.pos]; for (const q of Object.keys(F).sort((a, b) => F[b] - F[a])) if (q !== p.pos && q !== 'GK' && F[q] >= 40 && L.length < 5) L.push(q); return L; };
+C.posCands = S => { const p = S.p; if (p.pos === 'GK') return ['GK']; const F = C.famOf(p), L = [p.pos]; for (const q of Object.keys(F).sort((a, b) => F[b] - F[a])) if (q !== p.pos && q !== 'GK' && F[q] >= 40 && L.length < 5) L.push(q);
+  const PP = S.wc && S.wc.posPlan; if (PP && PP.club === S.car.club && PP.q && !L.includes(PP.q) && PP.q !== 'GK' && (!PP.until || !S.w.cal || PP.until > S.w.cal.d)) L.push(PP.q); // v73: 감독 구상 자리는 미숙해도 후보
+  return L; };
 // 주 포지션이 아닌 자리는 조금 덜 고려된다. 감독과 정한 자리(posPlan)·내가 원한 자리(posPref)는 치우침
-C.posBias = (S, q) => { const W = S.wc || {}; let b = (q === S.p.pos ? 0 : -1.2) + (C.WC && C.WC.capOn && C.WC.capOn(S) ? .8 : W.vcap && W.vcap.club === S.car.club ? .3 : 0); /* 주장은 감독이 웬만해선 빼지 않는다 */ if (W.posPlan && W.posPlan.q === q && W.posPlan.club === S.car.club) b += 2.2; if (W.posPref && W.posPref.club === S.car.club && W.posPref.q !== q) b -= 1.4; return b; };
+C.posBias = (S, q) => { const W = S.wc || {}; let b = (q === S.p.pos ? 0 : -1.2) + (C.WC && C.WC.capOn && C.WC.capOn(S) ? .8 : W.vcap && W.vcap.club === S.car.club ? .3 : 0); /* 주장은 감독이 웬만해선 빼지 않는다 */ if (W.posPlan && W.posPlan.q === q && W.posPlan.club === S.car.club && (!W.posPlan.until || !S.w.cal || W.posPlan.until > S.w.cal.d)) b += 2.2; if (W.posPref && W.posPref.club === S.car.club && W.posPref.q !== q) b -= 1.4; return b; };
 const RKX = ['reserve', 'backup', 'rotation', 'starter', 'key'];
 function squadRole(S, clubId) {
   const L = C.posCands(S); let best = null;
@@ -428,7 +430,12 @@ C.famSeason = function (S) {
   let bq = null, bn = 0, tot = 0; for (const q in N) { tot += N[q]; if (q !== main && N[q] > bn) { bn = N[q]; bq = q; } }
   if (bq && bn >= 15 && bn >= tot * .55 && (F[bq] || 0) >= 75 && S.wc) S.wc.q.push({ id: 'posSwitch', q: bq, n: bn, tot, force: 1 });
   const hi = Object.keys(F).filter(q => q !== main && F[q] >= 65).sort((a, b) => (N[b] || 0) - (N[a] || 0) || F[b] - F[a]);
-  for (const q of Object.keys(F)) { if (q === main) continue; const n = N[q] || 0; let d = n >= 6 ? 0 : n >= 3 ? 2 : n ? 4 : 7; if (hi.indexOf(q) >= 2) d += 8; F[q] = Math.max(0, F[q] - d); if (F[q] < 10) delete F[q]; }
+  // v73: 한 자리에 자리 잡으면(그 자리 선발이 60% 이상) 다른 자리는 더 빨리 줄고, 몇 시즌 연속 안 뛴 자리는 지운다 (3시즌 · 자연스러운 자리는 4시즌)
+  const settled = tot >= 12 && (N[main] || 0) >= tot * .6, IDL = p.famIdle = p.famIdle || {};
+  for (const q of Object.keys(F)) { if (q === main) { delete IDL[q]; continue; } const n = N[q] || 0; let d = n >= 6 ? 0 : n >= 3 ? 3 : n ? 6 : 10; if (settled && n < 3) d += 5; if (hi.indexOf(q) >= 2) d += 8;
+    IDL[q] = n ? 0 : (IDL[q] || 0) + 1; F[q] = Math.max(0, F[q] - d);
+    if (F[q] < 12 || IDL[q] >= (F[q] >= 90 ? 4 : 3)) { if (F[q] >= 15 && C.news) C.news(S, `${p.name}, 오래 뛰지 않은 ${q} 자리를 잊었다`, 'info', false); delete F[q]; delete IDL[q]; } }
+  for (const q in IDL) if (F[q] == null) delete IDL[q];
 };
 // ---------- 시즌 진행 ----------
 // hooks.moment(ctx) → Promise<{goal?, saved?, ok}>  (없으면 자동 처리)
