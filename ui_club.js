@@ -33,6 +33,7 @@ const clubOf = s => s.w.clubs[s.car.club];
 const mgrRel = s => (s.wc.rel && s.wc.rel.mgr) || null;
 const noteS = (s, t, v) => { if (C.WC && C.WC.note) C.WC.note(s, t, v || 0); };
 // 선수층: 포지션 묶음별 상위 선수
+const HB = s => (C.HI && s && s.wc ? C.HI.bonus(s) : 0); // v73: 팀 내 계층이 높을수록 요청이 잘 받아들여진다
 function depth(s) {
   const c = clubOf(s); if (!c || !c.sq) return null;
   const out = {}; for (const g of ['G', 'D', 'M', 'A']) out[g] = [];
@@ -60,7 +61,7 @@ function doMins(s) {
   const x = situation(s), M = x.mgr;
   if (['key', 'starter'].includes(x.role) && x.starts >= 4) return ['cond', '"지금도 충분히 기회를 받고 있다. 이대로 계속 보여 줘라."'];
   const gap = x.rival ? (x.me - x.rival.ovr) / 3 : .5;
-  const p = clamp(sig(gap + (M ? M.v * 1.6 : 0) + (x.rt - 6.75) * 1.5 + (x.trust - 50) / 40 - .2), .06, .9);
+  const p = clamp(sig(gap + (M ? M.v * 1.6 : 0) + (x.rt - 6.75) * 1.5 + (x.trust - 50) / 40 - .2 + HB(s)), .06, .9);
   if (R() < p) { s.ss.chance = Math.max(s.ss.chance || 0, 2 + (R() < .4 ? 1 : 0)); s.wc.rb = (s.wc.rb || 0) + .3; if (C.updateRole) C.updateRole(s); RQ(s).promise = { d: today(s), n: s.ss.chance, k: 'mins' }; return ['ok', `"알겠다. 다음 ${s.ss.chance}경기는 선발로 기회를 주겠다."`]; }
   if (R() < .5) { if (C.WC.mgrV) C.WC.mgrV(s, -.04); return ['no', `"${x.rival ? C.MD.nameOf(x.rival.id) + '이(가) 지금 더 낫다.' : '지금은 바꿀 생각이 없다.'} 훈련에서 증명해라."`]; }
   return ['cond', '"훈련에서 더 보여 주면 생각해 보겠다."'];
@@ -69,14 +70,14 @@ function doPos(s, pos) {
   const dp = depth(s), g = GRP(pos), x = situation(s), M = x.mgr;
   const need = dp ? clamp(dp[g].gap / 6 + (dp[g].thin ? .4 : 0), -.6, 1) : 0;
   const fitPen = (C.SLOT && C.SLOT[pos] === C.SLOT[s.p.pos]) ? .3 : 0;
-  const p = clamp(sig(need * 1.4 + (M ? M.v * 1.2 : 0) + fitPen - .5), .08, .85);
+  const p = clamp(sig(need * 1.4 + (M ? M.v * 1.2 : 0) + fitPen - .5 + HB(s)), .08, .85);
   if (R() < p) { s.p.prevPos = s.p.pos; s.p.pos = pos; if (C.updateRole) C.updateRole(s); return ['ok', `"좋다. 앞으로 ${pos}로 써 보겠다."`]; }
   return ['no', `"지금 팀 사정상 ${s.p.pos} 자리가 더 필요하다."`];
 }
 function doNum(s, num) {
   num = Math.round(+num); if (!(num >= 1 && num <= 99)) return ['no', '등번호는 1~99 사이만 쓸 수 있다.'];
   if (num === s.p.num) return ['cond', '이미 그 번호를 달고 있다.'];
-  const star = [7, 9, 10, 11].includes(num), p = clamp(.62 + (s.p.rep || 40) / 200 - (star ? .35 : 0) + ((C.TX && s.wc ? C.TX.ctOf(s) : s.car.trust) - 50) / 120, .1, .95);
+  const star = [7, 9, 10, 11].includes(num), p = clamp(.62 + (s.p.rep || 40) / 200 - (star ? .35 : 0) + ((C.TX && s.wc ? C.TX.ctOf(s) : s.car.trust) - 50) / 120 + .12 * HB(s), .1, .95);
   if (R() < p) { s.p.num = num; return ['ok', `다음 경기부터 ${num}번을 단다.`]; }
   return ['no', `${num}번은 지금 다른 선수가 쓰고 있어 바꿀 수 없다고 한다.`];
 }
@@ -107,7 +108,7 @@ function decideRenew(s, it) {
 }
 function decideMove(s, it, loan) {
   const x = situation(s), c = clubOf(s), lowRole = ['backup', 'reserve'].includes(x.role), key = x.role === 'key';
-  const p = clamp((lowRole ? .78 : key ? .2 : .45) + (x.me < (c.str || 70) - 3 ? .15 : 0) - (s.car.contract - s.w.year >= 3 ? .1 : 0), .08, .92);
+  const p = clamp((lowRole ? .78 : key ? .2 : .45) + (x.me < (c.str || 70) - 3 ? .15 : 0) - (s.car.contract - s.w.year >= 3 ? .1 : 0) + .08 * HB(s), .08, .92);
   if (R() < p) { if (loan) s.flags.loanReq = 1; else s.flags.transferReq = 1; return resolve(s, it, 'ok', loan ? '임대를 허락했다 · 다음 이적시장에서 임대 제안을 받는다' : '이적 요청을 받아들였다 · 다음 이적시장에서 제안을 받는다'); }
   if (C.WC.mgrV) C.WC.mgrV(s, loan ? -.03 : -.08); if (C.TX) C.TX.ctV(s, loan ? -2 : -6); else s.car.trust = clamp(s.car.trust - (loan ? 2 : 6), 0, 100);
   resolve(s, it, 'no', loan ? '임대 요청을 거절했다 · "여기서 경쟁해라"' : '이적 요청을 거절했다 · "너는 우리 계획에 있다"');
@@ -116,7 +117,7 @@ function decideSign(s, it) {
   const dp = depth(s), c = clubOf(s), sub = it.sub, g = GRP(SUBPOS[sub][0]), x = situation(s);
   const weak = dp ? clamp(dp[g].gap / 5 + (dp[g].thin ? .5 : 0), -.8, 1.2) : 0;
   const cash = clamp(((c.cash || 0) / Math.max(1, c.rev || 5e7)) * .8, -.4, .6);
-  const p = clamp(sig(weak * 1.5 + cash + (x.role === 'key' ? .5 : x.role === 'starter' ? .2 : -.3) + ((C.TX && s.wc ? C.TX.ctOf(s) : s.car.trust) - 50) / 35 - .4), .06, .9);
+  const p = clamp(sig(weak * 1.5 + cash + (x.role === 'key' ? .5 : x.role === 'starter' ? .2 : -.3) + ((C.TX && s.wc ? C.TX.ctOf(s) : s.car.trust) - 50) / 35 - .4 + HB(s)), .06, .9);
   if (R() < p) {
     RQ(s).sign = { sub, d: today(s), id: it.id };
     resolve(s, it, 'ok', `${SUB[sub]} 보강 요청을 받아들였다 · ${C.txWindowAt(today(s)) ? '지금 이적시장에서 영입을 추진한다' : '다음 이적시장에서 영입한다'}`);
@@ -263,8 +264,9 @@ U.pages.club = function () {
       U.dotLine ? U.dotLine([lg ? h('span', { class: 'lnk', onclick: () => U.openComp({ k: 'lg', id: c.lg }) }, lg.name) : '', pos ? `${pos}위` : '', M ? h('span', null, '감독 ', h('span', { class: 'lnk', onclick: () => U.openMgr(M.n) }, M.n)) : '']) : null)),
     h('div', { class: 'dckpi' }, ...[[s.ss ? ({ key: '핵심', starter: '주전', rotation: '로테이션', backup: '백업', reserve: '후보' }[s.ss.role] || '-') : '-', '내 역할'], [`${s.car.contract + 1}. 6.`, '계약 만료'], [C.fmtEUR(s.car.wage || 0), '주급'], [`${Math.round(C.TX ? C.TX.ctOf(s) : s.car.trust)}`, '구단 신뢰 (0~100)'], [`${Math.round(s.car.trust)}`, '감독 신뢰 (0~100)'], [M ? C.WC.mgrText(M.v) : '-', '감독 평가'], [C.fmtEUR(c.cash || 0), '구단 자금']].map(([a, b]) => h('div', null, h('b', null, a), h('small', { class: 'mute' }, b)))))));
   if (v.tab === 'tx') v.tab = 'req'; // v62: 이적은 '이적센터' 탭으로 옮김
-  root.append(h('div', { class: 'clubsegr' }, h('div', { class: 'seg' }, ...[['req', '요청·현황'], ['data', '팀 데이터']].map(([k, l]) => h('button', { class: v.tab === k ? 'on' : '', onclick: () => { v.tab = k; U.stay(); } }, l))), h('button', { class: 'btn ghost sm', onclick: () => U.setTab('txc') }, '이적·재계약은 이적센터 ▸')));
+  root.append(h('div', { class: 'clubsegr' }, h('div', { class: 'seg' }, ...[['req', '요청·현황'], ['hier', '팀 내 계층'], ['data', '팀 데이터']].map(([k, l]) => h('button', { class: v.tab === k ? 'on' : '', onclick: () => { v.tab = k; U.stay(); } }, l))), h('button', { class: 'btn ghost sm', onclick: () => U.setTab('txc') }, '이적·재계약은 이적센터 ▸')));
   if (v.tab === 'data') { root.append(U.dcView ? U.dcView({ club: c.id }) : h('div', { class: 'empty' }, '데이터를 불러올 수 없습니다.')); return root; }
+  if (v.tab === 'hier') { if (U.hierClubSec) root.append(U.hierClubSec(s, c.id)); return root; }
   const q = RQ(s);
   { const ob = offersBox(s); if (ob) root.append(ob); }
   // 요청 버튼 (v62: 재계약·이적·임대 요청은 이적센터로)

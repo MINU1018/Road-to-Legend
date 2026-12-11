@@ -260,7 +260,7 @@ function playerView(s, root, pid) {
   const name = e ? C.pName(w, e) : P ? P.n : LP ? LP[0] : '알 수 없는 선수';
   const nat = e ? e[5] : P ? P.nat : LP && LP[1], pos = e ? e[1] : P ? P.pos : LP && LP[2];
   root.append(h('div', { class: 'sec ehead' }, h('div', { class: 'in dbhead' }, flag(nat, 36),
-    h('div', null, h('h2', { style: { margin: 0 } }, name), U.dotLine([U.natLnk(nat), pos, e ? `${e[3]}세` : P && P.ret ? `${P.ret}년 은퇴` : LP ? `은퇴 (게임 이전 · 마지막 기록 ${LP[4]}/${String(LP[4] + 1).slice(2)})` : '무소속', loc && loc.fa ? '' : e && e[6] != null ? `계약 ${Math.max(1, e[6])}년 남음` : '', e && e[7] && w.clubs[e[7]] ? h('span', null, h('span', { class: 'lnk', onclick: () => U.openClub(e[7]) }, w.clubs[e[7]].name), '에서 임대 중') : '', e && e[14] && w.cal && e[14] > w.cal.d ? `🩹 부상 · ${C.fmtDateY(e[14])} 복귀 예정` : ''])),
+    h('div', null, h('h2', { style: { margin: 0 } }, name), U.dotLine([U.natLnk(nat), pos, e ? `${e[3]}세` : P && P.ret ? `${P.ret}년 은퇴` : LP ? `은퇴 (게임 이전 · 마지막 기록 ${LP[4]}/${String(LP[4] + 1).slice(2)})` : '무소속', loc && loc.fa ? '' : e && e[6] != null ? `계약 ${Math.max(1, e[6])}년 남음` : '', e && e[7] && w.clubs[e[7]] ? h('span', null, h('span', { class: 'lnk', onclick: () => U.openClub(e[7]) }, w.clubs[e[7]].name), '에서 임대 중') : '', e && e[14] && w.cal && e[14] > w.cal.d ? `🩹 부상 · ${C.fmtDateY(e[14])} 복귀 예정` : '', e && c && !(loc && loc.fa) && U.hierChip ? U.hierChip(s, c, pid) : ''])),
     e ? h('div', { class: 'dbstat' }, h('div', { class: 'lbl' }, 'OVR'), h('b', null, e[2])) : null,
     c ? h('div', { class: 'dbclub' }, clubLink(w, c.id, 26), h('div', { class: 'mute', style: { fontSize: '12px' } }, (w.lg[c.lg] || {}).name || ''))
       : !((P && P.ret || LP) && !e) ? h('div', { class: 'dbclub' }, h('span', { class: 'fachip' }, '무소속'), h('div', { class: 'mute', style: { fontSize: '12px' } }, loc && loc.fa === 2 && loc.to && w.clubs[loc.to] ? `${w.clubs[loc.to].name} 입단 예정 (${C.fmtDate(loc.d)})` : loc && loc.fa ? `자유계약${e[19] ? ` · 직전 ${w.clubs[e[19]] ? w.clubs[e[19]].name : e[19]}` : ''}${e[18] && w.cal ? ` · ${Math.max(1, w.cal.d - e[18])}일째` : ''}` : '')) : null, U.followBtn ? U.followBtn('pl', pid) : null)));
@@ -1052,11 +1052,12 @@ function clubView(s, root, id) {
     h('div', { class: 'dbstat' }, h('div', { class: 'lbl' }, '전력'), h('b', null, c.str.toFixed(1))), U.followBtn ? U.followBtn('club', id) : null)));
   const d = db(); if (d.cid !== id) { d.cid = id; d.ct = 'ov'; d.cs = null; d.cfs = null; d.cff = 'all'; }
   if (d.ct === 'now') d.ct = 'sq'; if (d.ct === 'season' && !d.cs) d.cs = null;
-  const TABS = [['ov', '개요'], ['fx', '일정·결과'], ['sq', '스쿼드'], ['season', '시즌 기록'], ['rec', '구단 기록'], ['tx', '이적'], ['hist', '역사·연혁']];
+  const TABS = [['ov', '개요'], ['fx', '일정·결과'], ['sq', '스쿼드'], ['hier', '계층'], ['season', '시즌 기록'], ['rec', '구단 기록'], ['tx', '이적'], ['hist', '역사·연혁']];
   root.append(h('div', { class: 'etabs' }, ...TABS.map(([k, l]) => h('button', { class: d.ct === k ? 'on' : '', onclick: () => { d.ct = k; stay(); } }, l))));
   if (d.ct === 'ov') clubOverview(s, root, id);
   else if (d.ct === 'fx') clubFixtures(s, root, id, d);
   else if (d.ct === 'sq') clubSquad(s, root, id, d);
+  else if (d.ct === 'hier') { C.materialize(w, c); if (U.hierClubSec) root.append(U.hierClubSec(s, id)); }
   else if (d.ct === 'season') clubSeasonTab(s, root, id, d);
   else if (d.ct === 'rec') clubRecords(s, root, id);
   else if (d.ct === 'tx') clubTx(s, root, id);

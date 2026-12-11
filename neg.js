@@ -140,7 +140,7 @@ TX.negInit = function (S, o) {
   if (R() < .25) locks.num = 1; // 원하는 등번호는 이미 주인이 있다
   if ((c.str || 70) >= 78 && R() < .55) locks.capt = 1; // 주장단은 이미 정해져 있다
   if ((c.str || 70) >= 82 && R() < .35) locks.boMin = r1e4(TX.val(S) * 2.5); // 빅클럽: 바이아웃은 높게만
-  const hasAg = C.WC.agOf && C.WC.agOf(S) ? 1 : 0; // v58: 에이전트가 협상하면 구단이 더 참고, 더 많이 양보한다
+  const hasAg = C.WC.agOf && C.WC.agOf(S) ? (C.WC.agL && C.WC.agL(S, 'ct') < 2 ? .6 : 1) : 0; // v58: 에이전트가 협상하면 구단이 더 참고, 더 많이 양보한다 (v73: 계약 2단계부터 계약서 검토까지 다 해서 온전히)
   const pat = clamp(Math.round(60 + hasAg * 10 + ag * 8 + rnd(0, 20)), 50, 100);
   const agB = hasAg * 3 + ag * 1.5;
   const parts = { head, fin, need, want, ag: agB };
@@ -553,5 +553,5 @@ NEG.agDo = function (S, k) {
 NEG.agSeason = function (S) { const a = C.WC.agOf && C.WC.agOf(S); if (!a || !S.ss) return; const inc = (S.ss.income || 0) + (S.ss.wagePaid || 0) + (S.ss.mPay || 0); if (inc <= 0) return; const v = r1e4(inc * (.025 + agA(S, 'neg') * .004)); if (v > 0) { S.p.money = (S.p.money || 0) + v; note(S, `에이전트 세무·재무 관리 — ${C.fmtEUR(v)} 절감`, 0); if (C.WCL && C.WCL.led) C.WCL.led(S, 'tax', '에이전트 세무·재무 관리 절감', v); } };
 const es0 = GM.endSeason; GM.endSeason = function (S) { const r = es0.apply(this, arguments); try { if (S.wc) NEG.agSeason(S); } catch (e) { console.error(e); } return r; };
 // 자동 업무: 해외 이적 정착 지원
-const mm0 = GM.midMove; if (mm0) GM.midMove = function (S, o) { const n0 = (S.w.lg[(S.w.clubs[S.car.club] || {}).lg] || {}).nation; const r = mm0.apply(this, arguments); try { const n1 = (S.w.lg[(S.w.clubs[S.car.club] || {}).lg] || {}).nation; if (S.wc && n0 && n1 && n0 !== n1 && C.WC.agOf && C.WC.agOf(S)) { S.p.morale = Math.min(100, (S.p.morale || 60) + 6); note(S, '에이전트가 통역·집·차량·가족 정착을 도왔다 — 적응이 빠르다', 1); } } catch (e) { console.error(e); } return r; };
+const mm0 = GM.midMove; if (mm0) GM.midMove = function (S, o) { const n0 = (S.w.lg[(S.w.clubs[S.car.club] || {}).lg] || {}).nation; const r = mm0.apply(this, arguments); try { const n1 = (S.w.lg[(S.w.clubs[S.car.club] || {}).lg] || {}).nation; if (S.wc && n0 && n1 && n0 !== n1 && (NEG.agSvOn ? NEG.agSvOn(S, 'life') : C.WC.agOf && C.WC.agOf(S))) { S.p.morale = Math.min(100, (S.p.morale || 60) + 6); note(S, '에이전트가 통역·집·차량·가족 정착을 도왔다 — 적응이 빠르다', 1); } } catch (e) { console.error(e); } return r; };
 })(window);

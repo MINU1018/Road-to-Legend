@@ -326,6 +326,8 @@ function infoCard(s) {
     [car.status === 'free' ? '무소속' : car.status === 'loan' ? '임대 중' : car.status === 'youth' ? `${car.contract + 1}. 6. 30.` : `${car.contract + 1}. 6. 30.`, car.status === 'loan' && car.parent && w.clubs[car.parent] ? `원소속 ${w.clubs[car.parent].name}` : car.status === 'youth' ? '유스 계약 종료' : '계약 종료'],
     [String(o), 'OVR'], [car.wage ? U.wageTxt(car.wage) : '-', '주급'], [`${p.height}cm`, '키']];
   if (WC().repTier) { const rt = WC().repTier(s); cells.push([rt.t, `명성 · ${rt.track === 'y' ? '유망주 트랙' : '성인 트랙'} (${Math.round(p.rep || 0)}/100)`]); } // v60
+  if (C.HI && car.club && s.mode !== 'world') { const lv = C.HI.me(s); cells.push([h('span', { class: 'hichip l' + lv }, C.HI.LV[lv]), '팀 내 계층']); } // v73
+  if (C.RL && C.RL.langList) { const LL = C.RL.langList(s); if (LL.length) cells.push([h('span', { class: 'langl' }, ...LL.map(x => h('span', { class: 'lang k' + x.k, title: x.k ? `${x.v}%` : '' }, h('b', null, x.n), ' ', h('small', null, x.lv)))), '사용 가능 언어']); } // v73
   // v55 포지션 숙련도: 진할수록 능숙 (능숙·익숙·미숙), 뛸수록 익숙해진다
   if (C.famSync && s.ss) C.famSync(s); const FAM = C.famOf ? C.famOf(p) : { [p.pos]: 100 };
   const main = PSHK[p.pos] || p.pos, famL = Object.entries(FAM).filter(([x, f]) => f >= 15 && x !== p.pos).sort((a, b) => b[1] - a[1]), others = famL.map(([x]) => PSHK[x] || x).filter(x => x !== main);
@@ -421,7 +423,7 @@ function logTab(s) {
   return [h('div', { class: 'sec' }, h('h3', null, '커리어 일지', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` ${L.length}개`)), L.length ? h('div', { class: 'in', style: { display: 'grid', gap: '2px' } }, ...L.slice(0, 200).map(x => h('div', { class: 'wclog' }, h('span', { class: 'mute' }, x.d ? fmtD(x.d) : `${x.y}년 여름`), h('span', { class: 'chip', style: { fontSize: '10px' } }, x.k), h('div', null, h('b', { class: x.club ? 'lnk' : '', onclick: x.club ? () => U.openClub(x.club) : null }, x.club ? x.t : U.linkify(x.t)), x.sub ? h('small', { class: 'mute' }, x.sub) : null)))) : h('div', { class: 'in empty' }, '아직 기록이 없습니다.'))];
 }
 function wcProfile() {
-  const s = S(), w = s.w, p = s.p, c = w.clubs[s.car.club], v = U.st.wcpt = ({ grow: 'rel', log: 'story' })[U.st.wcpt] || U.st.wcpt || 'pf'; // v61: 합친 탭
+  const s = S(), w = s.w, p = s.p, c = w.clubs[s.car.club], v = U.st.wcpt = U.st.wcpt || 'pf'; // v73: 탭을 다시 나눔
   const root = h('div', { class: 'wrap prof screen wcprof' });
   root.append(h('div', { class: 'sec ehead' }, h('div', { class: 'in dbhead' }, U.avatar ? h('span', { class: 'pfavw' }, U.avatar(64, { edit: true }), h('span', { class: 'pfavf' }, flag(p.nat, 20))) : flag(p.nat, 36),
     h('div', null, h('h2', { style: { margin: 0 } }, p.name), U.dotLine([U.natLnk(p.nat), p.pos, `${p.age}세`, s.car.status === 'free' ? '무소속' : s.phase === 'retired' ? '은퇴' : `계약 ${s.car.contract + 1}년 6월까지`])),
@@ -429,15 +431,20 @@ function wcProfile() {
     c ? h('div', { class: 'dbclub' }, h('span', { class: 'cc lnk', onclick: () => U.openClub(c.id) }, crest(c, 26), h('b', null, c.name)), h('div', { class: 'mute', style: { fontSize: '12px' } }, (w.lg[c.lg] || {}).name || '')) : h('div', { class: 'dbclub' }, h('span', { class: 'fachip' }, s.phase === 'retired' ? '은퇴' : '무소속')))));
   // v45: 다른 선수 프로필과 같은 구성 — 데스크톱은 2단(전부 보임), 모바일은 개요·시즌·경력·부상 탭. 커리어 전용 탭(관계·성장·에이전트·일지)만 더한다
   // v61: 탭 6개 → 4개 — 프로필 · 계약·재정(에이전트·돈·부상·스태프) · 관계·성장 · 스토리·일지
-  const TB = [['pf', '프로필'], ['agent', '계약·재정'], ['rel', '관계·성장'], ['story', '스토리·일지']].filter(([k]) => k !== 'agent' || U.wcAgentTab);
+  // v73: 계약·재정 → 재무 · 에이전트 · 부상 / 관계·성장 → 관계 · 성장 / 스토리·일지 → 스토리 · 일지
+  const TB = [['pf', '프로필'], ['fin', '재무'], ['agent', '에이전트'], ['inj', '부상'], ['rel', '관계'], ['grow', '성장'], ['story', '스토리'], ['log', '일지']].filter(([k]) => !['fin', 'agent', 'inj'].includes(k) || U.wcAgentTab);
   const pm = U.st.wcpm = U.st.wcpm && U.st.wcpm !== 'inj' ? U.st.wcpm : U.st.wcpm === 'inj' ? 'car' : 'ov';
   root.append(h('div', { class: 'mtabs wcptabs dsk' }, ...TB.map(([k, l]) => h('button', { class: v === k ? 'on' : '', onclick: () => { U.st.wcpt = k; U.stay(); } }, l))));
-  const MT = [['ov', '개요'], ['st', '시즌'], ['car', '경력']].map(([k, l]) => [k, l, 'pf']).concat(TB.filter(([k]) => k !== 'pf').map(([k, l]) => [k, k === 'agent' ? '계약·돈' : k === 'rel' ? '관계' : k === 'story' ? '스토리' : l, k]));
+  const MT = [['ov', '개요'], ['st', '시즌'], ['car', '경력']].map(([k, l]) => [k, l, 'pf']).concat(TB.filter(([k]) => k !== 'pf').map(([k, l]) => [k, l, k]));
   root.append(h('div', { class: 'pftabs pft7' }, ...MT.map(([k, l, view]) => h('button', { class: (view === 'pf' ? v === 'pf' && pm === k : v === view) ? 'on' : '', onclick: () => { U.st.wcpt = view; if (view === 'pf') U.st.wcpm = k; U.stay(); } }, l))));
   const vv = U.st.wcpt;
-  if (vv === 'rel') { const r = U.pages.rel(); [...r.children].slice(1).forEach(x => root.append(x)); if (U.rlProfileSecs) root.append(...U.rlProfileSecs(s)); root.append(h('div', { class: 'lbl', style: { margin: '18px 0 8px' } }, '성장'), ...growTab(s)); return root; }
-  if (vv === 'story') { if (U.wcStoryTab) root.append(...U.wcStoryTab(s)); root.append(h('div', { class: 'lbl', style: { margin: '18px 0 8px' } }, '커리어 일지'), ...logTab(s)); return root; }
-  if (v === 'agent' && U.wcAgentTab) { root.append(...U.wcAgentTab(s)); return root; }
+  if (vv === 'rel') { if (U.hierMeSec) { const hs = U.hierMeSec(s); if (hs) root.append(hs); } const r = U.pages.rel(); [...r.children].slice(1).forEach(x => root.append(x)); if (U.rlProfileSecs) root.append(...U.rlProfileSecs(s)); return root; }
+  if (vv === 'grow') { root.append(...growTab(s)); return root; }
+  if (vv === 'story') { if (U.wcStoryTab) root.append(...U.wcStoryTab(s)); return root; }
+  if (vv === 'log') { root.append(...logTab(s)); return root; }
+  if (vv === 'agent' && U.wcAgentTab) { root.append(...U.wcAgentTab(s)); return root; }
+  if (vv === 'fin' && U.wcFinTab) { root.append(...U.wcFinTab(s)); return root; }
+  if (vv === 'inj' && U.wcInjTab) { root.append(...U.wcInjTab(s, [injSec(s)].filter(Boolean))); return root; }
   const main = h('div', { class: 'pfm' }), side = h('div', { class: 'pfs' }), pf2 = h('div', { class: 'pf2' }, main, side);
   pf2.dataset.tab = pm; root.append(pf2);
   const tag = (el, k) => { if (el) el.dataset.pt = k; return el; };
@@ -458,7 +465,7 @@ function wcProfile() {
   const path = mePath(s, seasons);
   if (U.pfCareer && path.length) { try { side.append(tag(U.pfCareer(s, 'ME', P, path, seasons), 'car')); } catch (e) { console.error(e); } }
   const tr = trophySec(s); if (tr) side.append(tag(tr, 'car'));
-  side.append(...awardSec(s).map(x => tag(x, 'car')), tag(injSec(s), 'car')); // v61: 모바일 부상 탭은 경력으로
+  side.append(...awardSec(s).map(x => tag(x, 'car'))); // v73: 부상 이력은 부상 탭으로
   if (U.cardSec) { const cs = U.cardSec(s); if (cs) side.append(tag(cs, 'car')); }
   if (U.photoHistSec) { const ph = U.photoHistSec(s); if (ph) side.append(tag(ph, 'car')); }
   // 그 탭에 보일 게 없으면 (예: 부상 이력 없음) 안내
@@ -562,18 +569,21 @@ U.wcDirect = function () {
       h('div', { class: 'body' }, ac, card, h('p', { class: 'mute', style: { margin: 0, fontSize: '12px' } }, NEGNOTE + ' 직접 제안을 보내면 지금 구단도 그 사실을 알게 됩니다.'), res)];
   }, { cls: 'wcev', keep: true });
 };
-function supPanel(s) {
+function supPanel(s, only) {
   const W = s.wc, SUP = WC().SUP, U0 = W.sup || {};
-  return h('div', { class: 'panel' }, h('div', { class: 'ph', style: { padding: '12px 16px' } }, h('b', null, '지원 스태프·생활'), h('span', { class: 'mute', style: { fontSize: '12px' } }, `재산 ${C.fmtEUR(Math.max(0, s.p.money || 0))} · 주급 ${s.car.wage ? U.wageTxt(s.car.wage) : '-'}`)),
+  return h('div', { class: 'panel' }, h('div', { class: 'ph', style: { padding: '12px 16px' } }, h('b', null, only && only.length === 1 && only[0] === 'med' ? '의료 스태프' : '지원 스태프'), h('span', { class: 'mute', style: { fontSize: '12px' } }, `재산 ${C.fmtEUR(Math.max(0, s.p.money || 0))} · 주급 ${s.car.wage ? U.wageTxt(s.car.wage) : '-'}`)),
     h('div', { style: { display: 'grid', gap: '6px', padding: '0 16px 14px' } },
-      ...Object.keys(SUP).filter(k => k !== 'agent' || !WC().AGENTS).map(k => { const lv = WC().supLv(s, k), T = WC().SUPT[k] || [];
+      ...Object.keys(SUP).filter(k => k !== 'agent' && (!only || only.includes(k))).map(k => { const lv = WC().supLv(s, k), T = WC().SUPT[k] || [];
         return h('div', { class: 'wcsup tier' }, h('div', null, h('b', null, lv ? `${SUP[k][0]} · ${T[lv - 1] || WC().TIER[lv].l}` : SUP[k][0]), h('small', { class: 'mute' }, SUP[k][1])),
           U.tierSeg(lv, i => `${T[i - 1] || WC().TIER[i].l}\n${C.fmtEUR(Math.round(WC().supCost(s, k, i) / 12))}/월`, v => { const r = WC().supSet(s, k, v || false); if (r.no) toast(r.why); U.save(); U.stay(); })); }),
       h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '한 시즌 비용을 12개월로 나눠 매달 1일에 냅니다. 중단하면 그다음 달부터 나가지 않습니다. 재산이 모자라면 자동으로 끝납니다.')));
 }
 U.wcSupPanel = supPanel;
 // v61: 등급 선택 (없음·기본·고급·최고급) — 위는 등급 이름, 아래는 한 달 비용
-U.tierSeg = (lv, lab, on) => h('div', { class: 'tierseg' }, h('button', { class: !lv ? 'on' : '', onclick: () => on(0) }, '안 함'), ...[1, 2, 3].map(i => { const [a, b] = lab(i).split('\n'); return h('button', { class: lv === i ? 'on' : '', onclick: () => on(i) }, h('b', null, a), h('small', null, b)); }));
+// v73: 7단계 — 칸 8개(안 함 + 1~7)를 한 줄 막대로, 고른 단계 이름·비용은 아래 글로
+U.tierSeg = (lv, lab, on) => { const n = (C.WC && C.WC.TIERN) || 3, cur = lv ? lab(lv).split('\n') : null;
+  return h('div', { class: 'tierseg t7' }, h('div', { class: 'tsbar' }, h('button', { class: 'z' + (!lv ? ' on' : ''), title: '안 함', onclick: () => on(0) }, '×'), ...Array.from({ length: n }, (_, k) => k + 1).map(i => { const [a, b] = lab(i).split('\n'); return h('button', { class: (lv >= i ? 'f' : '') + (lv === i ? ' on' : ''), title: `${i}단계 · ${a} · ${b}`, onclick: () => on(i) }, i); })),
+    h('div', { class: 'tslb' }, cur ? h('span', null, h('b', null, `${lv}단계 · ${cur[0]}`), h('small', { class: 'mute' }, ' ' + cur[1])) : h('span', { class: 'mute' }, '안 함'), lv < n ? h('small', { class: 'mute' }, `다음: ${lab(lv + 1).split('\n').join(' ')}`) : null)); };
 
 // ================= 시즌 결산: 능력치 변화 =================
 U.wcGrowBox = function (g, anim) {

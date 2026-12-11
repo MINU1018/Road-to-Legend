@@ -113,7 +113,7 @@ function flowAfter(cx, kind, sides, P, ev, ga, gb) {
   const [ea, eb, er] = expPts(lam[0], lam[1]);
   // 구단 흐름
   const pts = [ga > gb ? 3 : ga === gb ? 1 : 0, gb > ga ? 3 : ga === gb ? 1 : 0], ex = [ea, eb];
-  [A, B].forEach((c, s) => { if (!c || c.lite || !c.sq) return; const e = (c.moE || 0) + ((pts[s] - ex[s]) - (c.moE || 0)) * .15; c.moE = Math.round(e * 1000) / 1000; const T = CMOCAP * Math.tanh(e / .7); c.mo = Math.round(((c.mo || 0) + (T - (c.mo || 0)) * .25) * 100) / 100; });
+  [A, B].forEach((c, s) => { if (!c || c.lite || !c.sq) return; let dd = pts[s] - ex[s]; if (dd < 0 && C.HI) { try { dd *= C.HI.damp(w, c); } catch (er) { } } /* v73: 팀 리더가 많을수록 나쁜 결과에 덜 흔들린다 */ const e = (c.moE || 0) + (dd - (c.moE || 0)) * .15; c.moE = Math.round(e * 1000) / 1000; const T = CMOCAP * Math.tanh(e / .7); c.mo = Math.round(((c.mo || 0) + (T - (c.mo || 0)) * .25) * 100) / 100; });
   // 선수 흐름: 기대(기본 능력치 기준) 대비 골·도움·결과·실점·카드·그날 컨디션
   const MO = w.mo = w.mo || {};
   for (let s = 0; s < 2; s++) {

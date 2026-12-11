@@ -42,6 +42,13 @@ const sim = (a, b) => a === b ? 1 : SIM[[a, b].sort().join('|')] || (a === 'en' 
 RL.passports = S => [S.p.nat].concat((S.p.nat2 || []).filter(x => x && x !== S.p.nat));
 RL.isEU = S => RL.passports(S).some(n => EU.has(n));
 RL.euLike = S => RL.passports(S).some(n => EU.has(n) || ACP.has(n)); // 스페인: 코토누 협정 국가는 비EU로 세지 않는다
+// v73: 지금 리그 나라 말을 할 수 있는가 (유창 또는 아주 비슷한 말) · 적응도
+RL.langOK = S => { const c = S.w.clubs[S.car.club]; if (!c) return true; const n = (S.w.lg[c.lg] || {}).nation || c.nat, l = RL.langOf(n), my = RL.langs(S); for (const x of my) if (sim(x, l) >= .55) return true; const R0 = st(S); return !!(R0 && R0.lang && R0.lang[l] >= 100); };
+RL.adaptV = S => { const R0 = st(S), A = R0 && R0.ad; if (!A || A.club !== S.car.club) { const c = S.w.clubs[S.car.club]; return c && ((S.w.lg[c.lg] || {}).nation || c.nat) === S.p.nat ? 100 : RL.langOK(S) ? 75 : 40; } return A.v; };
+// 언어 실력: 모국어(여권 나라 말)는 모국어, 배운 말은 진도에 따라 — 유창함(100) · 능숙함(70+) · 보통(40+) · 미숙함(10+)
+RL.langList = S => { const R0 = st(S), out = [], seen = new Set(); for (const n of RL.passports(S)) { const l = RL.langOf(n); if (seen.has(l)) continue; seen.add(l); out.push({ l, n: RL.langName(l), lv: '모국어', v: 100, k: 0 }); }
+  for (const l in (R0 && R0.lang) || {}) { if (seen.has(l)) continue; const v = Math.round(R0.lang[l]); if (v < 10) continue; seen.add(l); out.push({ l, n: RL.langName(l), lv: v >= 100 ? '유창함' : v >= 70 ? '능숙함' : v >= 40 ? '보통' : '미숙함', v, k: v >= 100 ? 1 : v >= 70 ? 2 : v >= 40 ? 3 : 4 }); }
+  return out.sort((a, b) => a.k - b.k || b.v - a.v); };
 RL.langs = S => { const L = new Set(RL.passports(S).map(RL.langOf)); const R0 = st(S); for (const k in (R0 && R0.lang) || {}) if (R0.lang[k] >= 100) L.add(k); if (L.has('en') === false && (S.p.age >= 22)) { /* 영어는 기본 아님 */ } return L; };
 
 // ---------- FIFA 랭킹 ----------
@@ -222,7 +229,7 @@ function adaptMonth(S) {
   if (L[2]) { const cost = L[2]; S.p.money = (S.p.money || 0) - cost; if (C.WCL && C.WCL.led) C.WCL.led(S, 'edu', `언어 수업 (${L[1]})`, -cost); }
   R0.lang = R0.lang || {}; R0.lang[A.lang] = Math.min(100, (R0.lang[A.lang] || 0) + 4 + L[3]);
   const up = 4 + Math.min(3, A.same) + (L[3] ? Math.round(L[3] / 2.5) : 0) + (R0.lang[A.lang] >= 100 ? 6 : 0) + (C.WC.has && C.WC.has(S, 'pro') ? 1 : 0);
-  const v0 = A.v; A.v = clamp(A.v + up, 0, 100);
+  const v0 = A.v; A.v = clamp(A.v + Math.round(up * (C.WC.agLifeAdapt ? C.WC.agLifeAdapt(S) : 1)), 0, 100); // v73: 에이전트 생활 단계만큼 빨리
   if (R0.lang[A.lang] >= 100 && !A.fluent) { A.fluent = 1; note(S, `${RL.langName(A.lang)}를 유창하게 하게 됐다 — 동료·감독과 소통이 편해졌다`, 1); if (C.WC.mgrV) C.WC.mgrV(S, .05); }
   if (v0 < 70 && A.v >= 70) note(S, `${C.natName ? C.natName(A.nat) : A.nat} 생활에 적응했다 (적응도 ${A.v})`, 1);
 }

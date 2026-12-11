@@ -673,13 +673,15 @@ function statsPage() {
 function guidePage() {
   const go = (t, f) => h('span', { class: 'lnk', onclick: () => { if (f) f(); U.setTab(t); } }, '열기');
   const R = [
-    ['내 계약 (주급·바이아웃·수당·조항)', '내 선수 > 계약·재정 > 내 계약', go('profile', () => { U.st.wcpt = 'agent'; })],
-    ['재산·월별 가계부·투자', '내 선수 > 계약·재정', go('profile', () => { U.st.wcpt = 'agent'; })],
-    ['에이전트·스폰서', '내 선수 > 계약·재정', go('profile', () => { U.st.wcpt = 'agent'; })],
-    ['부상·치료·의료팀', '내 선수 > 계약·재정 > 부상 관리 · 지원 스태프', go('profile', () => { U.st.wcpt = 'agent'; })],
+    ['내 계약 (주급·바이아웃·수당·조항)', '내 선수 > 재무 > 내 계약', go('profile', () => { U.st.wcpt = 'fin'; })],
+    ['재산·월별 가계부·스폰서·생활 지출·투자', '내 선수 > 재무', go('profile', () => { U.st.wcpt = 'fin'; })],
+    ['에이전트 찾기·계약·해지·맡길 영역', '내 선수 > 에이전트', go('profile', () => { U.st.wcpt = 'agent'; })],
+    ['부상·치료·의료팀', '내 선수 > 부상', go('profile', () => { U.st.wcpt = 'inj'; })],
     ['능력치·시즌 기록·경기 통계·히트맵', '내 선수 > 프로필', go('profile', () => { U.st.wcpt = 'pf'; })],
-    ['감독·팬·동료 관계, 성장 기록', '내 선수 > 관계·성장', go('profile', () => { U.st.wcpt = 'rel'; })],
-    ['커리어 스토리·일지', '내 선수 > 스토리·일지', go('profile', () => { U.st.wcpt = 'story'; })],
+    ['감독·팬·동료 관계, 팀 내 계층', '내 선수 > 관계', go('profile', () => { U.st.wcpt = 'rel'; })],
+    ['성장 기록', '내 선수 > 성장', go('profile', () => { U.st.wcpt = 'grow'; })],
+    ['커리어 스토리 (언론·팬 반응)', '내 선수 > 스토리', go('profile', () => { U.st.wcpt = 'story'; })],
+    ['커리어 일지', '내 선수 > 일지', go('profile', () => { U.st.wcpt = 'log'; })],
     ['이적 제의·재계약 제안·협상', '이적센터', go('txc')],
     ['나를 지켜보는 구단 (관심 구단)·문의', '이적센터', go('txc')],
     ['이적·임대·재계약 요청', '이적센터 > 구단에 요청', go('txc')],

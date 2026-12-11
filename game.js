@@ -264,7 +264,7 @@ GM.endSeason = function (S) {
   if (S.flags.superAgent) income = Math.round(income * .9);
   p.money += income; ss.income = income;
   p.morale = clamp(p.morale + (60 - p.morale) * .3, 0, 100);
-  { let dr = (rating - 6.8) * 4 + ss.trophies.length * 2 + ss.awards.length * 3 + (ss.status === 'youth' ? 0 : 1); if (dr < 0 && S.wc && C.WC && C.WC.agOf && C.WC.agOf(S)) dr *= .6; p.rep = clamp(p.rep + dr, 0, 100); } // v59: 에이전트 언론 대응
+  { let dr = (rating - 6.8) * 4 + ss.trophies.length * 2 + ss.awards.length * 3 + (ss.status === 'youth' ? 0 : 1); if (dr < 0 && S.wc && C.WC && C.WC.agRepCut) dr *= C.WC.agRepCut(S); /* v73: 에이전트 명성 단계만큼 */ p.rep = clamp(p.rep + dr, 0, 100); } // v59: 에이전트 언론 대응
   // 기록 저장
   const lg = ss.lgId ? w.lg[ss.lgId] : null;
   const stints = C.stintsOf ? C.stintsOf(S, ss) : null;

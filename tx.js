@@ -94,9 +94,18 @@ TX.maxBid = function (S, o) {
   const budget = Math.exp((c.str - 60) / 5) * 1.6e6, want = 1 + clamp((c.str - (cur ? cur.str : 70)) * .025, -.15, .45) + rnd(-.08, .18) + (o.hot ? .2 : 0);
   return Math.round(Math.min(budget * 1.4, v * want, Math.max(o.fee || 0, TX.afford(S, c))) / 1e5) * 1e5; // v60: 자금 한도
 };
+// v73: 지금 자유 이적 신분인가 — 여름 결정 화면의 S.stance(계약 만료·방출 조항)는 그 창에서만 유효하다.
+// 예전에는 지난여름의 stance.expired/release가 시즌 내내 남아, 재계약·새 계약으로 계약이 3년 남아도 겨울·다음 창의 모든 제의가 자유 이적으로 처리됐다
+TX.freeNow = function (S) {
+  const car = S.car, st = S.stance || {}; if (car.status === 'free' || !car.club) return true;
+  if (car.status === 'youth') return false;
+  if (car.contract != null && car.contract < S.w.year) return true; // 정말로 계약이 끝났다
+  if (st.release && S.phase === 'window' && (!st.relC || st.relC === car.club)) return true; // 강등·승격 실패 방출 조항: 그 여름 창에서만
+  return false;
+};
 TX.initClub = function (S, o) {
   if (o.cs) return o.cs;
-  const free = o.free || S.car.status === 'free' || !S.car.club || (S.stance && (S.stance.expired || S.stance.release)) || o.pre;
+  const free = o.free || o.pre || TX.freeNow(S);
   if (free) { o.acc = true; o.freeA = 1; return (o.cs = { st: 'ok', free: 1, bids: [] }); }
   if (S.car.bo && o.fee >= S.car.bo) { o.acc = true; o.bo = 1; return (o.cs = { st: 'ok', bo: 1, bids: [o.fee] }); }
   const ask = TX.ask(S, o), max = Math.max(o.fee, TX.maxBid(S, o));
@@ -349,7 +358,8 @@ TX.direct = function (S, cid, type) {
   if ((X.ban[cid] || -1) > today(S)) return { no: 1, why: '이 구단은 당분간 협상을 원하지 않습니다.' };
   const k = tw ? tw.lbl : 'pre' + S.w.year; S.wc.dir2 = S.wc.dir2 || {}; S.wc.dir2[k] = (S.wc.dir2[k] || 0) + 1;
   const c = S.w.clubs[cid]; if (!c) return { no: 1 };
-  if (TX.afford(S, c) < TX.val(S) * .55) { S.wc.dir2[k]--; return { no: 1, why: `${c.name}은(는) 지금 자금 사정상 이 이적료를 감당할 수 없다고 합니다.` }; } // v60
+  if (!(!tw && TX.preOK(S)) && TX.afford(S, c) < TX.val(S) * .55) { S.wc.dir2[k]--; // v73: 사전 계약(보스만)은 이적료가 없으니 자금 검사 없음
+  return { no: 1, why: `${c.name}은(는) 지금 자금 사정상 이 이적료를 감당할 수 없다고 합니다.` }; } // v60
   const pv = TX.pv(S), d = pv - c.str, r0 = C.roleAt(S, c);
   let p = d < -9 ? .02 : d < -5 ? .15 : d < -1 ? .42 : d < 6 ? .68 : .5;
   p += { key: .15, starter: .1, rotation: 0, backup: -.12, reserve: -.3 }[r0] || 0; if (S.p.age >= 32) p -= .15; p += C.WC.agA ? .035 * C.WC.agA(S, 'net') : 0;

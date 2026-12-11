@@ -171,11 +171,11 @@ function bellTodo(s) {
   const t = [], L = s.wc.life || {};
   if (U.txTodo) t.push(...U.txTodo(s));
   if (U.ai) t.push(...U.ai.todo(s)); // v65: 이적·새 시즌 → AI 프로필 사진
-  const sp = (L.spOff || []).length; if (sp) t.push([`스폰서 제안 ${sp}건`, '에이전트 탭에서 답하기', () => { U.st.wcpt = 'agent'; U.setTab('profile'); }]);
+  const sp = (L.spOff || []).length; if (sp) t.push([`스폰서 제안 ${sp}건`, '재무 탭에서 답하기', () => { U.st.wcpt = 'fin'; U.setTab('profile'); }]);
   // v54: 관심 구단은 '새로 생기거나 단계가 오른 구단'만 (에이전트 탭을 열면 확인한 것으로)
   { const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], seen = new Set(s.wc.intSeen || []), nw = vis.filter(x => !seen.has(x.c + ':' + x.lv)).length; if (nw) t.push([`관심 구단 소식 ${nw}건`, '이적센터에서 보기', () => { s.wc.intSeen = vis.map(x => x.c + ':' + x.lv); U.save && U.save(); U.setTab('txc'); }]); }
   const of = (s.offers || []).length; if (of && s.phase === 'window') t.push([`이적 제안 ${of}건`, '홈에서 결정', () => U.setTab('career')]);
-  if (s.ss && s.ss.inj > 0) t.push(['부상 중', `복귀까지 약 ${s.ss.inj}일`, () => { U.st.wcpt = 'agent'; U.setTab('profile'); }, 1]);
+  if (s.ss && s.ss.inj > 0) t.push(['부상 중', `복귀까지 약 ${s.ss.inj}일`, () => { U.st.wcpt = 'inj'; U.setTab('profile'); }, 1]);
   if (s.ss && s.ss.susp > 0) t.push(['출장 정지', `${s.ss.susp}경기 남음`, null, 1]);
   { const of = U.clubOffers ? U.clubOffers() : []; if (of.length) t.push([`재계약 제안 ${of.length}건`, '내 구단에서 답하기', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }]); }
   { const q = s.wc.req, pe = q ? q.log.filter(x => x.st === 'pend').length : 0; if (pe) t.push([`검토 중인 요청 ${pe}건`, '내 구단 · 답이 오면 알려 드립니다', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }, 1]); }

@@ -16,7 +16,7 @@ function applyEffect(S, eff) {
   if (eff.form) { p.mods.push({ ovr: eff.form, seasons: eff.formSeasons || 1, why: eff.formWhy || (eff.form > 0 ? '상승세' : '기량 저하') }); out.push([eff.form > 0 ? '컨디션' : '기량 저하', eff.form]); }
   if (eff.trust) { S.car.trust = clamp(S.car.trust + eff.trust, 0, 100); out.push(['감독 신뢰', eff.trust]); }
   if (eff.morale) { p.morale = clamp(p.morale + eff.morale, 0, 100); }
-  if (eff.rep) { let dr = eff.rep; if (dr < 0 && S.wc && C.WC && C.WC.agOf && C.WC.agOf(S)) dr = Math.round(dr * .6 * 10) / 10; p.rep = clamp(p.rep + dr, 0, 100); out.push(['명성', dr]); } // v59: 에이전트 언론 대응
+  if (eff.rep) { let dr = eff.rep; if (dr < 0 && S.wc && C.WC && C.WC.agRepCut) dr = Math.round(dr * C.WC.agRepCut(S) * 10) / 10; p.rep = clamp(p.rep + dr, 0, 100); out.push(['명성', dr]); } // v59: 에이전트 언론 대응
   if (eff.money) { p.money += eff.money; out.push(['재산', eff.money]); if (S.wc && C.WCL && C.WCL.led) C.WCL.led(S, 'other', eff.text || '사건', eff.money); }
   if (eff.pot) {
     // 분기점 선택은 재능 한계 자체도 조금 움직인다 (커리어 통틀어 ±3 이내)
@@ -189,11 +189,11 @@ const EVENTS = [
     { label: '글로벌 브랜드', desc: `계약금 ${eurK(big)}`, out: [O(.75, `수입 +${eurK(big)} · 명성 +3`, 1, { money: big, rep: 3 }), O(.25, `수입 +${eurK(big)} · 축구화가 안 맞음 (1시즌 −1)`, 0, { money: big, form: -1, formWhy: '새 축구화 적응' })] },
     { label: '지역 브랜드', desc: `계약금 ${eurK(small)}`, out: [O(1, `수입 +${eurK(small)} · 사기 +6 · 팬 호감`, 1, { money: small, morale: 6, rep: 1 })] },
     { label: '지금 쓰는 축구화 유지', desc: '감각이 중요하다', out: [O(1, '침착성 +1 · 컨디션 +1 (1시즌)', 0, { attrs: { composure: 1 }, form: 1, formWhy: '익숙한 장비' })] }] }; } },
-  { id: 'language', when: ['pre', 'mid'], cond: S => abroad(S) && S.car.years <= 1 && !S.flags['lang_' + S.car.club], w: 2, build: S => ({ title: '언어 장벽', desc: '새 리그에서 감독 지시를 제대로 알아듣지 못하는 일이 잦습니다.', icon: 'book', opts: [
+  { id: 'language', when: ['pre', 'mid'], cond: S => abroad(S) && S.car.years <= 1 && !S.flags['lang_' + S.car.club] && !(C.RL && C.RL.langOK && C.RL.langOK(S)), w: 2, build: S => ({ title: '언어 장벽', desc: '새 리그에서 감독 지시를 제대로 알아듣지 못하는 일이 잦습니다.', icon: 'book', opts: [
     { label: '개인 과외', desc: `비용 ${eurK(12000)}`, out: [O(.75, '신뢰 +8 · 사기 +6', 1, { trust: 8, morale: 6, money: -12000 }), O(.25, '진도가 더딤', 0, { money: -12000, trust: 2 })] },
     { label: '동료 통역에 의존', desc: '돈은 안 든다', out: [O(1, '신뢰 −3 · 사기 −3', 0, { trust: -3, morale: -3 })] },
     { label: '같은 국적 동료와만 지낸다', desc: '마음은 편하다', out: [O(1, '사기 +8 · 신뢰 −6', 0, { morale: 8, trust: -6 })] }] }), post2: S => { S.flags['lang_' + S.car.club] = 1; } },
-  { id: 'homesick', when: ['mid'], cond: S => abroad(S) && S.p.age <= 26, w: .8, build: S => ({ title: '향수병', desc: '해외 생활이 길어지며 집이 그리워졌습니다. 경기력에도 영향이 오기 시작했습니다.', icon: 'heart', opts: [
+  { id: 'homesick', when: ['mid'], cond: S => abroad(S) && S.p.age <= 26 && !(C.RL && C.RL.adaptV && C.RL.adaptV(S) >= 60), w: .8, /* v73: 적응을 마친 선수에게는 향수병·고국 리그 이야기가 나오지 않는다 */ build: S => ({ title: '향수병', desc: '해외 생활이 길어지며 집이 그리워졌습니다. 경기력에도 영향이 오기 시작했습니다.', icon: 'heart', opts: [
     { label: '가족을 초청한다', desc: `비용 ${eurK(30000)}`, out: [O(1, '사기 +12', 1, { morale: 12, money: -30000 })] },
     { label: '이겨낸다', desc: '프로답게', out: [O(.6, '침착성 +2', 1, { attrs: { composure: 2 } }), O(.4, '기량 저하 (1시즌 −2)', -1, { form: -2, formWhy: '향수병' })] },
     { label: '고국 리그 이적을 알아본다', desc: '에이전트에게 연락', out: [O(1, '이적 제안 증가 · 신뢰 −8', 0, { transferReq: 1, trust: -8, morale: 6 })] }] }) },
@@ -755,7 +755,7 @@ function genOffers(S, win) {
   }
   // 아무 제안도 없으면: 은퇴 직전이 아닌 이상 낮은 수준 구단이 주급 삭감 조건으로라도 연락한다
   const ovrN = C.ovrOf(p);
-  const needJob = car.status === 'free' || (car.contract < w.year && car.status !== 'youth') || (S.stance && (S.stance.release || (S.stance.expired && !S.stance.renew)));
+  const needJob = car.status === 'free' || (car.contract < w.year && car.status !== 'youth') || (S.stance && (S.stance.release || (S.stance.expired && !S.stance.renew)) && (!C.TX || !C.TX.freeNow || C.TX.freeNow(S) || win !== 'winter')); // v73: 겨울엔 지난여름 stance를 믿지 않는다
   if (win !== 'winter' && !out.some(o => o.type === 'transfer') && age <= 35 && ovrN >= 50 && (needJob || R() < .55)) {
     const k = needJob ? rint(2, 3) : 1;
     out.push(...fallbackOffers(S, k, pv));

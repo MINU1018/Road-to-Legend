@@ -65,7 +65,7 @@ U.cardData = function (s, i) {
   const best = (st.ballon && st.ballon <= 3) || st.aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) || (st.tro.some(x => ['league', 'cont'].includes(x.k)) && st.t.apps >= 20 && st.t.rating >= 7) ? 1 : 0;
   const ym = C.ymd && card.d ? C.ymd(card.d) : [card.y, 8, 1];
   return { i, n: L.length, now, card, label: `${ym[0]}.${String(ym[1]).padStart(2, '0')}`, age: now ? s.p.age : card.age1 || card.age, ovr, ovr0: card.ovr, pos: now ? s.p.pos : card.pos, club: card.club, clubName: cl.name || card.clubName, c1: cl.c1, c2: cl.c2, lgName: (s.w.lg[cl.lg] || {}).name || '',
-    six, t: st.t, tro: st.tro, aw: st.aw, ballon: st.ballon, best, type: card.type, fee: card.fee, photo: card.img || (now ? (s.p.photoSrc || s.p.photo) : photoAt(s, card.age1 || card.age, card.club)), cut: !!(card.img && card.imgCut), value: now ? s.value : null };
+    six, t: st.t, tro: st.tro, aw: st.aw, ballon: st.ballon, best, type: card.type, fee: card.fee, photo: card.img || (now ? (s.p.photoSrc || s.p.photo) : photoAt(s, card.age1 || card.age, card.club)), cut: !!(card.img && (card.imgCut || card.imgA)), value: now ? s.value : null };
 };
 const nm = s => String(s.p.name || '').toUpperCase();
 const trTxt = x => typeof x === 'string' ? x : (x.t || x.n || x.name || '');
@@ -155,13 +155,17 @@ function cutBg(im, tol) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H);
   const D = x.getImageData(0, 0, W, H), P = D.data, N = W * H;
   // 배경색: 가장자리 픽셀의 중앙값
+  // v73: 가장자리 바로 바깥 1~몇 px에 테두리(액자선·압축 잡티)가 있는 사진이 많아, 조금 안쪽 띠에서 배경색을 잰다
+  const K = Math.max(2, Math.round(Math.min(W, H) * .012));
   const bd = []; const pushPx = i => bd.push([P[i * 4], P[i * 4 + 1], P[i * 4 + 2]]);
-  for (let X = 0; X < W; X += 2) { pushPx(X); pushPx((H - 1) * W + X); } for (let Y = 0; Y < H; Y += 2) { pushPx(Y * W); pushPx(Y * W + W - 1); }
+  for (let X = K; X < W - K; X += 2) { pushPx(K * W + X); pushPx((H - 1 - K) * W + X); } for (let Y = K; Y < H - K; Y += 2) { pushPx(Y * W + K); pushPx(Y * W + W - 1 - K); }
   const med = k => { const a = bd.map(c => c[k]).sort((m, n) => m - n); return a[a.length >> 1]; }, bg = [med(0), med(1), med(2)];
   const dist = i => { const r = P[i * 4] - bg[0], g = P[i * 4 + 1] - bg[1], b = P[i * 4 + 2] - bg[2]; return Math.sqrt(r * r * .3 + g * g * .59 + b * b * .11) * 1.7; };
   const T = tol || 40, mark = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
   const seed = i => { if (!mark[i] && dist(i) <= T) { mark[i] = 1; q[qt++] = i; } };
-  for (let X = 0; X < W; X++) { seed(X); seed((H - 1) * W + X); } for (let Y = 0; Y < H; Y++) { seed(Y * W); seed(Y * W + W - 1); }
+  for (let k = 0; k <= K; k++) { for (let X = 0; X < W; X++) { seed(k * W + X); seed((H - 1 - k) * W + X); } for (let Y = 0; Y < H; Y++) { seed(Y * W + k); seed(Y * W + W - 1 - k); } }
+  // 가장자리 띠는 배경과 이어져 있으면(바로 안쪽이 배경) 색이 달라도 지운다 — 네모난 테두리가 남지 않게
+  for (let k = 0; k < K; k++) { for (let X = 0; X < W; X++) { const t = k * W + X, b = (H - 1 - k) * W + X; if (!mark[t] && mark[(K) * W + X]) { mark[t] = 1; } if (!mark[b] && mark[(H - 1 - K) * W + X]) { mark[b] = 1; } } for (let Y = 0; Y < H; Y++) { const l = Y * W + k, r = Y * W + W - 1 - k; if (!mark[l] && mark[Y * W + K]) mark[l] = 1; if (!mark[r] && mark[Y * W + W - 1 - K]) mark[r] = 1; } }
   while (qh < qt) { const i = q[qh++], X = i % W, Y = (i / W) | 0; if (X > 0) seed(i - 1); if (X < W - 1) seed(i + 1); if (Y > 0) seed(i - W); if (Y < H - 1) seed(i + W); }
   let cut = 0;
   for (let i = 0; i < N; i++) { if (mark[i]) { P[i * 4 + 3] = 0; cut++; continue; }
@@ -181,9 +185,20 @@ U.cardPhoto = function (ci, after) {
   return U.overlay(close => {
     const cv = h('canvas', { width: W * K, height: H * K, class: 'pcedcv' }), x = cv.getContext('2d'), info = h('small', { class: 'mute pcedinfo' });
     // v61: 맞추기 가이드 — 사람 실루엣을 겹쳐 놓고 얼굴·어깨 위치를 카드마다 똑같이 맞춘다 (상반신·어깨·얼굴 3가지)
-    let gk = U.st.pcGuide || 'bust'; const guide = h('div', { class: 'pcguide' }), gwrap = h('div', { class: 'pcedwrap' }, cv, guide);
+    let gk = U.st.pcGuide || 'off'; const guide = h('div', { class: 'pcguide' }), glines = h('div', { class: 'pcglines' }), gwrap = h('div', { class: 'pcedwrap' }, cv, guide, glines);
+    // v73: 직접 만드는 가이드 선 — 위·왼쪽 눈금자에서 끌어 오면 선이 생기고, 선을 끌어 옮기거나 사진 밖으로 끌어내면 지운다. 모든 카드에 같이 쓴다 (s.p.cardGuides)
+    const GL = s.p.cardGuides = s.p.cardGuides || [];
+    const drawLines = () => { glines.replaceChildren(...GL.map((g, i) => { const el = h('div', { class: 'pcgl ' + g.o, style: g.o === 'h' ? { top: (g.p * 100) + '%' } : { left: (g.p * 100) + '%' } }, h('span', null, Math.round(g.p * 100) + '%')); el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); dragG(e, i); }); return el; })); };
+    const posOf = (e, o) => { const r = gwrap.getBoundingClientRect(); return o === 'h' ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width; };
+    const dragG = (e, i) => { const g = GL[i], tgt = e.currentTarget || e.target; try { tgt.setPointerCapture(e.pointerId); } catch (er) { /* */ }
+      const mv = ev => { g.p = Math.round(posOf(ev, g.o) * 1000) / 1000; const el = glines.children[i]; if (el) { el.style[g.o === 'h' ? 'top' : 'left'] = (clamp(g.p, -.06, 1.06) * 100) + '%'; el.firstChild.textContent = g.p < -.02 || g.p > 1.02 ? '지우기' : Math.round(g.p * 100) + '%'; el.classList.add('drag'); el.classList.toggle('del', g.p < -.02 || g.p > 1.02); } }; // 다시 그리면 포인터 캡처가 끊기므로 그 선만 옮긴다
+      const up = () => { tgt.removeEventListener('pointermove', mv); tgt.removeEventListener('pointerup', up); tgt.removeEventListener('pointercancel', up); if (g.p < -.02 || g.p > 1.02) GL.splice(GL.indexOf(g), 1); else g.p = clamp(g.p, 0, 1); drawLines(); U.save && U.save(); };
+      tgt.addEventListener('pointermove', mv); tgt.addEventListener('pointerup', up); tgt.addEventListener('pointercancel', up); };
+    const ruler = o => { const el = h('div', { class: 'pcrul ' + o, title: o === 'h' ? '아래로 끌면 가로 가이드' : '오른쪽으로 끌면 세로 가이드' }); el.addEventListener('pointerdown', e => { e.preventDefault(); if (GL.length >= 12) return toast('가이드는 12개까지 만들 수 있습니다.'); GL.push({ o, p: Math.max(0, posOf(e, o)) }); drawLines(); dragG(Object.assign({}, e, { currentTarget: el, target: el, pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY }), GL.length - 1); }); return el; };
+    const gbox = h('div', { class: 'pcgbox' }, h('i', { class: 'pcrulc', title: '가이드 모두 지우기', onclick: () => { GL.length = 0; drawLines(); U.save && U.save(); } }, '×'), ruler('h'), ruler('v'), gwrap);
+    setTimeout(drawLines, 0);
     const drawGuide = () => { guide.innerHTML = gk === 'off' ? '' : silSvg(gk); gbtn.forEach(b => b.classList.toggle('on', b.dataset.k === gk)); };
-    const gbtn = [['upper', '상반신'], ['bust', '어깨'], ['face', '얼굴'], ['off', '끄기']].map(([k, l]) => h('button', { class: 'btn sm ghost', 'data-k': k, onclick: () => { gk = U.st.pcGuide = k; drawGuide(); } }, l));
+    const gbtn = [['off', '실루엣 없음'], ['upper', '상반신'], ['bust', '어깨'], ['face', '얼굴']].map(([k, l]) => h('button', { class: 'btn sm ghost', 'data-k': k, onclick: () => { gk = U.st.pcGuide = k; drawGuide(); } }, l));
     setTimeout(drawGuide, 0);
     const paint = (ctx, k, show) => { ctx.clearRect(0, 0, W * k, H * k);
       if (show) { const g = 12 * k; for (let yy = 0; yy < H * k; yy += g) for (let xx = 0; xx < W * k; xx += g) { ctx.fillStyle = ((xx + yy) / g) % 2 ? '#2a303b' : '#20252e'; ctx.fillRect(xx, yy, g, g); } }
@@ -206,11 +221,12 @@ U.cardPhoto = function (ci, after) {
     const pick = h('div', { class: 'pcedsrc' }, ...srcs.slice(0, 12).map(([l, u]) => h('button', { class: 'pcedth', title: l, onclick: () => use(u) }, h('img', { src: u, alt: '' }), h('small', null, l))),
       h('button', { class: 'pcedth up', onclick: async () => { const u = await pickFile(); if (u) use(u); } }, h('i', null, '+'), h('small', null, '새 사진')));
     const save = () => { const out = document.createElement('canvas'); out.width = W * K; out.height = H * K; paint(out.getContext('2d'), K, false); let url = null;
-      try { url = cut ? out.toDataURL('image/webp', .92) : out.toDataURL('image/jpeg', .9); if (cut && !/^data:image\/webp/.test(url)) url = out.toDataURL('image/png'); } catch (e) { toast('이 사진은 쓸 수 없습니다.'); return; }
-      Object.assign(card, { img: im ? url : null, imgSrc: src && src.length < 900000 ? src : null, imgZ: z, imgX: ox, imgY: oy, imgB: br, imgG: bw, imgCut: cut ? 1 : 0, imgT: tol }); U.save && U.save(); toast('카드 사진을 바꿨습니다.'); close(); after && after(); };
+      let alpha = cut; if (!alpha) { try { const d = out.getContext('2d').getImageData(0, 0, out.width, out.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] < 250) { alpha = true; break; } } catch (e) { /* */ } } // v73: 투명 배경 사진은 JPEG로 바꾸면 검은 네모가 생긴다
+      try { url = alpha ? out.toDataURL('image/webp', .92) : out.toDataURL('image/jpeg', .9); if (alpha && !/^data:image\/webp/.test(url)) url = out.toDataURL('image/png'); } catch (e) { toast('이 사진은 쓸 수 없습니다.'); return; }
+      Object.assign(card, { img: im ? url : null, imgSrc: src && src.length < 900000 ? src : null, imgZ: z, imgX: ox, imgY: oy, imgB: br, imgG: bw, imgCut: cut ? 1 : 0, imgA: alpha ? 1 : 0, imgT: tol }); U.save && U.save(); toast('카드 사진을 바꿨습니다.'); close(); after && after(); };
     setTimeout(() => use(src, true), 0);
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '카드 사진 편집'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, `${card.clubName} 카드`)),
-      h('div', { class: 'body pcedbody' }, h('div', { class: 'pcedl' }, gwrap, h('div', { class: 'pcgbtn' }, h('small', { class: 'mute' }, '가이드'), ...gbtn), info, h('small', { class: 'mute' }, '끌어서 위치 · 휠·슬라이더로 확대. 실루엣에 얼굴·어깨를 맞추면 카드마다 위치가 같아집니다. 이 카드에만 적용됩니다.')),
+      h('div', { class: 'body pcedbody' }, h('div', { class: 'pcedl' }, gbox, h('small', { class: 'mute' }, '눈금자(위·왼쪽)를 끌어 가이드 선을 만들고, 선을 끌어 옮기거나 밖으로 끌어내 지웁니다. 가이드는 모든 카드에 똑같이 보입니다.'), h('div', { class: 'pcgbtn' }, h('small', { class: 'mute' }, '실루엣'), ...gbtn), info, h('small', { class: 'mute' }, '끌어서 위치 · 휠·슬라이더로 확대. 실루엣에 얼굴·어깨를 맞추면 카드마다 위치가 같아집니다. 이 카드에만 적용됩니다.')),
         h('div', { class: 'pcedr' }, h('div', { class: 'pcedh' }, '사진 고르기'), pick,
           h('label', { class: 'pcedck' }, cb, h('span', null, '배경 지우기 (흰색·단색 배경)')), h('label', { class: 'pcedrg' }, h('span', null, '세기'), tr),
           h('label', { class: 'pcedrg' }, h('span', null, '확대'), zr), h('label', { class: 'pcedrg' }, h('span', null, '밝기'), brr), h('label', { class: 'pcedrg' }, h('span', null, '흑백'), bwr),

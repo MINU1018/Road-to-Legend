@@ -1794,7 +1794,7 @@ kbd{display:inline-block;min-width:64px;text-align:center;padding:3px 8px;border
 @media(max-width:560px){.pcdex{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;width:100%}.pcdexi b{font-size:16px}.pcdexi small{font-size:8.5px}.pcgrid,.pcgrid.sp{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pccard b{font-size:22px}.pccard em{font-size:11px;top:54%;padding-top:3px;line-height:1.15}.pccard small{font-size:9px;top:67%;line-height:1.15}.pccard u{font-size:8.5px;bottom:7%;line-height:1.1}.pcsp{gap:3px;padding:10px 6px}.pcsp b{font-size:11px;line-height:1.25}.pcsp small,.pcsp em{font-size:9.5px}.pcsp .cr{display:none}.pcsp .k{font-size:9.5px}}
 .pcedbox{max-width:640px}
 .pcedbody{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
-.pcedl{display:grid;gap:6px;justify-items:center}.pcedl small{font-size:11.5px;text-align:center;max-width:200px}
+.pcedl{display:grid;gap:6px;justify-items:center}.pcedl small{font-size:11.5px;text-align:center;max-width:290px}
 .pcedwrap{position:relative;width:178px;height:196px}.pcguide{position:absolute;inset:0;pointer-events:none;border-radius:10px;overflow:hidden}.pcguide svg{width:100%;height:100%;display:block}.pcgbtn{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:6px}.pcgbtn .btn.on{border-color:var(--gold);color:var(--gold)}
 .pcedcv{width:178px;height:196px;border-radius:10px;touch-action:none;cursor:grab;box-shadow:0 0 0 1px var(--line)}
 .pcedr{display:grid;gap:10px}.pcedh{font-size:12px;font-weight:700;color:var(--mute)}
@@ -2122,6 +2122,63 @@ input,select,textarea{border-radius:var(--r-sm)}
 .stabs button{padding:10px 14px;font-weight:var(--w-semi);color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px;font-size:var(--t-base)}
 .stabs button.on{color:var(--fg);border-bottom-color:var(--gold)}
 @media(max-width:560px){.thgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.thprev{padding:8px;min-height:84px}.thp1{padding:6px 8px}.thp1 b{font-size:14px}.stabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.stabs button{flex:none;padding:10px 12px}.srow{grid-template-columns:1fr!important}}
+
+/* v73 에이전트·7단계 */
+.agav{position:relative}.agfl{position:absolute;right:-4px;bottom:-3px;line-height:0}
+.agstar{color:var(--gold);letter-spacing:1px;font-size:11px}.agstar i{font-style:normal;color:var(--line)}
+.agareas{display:grid;gap:4px}.agarea{display:grid;grid-template-columns:minmax(64px,auto) auto minmax(0,1fr);gap:8px;align-items:center;font-size:12px}
+.agareas.own .agarea{grid-template-columns:minmax(0,1fr) auto minmax(86px,auto);padding:6px 8px;border-radius:9px;background:var(--panel2)}
+.agan{display:grid;gap:1px;min-width:0}.agan small{font-size:11px;line-height:1.3}.agarea:not(.on) .agan b{color:var(--mute);font-weight:500}
+.agav2{font-size:11.5px;color:var(--mute);white-space:nowrap}.agarea.on .agav2{color:var(--fg)}
+.aglv{display:inline-flex;gap:3px}.aglv>*{width:14px;height:10px;border-radius:3px;border:1px solid transparent;padding:0;display:block}
+.agareas.own .aglv>*{width:22px;height:16px;border-radius:4px}
+.aglv .b{background:var(--gold)}.aglv .u{background:color-mix(in srgb,var(--gold) 55%,transparent)}.aglv .c{border-color:color-mix(in srgb,var(--gold) 55%,transparent);background:transparent}.aglv .x{background:var(--line);opacity:.35}
+.aglv button{cursor:pointer}.aglv button:hover{outline:2px solid color-mix(in srgb,var(--gold) 40%,transparent)}
+.agfilt{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.agfilt .wsel{max-width:190px}
+.agw.off{opacity:.72}
+.agcard .agareas{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 14px}.agcard .agarea{grid-template-columns:minmax(42px,auto) auto minmax(0,1fr);gap:6px}
+.agcard .agd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tierseg.t7{display:grid;gap:6px;grid-template-columns:none}.tierseg.t7 .tsbar{display:flex;gap:3px}
+.tierseg.t7 .tsbar button{flex:1;min-width:0;height:28px;padding:0;display:grid;place-items:center;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--mute);font-size:11px;font-weight:700}
+.tierseg.t7 .tsbar button.z{flex:0 0 30px}.tierseg.t7 .tsbar button.f{background:color-mix(in srgb,var(--gold) 26%,var(--panel));color:var(--fg);border-color:color-mix(in srgb,var(--gold) 40%,transparent)}
+.tierseg.t7 .tsbar button.on{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}.tierseg.t7 .tsbar button.z.on{background:var(--panel3);color:var(--fg);border-color:var(--line)}
+.tierseg.t7 .tslb{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}
+@media(max-width:560px){.agareas.own .agarea{grid-template-columns:minmax(0,1fr) auto}.agareas.own .agav2{grid-column:1/-1}.agareas.own .aglv>*{width:20px}}
+
+/* v73 계층 피라미드 */
+.hichip{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.hichip.l1{background:var(--gold);color:var(--on-gold)}.hichip.l2{background:color-mix(in srgb,var(--gold) 30%,transparent);color:var(--fg)}.hichip.l3{background:var(--panel3);color:var(--fg)}.hichip.l4{border-color:var(--line);color:var(--mute)}
+.hichip.big{font-size:14px;padding:4px 12px}
+.himehd{display:flex;gap:12px;align-items:center;margin-bottom:12px}.himehd>div{display:grid;gap:2px}.himehd small{font-size:12px}
+.hipyr{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 14px;align-items:stretch}
+.hisg{display:block;width:100%;clip-path:polygon(var(--a) 0,calc(100% - var(--a)) 0,calc(100% - var(--b)) 100%,var(--b) 100%);min-height:34px}
+.hisg.l1{--a:42%;--b:31%;background:var(--gold)}.hisg.l2{--a:31%;--b:20%;background:color-mix(in srgb,var(--gold) 60%,var(--panel3))}.hisg.l3{--a:20%;--b:9%;background:color-mix(in srgb,var(--gold) 28%,var(--panel3))}.hisg.l4{--a:9%;--b:0%;background:var(--panel3)}
+.hirows{display:grid;grid-template-rows:repeat(4,auto);gap:4px}
+.hirow{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;align-items:center;padding:6px 10px;border-radius:10px;background:var(--panel2);min-height:34px}
+.hitier{display:flex;align-items:baseline;gap:6px;min-width:0}.hitier b{font-size:12.5px;white-space:nowrap}.hitier small{font-size:11px}.hiband{display:none}
+.hinames{display:flex;flex-wrap:wrap;gap:4px}
+.hin{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:7px;background:var(--panel);border:1px solid var(--line);font-size:12px;cursor:pointer;max-width:100%}
+.hin em{font-style:normal;font-size:10px;color:var(--mute);font-weight:700}.hin u{text-decoration:none;font-size:10px;font-weight:800;background:var(--gold);color:var(--on-gold);border-radius:4px;padding:0 4px}
+.hin.me{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 16%,var(--panel));font-weight:700}
+.hirow.l1 .hitier b{color:var(--gold)}
+@media(max-width:560px){.hipyr{grid-template-columns:1fr}.hisg{display:none}.hirow{grid-template-columns:1fr;gap:6px}.hiband{display:inline-block;width:10px;height:10px;border-radius:3px}.hirow.l1 .hiband{background:var(--gold)}.hirow.l2 .hiband{background:color-mix(in srgb,var(--gold) 60%,var(--panel3))}.hirow.l3 .hiband{background:color-mix(in srgb,var(--gold) 28%,var(--panel3))}.hirow.l4 .hiband{background:var(--panel3);border:1px solid var(--line)}}
+
+.langl{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:13px}.lang small{font-size:11px;color:var(--mute);font-weight:500}.lang.k0 b,.lang.k1 b{color:var(--fg)}.lang.k3 b,.lang.k4 b{color:var(--mute);font-weight:600}
+
+/* v73 카드 편집 가이드 */
+.pcgbox{display:grid;grid-template-columns:14px auto;grid-template-rows:14px auto;gap:3px}
+.pcrulc{display:grid;place-items:center;font-style:normal;font-size:10px;color:var(--mute);cursor:pointer;border-radius:3px;background:var(--panel3)}
+.pcrul{background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 10%),var(--panel2);border-radius:3px;cursor:crosshair;touch-action:none}
+.pcrul.v{background:repeating-linear-gradient(180deg,var(--line) 0 1px,transparent 1px 10%),var(--panel2);grid-row:2;grid-column:1}
+.pcgbox .pcedwrap{grid-row:2;grid-column:2}
+.pcedwrap,.pcedcv{width:267px;height:294px}
+.pcglines{position:absolute;inset:0;pointer-events:none;z-index:3}
+.pcgl{position:absolute;pointer-events:auto;touch-action:none}
+.pcgl.h{left:-4px;right:-4px;height:11px;margin-top:-5px;cursor:ns-resize}.pcgl.v{top:-4px;bottom:-4px;width:11px;margin-left:-5px;cursor:ew-resize}
+.pcgl::after{content:'';position:absolute;background:#22d3ee;box-shadow:0 0 0 .5px rgba(0,0,0,.4)}.pcgl.h::after{left:0;right:0;top:5px;height:1px}.pcgl.v::after{top:0;bottom:0;left:5px;width:1px}
+.pcgl span{position:absolute;font-size:9.5px;font-weight:700;color:#22d3ee;background:rgba(0,0,0,.6);border-radius:3px;padding:0 3px;opacity:0;transition:opacity .15s}.pcgl.h span{right:2px;top:-8px}.pcgl.v span{top:2px;left:8px}
+.pcgl:hover span,.pcgl.drag span{opacity:1}.pcgl.del::after{background:var(--bad)}.pcgl.del span{color:var(--bad)}
+@media(max-width:560px){.pcedwrap,.pcedcv{width:220px;height:242px}}
 </style>
 
 <div id="app"></div>
@@ -2161,8 +2218,8 @@ input,select,textarea{border-radius:var(--r-sm)}
 <script src="game.js"></script>
 <script src="shop.js"></script>
 <script src="wcareer.js"></script><script src="tx.js"></script><script src="neg.js"></script>
-<script src="wclife.js"></script>
-<script src="wcstory.js"></script><script src="rules.js"></script>
+<script src="wclife.js"></script><script src="agents.js"></script>
+<script src="wcstory.js"></script><script src="hier.js"></script><script src="rules.js"></script>
 <script src="achievements.js"></script>
 <script src="bio.js"></script>
 <script src="logos_pack.js"></script>
@@ -2200,5 +2257,5 @@ input,select,textarea{border-radius:var(--r-sm)}
 <script src="ui_wcstory.js"></script>
 <script src="ui_conv.js"></script><script src="ui_ai.js"></script>
 <script src="ui_dc.js"></script>
-<script src="ui_club.js"></script><script src="ui_tx.js"></script><script src="ui_neg.js"></script><script src="ui_card.js"></script><script src="ui_rules.js"></script>
+<script src="ui_club.js"></script><script src="ui_tx.js"></script><script src="ui_neg.js"></script><script src="ui_card.js"></script><script src="ui_hier.js"></script><script src="ui_rules.js"></script>
 <script>TCUI.boot();</script>
