@@ -77,7 +77,12 @@ U.UITHEMES.tile = { n: '타일', d: '선 하나 없이 색 면으로만 나눈 �
   dark: { bg: '#15171c', p1: '#1f232b', p2: '#2a2f39', p3: '#353b47', ln: 'transparent', fg: '#f3f4f6', mu: '#9aa1ad', ac: '#ff8a3d', oa: '#1a0d03' },
   light: { bg: '#e9ecf1', p1: '#ffffff', p2: '#f1f3f7', p3: '#e3e7ee', ln: 'transparent', fg: '#111318', mu: '#5d6572', ac: '#e2600f', oa: '#ffffff' },
   shape: { r: 22, rs: 14, rb: 14, rc: 10 }, head: { tt: 'none', ls: '-.02em', w: 700 }, btn: 'accent' };
-U.UITHEME_ORDER = ['base', 'fotmob', 'figma', 'framer', 'lambo', 'spacex', 'nike', 'apple', 'paper', 'wire', 'tile'];
+// v77: FotMob 앱 화면 그대로 — 밝은 회색 바탕, 선 없는 흰 큰 카드, 검정 알약 강조, 초록 포인트
+U.UITHEMES.fmapp = { n: 'FotMob 앱', d: '회색 바탕 · 선 없는 큰 흰 카드 · 검정 알약 강조 · 초록 포인트', en: ['inter', 'inter'], st: 'flat',
+  light: { bg: '#ebebeb', p1: '#ffffff', p2: '#f4f4f4', p3: '#e9e9e9', ln: '#e4e4e4', fg: '#141414', mu: '#707070', ac: '#141414', oa: '#ffffff', good: '#1f9d55', bad: '#df3b3e' },
+  dark: { bg: '#121212', p1: '#1e1e1e', p2: '#282828', p3: '#323232', ln: '#2e2e2e', fg: '#f4f4f4', mu: '#9a9a9a', ac: '#f4f4f4', oa: '#121212', good: '#2fbf71', bad: '#ff5a5f' },
+  shape: { r: 22, rs: 999, rb: 999, rc: 999 }, head: { tt: 'none', ls: '-.01em', w: 700 }, btn: 'ink' };
+U.UITHEME_ORDER = ['base', 'fotmob', 'fmapp', 'figma', 'framer', 'lambo', 'spacex', 'nike', 'apple', 'paper', 'wire', 'tile'];
 U.STRUCTS = [['theme', '테마 기본'], ['box', '상자'], ['line', '줄 구분'], ['wire', '테두리만'], ['flat', '면 (선 없음)']];
 U.structNow = () => { const v = C.cfg.struct; return v && v !== 'theme' ? v : (U.UITHEMES[U.themeKey()].st || 'box'); };
 

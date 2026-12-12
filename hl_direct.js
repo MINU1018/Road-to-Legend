@@ -69,6 +69,8 @@ function attempt(spec, seed, tryN) {
   const E = EN(), X = E._d;
   const M = newMatch(spec, seed), A = spec.atk, T = M.teams[A], O = M.teams[1 - A], r = M.rng;
   const scorer = findP(T, spec.scorer) || T.players.filter(p => p.code === 'ST' || p.code === 'LW' || p.code === 'RW')[0] || T.players[T.players.length - 1];
+  // v77: 자책골 — 공격 팀 슈팅(또는 낮은 크로스)이 수비(기록의 자책골 선수) 몸에 맞고 들어간다
+  const ogP = spec.k === 'o' ? (findP(O, spec.og) || O.players.filter(p => p.code === 'CB')[0] || null) : null;
   let ast = findP(T, spec.ast); if (ast === scorer) ast = null;
   const want = spec.kind || 'goal', pk = spec.pk || null;
   const pen = spec.k === 'p' || spec.sit === '페널티킥', head = spec.type === '헤더' && !pk;
@@ -95,7 +97,7 @@ function attempt(spec, seed, tryN) {
     const pre = new Map(); try { const own = M.ball.owner; settle(M, 3); for (const p of M.pidList) if (!p.off) pre.set(p, [p.x, p.y]); M.ball.owner = own; } catch (e) { }
     X.setRestart(M, type, T, x, y);
     const tk = M.restart && M.restart.taker;
-    for (const p of M.pidList) if (!p.off) { const q = pre.get(p) || [p.tx, p.ty], k = p.code === 'GK' ? .2 : .5; p.x = p.tx + (q[0] - p.tx) * k; p.y = p.ty + (q[1] - p.ty) * k; p.vx = p.vy = 0; p.face = Math.atan2(M.ball.y - p.y, M.ball.x - p.x); }
+    for (const p of M.pidList) if (!p.off) { const q = pre.get(p) || [p.tx, p.ty], k = p.code === 'GK' ? .15 : .4; p.x = p.tx + (q[0] - p.tx) * k; p.y = p.ty + (q[1] - p.ty) * k; p.vx = p.vy = 0; p.face = Math.atan2(M.ball.y - p.y, M.ball.x - p.x); }
     if (tk && !tk.off) { const cx = -x, cy = -y, d = hyp(cx, cy) || 1; tk.x = x + cx / d * 6.5; tk.y = y + cy / d * 6.5; }
     if (M.restart) M.restart.timer = sit === 'pen' ? 3.6 : 4.2;
   } else {
@@ -144,6 +146,8 @@ function attempt(spec, seed, tryN) {
   // v55: 득점자는 슈팅 지점 쪽으로 '서서히' — 공보다 앞서면 오프사이드 라인 안쪽에서 기다렸다가 패스가 나오면 뛰어든다.
   // 공이 자기에게 날아오는 중이면 엔진(받기 동작)에 맡긴다. 공과 먼 선수도 제자리에 박혀 있지 않게 짧게 움직인다
   M.dirMove = M2 => {
+    if (S.og && ogP && !ogP.off) { const L = S.og, k = .72; ogP.tx = L.x0 + (L.gx - L.x0) * k; ogP.ty = L.y0 + (L.gy - L.y0) * k; ogP.urg = 1; } // 자책골: 슈팅 길목으로 몸을 던진다
+    else if (ogP && !ogP.off && !shotAt && fwd(T, M2.ball.x) > 20) { const gx = O.dir * -HL, b0 = M2.ball; ogP.tx = gx * .86 + b0.x * .14; ogP.ty = b0.y * .25; ogP.urg = .8; } // 골문 앞을 지킨다
     const b = M2.ball, own = b.owner, fl = b.flight, ol = X.offsideLine ? X.offsideLine(M2, T) : HL;
     if (own && own.team === T && scorer !== own && !scorer.off && !(fl && fl.target === scorer)) {
       const n = p0() - passes0, k = n >= minPass - 1 ? .5 : fwd(T, b.x) > -10 ? .28 : .1;
@@ -152,7 +156,7 @@ function attempt(spec, seed, tryN) {
       scorer.tx = tx; scorer.ty = ty; if (k >= .5) scorer.urg = .95;
     }
     if (!setp) for (const q of M2.pidList) { if (q.off || q === own || q.code === 'GK' || q === scorer || (fl && fl.target === q)) continue;
-      const ph = q.pid * 1.7, d = hyp(q.x - b.x, q.y - b.y), amp = d > 22 ? 1.3 : d > 10 ? .8 : .35;
+      const ph = q.pid * 1.7, d = hyp(q.x - b.x, q.y - b.y), amp = d > 22 ? .6 : d > 10 ? .4 : .2; // v77: 대형이 흐트러지지 않게 작게
       q.tx += Math.sin(M2.t * .75 + ph) * amp; q.ty += Math.cos(M2.t * .6 + ph * 1.3) * amp * 1.2;
       if (q.team === T && own && own.team === T && fwd(T, q.tx) > ol - .4 && fwd(T, q.x) <= ol) q.tx = T.dir * (ol - .4); }
     if (astSpot && ast && own === ast) { ast.tx = astSpot[0]; ast.ty = astSpot[1]; ast.urg = 1; ast.dribbling = true; }
@@ -174,11 +178,11 @@ function attempt(spec, seed, tryN) {
         else if (w === 'post') { res.outcome = 'post'; res.fy = sg * GW; res.fz = .8; }
         else { res.outcome = 'miss'; res.fy = sg * (GW + 1.2 + r() * 2); res.fz = .6; } }
     }
-    if (p === scorer) { shotAt = M2.t; S.shot = { t: M2.t, f: M2.rec.n, out: res.outcome }; }
+    if (p === scorer) { shotAt = M2.t; S.shot = { t: M2.t, f: M2.rec.n, out: res.outcome }; if (ogP && !ogP.off) S.og = { x0: p.x, y0: p.y, gx: T.dir * HL, gy: res.fy || 0 }; }
   };
   M.dirPen = (M2, p) => { if (p !== scorer) return null; if (!shotAt) { shotAt = M2.t; S.shot = { t: M2.t, f: M2.rec.n, out: want === 'goal' ? 'goal' : want === 'save' ? 'save' : 'miss' }; } return want === 'goal' ? 'goal' : want === 'save' ? 'save' : 'miss'; };
   // ---- 돌리기 ----
-  const maxT = sit === 'pen' ? 11 : sit === 'corner' || sit === 'setp' || sit === 'fk' ? 12 : 30; // v76: 준비 동작만큼 길게
+  const maxT = sit === 'pen' ? 14 : sit === 'corner' || sit === 'setp' || sit === 'fk' ? 17 : 30; // v76·v77: 준비 동작(걸어서 자리 잡기 + 멈춤)만큼 길게
   for (let k = 0; k < 600; k++) {
     E.step(M);
     if (M.tick % M.rec.every === 0) { const b = M.ball, f = b.flight; S.aux[M.rec.n - 1] = [b.owner ? b.owner.pid : -1, f && f.target ? f.target.pid : -1]; }
@@ -216,9 +220,26 @@ function make(spec) {
     if (((G.performance || Date).now() - t0) > 3200) break;
   }
   if (best) best.tries = tries;
-  // 도움이 맞지 않는 장면은 쓰지 않는다 (v53) → 호출한 쪽이 단순 재현으로 대신
-  if (best && !best.astOk) return null;
+  // v77: 도움이 맞지 않는 장면이라도 이 엔진 장면을 쓴다 (예전 단순 재현으로 넘어가면 화면 형식이 달라 보였다)
   return best;
+}
+// v77: 화면을 멈추지 않게 나눠서 시도 (한 번에 약 40ms씩, 최대 8초) — 휴대폰에서 3.2초 안에 못 찾아 예전 재현으로 넘어가던 문제
+function makeAsync(spec) {
+  return new Promise(res => {
+    if (!EN() || !D()) return res(null);
+    const base = (spec.seed >>> 0) || 1, t0 = Date.now(); let best = null, i = 0;
+    const tick = () => {
+      const s0 = Date.now();
+      while (i < 240 && Date.now() - s0 < 40) {
+        let S; try { S = attempt(spec, base + i * 7919, i); } catch (e) { console.error(e); return res(best); }
+        i++;
+        if (S && !S.fail) { S.tries = i; if (S.astOk) return res(S); if (!best) best = S; }
+      }
+      if (i >= 240 || Date.now() - t0 > 8000 || (best && Date.now() - t0 > 2500)) return res(best);
+      setTimeout(tick, 0);
+    };
+    tick();
+  });
 }
 
 // ---------- 재생 ----------
@@ -290,5 +311,5 @@ function play(cv, S, opt) {
   raf = requestAnimationFrame(frame);
   return () => { stop = true; cancelAnimationFrame(raf); G.removeEventListener && G.removeEventListener('resize', onR); };
 }
-U.HLX = { make, play, attempt, teamOf };
+U.HLX = { makeAsync, make, play, attempt, teamOf };
 })(typeof window !== 'undefined' ? window : globalThis);

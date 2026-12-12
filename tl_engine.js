@@ -1766,12 +1766,24 @@ function step(M) {
     if (P.timer <= 0 && (hyp(b.vx, b.vy) < 4 && b.z < .6 || P.timer < -1.5)) setRestart(M, P.type, P.T, P.x, P.y, P.opt);
   } else if (M.phase === 'dead') {
     const R = M.restart; R.timer -= DT;
+    // Road to Legend v77 하이라이트: 걸어서 자리를 잡고, 모두 서면 잠깐 멈췄다가 시작 (뛰어와서 곧바로 차지 않게)
+    if (M.dirSafe != null) {
+      for (const p of M.pidList) if (!p.off) p.urg = p === R.taker ? .5 : .38;
+      let hold = false;
+      if (R.timer <= 0) { const far = M.pidList.some(p => !p.off && hyp(p.x - p.tx, p.y - p.ty) > 1.4);
+        if (!R.readyT && (!far || R.timer < -5)) R.readyT = M.t + .9;
+        hold = !R.readyT || M.t < R.readyT; }
+      for (const p of M.pidList) if (!p.off && hyp(p.x - p.tx, p.y - p.ty) < 1.4) { p.vx *= .6; p.vy *= .6; }
+      enforceRestartZones(M); movePlayers(M);
+      if (R.timer <= 0 && !hold) executeRestart(M);
+    } else {
     // 데드볼 동안 선수들이 제자리 근처를 천천히 걸으며 위치를 다시 잡음
     if (M.tick % 10 === 0) for (const p of M.pidList) { if (p.off || p === R.taker || p.wall || p.code === 'GK') continue; if (M.rng() < .25) { p.tx = clamp(p.tx + (M.rng() - .5) * 6, -HL + 1, HL - 1); p.ty = clamp(p.ty + (M.rng() - .5) * 6, -HW + 1, HW - 1); } }
     if (R.taker && !R.taker.off) { R.taker.urg = 1; }
     enforceRestartZones(M);
     movePlayers(M);
     if (R.timer <= 0) { for (const T of M.teams) if (M.aiSides.includes(T.side)) aiManage(M, T); executeRestart(M); }
+    }
   } else if (M.phase === 'play') {
     computeTargets(M);
     if (M.dirMove) M.dirMove(M);

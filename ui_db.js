@@ -795,9 +795,57 @@ function clubOverview(s, root, id) {
   two.append(right);
   root.append(two);
   clubXI(s, root, id);
+  try { clubSeasonXI(s, root, id); clubPastPos(s, root, id); clubMgrRates(s, root, id); } catch (e) { console.error(e); } // v77
   // 팀 득점 순위 (진행 중)
   if (w.cal) { const rows = clubLiveRecords(s, root, id).sort((a, b) => b.g - a.g || b.a - a.a).slice(0, 5).filter(r => r.g || r.a);
     if (rows.length) root.append(h('div', { class: 'sec' }, h('h3', null, '팀 득점 순위', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 이번 시즌 전 대회')), h('div', { class: 'in', style: { display: 'grid', gap: '4px' } }, ...rows.map((r, i) => h('div', { class: 'kvrow' }, h('span', null, h('span', { class: 'mute' }, `${i + 1}  `), r.pid === 'ME' ? U.meLnk(r.n) : nameLink(r.n, r.pid), h('span', { class: 'mute', style: { fontSize: '11px' } }, ` ${r.pos}`)), h('span', null, h('b', null, `${r.g}골`), h('span', { class: 'mute' }, ` ${r.a}도움 · ${r.apps}경기`))))))); }
+}
+// ---------- v77: 구단 개요 FotMob식 — 시즌 베스트 11 · 과거 순위 · 감독 승률 ----------
+function clubSeasonXI(s, root, id) {
+  const w = s.w, c = w.clubs[id]; if (!w.cal || !c || c.lite || !C.FORMS || !U.fm) return;
+  const rows = clubLiveRecords(s, root, id); if (rows.length < 11) return;
+  const mx = Math.max(...rows.map(r => r.apps)), pool = rows.filter(r => r.apps >= Math.max(2, mx * .25) && r.rt > 0);
+  if (pool.length < 11) return;
+  const BX = C.bestXI ? C.bestXI(w, id) : null, form = BX && BX.form && C.FORMS[BX.form] ? BX.form : '4-3-3', FS = C.FORMS[form];
+  const ord = FS.map((f, i) => i).sort((a, b) => (FS[a][0] === 'GK' ? -1 : 0) - (FS[b][0] === 'GK' ? -1 : 0));
+  const used = new Set(), pick = [];
+  for (const i of ord) { const pos = FS[i][0]; let best = null, bv = -1;
+    for (const r of pool) { if (used.has(r.pid)) continue; const f = C.posFit({ id: r.pid, pos: r.pos || 'CM' }, pos); if (f < .86 || (pos === 'GK') !== (r.pos === 'GK')) continue; const v2 = r.rt * f * f; if (v2 > bv) { bv = v2; best = r; } }
+    if (best) { used.add(best.pid); pick.push([i, best]); } }
+  if (pick.length < 9) return;
+  const col = c.c1 && U.lum(c.c1) > .12 && U.lum(c.c1) < .92 ? c.c1 : (c.c2 || '#5fa8ff');
+  const pitch = h('div', { class: 'fmxi' }, h('div', { class: 'fmpl box' }), h('div', { class: 'fmpl six' }), h('div', { class: 'fmpl arc' }));
+  const fys = pick.filter(([i]) => FS[i][0] !== 'GK').map(([i]) => FS[i][2]), f0 = Math.min(...fys), sp = Math.max(1, Math.max(...fys) - f0);
+  for (const [i, r] of pick) { const [pos, fx, fy] = FS[i], gk = pos === 'GK';
+    pitch.append(h('div', { class: 'fmxp', style: { left: (9 + fx * .82) + '%', top: (gk ? 87 : 72 - (fy - f0) / sp * 58) + '%' }, onclick: () => { if (r.pid === 'ME') U.openMe(); else if (r.pid[0] !== '~') U.openPlayer(r.pid); } },
+      U.fm.av({ name: r.n, col, size: 44, rt: r.rt, me: r.pid === 'ME' }),
+      h('div', { class: 'fmxc' }, r.a ? h('span', null, U.fm.ic('a'), r.a) : null, r.g ? h('span', null, U.fm.ic('g'), r.g) : null),
+      h('div', { class: 'fmxn' }, (n => { const t = String(n).replace(' (나)', '').split(' '); return t.length > 1 && t[t.length - 1].length > 2 ? t[t.length - 1] : t[0]; })(r.n))));
+  }
+  root.append(h('div', { class: 'fmc fmclub' }, h('div', { class: 'fmct row' }, h('span', null, '시즌 통계'), h('span', { class: 'mute' }, `평점 베스트 11 · ${form}`)), pitch,
+    h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '이번 시즌 전 대회 평균 평점 · 팀 최다 출전의 25% 이상 뛴 선수 · 숫자는 골·도움')));
+}
+function clubPastPos(s, root, id) {
+  const w = s.w, c = w.clubs[id], pts = [];
+  for (const lb of Object.keys(w.arch || {}).sort()) { const A = w.arch[lb]; for (const lid in A.lg || {}) { const L = A.lg[lid], i = (L.t || []).findIndex(r => r[0] === id); if (i >= 0) { pts.push({ lb, pos: i + 1, n: L.n || (w.lg[lid] || {}).name || '', tier: (w.lg[lid] || {}).tier || 1, size: (L.t || []).length }); break; } } }
+  if (w.cal && c.lg) { const A = U.liveArch ? U.liveArch() : null, L = A && A.lg[c.lg], i = L ? L.t.findIndex(r => r[0] === id) : -1; if (i >= 0) pts.push({ lb: C.wLabel(w.year), pos: i + 1, n: (w.lg[c.lg] || {}).name || '', tier: (w.lg[c.lg] || {}).tier || 1, size: L.t.length, live: 1 }); }
+  const P = pts.slice(-6); if (P.length < 2) return;
+  const W = 320, H = 150, maxP = Math.max(20, ...P.map(p => p.size || 20)), X = i => 30 + i * (W - 60) / Math.max(1, P.length - 1), Y = p => 16 + (p - 1) / (maxP - 1) * (H - 46);
+  const colr = c.c1 && U.lum(c.c1) > .08 && U.lum(c.c1) < .9 ? c.c1 : '#d23a3a';
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="fmpp"><rect x="14" y="8" width="${W - 28}" height="${H - 34}" rx="6" fill="currentColor" opacity=".05"/>${P.map((p, i) => `<line x1="${X(i)}" y1="8" x2="${X(i)}" y2="${H - 26}" stroke="currentColor" opacity=".08"/>`).join('')}<polyline fill="none" stroke="${colr}" stroke-width="2.4" points="${P.map((p, i) => X(i) + ',' + Y(p.pos)).join(' ')}"/>${P.map((p, i) => `<g><circle cx="${X(i)}" cy="${Y(p.pos)}" r="12" fill="var(--panel)" stroke="${p.tier > 1 ? 'currentColor' : colr}" stroke-width="1.6" ${p.tier > 1 ? 'stroke-dasharray="3 2"' : ''}/><text x="${X(i)}" y="${Y(p.pos) + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="${colr}">${p.pos}</text><text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="currentColor" opacity=".6">${p.lb.slice(2)}${p.live ? '*' : ''}</text></g>`).join('')}</svg>`;
+  const tiers = [...new Set(P.map(p => p.n))];
+  root.append(h('div', { class: 'fmc fmclub' }, h('div', { class: 'fmct' }, '과거 순위'), U.svg(svg), h('div', { class: 'mute', style: { fontSize: '11.5px' } }, tiers.length > 1 ? `리그: ${P.map(p => p.lb.slice(2) + ' ' + p.n).join(' · ')} (점선 = 2부 이하)` : `${tiers[0]} 최종 순위${P.some(p => p.live) ? ' · * 이번 시즌 현재' : ''}`)));
+}
+function clubMgrRates(s, root, id) {
+  const w = s.w, L = (((w.mgrH || {})[id]) || []).filter(M => M.g > 0).map(M => Object.assign({ past: 1 }, M));
+  const cur = (w.mgr || {})[id]; if (cur && cur.g > 0) L.push(cur);
+  const T = L.slice(-4); if (!T.length) return;
+  const yOf = d => { if (d == null) return ''; const [y, m] = C.ymd(d); return C.wLabel(m >= 7 ? y : y - 1); };
+  const mx = Math.max(.6, ...T.map(M => (3 * M.w + M.dr) / M.g / 3));
+  root.append(h('div', { class: 'fmc fmclub' }, h('div', null, h('div', { class: 'fmct' }, '감독 승률'), h('div', { class: 'mute', style: { fontSize: '12.5px' } }, '경기당 승점')),
+    h('div', { class: 'fmmr' }, ...T.map(M => { const wr = Math.round(M.w / M.g * 100), ppg = (3 * M.w + M.dr) / M.g;
+      return h('div', { class: 'fmmrc' }, h('div', { class: 'fmmrb' }, h('div', { class: 'fmmrv', style: { marginTop: Math.round((1 - ppg / 3 / mx) * 70) + 'px' } }, h('b', null, wr + '%'), h('span', null, ppg.toFixed(1) + ' 승점'))),
+        U.fm.av({ name: M.n, col: '#d9dde3', size: 40 }), h('b', { class: U.openMgr ? 'lnk' : '', onclick: U.openMgr ? () => U.openMgr(M.n) : null }, String(M.n).split(' ').slice(-1)[0]), h('small', null, `${yOf(M.d0)}${M.past ? '' : ' ~'}`), h('small', { class: 'mute' }, `${M.g}경기 ${M.w}승 ${M.dr}무 ${M.l}패`)); }))));
 }
 // 현재 감독 + 베스트 11 (감독 주 포메이션, 부상자 제외)
 function clubXI(s, root, id) {

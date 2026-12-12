@@ -571,14 +571,11 @@ U.wcMyRow = function (m, onOpen) {
   const ev = m.evm || m.em || null, tms = k => ev ? ev.filter(x => k.includes(x[1])).map(x => (U.fmtMin ? U.fmtMin(x[0]) : x[0] + "'")) : [];
   const gl = st.goals || m.g || 0, as = st.assists || m.a || 0;
   const ga = m.played ? [gl ? `⚽ ${gl}골${tms('gp').length ? ' ' + tms('gp').join(' ') : ''}` : '', as ? `🅰 ${as}도움${tms('a').length ? ' ' + tms('a').join(' ') : ''}` : '', st.red ? `🟥 퇴장${tms('r').length ? ' ' + tms('r')[0] : ''}` : '', m.injury ? `부상 ${m.injury.days}일` : ''].filter(Boolean).join(' · ') : '';
-  // v76: 평점을 누르면 아래에 올린 이유(초록)·깎인 이유(빨강) 칩
-  const canWhy = m.played && m.rating && st.min && C.rateParts;
-  const whyBox = h('div', { class: 'wcwhy', hidden: true });
-  const rtEl = m.played && m.rating ? h('span', { class: 'wcrt' + (canWhy ? ' click' : ''), title: canWhy ? '평점 이유 보기' : null, onclick: canWhy ? ev => { ev.stopPropagation(); if (!whyBox.childNodes.length) { const r = C.rateParts(m.pos || s.p.pos, st, Math.sign(m.gf - m.ga)); whyBox.append(U.rateChips ? U.rateChips(r) : ''); } whyBox.hidden = !whyBox.hidden; } : null }, U.rt1(m.rating)) : h('span', { class: 'rt r0' }, '–');
+  const rtEl = m.played && m.rating ? U.rt1(m.rating) : h('span', { class: 'rt r0' }, '–'); // v77: 평점 이유는 경기 상세의 선수 화면에서
   return h('div', { class: 'wcmrw' }, h('div', { class: 'wcmr' + (m.played ? '' : ' np') + (onOpen ? ' click' : ''), onclick: onOpen || null },
     h('span', { class: 'mute d' }, C.fmtDate(m.d)), U.compTag ? U.compTag(m.comp, m.compName, U.mTag ? U.mTag(s, m) : m.stage) : h('span', null, m.compName),
     h('span', { class: 'o' }, nt ? U.natCrest(m.opp, 16) : crest(oc || null, 16), h('b', null, m.oppName), h('small', { class: 'mute' }, m.home == null ? ' 중립' : m.home ? ' 홈' : ' 원정')),
-    h('span', { class: 'res ' + res }, `${m.gf}-${m.ga}`, m.pens ? U.pkB() : null, m.et ? U.etB() : null), play, h('span', { class: 'ga' }, ga), rtEl), whyBox);
+    h('span', { class: 'res ' + res }, `${m.gf}-${m.ga}`, m.pens ? U.pkB() : null, m.et ? U.etB() : null), play, h('span', { class: 'ga' }, ga), rtEl));
 };
 const openMine = m => () => { const s = S(); const o = findMatch(s, m); if (o) U.showMatch(o); else toast('이 경기는 상세 기록이 없습니다 (유스·국가대표 일부).'); };
 U.wcOpenMine = openMine;
@@ -591,7 +588,7 @@ function myPanel() {
   return h('div', { class: 'panel' }, h('div', { class: 'ph', style: { padding: '12px 16px' } }, h('b', null, '이번 시즌 내 경기'), h('div', { style: { display: 'flex', gap: '6px' } }, seg([[false, '명단 포함'], [true, '전체']], v.all, k => { v.all = k; U.stay(); }), h('button', { class: 'btn ghost sm', onclick: () => U.setTab('mx') }, '전체 기록'))),
     !+U.wOpt('mine', 'sum') ? null : h('div', { class: 'wcmsum' }, ...[['출전', `${pro.length}`], ['선발', `${starts}`], ['벤치', `${bench}`], ['명단 제외', `${unused}`], ['골', t.goals], ['도움', t.assists], ['평균 평점', t.rated ? C.avgRating(t).toFixed(2) : '-']].map(([l, x]) => h('div', null, h('span', { class: 'lbl' }, l), h('b', null, x)))),
     shown.length ? h('div', { class: 'wcml' }, ...shown.slice(0, +U.wOpt('mine', 'n')).map(m => U.wcMyRow(m, openMine(m)))) : h('div', { class: 'mute', style: { padding: '4px 16px 14px', fontSize: '13px' } }, ms.length ? '아직 출전한 경기가 없습니다.' : '아직 치른 경기가 없습니다.'),
-    shown.length ? h('div', { class: 'mute', style: { padding: '0 16px 12px', fontSize: '12px' } }, (shown.length > +U.wOpt('mine', 'n') ? `최근 ${U.wOpt('mine', 'n')}경기 · 전체 ${shown.length}경기는 '전체 기록'에서 · ` : '') + '평점을 누르면 오른 이유·깎인 이유') : null);
+    shown.length ? h('div', { class: 'mute', style: { padding: '0 16px 12px', fontSize: '12px' } }, (shown.length > +U.wOpt('mine', 'n') ? `최근 ${U.wOpt('mine', 'n')}경기 · 전체 ${shown.length}경기는 '전체 기록'에서 · ` : '') + '경기를 누르면 상세 · 선수 칸을 누르면 평점 이유') : null);
 }
 U.wcMyPanel = myPanel;
 
@@ -930,13 +927,13 @@ U.liveMatch = async function (o, m) {
       const nt = Math.min(end, t + .5);
       t = nt;
       if (t >= end) { done = true; playing = false; }
-      paint(); ctl();
+      paint(); if (done) ctl(); // v77: 버튼 줄은 상태가 바뀔 때만 다시 그린다 — 진행 중 0.1~0.3초마다 다시 그려 터치가 사라진 버튼에 떨어지던 문제
       if (!done) timer = setTimeout(step, t > 45 && t < 46 ? 900 / spd : 260 / spd);
     };
     const ctlBox = h('div', { class: 'lvctl' });
     const ctl = () => {
       ctlBox.replaceChildren(...[
-        done ? null : h('button', { class: 'btn ghost sm', onclick: () => { playing = !playing; if (playing) step(); ctl(); } }, playing ? '일시정지' : '재생'),
+        done ? null : h('button', { class: 'btn ghost sm lvpp', onclick: () => { playing = !playing; clearTimeout(timer); if (playing) step(); ctl(); } }, playing ? '일시정지' : '재생'),
         done ? null : seg(SPD.map(([k, l]) => [k, l]), spd, k => { spd = k; spdBox.speed = k; }),
         done ? null : h('button', { class: 'btn ghost sm', onclick: () => { clearTimeout(timer); t = end; done = true; playing = false; paint(); ctl(); } }, '결과로'),
         h('button', { class: 'btn ghost sm', onclick: () => U.showMatch(o) }, '경기 기록'),

@@ -53,7 +53,7 @@ U.playFrames = playFrames;
 function sceneArgs(g, atk) {
   const sh = g.sh || {};
   const kind = g.res ? ({ '골': 'goal', '선방': 'save', '빗나감': 'miss', '골대': 'post', '막힘': 'block' }[g.res] || 'miss') : 'goal';
-  return { atk, scorer: g.k === 'o' ? null : g.p, ast: g.k === 'o' ? null : g.a, kind, sit: g.k === 'p' ? '페널티킥' : sh.sit, type: sh.type, dx: sh.dx, dy: sh.dy, k: g.k };
+  return { atk, scorer: g.k === 'o' ? null : g.p, ast: g.k === 'o' ? null : g.a, og: g.k === 'o' ? g.p : null, kind, sit: g.k === 'p' ? '페널티킥' : sh.sit, type: sh.type, dx: sh.dx, dy: sh.dy, k: g.k };
 }
 U.sceneArgs = sceneArgs;
 function infoFor(S, teams, keyIds, nameOf) {
@@ -68,7 +68,7 @@ U.goalReplay = function (opt) {
   const goals = opt.goals || []; if (!goals.length) return;
   // 점으로만 보이므로 두 팀 색이 비슷하면 원정 팀을 흰색 계열로
   if (opt.teams && cdist(opt.teams[0].col, opt.teams[1].col) < 150) opt.teams[1].col = cdist(opt.teams[0].col, '#f4f4f4') > 150 ? '#f4f4f4' : '#ffb020';
-  let gi = clamp(opt.start || 0, 0, goals.length - 1), spd = 1, stopF = null, auto = !!opt.auto;
+  let gi = clamp(opt.start || 0, 0, goals.length - 1), spd = 1, stopF = null, auto = !!opt.auto, runN = 0;
   U.overlay(close => {
     const cv = h('canvas', { class: 'rpcv' }), SB = scoreboard(opt.teams.map(t => t.name), opt.teams.map(t => t.col)), stage = h('div', { class: 'rpstage' }, cv, SB.el), cap = h('div', { class: 'rpcap' }), bar = h('i'), prog = h('div', { class: 'rpbar' }, bar);
     const cnt = h('span', { class: 'mute' });
@@ -88,13 +88,17 @@ U.goalReplay = function (opt) {
       const onGoal = () => { before[g.s]++; SB.set(before[0], before[1]); reveal(); };
       const doneF = () => { if (auto && gi < goals.length - 1) setTimeout(() => { if (!stopF) return; gi++; run(); }, 1200); };
       const prog = x => { bar.style.width = clamp(x, 0, 1) * 100 + '%'; };
-      let clip = null;
-      if (U.HLX) { try { clip = U.HLX.make(Object.assign({}, sceneArgs(g, atk), { atk, half: atk === 0 ? 1 : 2, seed, nameOf: opt.nameOf, ovrOf: U.hlOvr, teams: [0, 1].map(sd => ({ name: opt.teams[sd].name, short: opt.teams[sd].name, col: opt.teams[sd].col, fm: opt.teams[sd].fm, ln: teams[sd].ln })) })); } catch (e) { console.error(e); } }
-      if (clip) { stopF = U.HLX.play(cv, clip, { speed: () => spd, meId: 'ME', onEvent: k => { if (k === 'goal') onGoal(); }, onT: prog, done: doneF }); return; }
-      const M = U.MOT, S0 = M.mkState(teams, atk === 0 ? [1, -1] : [-1, 1], seed);
-      const frames = M.scene(S0, sceneArgs(g, atk));
-      const info = infoFor(S0, teams, [g.p, g.a].filter(Boolean), opt.nameOf);
-      stopF = playFrames(cv, frames, info, { speed: () => spd, onLabel: l => { if (l === 'goal') onGoal(); }, onT: prog, done: doneF });
+      // v77: 장면은 나눠서 계산 (화면 멈춤 없음) — 다 되면 재생. 그 사이 다른 장면으로 넘기면 버린다
+      const my = ++runN; stopF = () => { runN++; }; cap.replaceChildren(h('span', { class: 'mute' }, `${g.m}' · 장면 준비 중…`));
+      const go2 = clip => {
+        if (my !== runN) return; cap.replaceChildren(h('span', { class: 'mute' }, `${g.m}'`));
+        if (clip) { stopF = U.HLX.play(cv, clip, { speed: () => spd, meId: 'ME', onEvent: k => { if (k === 'goal') onGoal(); }, onT: prog, done: doneF }); return; }
+        const M = U.MOT, S0 = M.mkState(teams, atk === 0 ? [1, -1] : [-1, 1], seed);
+        const frames = M.scene(S0, sceneArgs(g, atk));
+        const info = infoFor(S0, teams, [g.p, g.a].filter(Boolean), opt.nameOf);
+        stopF = playFrames(cv, frames, info, { speed: () => spd, onLabel: l => { if (l === 'goal') onGoal(); }, onT: prog, done: doneF });
+      };
+      if (U.HLX && U.HLX.makeAsync) U.HLX.makeAsync(Object.assign({}, sceneArgs(g, atk), { atk, half: atk === 0 ? 1 : 2, seed, nameOf: opt.nameOf, ovrOf: U.hlOvr, teams: [0, 1].map(sd => ({ name: opt.teams[sd].name, short: opt.teams[sd].name, col: opt.teams[sd].col, fm: opt.teams[sd].fm, ln: teams[sd].ln })) })).then(go2, e => { console.error(e); go2(null); }); else go2(null);
     };
     const spdB = h('button', { class: 'btn ghost sm', onclick: e => { spd = spd === 1 ? .5 : spd === .5 ? 2 : 1; e.currentTarget.textContent = `속도 ${spd}x`; } }, '속도 1x');
     const ctrl = h('div', { class: 'rpctl' },
@@ -133,6 +137,7 @@ U.liveField = function (o) {
   const onAt = (sd, m) => (o.teams[sd].ln || []).filter(p => (p.on || 0) <= m && (p.off == null || p.off > m || (p.off >= 90 && m >= 90))).sort((a, b) => (b.role === 'GK') - (a.role === 'GK')).slice(0, 11);
   let busy = false, stopF = null, finF = null, hideT = null;
   const info = S => i => { const p = S.P[i]; if (!p) return null; const T = o.teams[p.s]; return { col: T.col, gkc: '#1d1d1d', ring: p.gk ? T.col : null, gk: p.gk, me: p.id === 'ME', label: p.id === 'ME' ? (U.shortName ? U.shortName(o.nameOf(p.id)) : '') : null, always: p.id === 'ME' }; };
+  let dead = false;
   return {
     el: box,
     busy: () => busy,
@@ -144,7 +149,7 @@ U.liveField = function (o) {
         if (!teams[0].ln.length || !teams[1].ln.length) return res();
         let frames = null, S = null, clip = null;
         const seed = M.hash((o.key || '') + '|' + m + '|' + ev.atk);
-        if (U.HLX) { try { clip = U.HLX.make(Object.assign({}, ev.args, { atk: ev.atk, half, seed, nameOf: o.nameOf, ovrOf: U.hlOvr, teams: [0, 1].map(sd => ({ name: o.teams[sd].name, short: o.teams[sd].name, col: o.teams[sd].col, fm: o.teams[sd].fm, ln: onAt(sd, m) })) })); } catch (e) { console.error(e); clip = null; } }
+        const cont = clip0 => { clip = clip0; if (dead) return res();
         if (!clip) { try { S = M.mkState(teams, half === 1 ? [1, -1] : [-1, 1], seed); frames = M.scene(S, Object.assign({}, ev.args, { atk: ev.atk })); } catch (e) { console.error(e); return res(); } if (!frames || frames.length < 2) return res(); }
         busy = true; clearTimeout(hideT); cap2.textContent = '';
         const sc = ev.score.slice(); SB.set(sc[0], sc[1], ev.clock || (U.fmtMin ? U.fmtMin(m) : m + "'"));
@@ -154,10 +159,12 @@ U.liveField = function (o) {
         const onRes = k => { if (k === 'goal') { sc[ev.atk]++; SB.set(sc[0], sc[1]); } if (ev.cap) cap2.textContent = U.hlCaption(k === 'goal' || k === 'red' ? k : (ev.res || k), Object.assign({ nameOf: o.nameOf, clock: ev.clock }, ev.cap)); };
         if (clip) stopF = U.HLX.play(cv, clip, { meId: 'ME', onEvent: k => onRes(k), done: () => setTimeout(fin, 900) });
         else stopF = U.playFrames(cv, frames, info(S), { onLabel: l => { if (l === 'goal' || l === 'red' || l === 'shot') onRes(l === 'shot' ? (ev.res || 'miss') : l); }, done: () => setTimeout(fin, 900) });
+        };
+        if (U.HLX && U.HLX.makeAsync) U.HLX.makeAsync(Object.assign({}, ev.args, { atk: ev.atk, half, seed, nameOf: o.nameOf, ovrOf: U.hlOvr, teams: [0, 1].map(sd => ({ name: o.teams[sd].name, short: o.teams[sd].name, col: o.teams[sd].col, fm: o.teams[sd].fm, ln: onAt(sd, m) })) })).then(cont, e => { console.error(e); cont(null); }); else cont(null); // v77: 나눠서 계산
       });
     },
     skip() { if (busy) { if (stopF) stopF(); if (finF) finF(); } },
-    destroy() { if (stopF) stopF(); clearTimeout(hideT); busy = false; }
+    destroy() { dead = true; if (stopF) stopF(); clearTimeout(hideT); busy = false; }
   };
 };
 })(window);
@@ -193,7 +200,7 @@ U.scenePopup = function (o) {
     const sbw = h('div', { class: 'rpsbw' });
     const stage = h('div', { class: 'rpstage' }, cv, sbw), res = h('div', { class: 'lfres' }), bar = h('i'), prog = h('div', { class: 'rpbar' }, bar);
     const ttl = h('div', { class: 'lbl' }), sub = h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }), cnt = h('span', { class: 'mute rpcnt' });
-    let stopF = null, spd = 1, clips = {}, nextT = null;
+    let stopF = null, spd = 1, clips = {}, nextT = null, runK = 0;
     const favB = h('button', { class: 'btn ghost sm rpfav', title: '명장면으로 저장 (프로필 › 스토리에서 다시 볼 수 있음)', onclick: () => { const it = list[idx]; const on = U.favToggle(it, nameFor(it)); favB.classList.toggle('on', on); favB.textContent = on ? '★ 저장됨' : '☆ 명장면 저장'; if (U.toast) U.toast(on ? '명장면에 저장했습니다' : '명장면에서 뺐습니다', 1400); } }, '☆ 명장면 저장');
     const run = () => {
       if (stopF) stopF(); stopF = null; clearTimeout(nextT); res.textContent = '';
@@ -209,14 +216,17 @@ U.scenePopup = function (o) {
       const fin = () => { if (auto && idx < list.length - 1) nextT = setTimeout(() => { idx++; run(); }, 1600); };
       const teams = [0, 1].map(sd => ({ name: it.teams[sd].name, short: it.teams[sd].name, col: it.teams[sd].col, fm: it.teams[sd].fm, ln: onAt(sd) }));
       const seed = U.MOT ? U.MOT.hash((it.key || '') + '|' + m + '|' + ev.atk + '|' + (ev.res || 'g')) : 7;
-      if (!(idx in clips) && U.HLX) { try { clips[idx] = U.HLX.make(Object.assign({}, ev.args, { atk: ev.atk, half, seed, nameOf: nm, ovrOf: U.hlOvr, teams })); } catch (e) { console.error(e); clips[idx] = null; } }
-      const clip = clips[idx];
+      const my = ++runK; stopF = () => { runK++; }; res.textContent = '장면 준비 중…';
+      const cont = clip0 => { if (my !== runK) return; clips[idx] = clip0; res.textContent = '';
+      const clip = clip0;
       const prg = x => { bar.style.width = Math.max(0, Math.min(1, x)) * 100 + '%'; };
       if (clip) { stopF = U.HLX.play(cv, clip, { speed: () => spd, meId: 'ME', onEvent: onRes, onT: prg, done: fin }); return; }
       if (!U.MOT) return;
       const S0 = U.MOT.mkState(teams.map(t => ({ col: t.col, fm: t.fm, ln: t.ln })), half === 1 ? [1, -1] : [-1, 1], seed);
       const fr = U.MOT.scene(S0, Object.assign({}, ev.args, { atk: ev.atk }));
       stopF = U.playFrames(cv, fr, U.motionInfo(S0, teams, [], nm), { speed: () => spd, onT: prg, done: fin, onLabel: l => { if (l === 'goal') onRes(l); else if (l === 'red') onRes(ev.args && ev.args.kind === 'yellow' ? 'yellow' : 'red'); else if (l === 'shot') setTimeout(() => onRes(ev.res || 'miss'), 900); } });
+      };
+      if (idx in clips) cont(clips[idx]); else if (U.HLX && U.HLX.makeAsync) U.HLX.makeAsync(Object.assign({}, ev.args, { atk: ev.atk, half, seed, nameOf: nm, ovrOf: U.hlOvr, teams })).then(cont, e => { console.error(e); cont(null); }); else cont(null); // v77: 나눠서 계산
     };
     const go = d => { const j = idx + d; if (j < 0 || j >= list.length) return; idx = j; run(); };
     const spdB = h('button', { class: 'btn ghost sm', onclick: e => { spd = spd === 1 ? .5 : spd === .5 ? 2 : 1; e.currentTarget.textContent = `속도 ${spd}x`; } }, '속도 1x');
