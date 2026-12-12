@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Road to Legend</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1364,7 +1364,7 @@ button.drb{cursor:pointer}button.drb:hover{background:var(--line)}
  .wcmr .wcmp{grid-area:p;justify-self:end;white-space:nowrap}
  .wcmr .ga{grid-area:ga;display:block;white-space:normal;font-size:11.5px}
  .wcmr .ga:empty{display:none}
- .wcmr > .rt{grid-area:rt;justify-self:end}
+ .wcmr > .rt,.wcmr > .wcrt{grid-area:rt;justify-self:end}
  .seg button{white-space:nowrap}
  .panel > .ph{flex-wrap:wrap;gap:8px}
  .panel > .ph .btn{white-space:nowrap}
@@ -2246,6 +2246,79 @@ input,select,textarea{border-radius:var(--r-sm)}
 .albt img{width:100%;height:100%;object-fit:cover;display:block}.albt small{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;font-size:10.5px;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .albview{display:grid;gap:10px;justify-items:center}.albbig{max-width:100%;max-height:62vh;border-radius:10px;object-fit:contain}.albcap{width:100%;max-width:520px}.albmeta{font-size:12px;color:var(--mute)}
 @media(max-width:560px){.albg{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}}
+
+/* v76: 모바일 확대 막기 — 두 번 탭·핀치·입력창 포커스 확대 */
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (hover:none) and (pointer:coarse){input,select,textarea{font-size:16px!important}}
+.stepper{display:inline-flex;align-items:center;gap:6px}.stepper .btn{min-width:34px;justify-content:center}.stpv{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}.stp0{font-size:11.5px}
+/* v76: 탭(seg)이 화면 밖으로 튀어나가지 않게 — 넘치면 가로 스크롤, 글자는 한 줄 */
+.seg{max-width:100%;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.seg::-webkit-scrollbar{display:none}.seg button{white-space:nowrap;min-width:max-content;padding-left:10px;padding-right:10px}
+.pccolbar .seg{display:flex}.pccolbar .seg button{flex:1 0 auto}
+.psr.click{cursor:pointer;user-select:none}.rwhy{display:flex;flex-wrap:wrap;gap:6px}.rwhy .chip{white-space:normal}.rwhyb{margin-top:8px}
+.wcrt.click{cursor:pointer;position:relative}.wcrt.click::after{content:'';position:absolute;right:-3px;bottom:-3px;width:6px;height:6px;border-radius:50%;background:var(--mute);opacity:.6}.wcwhy{padding:2px 10px 10px}.wcwhy[hidden]{display:none}
+/* v76: 커리어 홈 위젯 */
+.wchub{position:relative}.wgbar{grid-column:1/-1;display:flex;justify-content:flex-end;margin:-8px 0 -10px}.wggear{display:inline-flex;align-items:center;gap:6px}
+.wgt .ph{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}.wgl{display:grid;gap:4px;padding:0 12px 12px}.wgempty{padding:4px 16px 14px;font-size:13px}
+.wgrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 10px;border-radius:9px;background:var(--panel2);font-size:12.5px}.wgrow .o{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap}.wgrow .o b{overflow:hidden;text-overflow:ellipsis}
+.wgform{display:flex;align-items:flex-end;gap:4px;height:96px;padding:0 16px 14px}.wgfb{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}.wgfb small{font-size:10px;color:var(--mute);font-variant-numeric:tabular-nums}.wgfb i{display:block;width:100%;max-width:22px;border-radius:4px 4px 0 0;background:var(--mute)}
+.wgfb i.r8{background:#3b82f6}.wgfb i.r7{background:#22c55e}.wgfb i.r6{background:#eab308}.wgfb i.r5{background:#ef4444}
+.wgset{display:grid;gap:6px}.wgcol{margin-top:8px}.wgsr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--panel2);flex-wrap:wrap}.wgsr.off{opacity:.55}
+.wgsn{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 200px;cursor:pointer}.wgsn input{width:18px;height:18px;flex:none}.wgsn span{display:grid;min-width:0}.wgsn small{font-size:11.5px}
+.wgsb{display:flex;gap:4px;flex:none}.wgso{display:grid;gap:6px;padding:2px 10px 8px 38px}.wgsoi{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;font-size:12.5px}
+@media (max-width:640px){.wgsoi{grid-template-columns:1fr}.wgso{padding-left:10px}}
+/* v76: 상자 제목 크기 통일 — .panel 머리(b)와 .sec 제목(h3)이 같은 크기·굵기 */
+.panel > .ph > b:first-child,.panel > .ph > .phl > b{font-size:var(--t-lg);font-weight:var(--w-bold,700)}
+:root[data-hbig] .panel > .ph > b:first-child{font-family:var(--font-head);font-size:calc(var(--t-lg) * 1.25);font-weight:400;letter-spacing:.02em}
+.wcmsum{grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}.wcmsum span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+/* ===== v76: 화면 구조 (data-struct) — 색과 따로 상자·구분선 모양을 바꾼다 ===== */
+/* 줄 구분: 상자 없음 · 머리 위 굵은 줄 · 줄마다 가는 구분선 */
+:root[data-struct="line"] .panel,:root[data-struct="line"] .sec{background:transparent!important;border:0!important;border-top:2px solid var(--fg)!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;--panel2:transparent;--panel3:color-mix(in srgb,var(--fg) 8%,transparent)}
+:root[data-struct="line"] .panel > .ph,:root[data-struct="line"] .sec > h3{background:none!important;border-bottom:1px solid var(--line);padding-left:0!important;padding-right:34px!important;border-radius:0}
+:root[data-struct="line"] .panel > .ph::before,:root[data-struct="line"] .sec > h3::before{display:none!important}
+:root[data-struct="line"] .sec .in,:root[data-struct="line"] .wcml,:root[data-struct="line"] .wgl,:root[data-struct="line"] .wcmsum,:root[data-struct="line"] .wgform{padding-left:0!important;padding-right:0!important}
+:root[data-struct="line"] .wcmr,:root[data-struct="line"] .wgrow,:root[data-struct="line"] .kvrow,:root[data-struct="line"] .daym,:root[data-struct="line"] .newsrow{border-radius:0!important;border-bottom:1px solid var(--line)}
+:root[data-struct="line"] .wcml,:root[data-struct="line"] .wgl{gap:0}
+:root[data-struct="line"] .wcmsum{gap:0}:root[data-struct="line"] .wcmsum > div{border-radius:0;border-right:1px solid var(--line)}:root[data-struct="line"] .wcmsum > div:last-child{border-right:0}
+:root[data-struct="line"] .hub,:root[data-struct="line"] .prof{gap:28px}:root[data-struct="line"] .wgcolz{gap:28px!important}
+:root[data-struct="line"] .ltable th{border-bottom:1px solid var(--fg)}
+:root[data-struct="line"] .card.wccard{background:transparent!important}
+/* 테두리만: 바탕 없이 얇은 테두리 · 안쪽 칸도 테두리 */
+:root[data-struct="wire"] .panel,:root[data-struct="wire"] .sec{background:transparent!important;border:1px solid var(--line)!important;box-shadow:none!important;backdrop-filter:none!important;--panel2:transparent}
+:root[data-struct="wire"] .panel > .ph,:root[data-struct="wire"] .sec > h3{background:none!important;border-bottom:1px dashed var(--line)}
+:root[data-struct="wire"] .panel > .ph::before,:root[data-struct="wire"] .sec > h3::before{display:none!important}
+:root[data-struct="wire"] .wcmr,:root[data-struct="wire"] .wgrow,:root[data-struct="wire"] .wcmsum > div,:root[data-struct="wire"] .opt,:root[data-struct="wire"] .wgsr{border:1px solid var(--line)}
+:root[data-struct="wire"] .chip{background:transparent!important;border:1px solid currentColor}
+:root[data-struct="wire"] .card.wccard{background:transparent!important}
+/* 면: 선을 모두 없애고 색 면과 여백으로만 나눈다 */
+:root[data-struct="flat"] .panel,:root[data-struct="flat"] .sec{border:0!important;box-shadow:none!important;backdrop-filter:none!important;background:var(--panel)!important}
+:root[data-struct="flat"] .panel > .ph,:root[data-struct="flat"] .sec > h3,:root[data-struct="flat"] .ltable td,:root[data-struct="flat"] .ltable th,:root[data-struct="flat"] .kvrow{border:0!important}
+:root[data-struct="flat"] .panel > .ph,:root[data-struct="flat"] .sec > h3{background:none!important;padding-top:18px!important}
+:root[data-struct="flat"] .panel > .ph::before,:root[data-struct="flat"] .sec > h3::before{display:none!important}
+:root[data-struct="flat"] .ltable tbody tr:nth-child(even) td{background:var(--panel2)}
+:root[data-struct="flat"] .hub,:root[data-struct="flat"] .wgcolz{gap:20px!important}
+/* v76: 경기 중계(티커) */
+.tkbar{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}.tkbar .seg{flex:0 1 auto}
+.tklist{display:grid;gap:8px}.tkit{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;align-items:start}
+.tkm{font-family:var(--font-display);font-weight:700;font-size:13px;color:var(--mute);text-align:right;padding-top:10px;font-variant-numeric:tabular-nums}
+.tkb{min-width:0;background:var(--panel2);border-radius:12px;padding:10px 12px;border-left:3px solid var(--tc,var(--line))}
+.tksep{text-align:center;font-size:12px;font-weight:700;color:var(--mute);padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.tksep.ft{color:var(--fg)}
+.tkgh{display:flex;align-items:center;gap:8px}.tkgh .rpbtn{margin-left:8px}.tkgl{font-size:18px;font-family:var(--font-display);letter-spacing:.02em}.tksc{margin-left:auto;font-family:var(--font-display);font-weight:800;font-size:18px}
+.tkgn{margin-top:4px;font-weight:600}.tktx{margin:6px 0 0;font-size:13px;line-height:1.55;color:var(--fg);opacity:.92}
+.tkshot{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:10px;margin-top:10px;align-items:center}.tkpitch{width:100%;height:auto;display:block;border-radius:8px}
+.tkkv{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px}.tkkv>div{display:grid;gap:1px;background:var(--panel3);border-radius:8px;padding:5px 8px}.tkkv span{font-size:11px}.tkkv b{font-size:13.5px}
+.tkline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}.tkline .chip{margin-left:auto}.tkred{color:#ff9a9d}.tksub .tkin{color:#7ee2a8;font-weight:600}.tksub .tkout{font-size:12.5px}
+@media (max-width:520px){.tkshot{grid-template-columns:1fr}.tkpitch{max-width:220px}.tkit{grid-template-columns:34px minmax(0,1fr)}}
+/* v76: FotMob식 탭 — 상자 대신 글자 + 아래 밑줄, 줄 아래 가는 구분선 */
+.pftabs{gap:0!important;padding:0!important;border-bottom:1px solid var(--line);background:var(--bg)!important;margin:0 0 12px!important}
+.pftabs button{flex:0 0 auto!important;border:0!important;background:none!important;border-radius:0!important;padding:12px 14px 10px!important;color:var(--mute)!important;position:relative;font-weight:var(--w-semi,600)}
+.pftabs button.on{color:var(--fg)!important;background:none!important}
+.pftabs button.on::after{content:'';position:absolute;left:10px;right:10px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--gold)}
+
+
+/* 넘치는 줄 흐림 */
+.sxr{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+.sxl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px);mask-image:linear-gradient(90deg,transparent,#000 36px)}
+.sxl.sxr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
 </style>
 
 <div id="app"></div>
@@ -2326,3 +2399,15 @@ input,select,textarea{border-radius:var(--r-sm)}
 <script src="ui_dc.js"></script>
 <script src="ui_club.js"></script><script src="ui_tx.js"></script><script src="ui_neg.js"></script><script src="ui_card.js"></script><script src="ui_hier.js"></script><script src="ui_album.js"></script><script src="ui_rules.js"></script>
 <script>TCUI.boot();</script>
+
+<script>/* v76: iOS 사파리는 user-scalable=no를 무시하므로 핀치 확대를 직접 막는다 (두 번 탭 확대는 touch-action:manipulation으로) */
+(function(){var d=document;['gesturestart','gesturechange','gestureend'].forEach(function(t){d.addEventListener(t,function(e){e.preventDefault();},{passive:false});});
+d.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});})();
+</script>
+<script>/* v76: 가로로 넘치는 탭·전환 줄은 오른쪽(또는 왼쪽)에 흐림을 둬서 '더 있음'을 보여 준다 */
+(function(){var SEL='.seg,.pftabs,.mtabs,.tabs,.stabs,.dctabs,.etabs,.mpts,.lsub,.cquick';var pend=0;
+function upd(e){var o=e.scrollWidth>e.clientWidth+2;e.classList.toggle('sxr',o&&e.scrollLeft+e.clientWidth<e.scrollWidth-2);e.classList.toggle('sxl',o&&e.scrollLeft>2);}
+function scan(){pend=0;document.querySelectorAll(SEL).forEach(function(e){if(!e._sx){e._sx=1;e.addEventListener('scroll',function(){upd(e);},{passive:true});
+ var on=e.querySelector('.on');if(on&&e.scrollWidth>e.clientWidth+2){var r=on.offsetLeft-e.offsetLeft;if(r+on.offsetWidth>e.clientWidth)e.scrollLeft=r-24;}}upd(e);});}
+new MutationObserver(function(){if(!pend)pend=requestAnimationFrame(scan);}).observe(document.documentElement,{childList:true,subtree:true});addEventListener('resize',scan);setTimeout(scan,500);})();
+</script>

@@ -366,12 +366,18 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     else if (me && me.start && me.min < 90) { const mp = P[s].find(x => x.id === 'ME'); mp.off = me.min; const gkMe = GRP[mp.pos] === 'G', b2 = bench.filter(b => !P[s].some(x => x.id === b.id) && (GRP[b.pos] === 'G') === gkMe)[0]; if (b2) P[s].push({ id: b2.id, pos: mp.pos, bp: b2.pos, sl: mp.sl, ovr: b2.ovr, on: me.min, off: 90, start: 0, g: 0, a: 0, y: 0, r: 0 }); }
   }
   const onAt = (s, m) => P[s].filter(x => x.on <= m && (x.off >= m || x.off >= 90) && !x.rOut);
+  // v76: 퇴장당한 선수 자리에 나중에 들어오기로 돼 있던 교체는 다른 선수(같은 위치 계열, 없으면 아무 필드 선수)와 바꾼다.
+  //  예전에는 교체 선수가 퇴장 선수 자리로 들어가 '누구와 교체됐는지'가 비고(이름 없음), 10명이던 팀이 다시 11명이 됐다
+  const redSub = (s, c, rm) => { for (const sub of P[s].filter(x => !x.start && x !== c && x.sl === c.sl && x.on > rm)) {
+      const pool = P[s].filter(x => x !== c && x !== sub && !x.r && x.id !== 'ME' && x.on <= sub.on && x.off >= 90 && GRP[x.pos] !== 'G');
+      const alt = pool.filter(x => GRP[x.pos] === GRP[sub.pos]).sort((a, b) => b.start - a.start)[0] || pool.sort((a, b) => b.start - a.start)[0];
+      if (alt) { alt.off = sub.on; sub.sl = alt.sl; sub.pos = alt.pos; } else P[s].splice(P[s].indexOf(sub), 1); } };
   const ev = [];
   // 결과와 함께 정해진 퇴장: 그 시간에 뛰던 선수가 나가고 교체 없이 10명 (이후 골·도움·통계에서 빠진다)
   if (QT) for (const [rs, rm] of QT.reds) {
     const cand = P[rs].filter(x => x.id !== 'ME' && x.on < rm && x.off >= 90 && C.ROLE[x.pos] !== 'GK');
     const c = pickW(cand, x => CW[C.ROLE[x.pos]] || 1); if (!c) continue;
-    const sub = P[rs].find(x => !x.start && x.sl === c.sl && x.on > rm); if (sub) { const alt = P[rs].find(x => x !== c && x.start && x.off >= 90 && GRP[x.pos] === GRP[sub.pos] && x.id !== 'ME'); if (alt) { alt.off = sub.on; } else { P[rs].splice(P[rs].indexOf(sub), 1); } }
+    redSub(rs, c, rm);
     const sec = R() < .45; c.y = sec ? 1 : c.y; c.r = 1; c.off = rm; c.redM = rm; if (sec) ev.push(['y', Math.max(c.on + 1, rm - 5 - Math.floor(R() * 30)), rs, c.id, null]); ev.push([sec ? '2' : 'r', rm, rs, c.id, null]);
   }
   for (let s = 0; s < 2; s++) {
@@ -416,7 +422,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     if (meCard[0]) { const m = meP.on + Math.floor(R() * Math.max(1, meP.off - meP.on)); meP.y = 1; ev.push(['y', m, s, 'ME', null]); }
     if (meCard[1]) { const m = Math.max(meP.on + 1, meP.off); meP.r = 1; ev.push(['r', m, s, 'ME', null]); }
     for (let k = 0; k < ny; k++) { const m = R() < .07 ? 91 + Math.floor(R() * st9) : 5 + Math.floor(R() * 86); const c = pickW(onAt(s, m).filter(x => x.id !== 'ME' && !x.r), x => CW[C.ROLE[x.pos]] || 1); if (!c) continue; if (c.y) { if (!QT && R() < .5) { c.r = 1; c.rOut = 1; c.off = Math.max(m, lastEv(ev, s, c.id)); ev.push(['2', c.off, s, c.id, null]); } } else { c.y = 1; ev.push(['y', m, s, c.id, null]); } }
-    if (nr) { const m = 15 + Math.floor(R() * 75); const c = pickW(onAt(s, m).filter(x => x.id !== 'ME' && !x.r), x => CW[C.ROLE[x.pos]] || 1); if (c) { c.r = 1; c.rOut = 1; c.off = Math.max(m, lastEv(ev, s, c.id)); ev.push(['r', c.off, s, c.id, null]); } }
+    if (nr) { const m = 15 + Math.floor(R() * 75); const c = pickW(onAt(s, m).filter(x => x.id !== 'ME' && !x.r), x => CW[C.ROLE[x.pos]] || 1); if (c) { c.r = 1; c.rOut = 1; c.off = Math.max(m, lastEv(ev, s, c.id)); redSub(s, c, c.off); ev.push(['r', c.off, s, c.id, null]); } }
   }
   // v55 연장전: 마지막 골들을 91~120분으로 옮기고(저장은 분+100), 끝까지 뛴 선수는 120분까지
   const ET = MD.nextET; MD.nextET = null;

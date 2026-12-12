@@ -1200,13 +1200,37 @@ function eventBlock() {
   el.append(head, h('p', { class: 'mute', style: { margin: 0 } }, b.desc));
   const opts = h('div', { class: 'opts' });
   // 월드 커리어: 결과 미리보기·확률·색 없이 갈림길만 (선택하면 보이지 않는 확률로 갈린다)
-  if (S.wc) { el.classList.add('wcneu'); b.opts.forEach((o, i) => opts.append(h('button', { class: 'opt', onclick: () => pickEvent(i, opts) }, watermark(club(S.car.club), 96, 'wm-opt'), h('div', { class: 't' }, o.label), h('div', { class: 'd' }, o.desc)))); el.append(opts); return el; }
+  // v76: 월드 커리어는 홈 안에 선택지를 펼치지 않고, 경기 중 사건과 같은 팝업으로만 고른다 (홈에는 다시 여는 버튼만)
+  if (S.wc) { el.classList.add('wcneu'); const open = () => phaseEvPop(b); if (!EVPOP.has(b)) { EVPOP.add(b); setTimeout(open, 80); }
+    el.append(h('button', { class: 'btn', style: { justifySelf: 'start' }, onclick: open }, '선택하기')); return el; }
   b.opts.forEach((o, i) => {
     const outs = h('div', { class: 'outs' }, ...o.out.map((x, j) => h('div', { class: 'out ' + (x.good > 0 ? 'good' : x.good < 0 ? 'bad' : ''), 'data-j': j }, h('span', null, x.chip), C.cfg.showOdds && !S.wc ? h('span', { class: 'p' }, Math.round(x.p * 100) + '%') : null)));
     opts.append(h('button', { class: 'opt', onclick: () => pickEvent(i, opts) }, watermark(club(S.car.club), 96, 'wm-opt'), h('div', { class: 't' }, o.label), h('div', { class: 'd' }, o.desc), outs));
   });
   el.append(opts);
   return el;
+}
+const EVPOP = new WeakSet();
+function phaseEvPop(b) {
+  if (document.querySelector('.ovbox.wcev') || S.pend[0] !== b) return;
+  overlay(close => {
+    const body = h('div', { class: 'body' }), opts = h('div', { class: 'opts' });
+    b.opts.forEach((o, i) => opts.append(h('button', { class: 'opt', onclick: () => choose(i) }, h('div', { class: 't' }, o.label), h('div', { class: 'd' }, o.desc || ''))));
+    body.append(h('p', { class: 'mute', style: { margin: 0 } }, b.desc), opts);
+    let picked = false;
+    close.x = () => { if (picked) { busy = false; close(); render(); } else close(); }; // 고르기 전에는 닫아도 홈의 '선택하기'로 다시 열 수 있다
+    const choose = i => {
+      if (picked || busy) return; picked = true; busy = true;
+      [...opts.children].forEach((c, k) => { c.style.pointerEvents = 'none'; if (k !== i) c.style.opacity = '.35'; else c.classList.add('picked'); });
+      let log; try { log = GM.resolve(S, i); } catch (e) { console.error(e); log = { chip: '선택을 기록했습니다', text: '' }; if (S.pend[0] === b) S.pend.shift(); }
+      U.save();
+      body.append(h('div', { class: 'result neu' }, h('b', null, log.chip), log.text ? h('span', { class: 'mute', style: { fontSize: '13px' } }, log.text) : null,
+        log.six && log.six.length ? h('div', { class: 'chg' }, ...log.six.map(([k, v]) => h('span', { class: 'chip ' + (v > 0 ? 'good' : v < 0 ? 'bad' : '') }, `${k} ${v > 0 ? '+' : ''}${v}`))) : null,
+        log.fx && log.fx.length ? h('div', { class: 'chg evfx' }, ...log.fx.map(([t, g]) => h('span', { class: 'chip' + (g > 0 ? ' good' : g < 0 ? ' bad' : '') }, t))) : null,
+        h('button', { class: 'btn sm', style: { justifySelf: 'start' }, onclick: () => { busy = false; close(); render(); } }, '계속')));
+    };
+    return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, b.cross ? `중요 분기점 · ${S.p.age}세` : S.phase === 'preEvents' ? '프리시즌' : '시즌 중'), h('h2', null, b.title)), body];
+  }, { cls: 'wcev', keep: true });
 }
 async function pickEvent(i, optsEl) {
   if (busy) return; busy = true;
@@ -1502,7 +1526,7 @@ async function runTo(target, exact) {
     const t = Date.now(); if (t - lastPaint > 60) { lastPaint = t; await sleep(0); }
   };
   try { await GM.simTo(S, target, hooks, onDay, () => stopped); } catch (e) { console.error(e); toast('시뮬레이션 중 오류가 났습니다.'); }
-  busy = false; st.simming = false; st.simNodes = null; st.calM = null;
+  busy = false; st.simming = false; st.simNodes = null; st.calM = null; U._achHold = Date.now() + 1500; // v76: 결과 팝업이 뜰 틈
   if (S.newsQ && S.newsQ.length) { const big = S.newsQ.filter(x => x.big); S.newsQ = []; for (const x of big.slice(0, 3)) toast(x.t); }
   if (S.phase === 'endSeason') { await sleep(300); finishSeasonFlow(); }
   else { U.save(); render(); const hl = U.finalHl && !stopped ? U.finalHl(S, d0r, S.w.cal.d) : false; if (!hl && !exact && U.bigNext && !stopped) { const e = U.bigNext(S, S.w.cal.d, S.w.cal.d + 1); if (e) setTimeout(() => U.bigBanner(S, e), 250); } }

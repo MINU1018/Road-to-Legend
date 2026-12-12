@@ -184,7 +184,7 @@ function leagueMini(s, sv) {
   return h('div', { class: 'sec' }, h('h3', null, '리그 순위', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, LS ? ` ${LS.ri}/${LS.dates.length}라운드` : '')),
     h('div', { class: 'in' }, h('select', { class: 'wsel', style: { width: '100%' }, onchange: e => { sv.lg = e.target.value; U.stay(); } }, ...lgs.map(l => { const o = h('option', { value: l.id }, `${f.lg.includes(l.id) ? '★ ' : ''}${l.name}`); if (l.id === sv.lg) o.selected = true; return o; }))),
     L ? h('div', { class: 'in' }, h('table', { class: 'ltable lc mini' }, h('thead', null, h('tr', null, ...['#', '팀', '경기', '득실', '승점'].map(x => h('th', null, x)))),
-      h('tbody', null, ...L.t.slice(0, 8).map((r, i) => h('tr', { class: U.isFollow('club', r[0]) ? 'me' : '' }, h('td', null, i + 1), h('td', null, clubChip(w, r[0], 14)), h('td', null, r[1]), h('td', null, r[5] - r[6] > 0 ? '+' + (r[5] - r[6]) : r[5] - r[6]), h('td', null, h('b', null, r[7]))))))) : h('div', { class: 'in mute' }, '아직 개막 전입니다.'),
+      h('tbody', null, ...L.t.slice(0, sv.lgRows || 8).map((r, i) => h('tr', { class: U.isFollow('club', r[0]) ? 'me' : '' }, h('td', null, i + 1), h('td', null, clubChip(w, r[0], 14)), h('td', null, r[1]), h('td', null, r[5] - r[6] > 0 ? '+' + (r[5] - r[6]) : r[5] - r[6]), h('td', null, h('b', null, r[7]))))))) : h('div', { class: 'in mute' }, '아직 개막 전입니다.'),
     h('div', { class: 'in' }, h('button', { class: 'btn ghost sm', onclick: () => { U.st.wv = Object.assign(U.st.wv || {}, { mode: 'league', nat: w.lg[sv.lg].nation, lg: sv.lg, season: 'live' }); U.setTab('table'); } }, '전체 순위·기록')));
 }
 U.leagueMini = (s, sv) => leagueMini(s, sv);

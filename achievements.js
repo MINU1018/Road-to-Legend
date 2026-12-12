@@ -72,7 +72,7 @@ const L = [
   ['a40', 'g', '불혹의 현역', '40세 시즌에 1군 출전'],
   ['early', 'b', '이른 작별', '30세 이전에 은퇴', 1],
   ['never70', 'b', '평범함의 미학', 'OVR 70을 넘지 못하고 은퇴', 1],
-  ['cross', 's', '모든 갈림길', '중요 분기점 8개를 모두 겪기'],
+  ['cross', 's', '모든 갈림길', '중요 분기점 8개를 모두 겪기', 0, 'L'],
   // 웃긴 것들
   ['drought', 'b', '골대 알레르기', '스트라이커로 한 시즌 25경기 이상 뛰고 무득점', 1],
   ['drought40', 'g', '골 넣는 법을 잊었다', '스트라이커로 1군 40경기 연속 무득점', 1],
@@ -81,21 +81,39 @@ const L = [
   ['bench30', 'b', '벤치 지킴이', '한 시즌 30경기 이상 명단에만 있고 미출전', 1],
   ['glass', 'b', '유리몸', '한 시즌 부상으로 100일 이상 결장'],
   ['iron', 's', '철강왕', '한 시즌 50경기 이상 출전'],
-  ['nerve5', 's', '강심장', '결정적 순간 5연속 성공'],
-  ['choke5', 'b', '새가슴', '결정적 순간 5연속 실패', 1],
-  ['penfail3', 'b', '11미터의 공포', '페널티킥 결정적 순간 통산 3회 실패', 1],
-  ['badluck', 'b', '불운의 아이콘', '한 시즌 이벤트에서 나쁜 결과 3번', 1],
+  ['nerve5', 's', '강심장', '결정적 순간 5연속 성공', 0, 'L'],
+  ['choke5', 'b', '새가슴', '결정적 순간 5연속 실패', 1, 'L'],
+  ['penfail3', 'b', '11미터의 공포', '페널티킥 결정적 순간 통산 3회 실패', 1, 'L'],
+  ['badluck', 'b', '불운의 아이콘', '한 시즌 이벤트에서 나쁜 결과 3번', 1, 'L'],
   // 재산·상점
-  ['shop1', 'b', '첫 투자', '휴식기 투자를 처음 사용'],
-  ['trait1', 's', '나만의 무기', '플레이 특성 획득'],
-  ['trait3', 'g', '완성형 선수', '플레이 특성 3개 보유'],
-  ['spender', 's', '큰손', '투자에 누적 1,000만 유로 사용'],
+  ['shop1', 'b', '첫 투자', '휴식기 투자를 처음 사용', 0, 'L'],
+  ['trait1', 's', '나만의 무기', '플레이 특성 획득', 0, 'L'],
+  ['trait3', 'g', '완성형 선수', '플레이 특성 3개 보유', 0, 'L'],
+  ['spender', 's', '큰손', '투자에 누적 1,000만 유로 사용', 0, 'L'],
   ['rich', 'g', '재벌', '재산 7,000만 유로 달성'],
+  // v76: 월드 커리어 (관계·계층·대륙 대회·에이전트·포지션·지원 인력)
+  ['ucl_app', 'b', '별들의 무대', 'UEFA 챔피언스리그 경기에 출전', 0, 'W'],
+  ['ucl_goal', 's', '챔피언스리그의 밤', 'UEFA 챔피언스리그에서 득점', 0, 'W'],
+  ['cont_hat', 'g', '대륙을 흔들다', '대륙 대회(챔스·유로파·리베르타도레스 등) 한 경기 3골', 0, 'W'],
+  ['rival_goal', 's', '더비의 주인공', '라이벌 구단과의 경기에서 득점', 0, 'W'],
+  ['rival_win3', 'g', '더비 킬러', '라이벌전 통산 3골', 0, 'W'],
+  ['agent', 'b', '첫 에이전트', '에이전트와 계약', 0, 'W'],
+  ['fanidol', 'g', '클럽의 우상', '소속 구단 팬들이 우상으로 여기는 단계에 도달', 0, 'W'],
+  ['mgrtrust', 's', '감독의 남자', '감독이 전폭적으로 믿는 단계에 도달', 0, 'W'],
+  ['mgrcold', 'b', '냉전', '감독과의 관계가 냉랭한 단계까지 떨어짐', 1, 'W'],
+  ['leader', 'g', '라커룸의 리더', '팀 내 계층 1단계(팀 리더)에 오름', 0, 'W'],
+  ['newpos', 's', '멀티 플레이어', '주 포지션 말고 다른 포지션 익숙도 90 이상', 0, 'W'],
+  ['staff7', 's', '최고의 지원팀', '지원 인력 하나를 최고 단계(7단계)로 고용', 0, 'W'],
+  ['caps50', 's', '대표팀 단골', 'A매치 50경기', 0, 'W'],
+  ['ntgoal10', 's', '대표팀 해결사', 'A매치 통산 10골', 0, 'W'],
   // 메타
   ['ach20', 's', '도전 정신', '도전과제 20개 달성'],
   ['ach50', 'g', '완벽주의자', '도전과제 50개 달성']
 ];
-A.LIST = L.map(([id, tier, name, desc, hidden]) => ({ id, tier, name, desc, hidden: !!hidden }));
+A.LIST = L.map(([id, tier, name, desc, hidden, only]) => ({ id, tier, name, desc, hidden: !!hidden, only: only || null }));
+// v76: 지금 커리어에 맞는 과제만 — L: 예전 모드(상점·결정적 순간·분기점) 전용, W: 월드 커리어 전용
+A.okFor = (a, S) => a.only === 'L' ? !!(S && S.p && !S.wc) : a.only === 'W' ? !(S && S.p && !S.wc) : true;
+A.listFor = S => A.LIST.filter(a => A.okFor(a, S));
 A.byId = Object.fromEntries(A.LIST.map(a => [a.id, a]));
 A.TIERS = { b: ['브론즈', '#c98a54'], s: ['실버', '#c7d0db'], g: ['골드', '#f2c14e'], p: ['플래티넘', '#8fe3ff'] };
 // 전역(모든 커리어) 달성 기록: UI가 불러와 채워 둔다
@@ -139,8 +157,25 @@ function onMatch(S, m) {
   if (m.rating >= 9.95) unlock(S, 'r10');
   if (m.rating && m.rating <= 4.9 && m.min >= 30) unlock(S, 'rlow');
   if (m.st.red) { st.reds = (st.reds || 0) + 1; if (st.reds >= 7) unlock(S, 'red7'); }
+  if (S.wc) wcMatch(S, m, g);
   if (S.p.age >= 38 && proComp(m)) unlock(S, 'a38');
   if (S.p.age >= 40 && proComp(m)) unlock(S, 'a40');
+}
+// v76: 월드 커리어 과제 (경기마다 가볍게 확인)
+function wcMatch(S, m, g) {
+  const st = stats(S), W = S.wc, cont = m.comp === 'cont', ucl = cont && /챔피언스리그/.test(m.compName || '') && !/AFC|CAF|CONCACAF|OFC/.test(m.compName || '');
+  if (ucl) { unlock(S, 'ucl_app'); if (g) unlock(S, 'ucl_goal'); }
+  if (cont && g >= 3) unlock(S, 'cont_hat');
+  const my = S.ss && S.ss.club;
+  if (g && my && m.opp && C.rivalOf && C.rivalOf(my, m.opp) >= 2) { unlock(S, 'rival_goal'); st.rivG = (st.rivG || 0) + g; if (st.rivG >= 3) unlock(S, 'rival_win3'); }
+  if (m.comp === 'nt') { st.ntG = (st.ntG || 0) + g; if (st.ntG >= 10) unlock(S, 'ntgoal10'); st.caps = (st.caps || 0) + 1; if (st.caps >= 50) unlock(S, 'caps50'); }
+  if (W.agId) unlock(S, 'agent');
+  const R0 = W.rel || {}, fan = my && R0.fans ? R0.fans[my] || 0 : 0, mg = R0.mgr ? R0.mgr.v || 0 : 0;
+  if (fan >= .55) unlock(S, 'fanidol');
+  if (mg >= .55) unlock(S, 'mgrtrust'); if (R0.mgr && mg <= -.55) unlock(S, 'mgrcold');
+  if (C.HI && C.HI.me && C.HI.me(S) === 1) unlock(S, 'leader');
+  const f = S.p.fam; if (f) for (const q in f) if (q !== S.p.pos && f[q] >= 90) { unlock(S, 'newpos'); break; }
+  const sup = W.sup || {}; for (const k in sup) if (+sup[k] >= 7) { unlock(S, 'staff7'); break; }
 }
 function onMoment(S, x) {
   const st = stats(S);

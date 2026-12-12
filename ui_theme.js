@@ -64,7 +64,22 @@ U.UITHEMES = {
     dark: { bg: '#000000', p1: '#1c1c1e', p2: '#272729', p3: '#2c2c2e', ln: '#38383a', fg: '#f5f5f7', mu: '#a1a1a6', ac: '#2997ff', oa: '#ffffff' },
     shape: { r: 18, rs: 11, rb: 999, rc: 999 }, head: { tt: 'none', ls: '-.02em', w: 600 }, btn: 'accent' }
 };
-U.UITHEME_ORDER = ['base', 'fotmob', 'figma', 'framer', 'lambo', 'spacex', 'nike', 'apple'];
+// v76: 색만이 아니라 화면 구조가 다른 테마 — st(구조): box 상자 · line 줄 구분(상자 없음) · wire 테두리만 · flat 선 없는 면
+U.UITHEMES.paper = { n: '지면', d: '상자 없이 굵은 머리줄과 가는 구분선만 · 신문 지면처럼', en: ['inter', 'oswald'], st: 'line', lbl: 'caps',
+  light: { bg: '#f7f4ec', p1: '#f7f4ec', p2: '#efeadd', p3: '#e5dfcf', ln: '#d6cfbd', fg: '#1b1a17', mu: '#6b665a', ac: '#b3261e', oa: '#ffffff' },
+  dark: { bg: '#121212', p1: '#121212', p2: '#1b1b1b', p3: '#262626', ln: '#3a3a3a', fg: '#f1efe8', mu: '#a29e92', ac: '#ff5a4e', oa: '#121212' },
+  shape: { r: 0, rs: 2, rb: 2, rc: 2, sharp: 1 }, head: { tt: 'uppercase', ls: '.03em', w: 600 }, btn: 'ghost', btt: 1 };
+U.UITHEMES.wire = { n: '와이어', d: '바탕 없는 얇은 테두리 상자 · 고정폭 라벨 · 설계도 같은 화면', en: ['space', 'jet'], st: 'wire', lbl: 'mono',
+  dark: { bg: '#0a0f14', p1: '#0a0f14', p2: '#0f161d', p3: '#16212b', ln: '#2b3a47', fg: '#d9f2ff', mu: '#7d97a8', ac: '#38e1b0', oa: '#04130e' },
+  light: { bg: '#f4f8fb', p1: '#f4f8fb', p2: '#eaf1f6', p3: '#dde8ef', ln: '#9fb4c2', fg: '#0d2230', mu: '#4f6676', ac: '#0a8a6a', oa: '#ffffff' },
+  shape: { r: 2, rs: 2, rb: 2, rc: 2 }, head: { tt: 'none', ls: '0', w: 600 }, btn: 'ghost' };
+U.UITHEMES.tile = { n: '타일', d: '선 하나 없이 색 면으로만 나눈 큰 타일 · 넉넉한 여백', en: ['dmsans', 'dmsans'], st: 'flat',
+  dark: { bg: '#15171c', p1: '#1f232b', p2: '#2a2f39', p3: '#353b47', ln: 'transparent', fg: '#f3f4f6', mu: '#9aa1ad', ac: '#ff8a3d', oa: '#1a0d03' },
+  light: { bg: '#e9ecf1', p1: '#ffffff', p2: '#f1f3f7', p3: '#e3e7ee', ln: 'transparent', fg: '#111318', mu: '#5d6572', ac: '#e2600f', oa: '#ffffff' },
+  shape: { r: 22, rs: 14, rb: 14, rc: 10 }, head: { tt: 'none', ls: '-.02em', w: 700 }, btn: 'accent' };
+U.UITHEME_ORDER = ['base', 'fotmob', 'figma', 'framer', 'lambo', 'spacex', 'nike', 'apple', 'paper', 'wire', 'tile'];
+U.STRUCTS = [['theme', '테마 기본'], ['box', '상자'], ['line', '줄 구분'], ['wire', '테두리만'], ['flat', '면 (선 없음)']];
+U.structNow = () => { const v = C.cfg.struct; return v && v !== 'theme' ? v : (U.UITHEMES[U.themeKey()].st || 'box'); };
 
 // ---------- 색 계산 ----------
 const hex = c => { c = String(c || '').trim(); if (/^#[0-9a-f]{3}$/i.test(c)) c = '#' + c.slice(1).split('').map(x => x + x).join(''); return /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null; };
@@ -94,7 +109,7 @@ U.themeColors = function (tk, md) {
 let enLoaded = '';
 U.themeApply = function () {
   const de = document.documentElement, cfg = C.cfg, tk = U.themeKey(), T = U.UITHEMES[tk], md = U.themeMode(), K = U.themeColors(tk, md);
-  de.dataset.theme = tk; de.dataset.mode = K.light ? 'light' : 'dark'; de.dataset.skin = 'base';
+  de.dataset.theme = tk; de.dataset.mode = K.light ? 'light' : 'dark'; de.dataset.skin = 'base'; de.dataset.struct = U.structNow();
   de.toggleAttribute('data-sharp', !!T.shape.sharp); de.dataset.btn = T.btn; de.dataset.lblstyle = T.lbl || '';
   const st = de.style, set = (k, v) => v == null || v === '' ? st.removeProperty(k) : st.setProperty(k, v);
   set('--bg', K.bg); set('--panel', K.p1); set('--panel2', K.p2); set('--panel3', K.p3); set('--line', K.ln); set('--fg', K.fg); set('--mute', K.mu);
@@ -113,7 +128,7 @@ U.themeApply = function () {
   set('--font-body', body); set('--font-head', head);
   set('--font-brand', fam(eh) ? head : "'Barlow Condensed','Arial Narrow'," + KR + ',' + KR_FB);
   set('--font-lbl', T.lbl === 'mono' && !(cfg.fontEn && cfg.fontEn !== 'theme') ? "'JetBrains Mono'," + KR + ',' + KR_FB : null);
-  de.dataset.font = cfg.font || 'pretendard'; de.dataset.hbig = T.head.big ? '1' : '';
+  de.dataset.font = cfg.font || 'pretendard'; if (T.head.big) de.dataset.hbig = '1'; else delete de.dataset.hbig; // v76: 빈 값도 [data-hbig]에 걸려 모든 테마의 상자 제목이 커지던 문제
   const need = [...new Set([eb, eh, T.lbl === 'mono' ? 'jet' : null].map(k => k && U.EN_FONTS[k] && U.EN_FONTS[k][2]).filter(Boolean))];
   const url = need.length ? 'https://fonts.googleapis.com/css2?' + need.map(f => 'family=' + f).join('&') + '&display=swap' : '';
   if (url !== enLoaded) { enLoaded = url; let ln = document.getElementById('enfontcss'); if (!ln) { ln = document.createElement('link'); ln.id = 'enfontcss'; ln.rel = 'stylesheet'; ln.crossOrigin = 'anonymous'; document.head.appendChild(ln); } if (url) ln.href = url; else ln.removeAttribute('href'); }

@@ -1326,7 +1326,14 @@ function shotProgress(M) {
 // ---------- 태클 / 몸싸움 ----------
 function duels(M) {
   const b = M.ball, c = b.owner, r = M.rng; if (!c || b.held) return;
-  if (M.dirSafe != null && c.team.side === M.dirSafe) return; // Road to Legend: 연출 중 공격 팀은 빼앗기지 않음
+  // Road to Legend: 연출 중 공격 팀은 빼앗기지 않음 — v76: 대신 수비는 그대로 붙어 태클을 시도하고, 공격수가 제치는 장면(빗나간 태클)으로 보여 준다
+  if (M.dirSafe != null && c.team.side === M.dirSafe) { const O0 = opp(M, c.team); for (const d of active(O0)) { if (d.stun > 0 || d.code === 'GK' || (d.dirTk && M.t - d.dirTk < 2.5)) continue; const dist = hyp(d.x - c.x, d.y - c.y); if (dist > 1.7) continue;
+      const fx = Math.cos(c.face), fy = Math.sin(c.face), dot = ((d.x - c.x) * fx + (d.y - c.y) * fy) / (dist || 1);
+      if (r() > (dot > .3 ? 1.6 : .7) * DT) continue;
+      d.dirTk = M.t; const slide = dist > 1.1 && r() < .45; setAnim(d, slide ? 3 : 2); d.stun = slide ? 1.2 : .55; O0.st.tackles++; d.r.tkl++; c.r.drb++; d.r.beaten = (d.r.beaten || 0) + 1;
+      // 공격수는 태클 반대쪽으로 몸을 틀며 빠져나간다
+      const sx = -(d.y - c.y) / (dist || 1), sy = (d.x - c.x) / (dist || 1), sg = (sx * fx + sy * fy) >= 0 ? 1 : -1;
+      c.vx = c.vx * .7 + sx * sg * 2.6 + fx * 1.2; c.vy = c.vy * .7 + sy * sg * 2.6 + fy * 1.2; c.takeOn = M.t; return; } return; }
   const T = c.team, O = opp(M, T);
   for (const d of active(O)) {
     if (d.stun > 0) continue;

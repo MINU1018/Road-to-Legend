@@ -76,7 +76,7 @@ function subPairs(list) {
   const out = new Map(), used = new Set();
   const ins = list.filter(p => !p.start).sort((a, b) => a.on - b.on);
   for (const p of ins) {
-    const c = list.filter(q => q !== p && !used.has(q) && q.off === p.on && !q.rOut);
+    const c = list.filter(q => q !== p && !used.has(q) && (q.off === p.on || (p.on > 90 && q.off >= 90 && q.off < p.on && q.sl === p.sl)) && !q.rOut); // v76: 추가 시간(91분~) 교체는 90분까지 뛴 같은 자리 선수와 짝
     const q = c.find(x => p.sl != null && x.sl === p.sl) || c.find(x => (x.pos || '') === (p.pos || '')) || c[0];
     if (q) { out.set(p, q); used.add(q); }
   }
@@ -257,7 +257,7 @@ U.showMatch = function (o) {
       h('button', { class: 'btn ghost sm mclose', onclick: () => close() }, '닫기'));
     const ctx = o.ctx || null;
     const stLbl = !ctx ? null : ctx.lg ? '순위' : ctx.grp === 'CONT' && /리그 페이즈/.test(ctx.stage || '') ? '순위' : ctx.grp === 'INTL' && /조별/.test(ctx.stage || '') ? '조 순위' : '대진·현황';
-    const TABS = [['facts', '경기'], hasLn ? ['lineup', '라인업'] : null, hasLn ? ['stats', '통계'] : null, stLbl ? ['table', stLbl] : null, ['h2h', '상대 전적']].filter(Boolean);
+    const TABS = [['facts', '경기'], ['tick', '중계'], hasLn ? ['lineup', '라인업'] : null, hasLn ? ['stats', '통계'] : null, stLbl ? ['table', stLbl] : null, ['h2h', '상대 전적']].filter(Boolean);
     if (!TABS.some(t => t[0] === v.tab)) v.tab = 'facts';
     const tabs = h('div', { class: 'mtabs' });
     const body = h('div', { class: 'body mbody' });
@@ -271,6 +271,7 @@ U.showMatch = function (o) {
       try {
         if (v.pl) playerSheet(body);
         else if (v.tab === 'facts') facts(body);
+        else if (v.tab === 'tick') tickerTab(body);
         else if (v.tab === 'lineup') lineupTab(body);
         else if (v.tab === 'stats') statsTab(body);
         else if (v.tab === 'table') tableTab(body);
@@ -309,7 +310,7 @@ U.showMatch = function (o) {
           : h('div', { class: 'mev ' + (x.s ? 'r' : 'l'), style: { '--tc': col[x.s] } }, h('span', { class: 'mm' }, U.fmtMin(x.m, x.et)), h('span', { class: 'mi k' + x.e.k }, ICON[x.e.k]),
             h('span', null, pname(x.e.p, close), h('span', { class: 'mute' }, ` · ${KIND[x.e.k]}${fkOf(x.e) ? ' (직접 프리킥)' : ''}`), x.e.a ? h('span', { class: 'mute evast' }, ' · ', U.bootIcon(14), ' ', pname(x.e.a, close)) : null),
             hasLn && U.goalReplay && 'gpo'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '골 장면 다시보기', onclick: ev => { ev.stopPropagation(); replay(x.e); } }, '▶')
-            : hasLn && U.openMatchScene && 'yr2'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '장면 다시보기', onclick: ev => { ev.stopPropagation(); U.openMatchScene(o, { m: x.m, e: x.e }); } }, '▶') : null));
+            : hasLn && U.openMatchScene && 'r2'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '장면 다시보기', onclick: ev => { ev.stopPropagation(); U.openMatchScene(o, { m: x.m, e: x.e }); } }, '▶') : null));
         const etI = tl.findIndex(x => x.et); if (etI >= 0) rows.splice(etI, 0, h('div', { class: 'mht' }, '연장전'));
         if (ht > 0) rows.splice(ht, 0, h('div', { class: 'mht' }, '하프타임'));
         const nG = d.ev.filter(e => 'gpo'.includes(e.k)).length;
@@ -382,6 +383,61 @@ U.showMatch = function (o) {
       B.append(h('div', { class: 'mute', style: { fontSize: '11px' } }, '포메이션과 자리는 감독이 그 경기에 짠 배치입니다. 원래 포지션이 아닌 자리에 서면 그만큼 기량이 덜 나옵니다. 선수를 누르면 경기 세부 기록.'));
     }
     function crestOf(sd) { const id = sd ? o.b : o.a; return o.nat ? U.natCrest(id, 18) : crest(w.clubs[id] || null, 18); }
+    // ---------- v76: 중계 (FotMob 티커식) — 주요 장면 카드 + 해설 한 줄 + 골은 슈팅 지표 ----------
+    function tickerTab(B) {
+      const M = hasLn ? getMs() : null, shots = M ? M.shots : [], it = [], nm = id => shortName(nameOf(id)), tn = sd => tname(sd);
+      const shotOf = e => shots.find(z => z.res === '골' && z.m === e.m && z.s === e.s && (z.p === e.p || e.k === 'o'));
+      const cnt = [0, 0];
+      const evs = d.ev.slice().sort((a, b) => ((a.et ? 1000 : 0) + a.m) - ((b.et ? 1000 : 0) + b.m));
+      for (const e of evs) {
+        if ('gpo'.includes(e.k)) { cnt[e.s]++; it.push({ k: 'goal', m: e.m, et: e.et, s: e.s, e, sc: cnt.slice(), z: shotOf(e) }); }
+        else if (e.k === 'y') it.push({ k: 'y', m: e.m, et: e.et, s: e.s, e });
+        else if ('r2'.includes(e.k)) it.push({ k: 'r', m: e.m, et: e.et, s: e.s, e });
+      }
+      if (hasLn) {
+        for (const sd of [0, 1]) for (const [pin, pout] of subPairs(d.ln[sd])) it.push({ k: 'sub', m: pin.on, s: sd, pin: pin.id, pout: pout.id });
+        for (const z of shots) if (z.res !== '골' && (z.big || z.xg >= .22 || z.res === '골대' || (z.res === '선방' && (z.xgot || 0) >= .3))) it.push({ k: 'shot', m: z.m, s: z.s, z });
+        for (const x of M.vars || []) it.push({ k: 'var', m: x.m, s: x.s, x });
+      }
+      const half = it.some(x => x.m > 45), end = Math.max(90, ...it.map(x => x.m));
+      it.push({ k: 'ko', m: 0, ord: -1 }); if (half) it.push({ k: 'ht', m: 45, ord: .5 }); it.push({ k: 'ft', m: end, ord: 99 });
+      const key = x => (x.et ? 1000 : 0) + x.m + (x.ord != null ? x.ord * .01 : 0) + (x.k === 'ft' ? 5 : 0);
+      it.sort((a, b) => key(a) - key(b));
+      if (v.tkOrd !== 'asc') it.reverse();
+      const only = v.tkF === 'key';
+      const sitT = z => z ? (z.sit === '페널티킥' ? '페널티킥으로' : z.fk ? '직접 프리킥으로' : z.type === '헤더' ? '헤더로' : `${z.type}${/발$/.test(z.type) ? '' : ''} 슈팅으로`) : '';
+      const where = z => !z ? '' : z.sit === '페널티킥' ? '' : z.dx >= 18 ? '먼 거리에서 ' : z.inBox ? '박스 안에서 ' : '';
+      const ctx = z => !z ? '' : z.sit === '코너킥' ? '코너킥 상황, ' : z.sit === '세트피스' && !z.fk ? '세트피스 상황, ' : z.sit === '역습' ? '빠른 역습, ' : '';
+      const mini = z => { if (!z || z.dx == null) return null; const x = 34 + Math.max(-30, Math.min(30, z.dy)), y = Math.min(32, z.dx);
+        return U.svg(`<svg viewBox="0 -3 68 38" class="tkpitch" aria-hidden="true"><rect x="0" y="-3" width="68" height="38" rx="2" fill="#1b1f27"/><g fill="none" stroke="rgba(255,255,255,.22)" stroke-width=".35"><rect x="13.84" y="0" width="40.32" height="16.5"/><rect x="24.84" y="0" width="18.32" height="5.5"/><path d="M26.7 16.5 A9.15 9.15 0 0 0 41.3 16.5"/><line x1="0" y1="0" x2="68" y2="0"/></g><rect x="30.34" y="-1.6" width="7.32" height="1.6" fill="none" stroke="rgba(255,255,255,.5)" stroke-width=".35"/><line x1="${x}" y1="${y}" x2="${34 + (z.gy || 0)}" y2="0" stroke="${col[z.s]}" stroke-width=".5" stroke-dasharray="1 .8" opacity=".8"/><circle cx="${x}" cy="${y}" r="${1 + Math.sqrt(z.xg || .05) * 1.6}" fill="${col[z.s]}" stroke="#fff" stroke-width=".35"/></svg>`); };
+      const kv = pairs => h('div', { class: 'tkkv' }, ...pairs.filter(Boolean).map(([l, x]) => h('div', null, h('span', { class: 'mute' }, l), h('b', null, x))));
+      const row = (x, ...kids) => h('div', { class: 'tkit tk-' + x.k, style: x.s != null ? { '--tc': col[x.s] } : null }, h('div', { class: 'tkm' }, x.k === 'ft' || x.k === 'ht' || x.k === 'ko' ? '' : U.fmtMin(x.m, x.et)), h('div', { class: 'tkb' }, ...kids));
+      const out = [];
+      for (const x of it) {
+        if (x.k === 'ko') out.push(h('div', { class: 'tksep' }, '킥오프'));
+        else if (x.k === 'ht') out.push(h('div', { class: 'tksep' }, `하프타임 · ${(() => { const c = [0, 0]; for (const e of d.ev) if ('gpo'.includes(e.k) && e.m <= 45 && !e.et) c[e.s]++; return c.join(' - '); })()}`));
+        else if (x.k === 'ft') out.push(h('div', { class: 'tksep ft' }, `경기 종료 · ${o.ga} - ${o.gb}`));
+        else if (x.k === 'goal') { const e = x.e, z = x.z, og = e.k === 'o';
+          const line = og ? `${nm(e.p)}의 자책골. ${tn(x.s)}이(가) 앞서 나갑니다.`.replace('앞서 나갑니다', x.sc[x.s] > x.sc[1 - x.s] ? '리드를 잡습니다' : x.sc[x.s] === x.sc[1 - x.s] ? '균형을 맞춥니다' : '한 골 따라붙습니다')
+            : `${ctx(z)}${e.a ? nm(e.a) + '의 패스를 받은 ' : ''}${nm(e.p)}, ${where(z)}${sitT(z) || '마무리'} 골망을 흔듭니다. ${x.sc[x.s] > x.sc[1 - x.s] ? (x.sc[1 - x.s] === x.sc[x.s] - 1 && x.sc[x.s] > 1 ? '다시 앞서 나갑니다.' : '리드를 잡습니다.') : x.sc[x.s] === x.sc[1 - x.s] ? '동점을 만듭니다.' : '한 골 따라붙습니다.'}`;
+          out.push(row(x, h('div', { class: 'tkgoal' }, h('div', { class: 'tkgh' }, h('b', { class: 'tkgl' }, og ? '자책골' : '골!'), crestOf(x.s), h('span', { class: 'tksc' }, `${x.sc[0]} - ${x.sc[1]}`), U.goalReplay && hasLn ? h('button', { class: 'rpbtn', title: '골 장면 다시보기', onclick: ev => { ev.stopPropagation(); replay(e); } }, '▶') : null),
+            h('div', { class: 'tkgn' }, pname(e.p, close), e.a ? h('span', { class: 'mute' }, ' · 도움 ', pname(e.a, close)) : null),
+            h('p', { class: 'tktx' }, line),
+            z && !og ? h('div', { class: 'tkshot' }, mini(z), kv([['xG', (z.xg || 0).toFixed(2)], z.xgot != null ? ['xGOT', z.xgot.toFixed(2)] : null, ['슈팅', z.type || '-'], ['상황', z.fk ? '직접 프리킥' : z.sit || '-'], ['거리', z.dx != null ? Math.round(Math.hypot(z.dx, z.dy || 0)) + 'm' : '-']])) : null))); }
+        else if (only) continue;
+        else if (x.k === 'y') out.push(row(x, h('div', { class: 'tkline' }, h('span', { class: 'mi ky' }, ICON.y), h('b', null, pname(x.e.p, close)), h('span', { class: 'mute' }, ` · 경고 (${tn(x.s)})`))));
+        else if (x.k === 'r') out.push(row(x, h('div', { class: 'tkline tkred' }, h('span', { class: 'mi kr' }, ICON.r), h('b', null, pname(x.e.p, close)), h('span', { class: 'mute' }, ` · ${x.e.k === '2' ? '경고 누적 퇴장' : '퇴장'} — ${tn(x.s)}은(는) 10명으로 싸웁니다`))));
+        else if (x.k === 'sub') out.push(row(x, h('div', { class: 'tkline tksub' }, h('span', { class: 'tkin' }, '▲ ', pname(x.pin, close)), h('span', { class: 'tkout mute' }, '▼ ', pname(x.pout, close)), h('span', { class: 'mute' }, ` · ${tn(x.s)} 교체`))));
+        else if (x.k === 'var') out.push(row(x, h('div', { class: 'tkline' }, h('span', { class: 'chip bad' }, 'VAR'), h('span', null, ` ${nm(x.x.p)}의 골 취소 — ${x.x.why}`))));
+        else if (x.k === 'shot') { const z = x.z, gk = z.gk ? nm(z.gk) : '골키퍼';
+          const t = z.res === '선방' ? `${nm(z.p)}의 ${z.type === '헤더' ? '헤더' : '슈팅'}, ${gk}의 선방에 막힙니다.` : z.res === '골대' ? `${nm(z.p)}의 슈팅이 골대를 때립니다!` : z.res === '막힘' ? `${nm(z.p)}의 슈팅, 수비 몸에 맞고 나갑니다.` : `${z.big ? '결정적인 기회! ' : ''}${nm(z.p)}의 ${z.type === '헤더' ? '헤더' : '슈팅'}이 골문을 벗어납니다.`;
+          out.push(row(x, h('div', { class: 'tkline' }, crestOf(x.s), h('span', null, ' ' + t), h('span', { class: 'chip' }, `xG ${(z.xg || 0).toFixed(2)}`)))); }
+      }
+      B.append(h('div', { class: 'tkbar' }, h('div', { class: 'seg' }, ...[['all', '전체'], ['key', '골만']].map(([k, l]) => h('button', { class: (v.tkF || 'all') === k ? 'on' : '', onclick: () => { v.tkF = k; render(); } }, l))),
+        h('div', { class: 'seg' }, ...[['desc', '최신순'], ['asc', '처음부터']].map(([k, l]) => h('button', { class: (v.tkOrd || 'desc') === k ? 'on' : '', onclick: () => { v.tkOrd = k; render(); } }, l)))),
+        h('div', { class: 'tklist' }, ...out),
+        ...(!hasLn ? [h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '하부 리그 경기라 슈팅·교체 기록 없이 골·카드만 중계합니다.')] : []));
+    }
     // ---------- 통계 ----------
     function statsTab(B) {
       const M = getMs(), hf = v.hf;
@@ -450,7 +506,11 @@ U.showMatch = function (o) {
       const info = playerInfo(p.id);
       B.append(nav, h('div', { class: 'pshead' }, h('div', { class: 'pst' }, h('div', { class: 'psn' }, pname(p.id, close), p.id === mom ? h('span', { class: 'momb', title: '경기 최우수 선수' }, ' ★ MOM') : null),
         h('div', { class: 'mute', style: { fontSize: '12px', display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } }, crestOf(p.s), tname(p.s), ' · ', p.pos || '', info.nat ? [' · ', U.flag(info.nat, 16), ' ', C.natName(info.nat)] : null, info.age ? ` · ${info.age}세` : '')),
-        h('div', { class: 'psr' }, h('span', { class: 'rt big ' + (p.rt >= 8 ? 'r8' : p.rt >= 7 ? 'r7' : p.rt >= 6 ? 'r6' : 'r5') }, (+p.rt).toFixed(1)), h('small', { class: 'mute' }, '평점'))));
+        h('div', { class: 'psr click', title: '평점 이유 보기', onclick: () => { v.why = !v.why; render(); } }, h('span', { class: 'rt big ' + (p.rt >= 8 ? 'r8' : p.rt >= 7 ? 'r7' : p.rt >= 6 ? 'r6' : 'r5') }, (+p.rt).toFixed(1)), h('small', { class: 'mute' }, v.why ? '평점 ▴' : '평점 ▾'))));
+      // v76: 평점을 누르면 올린 이유·깎인 이유
+      if (v.why) { const gs = p.s ? [o.gb, o.ga] : [o.ga, o.gb], res = Math.sign(gs[0] - gs[1]), mine = e => e.p === p.id;
+        const cards = { y: d.ev.some(e => mine(e) && e.k === 'y'), r: d.ev.some(e => mine(e) && 'r2'.includes(e.k)), og: d.ev.some(e => mine(e) && e.k === 'o'), pm: d.ev.some(e => mine(e) && e.k === 'pm') };
+        B.append(h('div', { class: 'msec rwhyb' }, h('h4', null, '평점 이유'), U.rateChips(U.rateWhy(p, res, cards)))); }
       // 하이라이트
       const hl = highlights(M, p); if (hl.length) B.append(h('div', { class: 'pshl' }, h('b', null, '하이라이트'), ...hl.map(x => h('div', null, '· ' + x))));
       // 히트맵
@@ -604,6 +664,44 @@ U.showMatch = function (o) {
   }, { clickClose: true, reopen: o._re || (o._re = () => U.showMatch(o)), theme: U.compTheme ? U.compTheme(o.title, (o.ctx && (o.ctx.key || o.ctx.stage)) || (o.nat ? 'A매치' : '')) : null });
 };
 const ATKR = new Set(['ST', 'W', 'AM']);
+// v76: 평점 이유 — 그 경기 기록에서 평점을 올린 요인·깎은 요인을 몇 개만 골라 칩으로 (초록 = 올린 이유, 빨강 = 깎인 이유)
+U.rateWhy = function (p, res, cards) {
+  const t = p.st || {}, role = p.role || 'CM', gk = role === 'GK', defr = gk || ['CB', 'FB', 'WB', 'DM'].includes(role), atk = ATKR.has(role), up = [], dn = [];
+  const add = (arr, w, txt) => { if (w > 0) arr.push([w, txt]); };
+  const pr = t.pass ? t.passA / t.pass : 0;
+  if (t.g) add(up, 10 + t.g, t.g >= 3 ? `해트트릭 (${t.g}골)` : t.g === 2 ? '멀티골' : '득점');
+  if (t.a) add(up, 8 + t.a, t.a >= 2 ? `도움 ${t.a}개` : '도움');
+  if (!t.g && t.xg >= .8) add(dn, 3 + t.xg, `결정력 부족 (xG ${t.xg.toFixed(2)}, 무득점)`);
+  if (t.bigC >= 2 || t.kp >= 4) add(up, 4 + t.kp * .4, `기회 창출 ${t.kp}회`);
+  else if (t.kp >= 2 && !t.a) add(up, 2, `기회 창출 ${t.kp}회`);
+  if (t.drbT >= 3 && t.drb / t.drbT >= .6) add(up, 2 + t.drb * .5, `드리블 성공 ${t.drb}/${t.drbT}`);
+  if (t.disp >= 4) add(dn, 1.5 + t.disp * .3, `볼 소유권 상실 ${t.disp}회`);
+  const pLo = { GK: .5, CB: .78, FB: .7, WB: .7, DM: .78, CM: .76, ST: .6, W: .65, AM: .7 }[role] || .72, pHi = gk ? .85 : pLo + .14;
+  if (t.pass >= 15 && pr >= pHi) add(up, 2 + (pr - pHi) * 30, `패스 성공률 ${Math.round(pr * 100)}%`);
+  else if (t.pass >= 12 && pr < pLo) add(dn, 2 + (pLo - pr) * 25, `패스 성공률 ${Math.round(pr * 100)}%`);
+  if (!gk && t.def >= 7) add(up, 2 + t.def * .25, `수비 활동 ${t.def}회`);
+  if (!gk && t.duelW >= 8) add(up, 1.5 + t.duelW * .15, `볼 경합 승리 ${t.duelW}회`);
+  if (t.past >= 3) add(dn, 1.5 + t.past * .5, `드리블 돌파 허용 ${t.past}회`);
+  if (t.sh >= 4 && !t.sot) add(dn, 2, `슈팅 ${t.sh}회 모두 빗나감`);
+  if (gk && t.sav >= 4) add(up, 3 + t.sav * .5, `선방 ${t.sav}회`);
+  if (gk && t.prev >= .5) add(up, 3 + t.prev * 2, `실점 방지 +${t.prev.toFixed(2)}`);
+  if (gk && t.prev <= -.5) add(dn, 3 - t.prev * 2, `실점 방지 ${t.prev.toFixed(2)}`);
+  if (defr && t.conc === 0 && p.min >= 60) add(up, gk ? 5 : 3, '무실점');
+  if (defr && t.conc >= 3) add(dn, 2 + t.conc * .5, `${t.conc}실점`);
+  if (cards && cards.r) add(dn, 12, '퇴장');
+  if (cards && cards.y) add(dn, 2, '경고');
+  if (cards && cards.og) add(dn, 8, '자책골');
+  if (cards && cards.pm) add(dn, 6, 'PK 실축');
+  if (res > 0 && p.min >= 45) add(up, 1.2, '팀 승리');
+  if (res < 0 && p.min >= 45) add(dn, 1.2, '팀 패배');
+  if (p.min < 30 && !t.g && !t.a) add(dn, .5, `짧은 출전 (${p.min}분)`);
+  const by = a => a.sort((x, y) => y[0] - x[0]).map(x => x[1]);
+  return { up: by(up).slice(0, 3), dn: by(dn).slice(0, 3) };
+};
+U.rateChips = function (r) {
+  if (!r.up.length && !r.dn.length) return h('div', { class: 'mute', style: { fontSize: '12px' } }, '두드러진 요인 없이 평균적인 경기');
+  return h('div', { class: 'chg evfx rwhy' }, ...r.up.map(t => h('span', { class: 'chip good' }, '▲ ' + t)), ...r.dn.map(t => h('span', { class: 'chip bad' }, '▼ ' + t)));
+};
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // 시즌 경기 기록 불러오기 (화면이 먼저 그려지고, 다 불러오면 다시 그린다)
 U.withMx = function (label, onReady) {

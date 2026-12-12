@@ -880,6 +880,7 @@ function mgrView(s, root, name) {
   if (allT.length) root.append(h('div', { class: 'sec' }, h('h3', null, `우승 ${allT.length}회`), h('div', { class: 'in chg' }, ...allT.sort((a, b) => a[0][0] < b[0][0] ? 1 : -1).map(([t, cid]) => h('span', { class: 'chip gold' + (w.clubs[cid] ? ' lnk' : ''), onclick: w.clubs[cid] ? () => U.openClub(cid) : null }, `${t[0]} ${t[1]} · ${(w.clubs[cid] || {}).name || ''}`)))));
 }
 function clubSquad(s, root, id, d) {
+  { const c0 = s.w.clubs[id]; if (c0 && C.youthFill) C.youthFill(s.w, c0); } // v76: 유스 인원 (이번 시즌 아직 안 채웠으면)
   const w = s.w, c = w.clubs[id];
   // 스쿼드
   const sq = C.squadOf(w, c, s.w.year).slice().sort((a, b) => (POSORD[a.pos] - POSORD[b.pos]) || b.ovr - a.ovr);

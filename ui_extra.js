@@ -50,7 +50,7 @@ U.loadAch = async function () {
   // 진행 중 커리어에 있던 기록도 합친다
   const s = S(); if (s && s.ach) for (const id in s.ach) if (!C.ach.global[id]) C.ach.global[id] = { t: Date.now(), who: s.p.name, age: s.ach[id].age };
 };
-U.achCount = () => C.ach ? `${Object.keys(C.ach.global || {}).filter(id => C.ach.byId[id]).length}/${C.ach.LIST.length}` : '';
+U.achCount = () => { if (!C.ach) return ''; const L = C.ach.listFor ? C.ach.listFor(S()) : C.ach.LIST, g = C.ach.global || {}; return `${L.filter(a => g[a.id]).length}/${L.length}`; };
 let achBox = null;
 function achToast(a) {
   if (!achBox) { achBox = h('div', { class: 'achbox' }); document.body.append(achBox); }
@@ -62,6 +62,8 @@ function achToast(a) {
 }
 U.flushAch = function () {
   const s = S(); if (!s || !s.achQ || !s.achQ.length || !C.ach) return;
+  // v76: 진행 중이거나 경기 결과·선택 팝업이 떠 있으면 미룬다 — 결과를 보기 전에 도전과제로 알게 되지 않게
+  if ((U.st && U.st.simming) || document.querySelector('.ov') || U._achHold > Date.now()) return;
   const q = s.achQ.splice(0); let changed = false;
   q.forEach((id, i) => {
     const a = C.ach.byId[id]; if (!a) return;
@@ -79,7 +81,7 @@ function medal(tier, size = 44) {
 U.pages.ach = function (standalone) {
   const s = S();
   const root = h('div', { class: 'wrap prof screen' });
-  const L = C.ach.LIST, glob = C.ach.global || {}, mine = (s && s.ach) || {};
+  const L = C.ach.listFor ? C.ach.listFor(s) : C.ach.LIST, glob = C.ach.global || {}, mine = (s && s.ach) || {}; // v76: 지금 커리어에 맞는 과제만
   const got = L.filter(a => glob[a.id]).length;
   const tc = t => L.filter(a => a.tier === t && glob[a.id]).length + '/' + L.filter(a => a.tier === t).length;
   if (standalone) root.append(h('div', null, h('button', { class: 'btn ghost sm', onclick: () => U.go('home') }, '← 처음 화면')));

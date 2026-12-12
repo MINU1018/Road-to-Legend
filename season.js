@@ -205,6 +205,32 @@ function matchRating(p, st, res) {
   return +clamp(r, 3.2, 10).toFixed(1);
 }
 C.matchRating = matchRating;
+// v76: 평점 이유 — matchRating과 같은 항목을 묶어서 '올린 요인 · 깎은 요인'을 큰 순서로 (경기 기록 칩용, 무작위 흔들림은 제외)
+C.rateParts = function (pos, st, res) {
+  if (!st || !st.min) return { up: [], dn: [] };
+  const role = C.ROLE[pos] || 'CM', f = Math.max(st.min, 10) / 90, att = ['ST', 'W', 'AM'].includes(role), dr = ['CB', 'FB', 'DM', 'GK'].includes(role), P = [];
+  const a = (v, t) => { if (v) P.push([v, t]); }, n = k => st[k] || 0;
+  a(n('goals') * (att ? .82 : 1.05), n('goals') >= 3 ? `해트트릭 (${n('goals')}골)` : n('goals') === 2 ? '멀티골' : '득점');
+  a(n('assists') * .6, n('assists') >= 2 ? `도움 ${n('assists')}개` : '도움');
+  a(n('chances') * .09 + n('bigCh') * .12, `기회 창출 ${n('chances')}회${n('bigCh') ? ` (결정적 ${n('bigCh')})` : ''}`);
+  const sh = n('sot') * .06 - (n('shots') - n('sot')) * .025; a(sh, sh >= 0 ? `유효 슈팅 ${n('sot')}/${n('shots')}` : `슈팅 ${n('shots')}회 중 유효 ${n('sot')}`);
+  a(-(n('penTaken') - n('penGoals')) * .45, 'PK 실축');
+  const db = n('dribOk') * .07 - (n('dribAtt') - n('dribOk')) * .025; a(db, `드리블 ${n('dribOk')}/${n('dribAtt')}`);
+  const du = n('aerW') * .045 + n('duelW') * .025 - (n('duelA') - n('duelW')) * .018; a(du, `볼 경합 ${n('duelW')}/${n('duelA')}`);
+  { const D = [['태클', n('tackles'), .065], ['가로채기', n('ints'), .07], ['걷어내기', n('clear'), .03], ['슈팅 블록', n('blocks'), .08], ['볼 회수', n('recov'), .014], ['전방 압박 회수', n('ftRec'), .04]].filter(x => x[1]).sort((x, y) => y[1] * y[2] - x[1] * x[2]);
+    a(D.reduce((t, x) => t + x[1] * x[2], 0), '수비 기여 (' + D.slice(0, 2).map(x => `${x[0]} ${x[1]}`).join(' · ') + ')'); }
+  a(-n('disp') * .05, `볼 소유권 상실 ${n('disp')}회`); a(-n('dribPast') * .07, `돌파 허용 ${n('dribPast')}회`); a(-n('fouls') * .03, `반칙 ${n('fouls')}회`);
+  a(-n('yellow') * .2, '경고'); a(-n('red') * 1.3, '퇴장');
+  let ps = n('passOk') * .004 + n('thru') * .05 + n('longOk') * .015; const pr = n('passAtt') ? n('passOk') / n('passAtt') * 100 : 0;
+  if (n('passAtt') > 5) ps += (pr - RT[role][1]) * .012 * f; a(ps, `패스 정확도 ${Math.round(pr)}%${n('thru') ? ` · 스루패스 ${n('thru')}` : ''}`);
+  a(res > 0 ? .28 * f : res < 0 ? -.28 * f : 0, res > 0 ? '팀 승리' : '팀 패배');
+  if (dr) { a(st.cs ? (role === 'GK' ? .55 : .35) : 0, '무실점'); a(-n('concOn') * (role === 'GK' ? .2 : .12), `출전 중 ${n('concOn')}실점`); }
+  if (role === 'GK') a(n('saves') * .17 + n('gPrev') * .35 + n('claims') * .04, `선방 ${n('saves')}회`);
+  const m = st.min < 90 ? clamp(Math.sqrt(90 / Math.max(st.min, 10)), 1, st.min < 15 ? 1.25 : 1.5) : 1;
+  const up = P.filter(x => x[0] * m >= .12).sort((x, y) => y[0] - x[0]).slice(0, 3).map(x => x[1]);
+  const dn = P.filter(x => x[0] <= -.1).sort((x, y) => x[0] - y[0]).slice(0, 3).map(x => x[1]);
+  return { up, dn };
+};
 
 // ---------- 스쿼드 내 역할 ----------
 const ROLELABEL = { key: '핵심 선수', starter: '주전', rotation: '로테이션', backup: '백업', reserve: '스쿼드 외', youth: '유스' };

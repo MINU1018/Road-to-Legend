@@ -96,10 +96,10 @@ function defendTasks(S, out) {
   for (const q of danger) { let best = null, bd = 1e9; for (const d of D) { if (used.has(d)) continue; const dd = hyp(d.x - q.x, d.y - q.y); if (dd < bd) { bd = dd; best = d; } } if (!best || bd > 22) continue; used.add(best); const [x, y] = toGoal(q, 1.6); out.set(best, [x, y, .9]); }
 }
 // ---------- 이동 ----------
-function steer(p, tx, ty, urg) {
+function steer(p, tx, ty, urg, cap) {
   if (p.stun > 0) { p.stun -= DT; p.vx *= .86; p.vy *= .86; p.x += p.vx * DT; p.y += p.vy * DT; return; }
   const dx = tx - p.x, dy = ty - p.y, d = hyp(dx, dy);
-  const want = d < .25 ? 0 : Math.min(p.vmax * urg, d * 1.5);
+  const want = d < .25 ? 0 : Math.min(p.vmax * urg * (cap || 1), d * 1.5); // v76: 공을 가진 선수는 최고 속도의 84%까지 (몰고 뛰면 느리다)
   const ux = d ? dx / d : 0, uy = d ? dy / d : 0;
   let ax = (ux * want - p.vx) / DT, ay = (uy * want - p.vy) / DT;
   const sp = hyp(p.vx, p.vy), dec = want < sp, A = dec ? 7.5 : 4.6 + (1 - Math.min(1, sp / 6)) * 1.4, am = hyp(ax, ay);
@@ -171,10 +171,15 @@ function step(S, ctl) {
     if (tg) { [tx, ty, urg] = tg; }
     else if (b.owner === p) { tx = p.x; ty = p.y; urg = .2; }
     else { [tx, ty] = shapeTarget(S, p); const d = hyp(tx - p.x, ty - p.y); urg = S.mode === 'cele' ? .3 : d > 9 ? .85 : d > 4 ? .6 : .42; }
-    steer(p, tx, ty, urg);
+    // v76: 목표·급함을 부드럽게 따라간다 — 갑자기 멈췄다 갑자기 뛰는 움직임 대신 가속·감속이 이어지게 (순간이동·장면 전환은 바로)
+    if (p.sx == null || hyp(p.sx - tx, p.sy - ty) > 20) { p.sx = tx; p.sy = ty; p.su = urg; }
+    else { const k = tg ? .3 : .1; p.sx += (tx - p.sx) * k; p.sy += (ty - p.sy) * k; p.su += (urg - p.su) * (urg > p.su ? .1 : .22); }
+    steer(p, p.sx, p.sy, p.su, b.owner === p ? .84 : 1);
     const sp = hyp(p.vx, p.vy);
     if (b.owner === p && sp > .5) faceTo(p, Math.atan2(p.vy, p.vx)); else if (sp > 2.2) faceTo(p, Math.atan2(p.vy, p.vx)); else faceTo(p, Math.atan2(b.y - p.y, b.x - p.x));
   }
+  // v76: 몸이 겹치지 않게 (수비가 공 가진 선수 위에 포개져 따라붙던 모습 방지)
+  for (let i = 0; i < S.P.length; i++) { const p = S.P[i]; if (p.down > 0) continue; for (let j = i + 1; j < S.P.length; j++) { const q = S.P[j]; if (q.down > 0) continue; const dx = q.x - p.x, dy = q.y - p.y, d = hyp(dx, dy); if (d > 0 && d < .95) { const k = (.95 - d) / 2 / d; p.x -= dx * k; p.y -= dy * k; q.x += dx * k; q.y += dy * k; } } }
   stepBall(S);
   if (S.mode === 'play') control(S, S.ctlOpt);
   S.t += DT;
@@ -242,7 +247,7 @@ function scene(S, o) {
   const pen = o.sit === '페널티킥' || o.k === 'p', head = o.type === '헤더';
   const volley = pk === 'volley' || pk === 'bike' || pk === 'heel' || pk === 'scorp';
   const longS = pk === 'curl' || pk === 'rocket' || pk === 'chip' || pk === 'half';
-  const dx = pen ? 11 : clamp(o.dx != null ? o.dx : 8 + r() * 10, 3, 60), dyv = pen ? 0 : clamp(o.dy != null ? o.dy : (r() - .5) * 16, -25, 25);
+  const dx = pen ? 11 : clamp(o.dx != null ? o.dx : 8 + r() * 10, 3, head ? 12.5 : 60), dyv = pen ? 0 : clamp(o.dy != null ? o.dy : (r() - .5) * 16, -25, 25);
   const P = W(PL - dx, 34 + dyv);
   const gy = o.kind === 'post' ? 34 + (r() < .5 ? 1 : -1) * POST : o.kind === 'miss' ? 34 + (r() < .5 ? 1 : -1) * (POST + .6 + r() * 3) : 34 + clamp(dyv * .1 + (r() < .5 ? -1 : 1) * (.8 + r() * 2.4), -3.3, 3.3);
   const GL = W(o.kind === 'miss' ? PL + 2.5 : PL + .1, gy);
@@ -254,21 +259,28 @@ function scene(S, o) {
   const near = (L, q) => L.slice().sort((p1, p2) => hyp(p1.x - q.x, p1.y - q.y) - hyp(p2.x - q.x, p2.y - q.y));
   const oppDist = q => D.reduce((m, p) => Math.min(m, hyp(p.x - q.x, p.y - q.y)), 99);
   const takeBall = w0 => { const b = S.ball; if (b.owner) b.owner.stun = .5; b.owner = w0; b.fl = null; b.roll = null; S.poss = atk; w0.recvT = S.t; return w0; };
-  const setPiece = (bx, by, taker, layout) => { S.mode = 'dead'; S.ball.x = bx; S.ball.y = by; S.ball.z = .11; S.ball.fl = null; S.ball.owner = null; S.poss = atk; layout(); S.ball.owner = taker; taker.x = bx - S.dirs[atk] * .6; taker.y = by; taker.vx = taker.vy = 0; taker.recvT = S.t; };
+  // v76: 세트피스는 각자 자리로 걸어 들어가는 준비 동작부터 — 지금 위치(대형)와 세트피스 자리 사이 45% 지점에서 출발해 걸어가고, 키커는 공 쪽으로 다가간다
+  let spTaker = null, spPend = null;
+  const setPiece = (bx, by, taker, layout) => { S.mode = 'dead'; S.ball.x = bx; S.ball.y = by; S.ball.z = .11; S.ball.fl = null; S.ball.owner = null; S.poss = atk;
+    const before = S.P.map(p => [p.x, p.y]); layout();
+    S.P.forEach((p, i) => { p.lx = p.x; p.ly = p.y; const [x0, y0] = before[i]; p.x = p.lx + (x0 - p.lx) * .45; p.y = p.ly + (y0 - p.ly) * .45; p.vx = p.vy = 0; p.sx = null; });
+    taker.lx = bx - S.dirs[atk] * .6; taker.ly = by; { const cx = 52.5 - bx, cy = 34 - by, d = hyp(cx, cy) || 1; taker.x = bx + cx / d * 7; taker.y = by + cy / d * 7; }
+    spTaker = taker; };
+  const spSetup = dur => { spPend = { phase, sub, t0: S.t }; phase = 'setup'; sub = { t: S.t + dur }; };
   // ---- 시작 배치 ----
   let phase = 'build', passes = 0, minPass = counter ? 1 + Math.floor(r() * 2) : sit === 'red' ? 2 : 2 + Math.floor(r() * 3), last = null, scorerGo = false, endT = 0, t0 = S.t, sub = null;
   if (sit === 'pen') {
     setPiece(...W(PL - 11, 34), scorer, () => { for (const p of S.P) { if (p === scorer) continue; if (p.gk && p.s === dfs) { const [x, y] = W(PL - .3, 34); p.x = x; p.y = y; continue; } if (p.gk) continue; const [tx] = F(p); if (tx > 86) { const [x, y] = W(84 - r() * 4, 20 + r() * 28); p.x = x; p.y = y; } } });
-    { const [x, y] = W(PL - 14.5, 34 + (r() - .5)); scorer.x = x; scorer.y = y; }
-    phase = 'pen'; sub = { t: S.t + 1.6 };
+    { const [x, y] = W(PL - 14.5, 34 + (r() - .5)); scorer.lx = x; scorer.ly = y; }
+    phase = 'pen'; sub = { t: S.t + 1.6 }; spSetup(2.8);
   } else if (sit === 'corner' || sit === 'setp') {
     const top = dyv < 0, cr = ast || near(outfield.filter(p => p !== scorer && (isW(p) || isM(p))), { x: P[0], y: P[1] })[0] || outfield.find(p => p !== scorer);
     const sp = sit === 'corner' ? W(PL - .4, top ? .4 : PW - .4) : W(clamp(PL - dx - 24, 50, 82), clamp(34 + dyv + (dyv >= 0 ? 14 : -14), 6, 62));
     setPiece(sp[0], sp[1], cr, () => cornerLayout(S, atk, scorer, P, top, r));
-    ast = cr; phase = 'wait'; sub = { t: S.t + 2.4, next: 'final' };
+    ast = cr; phase = 'wait'; sub = { t: S.t + 1.1, next: 'final' }; spSetup(3.2);
   } else if (sit === 'fk') {
     setPiece(P[0], P[1], scorer, () => fkLayout(S, atk, P, r));
-    phase = 'wait'; sub = { t: S.t + 2.4, next: 'shoot' };
+    phase = 'wait'; sub = { t: S.t + 1.2, next: 'shoot' }; spSetup(3.0);
   } else {
     // 열린 플레이: 수비 진영·미드필드에서 시작
     const sx = counter ? 30 + r() * 12 : sit === 'solo' ? clamp(PL - dx - 28 - r() * 10, 30, 60) : 18 + r() * 14, sy = 34 + (r() - .5) * 34;
@@ -293,6 +305,7 @@ function scene(S, o) {
     for (const q of outfield) {
       if (q === c) continue;
       if (q === scorer && (ast || !ready) && sit !== 'solo') continue; // 득점자는 마지막에
+      if (q === scorer && !ast && sit !== 'solo' && hyp(q.x - P[0], q.y - P[1]) > 22) continue; // v76: 혼자 마무리할 득점자는 슈팅 지점 22m 안에서 받는다 (50m 단독 돌파 방지)
       if (q === ast && !ready) continue;
       const d = hyp(q.x - c.x, q.y - c.y); const longOK = d <= 45 && (isW(q) || isF(q)) && r() < .12;
       if (d < 7 || (d > 28 && !longOK)) continue;
@@ -322,6 +335,20 @@ function scene(S, o) {
     if (phase === 'cele') { if (S2.celeCtl) S2.celeCtl(S2, tasks); return; }
     if (b.fl && b.fl.to && !b.owner) tasks.set(b.fl.to, [b.fl.x1, b.fl.y1, 1]);
     if (phase === 'end' || phase === 'shotFly') return;
+    // v76: 세트피스 준비 — 모두 자기 자리로 걸어가고 키커는 공 뒤에 선다. 다 서면 잠깐 멈췄다가 원래 순서대로
+    if (phase === 'setup') {
+      for (const p of S2.P) if (p.lx != null && p !== spTaker) tasks.set(p, [p.lx, p.ly, hyp(p.x - p.lx, p.y - p.ly) > 5 ? .6 : .35]);
+      if (spTaker) tasks.set(spTaker, [spTaker.lx, spTaker.ly, .45]);
+      const ready = !spTaker || hyp(spTaker.x - spTaker.lx, spTaker.y - spTaker.ly) < 1;
+      if ((S2.t >= sub.t && ready) || S2.t >= sub.t + 2.5) {
+        const sh = S2.t - spPend.t0; phase = spPend.phase; sub = spPend.sub; if (sub && sub.t != null) sub.t += sh; spPend = null;
+        if (phase !== 'pen' && spTaker) { b.owner = spTaker; spTaker.recvT = S2.t; }
+        S2.spHold = S2.t + (sub && sub.t != null ? sub.t - S2.t : 0) + 1.3;
+      }
+      return;
+    }
+    // 세트피스 직후 잠깐은 정해 둔 자리에서 출발 (곧바로 대형으로 흩어지지 않게)
+    if (S2.spHold && S2.t < S2.spHold) for (const p of S2.P) if (p.lx != null && p !== c && p !== scorer && !(b.fl && b.fl.to === p)) { const g = p.s === atk ? S2.dirs[atk] * (S2.t > S2.spHold - 1.3 ? 1.5 : 0) : 0; tasks.set(p, [p.lx + g, p.ly, phase === 'wait' ? .25 : .7]); }
     // 득점자·도움 선수의 움직임
     if (phase !== 'pen' && sit !== 'fk' && scorer && c !== scorer) {
       const [bx] = tf(S2, atk, b.x, b.y);
@@ -339,6 +366,16 @@ function scene(S, o) {
     if (!c) return;
     if (c.s !== atk) { const w0 = near(outfield, c)[0]; tasks.set(w0, [c.x, c.y, 1]); if (hyp(w0.x - c.x, w0.y - c.y) < 1.3) takeBall(w0); return; }
     const held = S2.t - (c.recvT != null ? c.recvT : S2.t);
+    // v76: 압박과 태클 — 앞을 막은 수비가 한 번씩 몸을 날리고, 공을 가진 선수는 옆으로 꺾어 피하거나(돌파) 빨리 내준다
+    if ((phase === 'build' || phase === 'solo' || phase === 'final') && c.s === atk) {
+      if (c.cut) { if (S2.t < c.cut.until) { tasks.set(c, [c.cut.to[0], c.cut.to[1], 1]); return; } c.cut = null; }
+      const [cx1, cy1] = F(c), pr = D.filter(p => !p.gk && !(p.down > 0)).map(p => { const [px1, py1] = F(p); return [p, hyp(p.x - c.x, p.y - c.y), px1 - cx1, py1 - cy1]; }).filter(x => x[2] > -.8).sort((a1, a2) => a1[1] - a2[1])[0];
+      if (pr) { const [dp, dd] = pr;
+        if (phase === 'build' && dd < 2.6 && held > .2) c.recvT = Math.min(c.recvT, S2.t - 3); // 붙으면 오래 끌지 않고 내준다
+        if (dd < 1.7 && !dp.lunged && held > .25 && (phase === 'solo' || (phase === 'build' && c.drib) || r() < .02)) {
+          dp.lunged = S2.t; const k = 6.5 / (dd || 1); dp.vx = (c.x + c.vx * .25 - dp.x) * k; dp.vy = (c.y + c.vy * .25 - dp.y) * k; dp.down = .75; // 슬라이딩 태클 (빗나간다)
+          const side = (pr[3] > 0 ? -1 : 1) * (Math.abs(pr[3]) < .4 ? (r() < .5 ? 1 : -1) : 1);
+          c.cut = { to: W(Math.min(cx1 + 3.2, Px + 1), clamp(cy1 + side * 3.4, 3, 65)), until: S2.t + .5 }; c.drib = null; tasks.set(c, [c.cut.to[0], c.cut.to[1], 1]); return; } } }
     if (phase === 'wait') { tasks.set(c, [c.x, c.y, .2]); if (S2.t >= sub.t) { S2.mode = 'play'; phase = sub.next; sub = null; } return; }
     if (phase === 'build') {
       if (S2.t - t0 > 12) passes = Math.max(passes, minPass); // 너무 길어지면 마무리 쪽으로 (패스 거리 제한은 그대로)
@@ -387,9 +424,12 @@ function scene(S, o) {
       scorerGo = false; sub = sub || { zz: 0 };
       const dP = hyp(c.x - P[0], c.y - P[1]);
       if (dP < 1.2) { phase = 'shoot'; sub = { first: false }; c.recvT = S2.t - .3; return; }
-      sub.zz += DT; const wob = Math.sin(sub.zz * 2.2) * Math.min(4, dP * .25);
-      const [qx, qy] = tf(S2, atk, P[0], P[1]), tgt = W(qx, qy + wob);
-      tasks.set(c, [tgt[0], tgt[1], pk === 'solo' ? .9 : .75]); return;
+      sub.zz += DT;
+      // v76: 앞을 막은 수비를 피해 빈 쪽으로 비스듬히 (직선 돌진 대신), 슈팅 지점 6m 안에서는 곧장
+      const [qx, qy] = tf(S2, atk, P[0], P[1]), [sx1, sy1] = F(c); let ay = 0;
+      if (dP > 6) for (const d0 of D) { if (d0.gk || d0.down > 0) continue; const [ex, ey] = F(d0), ah = ex - sx1, lt = sy1 - ey; if (ah < -1 || ah > 10) continue; const wgt = Math.max(0, 1 - hyp(ah, lt) / 8); ay += (lt >= 0 ? 1 : -1) * wgt * 4.5; }
+      const tgt = dP > 6 ? W(Math.min(qx, sx1 + 7), clamp(sy1 + (qy - sy1) * .4 + ay, 3, 65)) : P;
+      tasks.set(c, [tgt[0], tgt[1], pk === 'solo' ? .95 : .85]); return;
     }
     if (phase === 'shoot') {
       if (c !== scorer) { if (c.s === atk) { doPass(c, scorer); phase = 'shoot'; } return; }

@@ -72,7 +72,7 @@ function attempt(spec, seed, tryN) {
   let ast = findP(T, spec.ast); if (ast === scorer) ast = null;
   const want = spec.kind || 'goal', pk = spec.pk || null;
   const pen = spec.k === 'p' || spec.sit === '페널티킥', head = spec.type === '헤더' && !pk;
-  const dx = pen ? 11 : clamp(spec.dx != null ? spec.dx : 10 + r() * 8, 3, 60), dy = clamp(spec.dy != null ? spec.dy : (r() - .5) * 14, -24, 24);
+  const dx = pen ? 11 : clamp(spec.dx != null ? spec.dx : 10 + r() * 8, 3, head ? 12.5 : 60), dy = clamp(spec.dy != null ? spec.dy : (r() - .5) * 14, -24, 24);
   const P = [T.dir * (HL - dx), dy * T.dir]; // 슈팅 지점 (경기장 좌표)
   const sit = pen ? 'pen' : want === 'red' || want === 'yellow' ? 'red' : (pk === 'fk' || (spec.sit === '세트피스' && dx > 17)) ? 'fk' : spec.sit === '코너킥' ? 'corner' : spec.sit === '세트피스' ? 'setp' : spec.sit === '역습' ? 'counter' : pk === 'solo' ? 'solo' : 'open';
   const counter = sit === 'counter';
@@ -91,10 +91,13 @@ function attempt(spec, seed, tryN) {
     else if (sit === 'fk') { T.setup.takers.fk = scorer.d.id; T.setup.tactics.fkDirect = 'shoot'; }
     else { const tk = ast || pick(p => /LW|RW|LM|RM|AM|CM/.test(p.code)); ast = tk; x = T.dir * clamp(HL - dx - 22, 18, 40); y = clamp(dy + (dy >= 0 ? 16 : -16), -30, 30) * T.dir; T.setup.takers.fk = tk.d.id; T.setup.tactics.fkWide = 'cross'; }
     M.ball.x = x; M.ball.y = y;
-    // 위치를 잡을 시간: 공 근처에서 엔진의 재시작 배치 → 바로 그 자리로
+    // v76: 준비 동작 — 경기 중 대형(공 근처)에서 세트피스 자리 사이 절반쯤에서 출발해 걸어 들어가고, 키커는 공 쪽으로 다가간다
+    const pre = new Map(); try { const own = M.ball.owner; settle(M, 3); for (const p of M.pidList) if (!p.off) pre.set(p, [p.x, p.y]); M.ball.owner = own; } catch (e) { }
     X.setRestart(M, type, T, x, y);
-    for (const p of M.pidList) if (!p.off) { p.x = p.tx; p.y = p.ty; p.vx = p.vy = 0; p.face = Math.atan2(M.ball.y - p.y, M.ball.x - p.x); }
-    if (M.restart) M.restart.timer = sit === 'pen' ? 2.2 : 2.6;
+    const tk = M.restart && M.restart.taker;
+    for (const p of M.pidList) if (!p.off) { const q = pre.get(p) || [p.tx, p.ty], k = p.code === 'GK' ? .2 : .5; p.x = p.tx + (q[0] - p.tx) * k; p.y = p.ty + (q[1] - p.ty) * k; p.vx = p.vy = 0; p.face = Math.atan2(M.ball.y - p.y, M.ball.x - p.x); }
+    if (tk && !tk.off) { const cx = -x, cy = -y, d = hyp(cx, cy) || 1; tk.x = x + cx / d * 6.5; tk.y = y + cy / d * 6.5; }
+    if (M.restart) M.restart.timer = sit === 'pen' ? 3.6 : 4.2;
   } else {
     // 열린 플레이: 시작할 선수와 공 위치
     let c0, bx, by;
@@ -125,7 +128,7 @@ function attempt(spec, seed, tryN) {
       else if (o.k === 'clear') o.u = -9;
       else if (o.k === 'pass') {
         const q = o.q;
-        if (q === scorer) o.u += ast ? (isA ? (ready ? .06 : .004) : -.04) : (ready ? .03 : -.02);
+        if (q === scorer) o.u += ast ? (isA ? (ready ? .06 : .004) : -.04) : (ready ? (sit === 'solo' || hyp(q.x - P[0], q.y - P[1]) < 22 ? .03 : -.012) : -.02); // v76: 혼자 마무리할 득점자는 슈팅 지점 22m 안에서 받는다
         else if (q === ast) o.u += ready ? (isS ? .05 : .025) * urge : n >= minPass - 1 ? .01 : -.006;
         if (isS && ready && dP < 14) o.u -= .03; // 득점자는 마무리
         if (q.code === 'GK') o.u -= .03;
@@ -175,7 +178,7 @@ function attempt(spec, seed, tryN) {
   };
   M.dirPen = (M2, p) => { if (p !== scorer) return null; if (!shotAt) { shotAt = M2.t; S.shot = { t: M2.t, f: M2.rec.n, out: want === 'goal' ? 'goal' : want === 'save' ? 'save' : 'miss' }; } return want === 'goal' ? 'goal' : want === 'save' ? 'save' : 'miss'; };
   // ---- 돌리기 ----
-  const maxT = sit === 'pen' ? 9 : sit === 'corner' || sit === 'setp' || sit === 'fk' ? 10 : 30;
+  const maxT = sit === 'pen' ? 11 : sit === 'corner' || sit === 'setp' || sit === 'fk' ? 12 : 30; // v76: 준비 동작만큼 길게
   for (let k = 0; k < 600; k++) {
     E.step(M);
     if (M.tick % M.rec.every === 0) { const b = M.ball, f = b.flight; S.aux[M.rec.n - 1] = [b.owner ? b.owner.pid : -1, f && f.target ? f.target.pid : -1]; }
@@ -233,6 +236,20 @@ function lerpFrame(a, b, t, out) {
   for (const k of ['x', 'y', 'z']) out.ball[k] = jump ? b.ball[k] : a.ball[k] + (b.ball[k] - a.ball[k]) * t;
   return out;
 }
+// v76: 0.2초 간격 녹화를 직선으로 이으면 0.2초마다 속도가 꺾여 '멈칫멈칫' 보인다 → 앞뒤 프레임까지 4개로 부드러운 곡선(Catmull-Rom)
+const cr = (p0, p1, p2, p3, t) => { const t2 = t * t, t3 = t2 * t; return .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3); };
+function smoothFrame(z, a, b, c, t, out) {
+  lerpFrame(a, b, t, out);
+  for (let i = 0; i < out.players.length; i++) {
+    const p0 = z.players[i], p1 = a.players[i], p2 = b.players[i], p3 = c.players[i], o = out.players[i];
+    if (!p0 || !p1 || !p2 || !p3 || p0.hidden || p1.hidden || p2.hidden || p3.hidden || p0.pid !== p2.pid || p1.pid !== p2.pid || p3.pid !== p2.pid) continue;
+    if (hyp(p1.x - p0.x, p1.y - p0.y) > 4 || hyp(p2.x - p1.x, p2.y - p1.y) > 4 || hyp(p3.x - p2.x, p3.y - p2.y) > 4) continue;
+    o.x = cr(p0.x, p1.x, p2.x, p3.x, t); o.y = cr(p0.y, p1.y, p2.y, p3.y, t);
+  }
+  const B = [z.ball, a.ball, b.ball, c.ball];
+  if (hyp(B[1].x - B[0].x, B[1].y - B[0].y) < 8 && hyp(B[2].x - B[1].x, B[2].y - B[1].y) < 8 && hyp(B[3].x - B[2].x, B[3].y - B[2].y) < 8) for (const k of ['x', 'y']) out.ball[k] = cr(B[0][k], B[1][k], B[2][k], B[3][k], t);
+  return out;
+}
 // 골키퍼 유니폼: 팀 색이 밝으면 어두운 색, 어두우면 밝은 색 (두 팀 골키퍼는 서로 다르게)
 const GKC = [['#f2d14b', '#2b2f38'], ['#9be15d', '#5b2b6e']];
 const shortN = n => { const t = String(n || '').split(' '); return t.length > 1 && t[t.length - 1].length > 2 ? t[t.length - 1] : String(n || ''); };
@@ -243,7 +260,7 @@ function play(cv, S, opt) {
   for (const p of M.pidList) { const T = M.teams[p.side], c1 = T.color1 || '#888', gk = p.code === 'GK'; info.set(p.pid, { pid: p.pid, num: p.num, short: shortN(p.name), gk, c1, c2: T.color2 || '#111', gkColor: gk ? GKC[p.side][hexDark(c1) === '#16202a' ? 1 : 0] : c1, textColor: gk ? ink(GKC[p.side][hexDark(c1) === '#16202a' ? 1 : 0]) : ink(c1) }); }
   const me = opt.meId != null ? (M.pidList.find(p => p.d.id === String(opt.meId)) || {}).pid : null;
   { const im = me != null && U.myPhotoImg ? U.myPhotoImg() : null; if (im && info.get(me)) info.get(me).img = im; }
-  const fa = { players: [], ball: {} }, fb = { players: [], ball: {} }, fi = { players: [], ball: {} };
+  const fa = { players: [], ball: {} }, fb = { players: [], ball: {} }, fi = { players: [], ball: {} }, fz = { players: [], ball: {} }, fc = { players: [], ball: {} };
   let el = 0, prev = null, raf = 0, stop = false, sized = false;
   const shotF = S.shot ? S.shot.f : null;
   // 빌드업이 길면 슈팅 14초 전부터 (하이라이트처럼)
@@ -258,7 +275,7 @@ function play(cv, S, opt) {
     el += (ts - prev) / 1000 * (opt.speed ? opt.speed() : 1); prev = ts;
     const ph = st0 + el / DTF, i = Math.min(S.n - 2, Math.floor(ph)), u = clamp(ph - i, 0, 1);
     E.readFrame(M, i, fa); E.readFrame(M, i + 1, fb);
-    const F = lerpFrame(fa, fb, u, fi);
+    let F; if (i >= 1 && i + 2 < S.n) { E.readFrame(M, i - 1, fz); E.readFrame(M, i + 2, fc); F = smoothFrame(fz, fa, fb, fc, u, fi); } else F = lerpFrame(fa, fb, u, fi);
     const ax = S.aux[i] || [-1, -1];
     R.draw(F, pid => info.get(pid), { names: 'carrier', carrier: ax[0] >= 0 ? ax[0] : null, recv: ax[1] >= 0 ? ax[1] : null, selected: me, cam2d: 'full' });
     // 결과가 나오는 순간에만 알림 (골·퇴장·슈팅 결과)

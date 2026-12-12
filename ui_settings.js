@@ -46,6 +46,10 @@ function row(label, hint, ctrl) {
 }
 function card(title, sub, ...rows) { return h('div', { class: 'sec' }, h('h3', null, title), sub ? h('div', { class: 'sub' }, sub) : null, h('div', { class: 'in', style: { display: 'grid', gap: '2px' } }, ...rows)); }
 
+// v76: - 숫자 + 조절기 (기본값으로 되돌리기 포함)
+U.stepper = function (v0, lo, hi, st, on, unit) { let v = v0; unit = unit == null ? '%' : unit;
+  const val = h('b', { class: 'stpv' }, v + unit), set = x => { x = Math.max(lo, Math.min(hi, Math.round(x / st) * st)); if (x === v) return; v = x; val.textContent = v + unit; on(v); };
+  return h('div', { class: 'stepper' }, h('button', { class: 'btn sm ghost', 'aria-label': '줄이기', onclick: () => set(v - st) }, '−'), val, h('button', { class: 'btn sm ghost', 'aria-label': '키우기', onclick: () => set(v + st) }, '+'), h('button', { class: 'btn sm ghost stp0', onclick: () => set(100) }, '기본')); };
 U.viewSettings = function () {
   const cfg = C.cfg;
   const root = h('div', { class: 'wrap prof screen' });
@@ -73,12 +77,13 @@ U.viewSettings = function () {
   // 화면·연출
   add('look', card('테마', '디자인 시스템을 바탕으로 한 화면 분위기. 테마마다 라이트·다크가 있고, 색은 아래에서 바꿀 수 있습니다.',
     U.themePicker(saveR),
-    row('밝기', '다크·라이트 (기기 설정 따르기)', seg('mode', cfg.mode || 'dark', [['dark', '다크'], ['light', '라이트'], ['auto', '기기 설정']], v => { cfg.mode = v; saveR(); }))));
+    row('밝기', '다크·라이트 (기기 설정 따르기)', seg('mode', cfg.mode || 'dark', [['dark', '다크'], ['light', '라이트'], ['auto', '기기 설정']], v => { cfg.mode = v; saveR(); })),
+    U.STRUCTS ? row('화면 구조', '상자·구분선 모양 (색과 따로). 상자 = 둥근 상자 · 줄 구분 = 상자 없이 선만 · 테두리만 = 바탕 없는 얇은 테두리 · 면 = 선 없이 색 면만', seg('struct', cfg.struct || 'theme', U.STRUCTS, v => { cfg.struct = v; saveR(); })) : null));
   add('look', card('색', '지금 테마의 지금 모드에만 기억합니다. 다른 테마·모드는 각자 따로입니다.', ...U.themeColorRows(saveR, row)));
   add('look', card('글꼴·글자', '영문 글꼴에 한글이 없으면 한글은 한글 글꼴로 나옵니다.',
     ...U.fontRows(saveR, row, seg),
-    row('글자 크기', '글자만 키우거나 줄입니다 (상자 크기는 그대로)', seg('fsz', String(cfg.fs || 100), [['90', '작게'], ['100', '기본'], ['110', '크게'], ['120', '아주 크게']], v => { cfg.fs = +v; saveCfg(); U.render(); })),
-    row('화면 배율', '글자와 상자를 함께 키우거나 줄입니다', seg('uis', String(cfg.uiScale || 100), [['90', '작게'], ['100', '기본'], ['110', '크게'], ['120', '아주 크게']], v => { cfg.uiScale = +v; saveCfg(); })),
+    row('글자 크기', '글자만 키우거나 줄입니다 (상자 크기는 그대로) · 5%씩', U.stepper(cfg.fs || 100, 80, 140, 5, v => { cfg.fs = v; saveCfg(); U.render(); })), // v76: - / +
+    row('화면 배율', '글자와 상자를 함께 키우거나 줄입니다 · 5%씩', U.stepper(cfg.uiScale || 100, 75, 140, 5, v => { cfg.uiScale = v; saveCfg(); })),
     row('긴 설명 줄이기', '긴 안내 문구를 한 줄로 줄이고, 누르면 펼칩니다', toggle('hint', cfg.hint !== false, v => { cfg.hint = v; saveCfg(); U.render(); }))));
   add('look', card('움직임', null,
     row('애니메이션', '줄이면 화면 전환·숫자 카운트 연출이 빨라집니다', seg('anim', cfg.anim, [['full', '전체'], ['reduced', '줄이기']], v => { cfg.anim = v; saveCfg(); })),
@@ -93,12 +98,10 @@ U.viewSettings = function () {
   if (U.cloud) add('save', cloudCard());
   if (U.keyHelp) add('etc', card('PC 단축키', 'Space 다음 경기 · ←/→ 달력 달 넘기기 · T 이적 센터 · C 선수 카드 · M 알림 · P 내 프로필 · B 데이터센터 · Esc 닫기 · ? 도움말. 장면 팝업에서는 ←/→로 이전·다음 장면, Space로 다시 보기.', h('div', null, h('button', { class: 'btn ghost sm', onclick: () => U.keyHelp() }, '단축키 모두 보기'))));
   if (U.boxesReset) { const bs = U.boxesState();
-    add('etc', card('화면 상자', '상자 머리의 ▾로 접고 펴며, 홈 화면에서는 ⋮⋮ 손잡이를 끌어 순서를 바꿉니다. 이 브라우저에 기억합니다.', h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+    add('etc', card('화면 상자 · 홈 위젯', '상자 머리의 ▾로 접고 폅니다. 커리어 홈은 오른쪽 위 ⚙ 위젯에서 켜고 끄기·순서·칸·세부 옵션을 고릅니다 (v76). 이 브라우저에 기억합니다.', h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       h('button', { class: 'btn ghost sm', onclick: () => { U.boxesReset('fold'); toast('접은 상자를 모두 펼쳤습니다.'); } }, `접은 상자 모두 펼치기 (${bs.folds})`),
-      h('button', { class: 'btn ghost sm', onclick: () => { U.boxesReset('ord'); toast('홈 화면 상자 순서를 처음대로 되돌렸습니다.'); } }, '홈 상자 순서 되돌리기')),
-      U.boxesPreset ? h('div', { style: { display: 'grid', gap: '6px', marginTop: '10px' } }, h('div', { class: 'lbl' }, '홈 배치 프리셋 (월드 커리어)'),
-        h('div', { class: 'seg' }, ...U.BOX_PRESETS.map(([k, l]) => { const cur = (bs.preset || 'base').replace(/\*$/, ''); return h('button', { class: cur === k ? 'on' : '', onclick: () => { U.boxesPreset(k); toast(`홈 배치: ${l}`); U.stay ? U.stay() : null; } }, l + (cur === k && /\*$/.test(bs.preset || '') ? ' (수정됨)' : '')); })),
-        h('div', { class: 'mute', style: { fontSize: '12px' } }, '경기 위주: 진행·경기 전 브리핑·내 경기를 왼쪽 위로. 이적 위주: 이적시장·관계·생활을 왼쪽 위로.')) : null)); }
+      U.widgetSettings ? h('button', { class: 'btn ghost sm', onclick: () => U.widgetSettings() }, '커리어 홈 위젯 설정') : null,
+      U.widgetsReset ? h('button', { class: 'btn ghost sm', onclick: () => { U.widgetsReset(); toast('커리어 홈 위젯을 처음 배치로 되돌렸습니다.'); } }, '위젯 처음 배치로') : null))); }
   add('etc', h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, h('button', { class: 'btn ghost sm', onclick: async () => { C.setCfg(null); await saveCfg(); toast('설정을 기본값으로 되돌렸습니다.'); U.render(); } }, '설정 기본값으로')));
   const TABS = [['look', '화면'], ['game', '게임'], ['save', '저장'], ['etc', '기타']], cur = TAB[U.st.setTab] ? U.st.setTab : 'look';
   root.append(h('div', { class: 'stabs', role: 'tablist' }, ...TABS.map(([k, l]) => h('button', { class: k === cur ? 'on' : '', role: 'tab', 'aria-selected': k === cur ? 'true' : 'false', onclick: () => { U.st.setTab = k; U.render(); } }, l))));
@@ -208,7 +211,7 @@ const fmtAt = t => { if (!t) return '-'; const d = new Date(t); return `${d.getF
 const fmtSz = b => b > 1e6 ? (b / 1e6).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1e3)) + 'KB';
 U.cloudSlotsBox = function (onDone) {
   const CL = U.cloud, S = U.S(), box = h('div', { class: 'cslots' }, h('div', { class: 'mute' }, '목록을 불러오는 중…'));
-  const names = { slot1: '슬롯 1', slot2: '슬롯 2', slot3: '슬롯 3', auto: '자동 저장 (시즌 끝)' };
+  const names = Object.assign(Object.fromEntries(CL.SLOTS.map((k, i) => [k, `슬롯 ${i + 1}`])), { auto: '자동 저장 (시즌 끝)' });
   const draw = L => {
     box.replaceChildren(...[...CL.SLOTS, CL.AUTO].map(k => {
       const m = L[k];
@@ -235,7 +238,7 @@ function cloudCard() {
         h('div', { class: 'cform' }, u, k, h('button', { class: 'btn sm', onclick: async () => { if (/secret|service_role/i.test(k.value)) { toast('비밀 키는 넣으면 안 됩니다. 공개 키를 넣으세요.'); return; } await CL.setManual(u.value, k.value); paint(); } }, '연결')));
     } else if (!CL.logged()) {
       const em = h('input', { type: 'email', placeholder: '이메일 주소', autocomplete: 'email' }), msg = h('div', { class: 'mute' }), pv = await CL.providers();
-      parts.push(h('p', { class: 'mute' }, '로그인하면 커리어를 클라우드 슬롯 3개(+시즌 끝 자동 저장)에 올려 다른 기기에서 이어 할 수 있습니다.'),
+      parts.push(h('p', { class: 'mute' }, '로그인하면 커리어를 클라우드 슬롯 8개(+시즌 끝 자동 저장)에 올려 다른 기기에서 이어 할 수 있습니다.'),
         h('div', { class: 'cform' }, em, h('button', { class: 'btn sm', onclick: async e => { if (!/@/.test(em.value)) { toast('이메일 주소를 확인해 주세요.'); return; } e.target.disabled = true; try { await CL.sendLink(em.value.trim()); msg.textContent = `${em.value}로 로그인 링크를 보냈습니다. 메일의 링크를 이 브라우저에서 열면 로그인됩니다.`; } catch (er) { msg.textContent = '보내지 못했습니다: ' + er.message; } e.target.disabled = false; } }, '로그인 링크 보내기'), pv.google ? h('button', { class: 'btn ghost sm', onclick: () => CL.google() }, '구글로 로그인') : null, pv.github ? h('button', { class: 'btn ghost sm', onclick: () => CL.github() }, 'GitHub로 로그인') : null), msg);
     } else {
       parts.push(h('div', { class: 'srow' }, h('div', null, h('div', { style: { fontWeight: 600 } }, CL.sess.email || '로그인됨'), h('div', { class: 'mute', style: { fontSize: '12px' } }, CL.cfg.src === 'vercel' ? 'Vercel 연동 설정' : '직접 넣은 설정')), h('button', { class: 'btn ghost sm', onclick: () => { CL.logout(); paint(); } }, '로그아웃')),

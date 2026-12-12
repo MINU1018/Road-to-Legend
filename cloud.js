@@ -4,7 +4,7 @@
 // 비밀 키(service role / secret)는 쓰지 않는다. 각 사용자는 자기 폴더만 읽고 쓸 수 있게 Storage 정책을 건다 (README '클라우드 저장' 참고)
 (function (G) {
 const U = G.TCUI = G.TCUI || {};
-const LSK = 'rtl-cloud', BUCKET = 'saves', SLOTS = ['slot1', 'slot2', 'slot3'], AUTO = 'auto';
+const LSK = 'rtl-cloud', BUCKET = 'saves', SLOTS = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'slot7', 'slot8'], AUTO = 'auto'; // v76: 3칸 → 8칸 (정책은 사용자 폴더 기준이라 SQL 변경 없음)
 const CL = U.cloud = { cfg: null, sess: null, ready: false, err: null, list: null };
 const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 const st = () => ls.get(LSK) || {};

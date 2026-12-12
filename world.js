@@ -144,7 +144,7 @@ function materialize(w, c) {
     return [uid(genName(nat)), pos, o, age, age < 24 ? o + rint(0, 6) : o, nat, ctFor(age), 0, 0, 0, Math.round(N(0, 1.5) * 10) / 10, 20];
   });
   c.lite = false; c.str = xiStrength(c.sq);
-  if (w && w.lg) { c.rev = clubRev(w, c); if (c.cash == null) c.cash = Math.round(c.rev * .25); for (const e of c.sq) ensureE(e, c); }
+  if (w && w.lg) { c.rev = clubRev(w, c); if (c.cash == null) c.cash = Math.round(c.rev * .25); for (const e of c.sq) ensureE(e, c); youthFill(w, c); }
 }
 C.materialize = materialize;
 
@@ -534,6 +534,22 @@ function worldTransfers(w, winter) {
   w.lastTx = stat.free + stat.sale + stat.loan; w.txStat = stat;
 }
 C.worldTransfers = worldTransfers;
+// v76: 유스(19세 이하) 인원 채우기 — 구단 수준별 목표 인원(빅클럽 12명 · 중위 9~10명 · 하위 7~8명)까지 15~18세 선수를 만든다. 한 시즌에 한 번
+const YT = c => c.pres >= 78 ? 12 : c.pres >= 70 ? 10 : c.pres >= 60 ? 9 : c.pres >= 50 ? 8 : 7;
+const YPOS = ['GK', 'CB', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CM', 'CAM', 'LW', 'RW', 'ST', 'ST'];
+function youthFill(w, c) {
+  if (!c || c.lite || !c.sq || c.parent || c.yf === w.year) return 0; c.yf = w.year;
+  const ys = c.sq.filter(e => e[3] <= 19 && !(e[7] && e[7] !== c.id)), need = YT(c) - ys.length; let n = 0;
+  const have = {}; for (const e of ys) have[e[1]] = (have[e[1]] || 0) + 1;
+  for (let i = 0; i < need; i++) {
+    const pos = YPOS.slice().sort((a, b) => (have[a] || 0) - (have[b] || 0) + (R() - .5) * 1.5)[0]; have[pos] = (have[pos] || 0) + 1;
+    const nat = genNat(c.nat), age = rint(15, 18), o = clamp(Math.round(N(c.pres - 20 + (age - 15) * 2.5, 4)), 32, 74), pot = clamp(Math.round(N(c.pres - 2, 7)), o + 4, 95);
+    const e = [uid(genName(nat)), pos, o, age, pot, nat, rint(2, 3), 0, 0, 0, Math.round(N(0, 1.5) * 10) / 10, 0]; e[29] = c.lg && w.lg[c.lg] ? w.lg[c.lg].nation : c.nat;
+    e[8] = aiWage(c, o, age); c.sq.push(e); c.wb = (c.wb || 0) + e[8]; ensureE(e, c); n++;
+  }
+  return n;
+}
+C.youthFill = youthFill;
 // 비어 있는 자리: 유스 승격 → 하위 구단 선수 영입(예산 안에서) → 그래도 없으면 기록 밖 무대의 무명 선수
 function refillSquad(c, w, pool, winter) {
   const cnt = {}; for (const e of c.sq) cnt[e[1]] = (cnt[e[1]] || 0) + 1;
@@ -581,9 +597,10 @@ function refillSquad(c, w, pool, winter) {
   }
   // 정원 초과: 약한 선수는 비슷한 수준 구단으로 자유 이적, 없으면 방출
   // 정원 초과: 키울 유망주는 남기고(넘치면 임대), 나이 들고 약한 선수부터 내보낸다
-  const keepScore = e => (e[3] < 18 && e[4] >= e[2] + 8 ? 60 : 0) + e[2] + (e[3] <= 22 && e[4] >= e[2] + 5 ? 6 + Math.min(6, (e[4] - e[2]) * .4) : e[3] <= 21 ? 2 : 0) - (e[3] >= 32 ? 3 : 0) - (e[7] ? 4 : 0);
+  if (!winter) youthFill(w, c);
+  const keepScore = e => (e[3] < 18 && e[4] >= e[2] + 8 ? 60 : 0) + (e[3] <= 19 && !e[7] ? 45 : 0) + e[2] + (e[3] <= 22 && e[4] >= e[2] + 5 ? 6 + Math.min(6, (e[4] - e[2]) * .4) : e[3] <= 21 ? 2 : 0) - (e[3] >= 32 ? 3 : 0) - (e[7] ? 4 : 0);
   // 1군 31명 + 키우는 어린 유망주(19세 이하)는 따로 최대 16명까지 (유스 팀)
-  const cap = 31 + Math.min(16, c.sq.filter(e => e[3] <= 19 && e[4] >= e[2] + 6 && !e[7]).length);
+  const cap = 31 + Math.min(16, c.sq.filter(e => e[3] <= 19 && !e[7]).length); // v76: 유스는 1군 정원 밖
   while (c.sq.length > cap) {
     let mi = 0; c.sq.forEach((e, i) => { if (keepScore(e) < keepScore(c.sq[mi])) mi = i; });
     const e = c.sq.splice(mi, 1)[0]; c.wb -= e[8] || 0;

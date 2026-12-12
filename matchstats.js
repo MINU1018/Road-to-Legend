@@ -40,7 +40,7 @@ C.XG = (function () {
   const prFor = sh => { const base = { dx: sh.dx, dy: sh.dy, head: sh.type === '헤더', sit: sh.sit, one: sh.one, fk: sh.fk, weak: sh.weak, pr: .45 }; return .45 + (lgt(clamp(sh.xg, .01, .97)) - z(base)) / B.pr; };
   // 기록된 xG에 맞는 위치 (season.js 내 슈팅 기록용): 좌우를 먼저 정하고 거리를 맞춘다
   const spotFor = (xg, o, rnd) => {
-    const head = !!o.head, out = !!o.out, lo = head ? 3 : out ? 17 : 2.5, hi = head ? 14 : out ? 33 : 16.4;
+    const head = !!o.head, out = !!o.out, lo = head ? 3 : out ? 17 : 2.5, hi = head ? 12.5 : out ? 33 : 16.4;
     for (let t = 0; t < 6; t++) {
       const dy = (rnd() * 2 - 1) * (head ? 6 : out ? 18 : 12) * (1 - t * .15);
       const f = dx => calc({ dx, dy, head, pr: .45 });
@@ -112,7 +112,7 @@ function build(o) {
   const taker = [0, 1].map(s => { const c = PL[s].filter(p => p.start && p.role !== 'GK'); return c.sort((a, b) => (b.A.cross + (b.role === 'AM' || b.role === 'W' ? 8 : 0)) - (a.A.cross + (a.role === 'AM' || a.role === 'W' ? 8 : 0)))[0] || null; });
   // v54: 슈팅 위치를 먼저 정하고 xG는 위치(거리·골문 각도)·부위·상황·압박으로 계산한다 (C.XG). 골이 된 슈팅은 xG에 비례해 위치를 고른다
   const spotOf = (role, head, inBox, side) => {
-    if (head) return [clamp(4 + 8.5 * Math.pow(r(), .85), 3, 14), clamp(g() * 3.4 + side * U(0, 2.5), -9, 9)];
+    if (head) return [clamp(4 + 8 * Math.pow(r(), .85), 3, 12.5), clamp(g() * 3.4 + side * U(0, 2.5), -9, 9)];
     if (inBox) { const dx = clamp(3.5 + 13 * Math.pow(r(), .7), 2.5, 16.4), mY = Math.min(19.5, 4 + dx * 1.05); return [dx, clamp(g() * mY * .36 + side * U(0, mY * .45), -mY, mY)]; }
     return [clamp(17 + 15 * Math.pow(r(), 1.35), 17, 34), clamp(g() * 9.5 + side * U(0, 7), -26, 26)];
   };
@@ -174,7 +174,7 @@ function build(o) {
     const sh = { s, m, p: p ? p.id : null, res: kind === 'goal' ? '골' : kind === 'saved' ? '선방' : kind === 'block' ? '막힘' : '빗나감', as: null, rec: 1 };
     sh.type = pen ? (A.foot === 'L' ? '왼발' : '오른발') : rs.t === 'H' ? '헤더' : rs.t === 'L' ? '왼발' : '오른발';
     sh.sit = pen ? '페널티킥' : rs.t === 'F' && rs.ob !== 0 && (rs.y || 0) >= 17 ? '세트피스' : r() < .12 ? '역습' : '일반 플레이';
-    sh.dx = pen ? 11 : Math.round(clamp(rs.y || 12, 1.5, 40) * 10) / 10; sh.dy = pen ? 0 : Math.round(clamp(((rs.x == null ? 50 : rs.x) - 50) * .68, -30, 30) * 10) / 10;
+    sh.dx = pen ? 11 : Math.round(clamp(rs.y || 12, 1.5, rs.t === 'H' ? 12.5 : 40) * 10) / 10; // v76: 헤더는 12.5m 안에서 sh.dy = pen ? 0 : Math.round(clamp(((rs.x == null ? 50 : rs.x) - 50) * .68, -30, 30) * 10) / 10;
     sh.inBox = sh.dx <= 16.5 && Math.abs(sh.dy) <= 20.16 ? 1 : 0; sh.xg = Math.max(.01, Math.round((rs.xg || .05) * 100) / 100); sh.big = sh.xg >= .3 || rs.big ? 1 : 0;
     if (!pen && rs.big && rs.t !== 'H' && sh.dx < 15) sh.one = 1; if (sh.sit === '세트피스') sh.fk = 1;
     sh.pr = pen ? 0 : Math.round(clamp(C.XG.prFor(sh), .02, .98) * 100) / 100;
