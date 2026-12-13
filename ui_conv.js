@@ -425,7 +425,9 @@ U.finalHl = function (S, a, b) {
 };
 U.bigMarkThrough = (S, a, b) => { const sn = seenOf(S); for (const e of U.bigEvents(S, a, b)) sn[e.key] = 1; const ks = Object.keys(sn); if (ks.length > 120) for (const k of ks.slice(0, ks.length - 120)) delete sn[k]; };
 // 배너 연출
-U.bigBanner = function (S, e) {
+U.bigBanner = function (S, e, tries) {
+  // v78: 다른 팝업(경기 상세 등)이 떠 있으면 덮지 않고, 닫힌 뒤에 띄운다 (오래 기다리면 그냥 넘긴다)
+  if (document.querySelector('.ov')) { if ((tries || 0) < 40) setTimeout(() => U.bigBanner(S, e, (tries || 0) + 1), 900); else seenOf(S)[e.key] = 1; return Promise.resolve(); }
   seenOf(S)[e.key] = 1; U.save && U.save();
   const th = Object.assign({}, TH[e.th] || TH.LG); if (e.kk) th.kk = e.kk;
   const fx = h('div', { class: 'bbfx fx-' + (e.kind === 'deadline' ? 'clock' : th.fx) });

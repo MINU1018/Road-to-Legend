@@ -680,10 +680,13 @@ function wageFor(club, ovr, nation) {
 }
 C.wageFor = wageFor;
 function perceived(S) {
-  const p = S.p, o = C.ovrOf(p), last = S.hist[S.hist.length - 1];
-  const rating = last && last.total && last.total.rated >= 8 ? (last.ratingW || last.rating) : last && last.youth && last.youth.rated >= 8 ? Math.min(7.1, last.youthRating - .3) : 6.75;
+  const p = S.p, last = S.hist[S.hist.length - 1];
+  // v78: 월드 커리어는 '지금' 활약으로 — OVR 대신 활약 평가 수준, 지난 시즌 평점 대신 이번 시즌 팀 평균 대비 활약
+  const PV = S.wc && C.PV ? C.PV.view(S) : null, o = PV ? PV.v : C.ovrOf(p);
+  const lastR = last && last.total && last.total.rated >= 8 ? (last.ratingW || last.rating) : last && last.youth && last.youth.rated >= 8 ? Math.min(7.1, last.youthRating - .3) : null;
+  const rating = PV ? (PV.conf > 0 ? 6.85 + (C.PV.ratingEq(S, lastR) - 6.85) * .35 : (lastR != null ? lastR : 6.75)) : (lastR != null ? lastR : 6.75);
   const pe = C.potEstimate(p);
-  const aw = (last && last.awards) || [], awB = aw.some(a => ['poty', 'mvp'].includes(a.k || a)) ? 2.5 : aw.some(a => ['tots', 'boot'].includes(a.k || a)) ? 1.5 : 0; // v60: 수상은 시장 평가를 끌어올린다
+  const aw = (last && last.awards) || [], awB = (aw.some(a => ['poty', 'mvp'].includes(a.k || a)) ? 2.5 : aw.some(a => ['tots', 'boot'].includes(a.k || a)) ? 1.5 : 0) * (PV && PV.conf > .5 ? .5 : 1); // v60: 수상은 시장 평가를 끌어올린다 (v78: 이번 시즌 활약이 충분히 쌓이면 지난 시즌 수상은 절반만)
   const lgB = last && last.club && S.w.clubs[last.club] ? clamp((S.w.clubs[last.club].str - 70) * .08, -1, 1.2) : 0;
   let v = o + clamp((rating - 6.85) * 4.2, -3, 5.5) * (1 + lgB * .2) + awB + (last && last.ballon && last.ballon <= 30 ? 2 : 0) + (p.age <= 22 ? clamp(pe.est - o, 0, 20) * .18 : 0) + p.rep * .03 + N(0, 2.4);
   if (p.age >= 31) v -= (p.age - 30) * 1.1;
@@ -693,6 +696,8 @@ C.perceived = perceived; C.contractYears = (a) => contractYears(a);
 // v60: 역할은 OVR만이 아니라 활약으로도 정한다 — 그 구단에서 직전·이번 시즌에 보여 준 평점·출전, 수상은 OVR 몇 점만큼의 가산이 된다
 function perfEdge(S, club) {
   const H = S.hist || [], last = H[H.length - 1], car = S.car, here = club && club.id === car.club;
+  // v78: 월드 커리어 — 이번 시즌 활약 평가가 쌓였으면 그것이 우선 (지금 구단에서 낸 활약은 그대로, 다른 구단 기준은 리그·팀 수준 차이만큼 조정)
+  if (S.wc && C.PV && S.ss) { const V = C.PV.view(S); if (V.conf > .25) { let e = V.v - V.o; if (!here && club && club.str) e -= clamp((club.str - C.PV.teamLv(S)) * .25, -2, 3); return clamp(e, -4, 12); } }
   let b = 0;
   if (last && last.total && last.total.rated >= 10) { const r = last.ratingW || last.rating || 6.7; b += clamp((r - 6.75) * 3.6, -2, 3.5) * (last.club === (club && club.id) ? 1 : .6); if (last.club === (club && club.id) && (last.minShare || 0) >= .6) b += 1.2; }
   const aw = (last && last.awards) || []; if (aw.some(a => ['poty', 'mvp'].includes(a.k || a))) b += 2; else if (aw.some(a => ['tots', 'boot'].includes(a.k || a))) b += 1.2;
@@ -713,7 +718,8 @@ function genOffers(S, win) {
   const val = curValue(S);
   const pv = perceived(S);
   const last = S.hist[S.hist.length - 1];
-  const rating = last && last.total && last.total.rated >= 8 ? last.rating : last && last.youth && last.youth.rated >= 8 ? Math.min(7.1, last.youthRating - .3) : 6.75;
+  const rating0 = last && last.total && last.total.rated >= 8 ? last.rating : last && last.youth && last.youth.rated >= 8 ? Math.min(7.1, last.youthRating - .3) : 6.75;
+  const rating = S.wc && C.PV && S.ss ? C.PV.ratingEq(S, rating0) : rating0; // v78: 이번 시즌 활약
   const pe = C.potEstimate(p);
   const IV = C.TX && C.TX.invest ? C.TX.invest(S) : { gap: 0, tgt: C.ovrOf(p) };
   let lam = 2.1 + clamp((rating - 6.85) * 2.6, -1.4, 3) + (age <= 22 && pe.est >= C.ovrOf(p) + 6 ? 1.2 + Math.min(1.5, (IV.gap - 6) * .12) : 0) - Math.max(0, age - 29) * .38 + (S.flags.transferReq ? 1.5 : 0) + (S.flags.superAgent ? 1 : 0);
@@ -749,7 +755,7 @@ function genOffers(S, win) {
     const nation = w.lg[c.lg].nation;
     const free = car.status === 'free' || (car.contract < w.year && car.status !== 'youth');
     const fee = free ? 0 : Math.round(val * rnd(.85, 1.35) / 1e5) * 1e5;
-    const ovr = C.ovrOf(p);
+    const ovr = Math.max(C.ovrOf(p), S.wc && C.PV ? C.PV.view(S).v : 0); // v78: 주급도 활약 평가 수준으로
     const yrs = contractYears(age);
     out.push({ type: 'transfer', club: c.id, fee, wage: wageFor(c, ovr, nation), years: yrs, role: roleAt(S, c), free });
   }
@@ -809,6 +815,7 @@ function requestOffers(S, mode) {
 }
 C.requestOffers = requestOffers;
 function curValue(S) {
+  if (S.wc && S.ss && S.ss.matches && C.curValueLive) return C.curValueLive(S); // v78: 시즌 끝 기준이 아니라 지금
   const last = S.hist[S.hist.length - 1];
   return C.marketValue(S.p, { nation: (C.leagueOf(S) || {}).nation || 'ENG', rating: last && last.total && last.total.rated >= 8 ? last.rating : null, minShare: last ? last.minShare : .5, potEst: C.potEstimate(S.p).est, contractYrs: S.car.contract - S.w.year + 1 });
 }
@@ -824,6 +831,8 @@ C.curValueLive = function (S) {
   const curR = rated.length ? rated.reduce((a, m) => a + m.rating, 0) / rated.length : null, curMS = pro.length ? pro.reduce((a, m) => a + (m.played ? m.min || 0 : 0), 0) / (pro.length * 90) : 0;
   const lastR = last && last.total && last.total.rated >= 8 ? last.rating : null, lastMS = last ? last.minShare : .5;
   const rating = curR != null && rated.length >= 3 ? (lastR != null ? lastR * (1 - k) + curR * k : curR) : lastR;
+  // v78: 월드 커리어 — 활약 평가 수준을 OVR 자리에, 평점은 그 효과가 겹치지 않게 약하게
+  if (S.wc && C.PV) { const V = C.PV.view(S); if (V.conf > 0) { const rq = C.PV.ratingEq(S, lastR); return C.marketValue(S.p, { ovr: V.v, nation: (C.leagueOf(S) || {}).nation || 'ENG', rating: 6.9 + (rq - 6.9) * .4, minShare: curMS * Math.max(k, V.conf) + (lastMS != null ? lastMS : curMS) * (1 - Math.max(k, V.conf)), potEst: C.potEstimate(S.p).est, contractYrs: S.car.contract - S.w.year + 1 }); } }
   return C.marketValue(S.p, { nation: (C.leagueOf(S) || {}).nation || 'ENG', rating, minShare: lastMS != null ? lastMS * (1 - k) + curMS * k : curMS, potEst: C.potEstimate(S.p).est, contractYrs: S.car.contract - S.w.year + 1 });
 };
 // 현 소속팀 입장

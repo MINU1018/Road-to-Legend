@@ -173,6 +173,15 @@ function sixBars(p) {
   return h('div', { class: 'wcsix' }, ...WC().six(p).map(([k, l, v]) => h('div', null, h('span', { class: 'lbl' }, l), h('div', { class: 'bar' }, h('i', { style: { width: v + '%', background: U.barCol(v) } })), h('b', { class: 'num' }, v))));
 }
 function perChips(s) { return h('div', { class: 'chg' }, ...s.wc.per.map(k => h('span', { class: 'chip' + (WC().PER[k][2] ? '' : ' gold'), title: WC().PER[k][1] }, WC().PER[k][0]))); }
+// v78: 활약 평가 한 줄 — 이번 시즌 OVR 변화 · 팀 평균 대비 활약 · 시장이 보는 수준
+function pfLine(s) {
+  if (!C.PV || !s.ss) return null; const dv = C.PV.seasonDelta(s), sm = C.PV.summary(s);
+  if (!dv && !sm) return null;
+  return h('div', { class: 'wcpf' }, dv ? h('span', { class: 'chip ' + (dv > 0 ? 'good' : 'bad') }, `이번 시즌 OVR ${dv > 0 ? '+' : ''}${dv}`) : null,
+    sm ? h('span', { class: 'chip ' + (sm.rel >= .08 ? 'good' : sm.rel <= -.12 ? 'bad' : '') }, `${sm.tag} (팀 평균 대비 ${sm.rel >= 0 ? '+' : ''}${sm.rel.toFixed(2)})`) : null,
+    sm && sm.conf > .2 ? h('span', { class: 'mute', title: '몸값·이적 제의·팀 내 역할에 쓰이는 수준 (OVR 척도)' }, `시장 평가 ${sm.v.toFixed(0)} · 활약 수준 ${sm.lv.toFixed(0)}`) : null,
+    h('span', { class: 'mute', style: { fontSize: '11px' } }, 'OVR은 매달 1일 활약으로 조정'));
+}
 function wcCard() {
   const s = S(), p = s.p, c = s.w.clubs[s.car.club], o = C.ovrOf(p), e = C.effOvr(p), M = s.wc.rel.mgr;
   const stage = WC().stageOf(p.age, s.car.status), role = s.ss && s.ss.role;
@@ -182,6 +191,7 @@ function wcCard() {
       h('div', { style: { minWidth: 0 } },
         h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } }, flag(p.nat, 18), h('span', { class: 'chip', style: { background: '#7a1d3a', color: '#ffd5e0' } }, `#${p.num} ${p.pos}`), h('span', { class: 'chip blue' }, stage), role ? U.ROLECHIP(role) : null),
         h('div', { class: 'wcname lnk' + (p.name.length > 20 ? ' xl' : p.name.length > 13 ? ' l' : ''), title: '내 선수 프로필', onclick: () => { U.openMe(); } }, p.name), h('div', { class: 'mute wcsubl', style: { fontSize: '13px', display: 'flex', alignItems: 'center', gap: '4px 6px', flexWrap: 'wrap' } }, c ? h('span', { class: 'cc lnk', style: { whiteSpace: 'nowrap' }, onclick: () => U.openClub(c.id) }, crest(c, 18), c.name) : '무소속', h('span', { style: { whiteSpace: 'nowrap' } }, `${p.age}세 · ${C.fmtEUR(s.value || 0)}`))), U.avatar ? U.avatar(64, { edit: true, cls: 'wcav' }) : null),
+    pfLine(s),
     +U.wOpt('card', 'six') ? sixBars(p) : null,
     +U.wOpt('card', 'per') ? perChips(s) : null,
     !+U.wOpt('card', 'mgr') ? null : h('div', { class: 'wcmgr' }, h('span', { class: 'lbl' }, '감독'), M ? h('span', null, h('b', { class: 'lnk', onclick: () => U.openMgr && U.openMgr(M.n) }, M.n), M.ct || ((s.w.mgr || {})[s.car.club] || {}).ct ? h('span', { class: 'mute' }, ' (대행)') : null, ' · ', WC().mgrText(M.v)) : h('span', { class: 'mute' }, '-'), s.wc.sel.length ? selDots(s.wc.sel) : null));
@@ -577,7 +587,15 @@ U.wcMyRow = function (m, onOpen) {
     h('span', { class: 'o' }, nt ? U.natCrest(m.opp, 16) : crest(oc || null, 16), h('b', null, m.oppName), h('small', { class: 'mute' }, m.home == null ? ' 중립' : m.home ? ' 홈' : ' 원정')),
     h('span', { class: 'res ' + res }, `${m.gf}-${m.ga}`, m.pens ? U.pkB() : null, m.et ? U.etB() : null), play, h('span', { class: 'ga' }, ga), rtEl));
 };
-const openMine = m => () => { const s = S(); const o = findMatch(s, m); if (o) U.showMatch(o); else toast('이 경기는 상세 기록이 없습니다 (유스·국가대표 일부).'); };
+// v78: 지금 시즌 보관소에 없으면(세계 시즌이 먼저 넘어간 리그 개막 즈음 등) 지난 시즌 보관소까지 찾아본다
+const openMine = m => () => { const s = S(); let o = null; try { o = findMatch(s, m); } catch (e) { console.error(e); } if (o) return U.showMatch(o); findOld(s, m, o2 => { if (o2) U.showMatch(o2); else toast(m.comp === 'youth' ? '유스 경기는 상세 기록이 없습니다.' : m.comp === 'nt' || m.comp === 'ntY' ? '이 대표팀 경기는 상세 기록을 찾지 못했습니다.' : '이 경기의 상세 기록을 찾지 못했습니다.'); }); };
+function findOld(s, m, cb) {
+  if (!m || ['youth', 'nt', 'ntY'].includes(m.comp) || !U.withMx || !U.clubFx) return cb(null);
+  const club = m.club || (s.ss && s.ss.club) || s.car.club, [yy, mm] = C.ymd(m.d), ys = [...new Set([s.ss && s.ss.year, mm >= 7 ? yy : yy - 1, s.w.year - 1, yy].filter(y => y != null && y !== s.w.year))];
+  const tryY = i => { if (i >= ys.length) return cb(null); const src = C.wLabel(ys[i]); const go = () => { let o = null; try { o = findAt(s, club, m.d, src, m.opp); } catch (e) { console.error(e); } if (o) cb(o); else tryY(i + 1); };
+    if (U.mxCached(src)) go(); else if (U.getMx) U.getMx(src).then(x => x ? go() : tryY(i + 1), () => tryY(i + 1)); else U.withMx(src, go); };
+  tryY(0);
+}
 U.wcOpenMine = openMine;
 function myPanel() {
   const s = S(); if (!s.ss) return null;
@@ -759,7 +777,7 @@ function findNt(s, m) {
 function findMatch(s, m, cache) {
   if (m && m.comp === 'nt') { try { return findNt(s, m); } catch (e) { console.error(e); return null; } }
   if (!U.clubFx || !s.ss) return null;
-  const items = (cache && cache.fx) || U.clubFx(s, s.ss.club, 'live') || []; if (cache) cache.fx = items;
+  const items = (cache && cache.fx) || U.clubFx(s, m.club || s.ss.club, 'live') || []; if (cache) cache.fx = items;
   const it = items.filter(x => x && !x.pend && x.open && x.d === m.d && (x.a === m.opp || x.b === m.opp))[0];
   if (!it) return null;
   let o = null; const orig = U.showMatch; U.showMatch = x => { o = x; };

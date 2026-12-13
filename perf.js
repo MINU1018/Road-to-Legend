@@ -1,0 +1,99 @@
+// 터치라인 커리어 — v78 활약 평가 (내 선수)
+// OVR이 아니라 '지금 어떤 활약을 하고 있는가'로 몸값·이적 제의·팀 내 역할·재계약·주급을 정한다.
+//  · 경기마다: 그 경기 팀 평균 평점(결과로 추정) 대비 내 평점 = 상대 활약 (출전 시간 가중)
+//  · 활약 OVR(pOVR) = 소속 팀 수준(베스트 11 평균) + 상대 활약 × 6.5 + 선발 비중 보정 + 이번 시즌 수상
+//    → 같은 평점이라도 강팀·상위 리그에서 낸 활약이 더 높게 평가된다
+//  · 매달 1일: 실제 OVR이 활약 OVR 쪽으로 움직인다 (오를 때 최대 +3/월, 내릴 때 최대 -1/월, 한 시즌 최대 +15)
+//  · 시즌 끝 성장은 나이·재능(유망주 성장) 부분만 남긴다 — 활약 부분은 이미 매달 반영
+(function (G) {
+'use strict';
+const C = G.TC; if (!C) return;
+const { clamp } = C;
+const PF = C.PV = {};
+const PRO = m => m && m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp);
+// 그 경기 팀 평균 평점 (내 평점 제외). 경기 상세 통계와 맞춘 추정: 무승부 6.65 · 1골 차 승 6.98 · 패 6.40 ...
+PF.teamR = m => { if (m.tr) return m.tr; const gd = (m.gf || 0) - (m.ga || 0); return 6.65 + (gd > 0 ? .33 + .04 * (Math.min(gd, 4) - 1) : gd < 0 ? -.25 - .04 * (Math.min(-gd, 4) - 1) : 0); };
+PF.rel = m => m.rating - PF.teamR(m);
+// 최근 활약: n경기 (기본 12), 오래된 경기는 덜 친다, 표본이 적으면 0 쪽으로 당긴다
+PF.form = function (S, n, upTo) {
+  const ss = S.ss; if (!ss || !ss.matches) return { rel: 0, n: 0, start: 0, min: 0, apps: 0 };
+  const today = upTo != null ? upTo : S.w.cal ? S.w.cal.d : 1e9;
+  const club = ss.matches.filter(m => !['nt', 'ntY', 'youth'].includes(m.comp) && m.d <= today && (m.club == null || m.club === ss.club));
+  const L = club.slice(-(n || 12)); let a = 0, w = 0, k = 1, st = 0, mins = 0, apps = 0;
+  for (let i = L.length - 1; i >= 0; i--) { const m = L[i]; if (m.start) st++; if (m.played) { apps++; mins += m.min || 0; }
+    if (PRO(m)) { const q = clamp((m.min || 0) / 90, .3, 1) * k; a += PF.rel(m) * q; w += q; } k *= .93; }
+  return { rel: w ? a / (w + 2.5) * (1 + 2.5 / Math.max(6, w + 2.5)) : 0, n: w, start: L.length ? st / L.length : 0, min: L.length ? mins / (L.length * 90) : 0, apps, games: L.length };
+};
+// 소속 팀 수준 (OVR 척도) — 1군이 아닌 경우(유스·임대 전)는 그대로 팀 수준
+PF.teamLv = S => { const c = S.w.clubs[S.ss ? S.ss.club : S.car.club]; return c ? (c.str || 66) : 66; };
+// 이번 시즌 수상 가산 (이달의 선수 등)
+PF.awB = S => { const A = (S.ss && S.ss.mAw) || []; return Math.min(2.5, A.filter(a => a.k === 'potm').length * 1 + A.filter(a => a.k === 'totw').length * .15); };
+// 활약 OVR: 표본이 모자라면 null
+PF.level = function (S, f) {
+  f = f || PF.form(S); if (f.n < 2.5 || f.apps < 3) return null;
+  const T = PF.teamLv(S);
+  return T + clamp(f.rel, -1.2, 1.6) * 6.5 + (clamp(f.start, 0, 1) - .5) * 4 + (f.min < .25 ? -2 : 0) + PF.awB(S);
+};
+// 시장·구단이 보는 수준: 표본 신뢰도만큼 OVR에서 활약 OVR 쪽으로 (지난 시즌 기록도 조금)
+PF.view = function (S) {
+  const o = C.ovrOf(S.p), f = PF.form(S), lv = PF.level(S, f);
+  if (lv == null) return { o, v: o, lv: null, f, conf: 0 };
+  const conf = clamp((f.n - 2) / 8, 0, 1) * .85;
+  return { o, v: o + clamp(lv - o, -8, 14) * conf, lv, f, conf };
+};
+// 매달 1일: OVR 조정 (월드 커리어)
+PF.monthly = function (S, d) {
+  const W = S.wc; if (!W || !S.p || !S.ss || S.car.status === 'youth') return;
+  const [y, mo] = C.ymd(d), pm = mo === 1 ? 12 : mo - 1, py = mo === 1 ? y - 1 : y;
+  const inM = m => { const [yy, mm] = C.ymd(m.d); return yy === py && mm === pm; };
+  const M = (S.ss.matches || []).filter(m => PRO(m) && inM(m) && (m.club == null || m.club === S.ss.club));
+  const mins = M.reduce((a, m) => a + (m.min || 0), 0);
+  const Y = W.pfY && W.pfY.y === S.ss.year ? W.pfY : (W.pfY = { y: S.ss.year, up: 0, dn: 0, acc: 0, log: [] });
+  if (M.length < 2 || mins < 150) { Y.log.push({ d, n: M.length, dv: 0 }); return; }
+  const f = PF.form(S, 10, d), lv = PF.level(S, f); if (lv == null) return;
+  const o = C.ovrOf(S.p), gap = lv - o, age = S.p.age;
+  let dv = gap > 0 ? clamp(gap * .3, 0, 3) * (age >= 31 ? .5 : age >= 29 ? .75 : 1) : clamp(gap * .12, -1, 0);
+  if (dv > 0) dv = Math.min(dv, 15 - Y.up);
+  Y.acc += dv; const step = Y.acc >= 0 ? Math.floor(Y.acc) : Math.ceil(Y.acc);
+  if (step) { Y.acc -= step; const h = S.p.hid;
+    if (step > 0 && h) { h.cap = Math.max(h.cap || 0, o + step + 1); h.pot = Math.max(h.pot || 0, o + step); }
+    C.applyOvrDelta(S.p, step); if (C.WC && C.WC.norm) C.WC.norm(S.p);
+    const o1 = C.ovrOf(S.p), real = o1 - o; if (real > 0) Y.up += real; else Y.dn += -real;
+    Y.log.push({ d, n: M.length, dv: real, lv: Math.round(lv * 10) / 10 });
+    if (real && C.news) C.news(S, `${S.p.name}, ${pm}월 활약으로 OVR ${o} → ${o1}`, real > 0 ? 'mile' : 'info', false);
+  } else Y.log.push({ d, n: M.length, dv: 0, lv: Math.round(lv * 10) / 10 });
+  if (Y.log.length > 14) Y.log.shift();
+};
+// 지난 시즌 평점 대신 쓰는 '지금 활약의 평점 환산' — 팀 평균 대비 +0.6이면 7.4쯤으로 본다. 표본이 적으면 지난 시즌 쪽
+PF.ratingEq = function (S, last) {
+  const f = PF.form(S), cur = 6.8 + clamp(f.rel, -1, 1.4) * 1.1 + (f.start - .5) * .2, k = clamp((f.n - 2) / 8, 0, 1);
+  return last != null ? last * (1 - k) + cur * k : k > 0 ? cur : 6.75;
+};
+// 경기 뒤: 팀 내 역할을 최근 출전·활약으로 다시 본다 (시즌 시작 때 정해진 역할에 묶이지 않게) + 올라가면 재계약 제의
+const RK = ['reserve', 'backup', 'rotation', 'starter', 'key'];
+PF.roleTick = function (S) {
+  const ss = S.ss; if (!ss || !S.wc || !ss.role || ss.role === 'youth' || S.car.status === 'youth' || ss.club !== S.car.club) return;
+  const f = PF.form(S, 8); if (f.games < 5) return;
+  const cur = RK.indexOf(ss.role); if (cur < 0) return;
+  let tgt = f.start >= .75 ? 3 : f.start >= .5 ? 2 : f.start >= .25 ? 1 : 0;
+  if (tgt === 3 && f.rel >= .35 && (PF.level(S, f) || 0) >= PF.teamLv(S) + 1.5) tgt = 4;
+  let nw = cur; if (tgt > cur) nw = tgt; else if (tgt < cur - 1 && f.games >= 8 && f.rel < .05) nw = cur - 1; // 내려갈 때는 한 칸씩, 활약이 괜찮으면 그대로
+  if (nw === cur) return;
+  const from = ss.role; ss.role = RK[nw]; ss.roleD = S.w.cal ? S.w.cal.d : 0;
+  if (C.WC && C.WC.note) C.WC.note(S, `팀 내 역할: ${C.ROLELABEL[from]} → ${C.ROLELABEL[ss.role]} (최근 ${f.games}경기 선발 ${Math.round(f.start * f.games)}번)`, nw > cur ? 1 : -1);
+  if (nw > cur && C.news) C.news(S, `${S.p.name}, ${C.ROLELABEL[ss.role]}(으)로 자리 잡다`, 'mile', false);
+  // 위상이 올라가면 시즌 중에도 재계약 (넉 달 안에 서명했으면 생략)
+  if (nw > cur && nw >= 2 && S.car.status === 'first' && C.NEG && C.NEG.renewOffer && C.TX && C.TX.st) {
+    const X = C.TX.st(S), d = S.w.cal ? S.w.cal.d : 0, last = S.wc.renewL, open = X.deals.some(x => x.type === 'renew' && !x.done && !x.dead);
+    if (!open && (!last || d - last.d >= 120) && S.p.age <= 31) C.NEG.renewOffer(S, { why: `팀 내 위상이 ${C.ROLELABEL[from]}에서 ${C.ROLELABEL[ss.role]}(으)로 올라감`, exp: 30 });
+  }
+};
+// 이번 시즌 OVR 변화 (표시용)
+PF.seasonDelta = S => { const W = S.wc; if (!W || !W.pfY || !S.ss || W.pfY.y !== S.ss.year) return 0; return (W.pfY.up || 0) - (W.pfY.dn || 0); };
+// 글로 된 요약 (프로필 표시용)
+PF.summary = function (S) {
+  const V = PF.view(S); if (V.lv == null) return null;
+  const r = V.f.rel, tag = r >= .6 ? '팀 최상위 활약' : r >= .3 ? '팀 평균보다 확실히 위' : r >= .08 ? '팀 평균보다 조금 위' : r > -.12 ? '팀 평균 수준' : r > -.35 ? '팀 평균보다 아래' : '부진';
+  return { tag, rel: r, lv: V.lv, v: V.v, conf: V.conf, start: V.f.start };
+};
+})(window);

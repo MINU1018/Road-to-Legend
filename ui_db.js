@@ -818,7 +818,7 @@ function clubSeasonXI(s, root, id) {
   const fys = pick.filter(([i]) => FS[i][0] !== 'GK').map(([i]) => FS[i][2]), f0 = Math.min(...fys), sp = Math.max(1, Math.max(...fys) - f0);
   for (const [i, r] of pick) { const [pos, fx, fy] = FS[i], gk = pos === 'GK';
     pitch.append(h('div', { class: 'fmxp', style: { left: (9 + fx * .82) + '%', top: (gk ? 87 : 72 - (fy - f0) / sp * 58) + '%' }, onclick: () => { if (r.pid === 'ME') U.openMe(); else if (r.pid[0] !== '~') U.openPlayer(r.pid); } },
-      U.fm.av({ name: r.n, col, size: 44, rt: r.rt, me: r.pid === 'ME' }),
+      U.fm.av({ name: r.n, lab: r.pos || '', col, size: 36, rt: r.rt, me: r.pid === 'ME' }),
       h('div', { class: 'fmxc' }, r.a ? h('span', null, U.fm.ic('a'), r.a) : null, r.g ? h('span', null, U.fm.ic('g'), r.g) : null),
       h('div', { class: 'fmxn' }, (n => { const t = String(n).replace(' (나)', '').split(' '); return t.length > 1 && t[t.length - 1].length > 2 ? t[t.length - 1] : t[0]; })(r.n))));
   }

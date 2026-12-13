@@ -107,10 +107,11 @@ function back(s, D, T) {
   const tro = (D.tro || []).map(trTxt).filter(Boolean), aw = (D.aw || []).map(trTxt).filter(Boolean);
   const join = D.sp ? `${D.label} · ${D.age}세` : `${D.label} ${typeL(D.type)} · ${D.age}세${D.fee ? ` · 이적료 ${C.fmtEUR(D.fee)}` : ''}`;
   return h('div', { class: 'pcb pcface' }, ...layers().slice(0, 2),
+    h('div', { class: 'pcbcol' }, // v78: 머리·기록·수상 줄을 위에서부터 차례로 쌓는다 (고정 위치라 글이 길면 겹치던 문제)
     h('div', { class: 'pcbh' }, cl0(s, D), h('b', null, D.sp ? D.sp.t : (D.clubName || '')), h('span', null, D.sp ? `${D.clubName || ''} · ${join}` : join)),
-    h('div', { class: 'pcbst' }, ...rows.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, String(v))))),
+    D.sp && !(t.apps || t.min) ? null : h('div', { class: 'pcbst' }, ...rows.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, String(v))))), // v78: 기록이 없는 특수 카드는 0만 늘어놓지 않는다
     h('div', { class: 'pcbx' }, D.sp && D.sp.v ? h('div', null, D.sp.v) : null, D.ballon ? h('div', null, `발롱도르 ${D.ballon}위`) : null,
-      ...tro.slice(0, 4).map(x => h('div', null, '🏆 ' + x)), tro.length > 4 ? h('div', null, `외 우승 ${tro.length - 4}회`) : null, ...aw.slice(0, 3).map(x => h('div', null, '★ ' + x)), D.value ? h('div', null, `이적 가치 ${C.fmtEUR(D.value)}`) : null),
+      ...tro.slice(0, 4).map(x => h('div', null, '🏆 ' + x)), tro.length > 4 ? h('div', null, `외 우승 ${tro.length - 4}회`) : null, ...aw.slice(0, 3).map(x => h('div', null, '★ ' + x)), D.value ? h('div', null, `이적 가치 ${C.fmtEUR(D.value)}`) : null)),
     h('div', { class: 'pcfoot' }, h('span', null, nm(s)), h('i'), h('span', null, `${D.i + 1} / ${D.n}`)),
     ...layers().slice(2));
 }

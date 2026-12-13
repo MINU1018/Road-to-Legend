@@ -354,7 +354,7 @@ U.showMatch = function (o) {
       const metric = (p, sd) => { const t = p.st || {}; if (lm === 'km') return f1(t.km || 0) + 'km'; if (lm === 'top') return f1(t.top || 0) + 'km/h'; if (lm === 'age') { const a = playerInfo(p.id).age; return a ? a + '세' : '-'; } if (lm === 'val') { const x = valOf(p.id, sd); return x ? C.fmtEUR(x) : '-'; } return null; };
       const node = (p, x, y, sd) => { const inf = playerInfo(p.id), me = p.id === 'ME';
         return h('div', { class: 'fmlp' + (p.id === mom ? ' mom' : ''), style: { left: x + '%', top: y + '%' }, onclick: e => { if (e.target.closest('.lnk')) return; openPl(p.id); } },
-          FM.av({ name: nameOf(p.id), col: teamC(sd), size: 44, nat: o.nat ? null : inf.nat, rt: p.rt, ev: evIcons(p, sd), me }),
+          FM.av({ name: nameOf(p.id), lab: p.pos, col: teamC(sd), size: 36, nat: o.nat ? null : inf.nat, rt: p.rt, ev: evIcons(p, sd), me }),
           h('div', { class: 'fmln' }, p.id === mom ? h('span', { class: 'fmmom' }, '★') : null, shortName(nameOf(p.id)) + (me ? ' (나)' : '')),
           metric(p, sd) ? h('div', { class: 'fmlm' }, metric(p, sd)) : null,
           !p.start ? h('div', { class: 'fmlm' }, `${p.on}' 투입`) : null);
@@ -384,8 +384,8 @@ U.showMatch = function (o) {
       // 벤치: 투입된 선수(평점·투입 시간) → 미출전
       const benchCol = sd => { const pr = subPairs(M.PL[sd]), used = M.PL[sd].filter(p => !p.start).sort((a, b) => a.on - b.on), un = (d.bn && d.bn[sd]) || [];
         return h('div', { class: 'fmbc' }, ...used.map(p => { const outP = pr.get(p), inf = playerInfo(p.id);
-          return h('div', { class: 'fmp click', onclick: () => openPl(p.id) }, FM.av({ name: nameOf(p.id), col: col[sd], size: 44, nat: o.nat ? null : inf.nat, rt: p.rt, ev: evIcons(p, sd), me: p.id === 'ME' }), h('b', null, shortName(nameOf(p.id))), h('small', null, `${p.on}' 투입` + (outP ? ` · ${shortName(nameOf(outP.id))} 아웃` : ''))); }),
-          ...un.map(id => h('div', { class: 'fmp dim' }, FM.av({ name: nameOf(id), col: col[sd], size: 44 }), h('b', null, pname(id, close)), h('small', null, FM.roleName(posOf(id))))),
+          return h('div', { class: 'fmp click', onclick: () => openPl(p.id) }, FM.av({ name: nameOf(p.id), lab: p.pos, col: col[sd], size: 38, nat: o.nat ? null : inf.nat, rt: p.rt, ev: evIcons(p, sd), me: p.id === 'ME' }), h('b', null, shortName(nameOf(p.id))), h('small', null, `${p.on}' 투입` + (outP ? ` · ${shortName(nameOf(outP.id))} 아웃` : ''))); }),
+          ...un.map(id => h('div', { class: 'fmp dim' }, FM.av({ name: nameOf(id), lab: posOf(id) || '', col: col[sd], size: 38 }), h('b', null, pname(id, close)), h('small', null, FM.roleName(posOf(id))))),
           !used.length && !un.length ? h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center' } }, '기록 없음') : null); };
       B.append(FM.card('벤치', h('div', { class: 'fm2 at' }, benchCol(0), benchCol(1))));
       // 부상·출장 정지: 최근 경기(2주 안)만 — 지금 상태를 보여 주므로 오래된 경기에는 맞지 않는다
@@ -398,7 +398,7 @@ U.showMatch = function (o) {
           return L.slice(0, 8); };
         const when = d0 => { const [yy, mm, dd] = C.ymd(d0); return `${yy}년 ${mm}월 ${dd <= 10 ? '초' : dd <= 20 ? '중순' : '말'}`; };
         const L0 = outL(0), L1 = outL(1);
-        if (L0.length || L1.length) B.append(FM.card('부상 및 출장 정지 선수', h('div', { class: 'fm2 at' }, ...[L0, L1].map((L, sd) => h('div', { class: 'fmbc' }, ...L.map(x => h('div', { class: 'fmp' }, FM.av({ name: nameOf(x.id) || x.nm, col: col[sd], size: 44, ev: [FM.ic(x.k)] }), h('b', null, shortName(nameOf(x.id) || x.nm)), h('small', null, x.t), h('small', null, x.until ? when(x.until) + ' 복귀 예상' : `${x.n}경기 남음`))), !L.length ? h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center' } }, '없음') : null)))));
+        if (L0.length || L1.length) B.append(FM.card('부상 및 출장 정지 선수', h('div', { class: 'fm2 at' }, ...[L0, L1].map((L, sd) => h('div', { class: 'fmbc' }, ...L.map(x => h('div', { class: 'fmp' }, FM.av({ name: nameOf(x.id) || x.nm, lab: posOf(x.id) || '', col: col[sd], size: 38, ev: [FM.ic(x.k)] }), h('b', null, shortName(nameOf(x.id) || x.nm)), h('small', null, x.t), h('small', null, x.until ? when(x.until) + ' 복귀 예상' : `${x.n}경기 남음`))), !L.length ? h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center' } }, '없음') : null)))));
       }
       B.append(FM.legend());
     }
@@ -433,7 +433,7 @@ U.showMatch = function (o) {
       const keyOf = x => (x.et ? 1000 : 0) + x.m + (x.ord != null ? x.ord * .01 : 0);
       it.sort((a, b) => keyOf(a) - keyOf(b)); if (v.tkOrd !== 'asc') it.reverse();
       const only = v.tkF === 'key';
-      const plRow = (id, sd, ev) => { const inf = playerInfo(id); return h('div', { class: 'fmpr', onclick: e => { if (e.target.closest('.lnk')) return; if (hasLn) openPl(id); } }, crestOf(sd), h('b', null, pname(id, close)), FM.av({ name: nameOf(id), col: col[sd], size: 46, nat: o.nat ? null : inf.nat, ev: ev ? [ev] : [], me: id === 'ME' })); };
+      const plRow = (id, sd, ev) => { const inf = playerInfo(id); return h('div', { class: 'fmpr', onclick: e => { if (e.target.closest('.lnk')) return; if (hasLn) openPl(id); } }, crestOf(sd), h('b', null, pname(id, close)), FM.av({ name: nameOf(id), lab: posOf(id) || '', col: col[sd], size: 40, nat: o.nat ? null : inf.nat, ev: ev ? [ev] : [], me: id === 'ME' })); };
       const mpill = x => h('span', { class: 'fmmin' }, x.k === 'ft' || x.k === 'ht' || x.k === 'ko' ? '' : U.fmtMin(x.m, x.et));
       const head = (x, t, big) => h('div', { class: 'fmth' + (big ? ' big' : '') }, mpill(x), h('span', null, t));
       const sitTxt = z => !z ? '' : z.sit === '페널티킥' ? '페널티킥' : z.fk ? '직접 프리킥' : z.sit === '코너킥' ? '코너킥' : z.sit === '세트피스' ? '세트피스' : z.sit === '역습' ? '역습' : '오픈 플레이';
@@ -492,7 +492,7 @@ U.showMatch = function (o) {
         B.append(sec('공격 구역', h('div', { class: 'fmzone' }, h('div', { class: 'fmpl box l' }), h('div', { class: 'fmpl box r' }), h('div', { class: 'fmpl midv' }), row(0), row(1), row(2)), h('div', { class: 'fmzlab' }, h('span', null, crestOf(0), ' ', tname(0), ' ← 공격'), h('span', null, '공격 → ', tname(1), ' ', crestOf(1))))); }
       // v77: 플레이어 통계 — 항목별 상위 3명, '모두 보기'로 전체 표
       { const all = M.PL[0].concat(M.PL[1]).filter(p => p.min > 0), top = (t, f, fmt) => { const L = all.slice().sort((a, b) => f(b) - f(a)).slice(0, 3);
-          return h('div', { class: 'fmc fmlead' }, h('div', { class: 'fmct' }, t), ...L.map((p, i) => h('div', { class: 'fmldr click', onclick: () => openPl(p.id) }, h('span', { class: 'mute' }, i + 1), U.fm.av({ name: nameOf(p.id), col: col[p.s], size: 36, me: p.id === 'ME' }), h('span', { class: 'n' }, nameOf(p.id) + (p.id === 'ME' ? ' (나)' : '')), h('b', { class: i === 0 ? 'top' : '' }, fmt(f(p)))))); };
+          return h('div', { class: 'fmc fmlead' }, h('div', { class: 'fmct' }, t), ...L.map((p, i) => h('div', { class: 'fmldr click', onclick: () => openPl(p.id) }, h('span', { class: 'mute' }, i + 1), U.fm.av({ name: nameOf(p.id), lab: p.pos, col: col[p.s], size: 34, me: p.id === 'ME' }), h('span', { class: 'n' }, nameOf(p.id) + (p.id === 'ME' ? ' (나)' : '')), h('b', { class: i === 0 ? 'top' : '' }, fmt(f(p)))))); };
         B.append(h('div', { class: 'fmsh' }, h('b', null, '플레이어 통계'), h('button', { class: 'lnkb', onclick: () => { v.pall = !v.pall; render(); } }, v.pall ? '접기' : '모두 보기')));
         if (v.pall) B.append(h('div', { class: 'fmc' }, playerTable(M)));
         else B.append(top('평점', p => p.rt || 0, x => (+x).toFixed(2)), top('최고 속도', p => p.st.top || 0, x => f1(x) + 'km/h'), top('이동 거리', p => p.st.km || 0, x => f1(x) + 'km'), top('기회 창출', p => p.st.kp || 0, x => x + '회')); }

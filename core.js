@@ -305,7 +305,7 @@ const VT = [[40, .01], [50, .05], [55, .12], [60, .35], [65, 1.0], [70, 3], [75,
 function interp(t, x) { if (x <= t[0][0]) return t[0][1]; for (let i = 1; i < t.length; i++) if (x <= t[i][0]) { const [x0, y0] = t[i - 1], [x1, y1] = t[i]; return y0 * Math.pow(y1 / y0, (x - x0) / (x1 - x0)); } return t[t.length - 1][1]; }
 const LGMULT = { ENG: 1.35, ESP: 1.05, ITA: 1.0, GER: 1.0, FRA: .92, POR: .75, NED: .75, BEL: .62, TUR: .6, SAU: .65, USA: .5, BRA: .7, ARG: .55, MEX: .45, SCO: .5, KOR: .3, CHN: .3, AUS: .3, IND: .2, IRL: .2 };
 function marketValue(p, ctx) {
-  const o = ovrOf(p) + modSum(p) * .5;
+  const o = (ctx && ctx.ovr != null ? ctx.ovr : ovrOf(p)) + modSum(p) * .5; // v78: 활약 평가 수준(ctx.ovr)을 받을 수 있다
   let v = interp(VT, o) * 1e6;
   const a = p.age;
   v *= ageF(a);

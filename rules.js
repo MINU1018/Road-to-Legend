@@ -322,7 +322,7 @@ RL.day = function (S, d) {
     if (!R0.ad && S.car.club) { const c = S.w.clubs[S.car.club]; if (c && natOfClub(S, c) !== S.p.nat) { RL.adaptStart(S, null, S.car.club); const A = R0.ad;
       // 이미 그 나라에서 보낸 시즌만큼 (이전 버전 세이브)
       if (A) { const n = (S.hist || []).filter(h => h.club && natOfClub(S, S.w.clubs[h.club]) === A.nat).length; if (n) { A.v = clamp(A.v + n * 40, 0, 100); R0.lang = R0.lang || {}; R0.lang[A.lang] = Math.min(100, (R0.lang[A.lang] || 0) + n * 50); if (R0.lang[A.lang] >= 100) A.fluent = 1; } } } } }
-  if (dd === 1) { try { adaptMonth(S); } catch (e) { console.error(e); } try { monthAwards(S, d); } catch (e) { console.error(e); } }
+  if (dd === 1) { try { adaptMonth(S); } catch (e) { console.error(e); } try { monthAwards(S, d); } catch (e) { console.error(e); } try { if (C.PV) C.PV.monthly(S, d); } catch (e) { console.error(e); } } // v78: 매달 활약으로 OVR
   if (m === 7 && dd === 1) finTick(S);
   if (dd === 1 || dd === 15) addsTick(S);
   if ((m === 9 && dd === 2) || (m === 2 && dd === 2)) regEval(S, m === 2);

@@ -742,16 +742,20 @@ function quickMatch(sA, sB, home) {
   const [a, b] = lambdas(sA, sB, home), lam = [a, b], reds = [];
   for (let s = 0; s < 2; s++) if (R() < RED_P) reds.push([s, R() < .35 ? 15 + Math.floor(R() * 45) : 55 + Math.floor(R() * 36)]);
   reds.sort((x, y) => x[1] - y[1]);
-  const cuts = [0, ...reds.map(r => r[1]), 90], mins = [[], []];
+  const cuts = [0, ...reds.map(r => r[1]), 90], mins = [[], []], seg = [];
   for (let i = 0; i < cuts.length - 1; i++) {
     const t0 = cuts[i], t1 = cuts[i + 1], dur = t1 - t0; if (dur <= 0) continue;
     const down = [0, 1].map(s => reds.some(r => r[0] === s && r[1] <= t0));
     for (let s = 0; s < 2; s++) {
       const mlt = (down[s] ? RED_ME : 1) * (down[1 - s] ? RED_OP : 1);
       const n = poisson(lam[s] * mlt * dur / 90);
-      for (let k = 0; k < n; k++) { let m = t0 + 1 + Math.floor(R() * dur); if (t1 === 90 && R() < .06) m = 91 + Math.floor(R() * 5); mins[s].push(Math.min(97, m)); }
+      for (let k = 0; k < n; k++) { let m = t0 + 1 + Math.floor(R() * dur); if (t1 === 90 && R() < .06) m = 91 + Math.floor(R() * 5); mins[s].push(Math.min(97, m)); seg.push([mins[s].length - 1, s, t0, t1]); }
     }
   }
+  // v78: 골 직후 몇 분은 다시 킥오프·정비 시간 — 1~2분 간격 골이 자주 몰리지 않게 (같은 구간 안에서 다시 뽑는다, 가끔은 그대로 둔다)
+  { const all = seg.map(([i, s, t0, t1]) => ({ s, i, t0, t1, m: mins[s][i] })).sort((x, y) => x.m - y.m);
+    for (let i = 1; i < all.length; i++) { const g = all[i]; if (g.m - all[i - 1].m >= 4 || R() < .15) continue;
+      for (let t = 0; t < 10; t++) { const m = g.t0 + 1 + Math.floor(R() * Math.max(1, g.t1 - g.t0)); if (all.every(x => x === g || Math.abs(x.m - m) >= 4)) { g.m = m; mins[g.s][g.i] = m; break; } } } }
   mins.forEach(x => x.sort((p, q) => p - q));
   const r = [mins[0].length, mins[1].length]; r.tl = { mins, reds }; C._qm = r; return r;
 }

@@ -183,7 +183,11 @@ WC.grow = function (S, ctx) {
 };
 // 엔진의 성장 함수를 월드 커리어 선수일 때만 바꿔 끼운다
 const sg0 = C.seasonGrowth;
-C.seasonGrowth = function (p, ctx) { const S = WC._S; if (S && S.wc && S.p === p) return WC.grow(S, ctx); return sg0(p, ctx); };
+C.seasonGrowth = function (p, ctx) { const S = WC._S; if (S && S.wc && S.p === p) {
+    // v78: 활약은 매달 OVR에 이미 반영했다 — 시즌 끝 성장은 나이·재능·출전 시간 부분만 (평점 효과는 기대치로 둔다)
+    if (S.wc.pfY && S.ss && S.wc.pfY.y === S.ss.year && (S.wc.pfY.log || []).some(x => x.lv != null)) ctx = Object.assign({}, ctx, { rating: 6.65 + WC.ageAdj(p.age), pfDone: 1 });
+    return WC.grow(S, ctx); }
+  return sg0(p, ctx); };
 const es0 = GM.endSeason;
 GM.endSeason = function (S) {
   if (!S.wc) return es0(S);
@@ -415,6 +419,8 @@ WC.onMatch = function (S, m) {
   // 약속받은 역할 확인 (리그 10경기 뒤 한 번)
   const P = S.wc.promise;
   if (P && !P.chk && P.club === S.car.club && !nt && !youth) { const lgm = S.ss.matches.filter(x => x.comp === 'league'); if (lgm.length >= 10) { P.chk = 1; const stt = lgm.slice(-10).filter(x => x.start).length; if (stt < (P.role === 'key' ? 7 : 5)) W.q.push({ id: 'promise', force: 1 }); else WC.note(S, '약속받은 역할대로 뛰고 있다', 1); } }
+  // v78: 경기마다 팀 내 역할·몸값을 지금 활약으로 다시 본다
+  if (!nt && !youth && C.PV) { try { C.PV.roleTick(S); if (C.curValueLive) S.value = C.curValueLive(S); } catch (e) { console.error(e); } }
   // 관계는 시간이 지나면 조금씩 무뎌진다
   for (const x of rel(S).mates) x.v *= .995;
   // 사건

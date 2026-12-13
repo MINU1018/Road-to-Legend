@@ -86,6 +86,10 @@ TX.ask = function (S, o) {
   if (tw && tw.d1 - today(S) <= 2 && ['key', 'starter'].includes(role)) m *= 1.15; // 마감 직전: 대체자를 구할 시간이 없다
   if (cur && cur.cash != null && cur.cash < 0) m *= .85; // 돈이 급하다
   const buyer = S.w.clubs[o.club]; if (buyer && cur && buyer.str - cur.str >= 6 && role !== 'key') m *= .92;
+  // v78: 지켜볼 유망주·지금 잘하는 선수는 쉽게 팔지 않는다 — 23세 이하에 잠재력이 보이면 임대·관찰 쪽, 팀 평균보다 잘하고 있으면 값을 올린다
+  const ag = S.p.age, pe = C.potEstimate ? C.potEstimate(S.p).est : 0, gap = pe - C.ovrOf(S.p), V = C.PV ? C.PV.view(S) : null;
+  if (ag <= 23 && gap >= 4) m *= 1.2 + Math.min(.6, (gap - 4) * .05) + (ag <= 21 ? .2 : 0);
+  if (V && V.conf > .3 && V.f.rel > .15) m *= 1 + Math.min(.5, V.f.rel * .6);
   return Math.round(v * m / 1e5) * 1e5;
 };
 // 사는 구단이 낼 수 있는 최대 이적료
@@ -116,7 +120,7 @@ TX.clubRound = function (S, o) {
   const cs = TX.initClub(S, o); if (cs.st !== 'talk') return cs.st;
   cs.n++;
   // 큰돈: 요구액을 크게 넘으면 핵심 선수라도 판다
-  if (o.fee >= cs.ask) { cs.st = 'ok'; o.acc = true; o.sell = ['backup', 'reserve'].includes((S.ss && S.ss.role) || S.lastRole); return 'ok'; }
+  if (o.fee >= cs.ask) { cs.st = 'ok'; o.acc = true; o.sell = ['backup', 'reserve'].includes((S.ss && S.ss.role) || S.lastRole) && !(S.p.age <= 23 && C.potEstimate && C.potEstimate(S.p).est - C.ovrOf(S.p) >= 4); return 'ok'; } // v78: 유망주는 '팔고 싶어 한다'로 보지 않는다
   if (cs.n > 3 || cs.max < cs.ask * .93 && cs.n >= 2) { cs.st = 'no'; o.acc = false; return 'no'; }
   const nb = Math.min(cs.max, Math.round((o.fee + (cs.ask - o.fee) * rnd(.45, 1.05)) / 1e5) * 1e5);
   if (nb <= o.fee) { cs.st = 'no'; o.acc = false; return 'no'; }

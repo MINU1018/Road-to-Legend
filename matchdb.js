@@ -365,7 +365,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     if (me && me.start && me.min < 90 && me.st && me.st.red) { const mp = P[s].find(x => x.id === 'ME'); mp.off = me.min; } // 퇴장: 교체 없이 10명
     else if (me && me.start && me.min < 90) { const mp = P[s].find(x => x.id === 'ME'); mp.off = me.min; const gkMe = GRP[mp.pos] === 'G', b2 = bench.filter(b => !P[s].some(x => x.id === b.id) && (GRP[b.pos] === 'G') === gkMe)[0]; if (b2) P[s].push({ id: b2.id, pos: mp.pos, bp: b2.pos, sl: mp.sl, ovr: b2.ovr, on: me.min, off: 90, start: 0, g: 0, a: 0, y: 0, r: 0 }); }
   }
-  const onAt = (s, m) => P[s].filter(x => x.on <= m && (x.off >= m || x.off >= 90) && !x.rOut);
+  const onAt = (s, m) => P[s].filter(x => x.on <= m && (x.off >= m || (x.off >= 90 && !x.r)) && !x.rOut); // v78: 90분에 퇴장당한 선수가 추가 시간에 골·도움을 기록하지 않게
   // v76: 퇴장당한 선수 자리에 나중에 들어오기로 돼 있던 교체는 다른 선수(같은 위치 계열, 없으면 아무 필드 선수)와 바꾼다.
   //  예전에는 교체 선수가 퇴장 선수 자리로 들어가 '누구와 교체됐는지'가 비고(이름 없음), 10명이던 팀이 다시 11명이 됐다
   const redSub = (s, c, rm) => { for (const sub of P[s].filter(x => !x.start && x !== c && x.sl === c.sl && x.on > rm)) {
@@ -378,15 +378,21 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     const cand = P[rs].filter(x => x.id !== 'ME' && x.on < rm && x.off >= 90 && C.ROLE[x.pos] !== 'GK');
     const c = pickW(cand, x => CW[C.ROLE[x.pos]] || 1); if (!c) continue;
     redSub(rs, c, rm);
-    const sec = R() < .45; c.y = sec ? 1 : c.y; c.r = 1; c.off = rm; c.redM = rm; if (sec) ev.push(['y', Math.max(c.on + 1, rm - 5 - Math.floor(R() * 30)), rs, c.id, null]); ev.push([sec ? '2' : 'r', rm, rs, c.id, null]);
+    const sec = R() < .45; c.y = sec ? 1 : c.y; c.r = 1; c.rOut = 1; c.off = rm; c.redM = rm; if (sec) ev.push(['y', Math.max(c.on + 1, rm - 5 - Math.floor(R() * 30)), rs, c.id, null]); ev.push([sec ? '2' : 'r', rm, rs, c.id, null]);
   }
+  // v78: 정해진 골 시간이 없으면 두 팀 골을 함께 뽑아, 골 직후 몇 분은 비워 둔다 (1~2분 간격 골이 몰리지 않게)
+  const preM = [[], []];
+  if (!(QT && QT.mins)) { const all = []; for (let s = 0; s < 2; s++) for (let i = 0; i < goals[s]; i++) all.push({ s, m: R() < .055 ? 90 + 1 + Math.floor(R() * st9) : 1 + Math.floor(R() * 90) });
+    all.sort((x, y) => x.m - y.m);
+    for (let i = 1; i < all.length; i++) { const g = all[i]; if (g.m - all[i - 1].m >= 4 || R() < .15) continue; for (let t = 0; t < 10; t++) { const m = 1 + Math.floor(R() * 90); if (all.every(x => x === g || Math.abs(x.m - m) >= 4)) { g.m = m; break; } } }
+    for (const g of all) preM[g.s].push(g.m); }
   for (let s = 0; s < 2; s++) {
     const n = goals[s];
     const meP = P[s].find(x => x.id === 'ME');
     const me = meP && u && u.rec;
     const myG = me ? (me.st.goals || 0) : 0, myA = me ? (me.st.assists || 0) : 0;
     // 후반 추가시간(90+1 ~ 90+7)에 나는 골도 있다: m > 90 이면 '90+(m-90)'
-    const mins = QT && QT.mins[s] && QT.mins[s].length === n ? QT.mins[s].slice() : []; if (!mins.length) for (let i = 0; i < n; i++) mins.push(R() < .055 ? 90 + 1 + Math.floor(R() * st9) : 1 + Math.floor(R() * 90));
+    const mins = QT && QT.mins[s] && QT.mins[s].length === n ? QT.mins[s].slice() : preM[s].length === n ? preM[s].slice() : []; if (!mins.length) for (let i = 0; i < n; i++) mins.push(R() < .055 ? 90 + 1 + Math.floor(R() * st9) : 1 + Math.floor(R() * 90));
     mins.sort((a, b) => a - b);
     // 내 골·도움은 내가 뛴 시간 안의 골에 배정
     const inMe = m => meP && m >= meP.on && m <= meP.off;

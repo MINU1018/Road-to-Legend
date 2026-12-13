@@ -35,8 +35,8 @@ FM.ic = (k, n, t) => {
 // 선수 원: { name, col, size, nat, rt, ev:[아이콘], me, cap, onclick }
 FM.av = function (o) {
   const sz = o.size || 48, img = o.me && U.myPhotoImg ? U.myPhotoImg() : null;
-  const face = h('div', { class: 'fmav-c', style: { width: sz + 'px', height: sz + 'px', background: o.col || '#888', color: ink(o.col || '#888'), fontSize: Math.round(sz * .34) + 'px' } },
-    img && img.src ? h('img', { src: img.src, alt: '' }) : FM.ini(o.name));
+  const face = h('div', { class: 'fmav-c', style: { width: sz + 'px', height: sz + 'px', background: o.col || '#888', color: ink(o.col || '#888'), fontSize: Math.round(sz * (o.lab != null && String(o.lab).length >= 3 ? .28 : .34)) + 'px' } },
+    img && img.src ? h('img', { src: img.src, alt: '' }) : o.lab != null ? o.lab : FM.ini(o.name)); // v78: 경기 화면은 포지션 표기
   const fl = o.nat && U.flag ? h('span', { class: 'fmfl' }, U.flag(o.nat, Math.round(sz * .32))) : null;
   return h('div', { class: 'fmav' + (o.me ? ' me' : ''), style: { width: sz + 'px', height: sz + 'px' }, onclick: o.onclick || null },
     face, o.rt ? FM.rt(o.rt, 'on') : null, fl, o.ev && o.ev.length ? h('span', { class: 'fmev' }, ...o.ev.filter(Boolean)) : null);
