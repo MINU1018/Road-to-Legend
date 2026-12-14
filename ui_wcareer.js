@@ -369,10 +369,16 @@ U.widgetSettings = function () {
           h('div', { class: 'wgsb' }, SHORT.has(k) ? h('small', { class: 'mute' }, '아이콘') : segOf(sz, SZ.filter(([v]) => v !== 's' || !NOTILE.has(k)), v => { WS.size[k] = v; wSave(); draw(); }),
             op && on && sz !== 's' ? h('button', { class: 'btn ghost sm' + (OPN[k] ? ' on' : ''), onclick: () => { OPN[k] = !OPN[k]; draw(); } }, OPN[k] ? '옵션 ▴' : '옵션 ▾') : null,
             h('button', { class: 'btn ghost sm', disabled: i === 0 ? true : null, 'aria-label': '위로', onclick: () => mv(-1) }, '▲'), h('button', { class: 'btn ghost sm', disabled: i === WS.order.length - 1 ? true : null, 'aria-label': '아래로', onclick: () => mv(1) }, '▼')));
-        grip.addEventListener('pointerdown', e => { e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch (er) { /* */ } row.classList.add('drag');
-          const mvP = ev => { const el = document.elementFromPoint(ev.clientX, ev.clientY), t = el && el.closest ? el.closest('.wgsr') : null; if (!t || t === row || t.parentNode !== list) return; const r = t.getBoundingClientRect(); list.insertBefore(row, ev.clientY < r.top + r.height / 2 ? t : t.nextSibling); };
-          const upP = () => { grip.removeEventListener('pointermove', mvP); grip.removeEventListener('pointerup', upP); grip.removeEventListener('pointercancel', upP); row.classList.remove('drag'); WS.order = [...list.querySelectorAll('.wgsr')].map(x => x.dataset.k); wSave(); draw(); };
-          grip.addEventListener('pointermove', mvP); grip.addEventListener('pointerup', upP); grip.addEventListener('pointercancel', upP); });
+        // v79.1: 끌기 — 창 전체에서 손가락·마우스를 따라간다 (휴대폰은 화면 스크롤을 막고)
+        const startDrag = (x0, y0, isTouch) => { row.classList.add('drag'); const stopScroll = ev => ev.preventDefault();
+          const moveTo = (cx, cy) => { const el = document.elementFromPoint(cx, cy), t = el && el.closest ? el.closest('.wgsr') : null; if (!t || t === row || t.parentNode !== list) return; const r = t.getBoundingClientRect(); list.insertBefore(row, cy < r.top + r.height / 2 ? t : t.nextSibling); };
+          const pm = ev => moveTo(ev.clientX, ev.clientY), tm = ev => { ev.preventDefault(); const t = ev.touches[0]; if (t) moveTo(t.clientX, t.clientY); };
+          const end = () => { window.removeEventListener('pointermove', pm); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); window.removeEventListener('touchmove', tm); window.removeEventListener('touchend', end); window.removeEventListener('touchcancel', end); body.removeEventListener('touchmove', stopScroll);
+            row.classList.remove('drag'); const ord = [...list.querySelectorAll('.wgsr')].map(x => x.dataset.k); if (ord.join() !== WS.order.join()) { WS.order = ord; wSave(); } draw(); };
+          if (isTouch) { window.addEventListener('touchmove', tm, { passive: false }); window.addEventListener('touchend', end); window.addEventListener('touchcancel', end); body.addEventListener('touchmove', stopScroll, { passive: false }); }
+          else { window.addEventListener('pointermove', pm); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end); } };
+        grip.addEventListener('touchstart', e => { e.preventDefault(); const t = e.touches[0]; startDrag(t.clientX, t.clientY, true); }, { passive: false });
+        grip.addEventListener('mousedown', e => { e.preventDefault(); startDrag(e.clientX, e.clientY, false); });
         list.append(row);
         if (op && on && sz !== 's' && OPN[k]) list.append(h('div', { class: 'wgso', 'data-o': k }, ...op.map(([ok, ol, vals]) => h('div', { class: 'wgsoi' }, h('span', { class: 'mute' }, ol), segOf(U.wOpt(k, ok), vals, vv => { (WS.opt[k] = WS.opt[k] || {})[ok] = vv; wSave(); draw(); })))));
       });
@@ -409,7 +415,6 @@ U.wcHub = function () {
     const x = sz === 's' ? safe(() => tileEl(s, k)) : B[k] ? safe(B[k]) : null; if (!x || x.nodeType !== 1) continue; x.dataset.box = k;
     const cd = WS.cols.d, cm = WS.cols.m, spd = sz === 'l' ? Math.min(2, cd) : sz === 'f' ? cd : 1, spm = sz === 's' ? 1 : cm;
     grid.append(h('div', { class: 'wgi sz-' + sz, style: { '--spd': spd, '--spm': spm } }, x)); }
-  setTimeout(() => masonry(grid), 0);
   hub.append(h('div', { class: 'wgbar' }, h('button', { class: 'btn ghost sm wggear', title: '위젯 설정', 'aria-label': '위젯 설정', onclick: () => U.widgetSettings() }, U.svg ? U.svg('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7.5 7.5 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.5 7.5 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>') : '⚙', h('span', null, '위젯'))), grid);
   return hub;
 };
