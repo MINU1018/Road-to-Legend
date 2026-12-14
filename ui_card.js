@@ -159,7 +159,7 @@ function back(s, D, T) {
     h('div', { class: 'pcbcol' }, // v78: 머리·기록·수상 줄을 위에서부터 차례로 쌓는다 (고정 위치라 글이 길면 겹치던 문제)
     h('div', { class: 'pcbh' }, cl0(s, D), h('b', null, D.sp ? D.sp.t : (D.clubName || '')), h('span', null, D.sp ? `${D.clubName || ''} · ${join}` : join)),
     D.sp && !(t.apps || t.min) ? null : h('div', { class: 'pcbst' }, ...rows.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, String(v))))), // v78: 기록이 없는 특수 카드는 0만 늘어놓지 않는다
-    h('div', { class: 'pcbx' }, D.sp && D.sp.v ? h('div', null, D.sp.v) : null, D.ballon ? h('div', null, `발롱도르 ${D.ballon}위`) : null,
+    h('div', { class: 'pcbx' }, D.sp && D.sp.list ? h('div', { class: 'pcbl' }, ...D.sp.list.slice(0, 7).map(x => h('div', null, x)), D.sp.list.length > 7 ? h('div', null, `외 ${D.sp.list.length - 7}회`) : null) : D.sp && D.sp.v ? h('div', null, D.sp.v) : null, D.ballon ? h('div', null, `발롱도르 ${D.ballon}위`) : null,
       ...tro.slice(0, 4).map(x => h('div', null, '🏆 ' + x)), tro.length > 4 ? h('div', null, `외 우승 ${tro.length - 4}회`) : null, ...aw.slice(0, 3).map(x => h('div', null, '★ ' + x)), D.value ? h('div', null, `이적 가치 ${C.fmtEUR(D.value)}`) : null)),
     h('div', { class: 'pcfoot' }, h('span', null, nm(s)), h('i'), h('span', null, `${D.i + 1} / ${D.n}`)),
     ...LY.slice(3));
@@ -420,11 +420,42 @@ function specials(s) {
     if (r.tourn && (r.tourn.won || /결승|4강|준결승/.test(r.tourn.stage || ''))) push({ k: 'rtg', t: `${r.tourn.name} ${r.tourn.won ? '우승' : r.tourn.stage}`, v: '국가대표 대회' }, r);
   });
   for (const y in ntSeason) out.push({ k: 'ntc', t: `국가대표 ${seasonL(+y)}`, v: `A매치 ${ntSeason[y]}경기`, club: null, sy: +y, y });
-  const seen = new Set(); return out.filter(x => { const k = spKey(x); if (seen.has(k)) return false; seen.add(k); return true; })
+  const seen = new Set(); const raw = out.filter(x => { const k = spKey(x); if (seen.has(k)) return false; seen.add(k); return true; })
     .sort((a, b) => (a.sy - b.sy) || ((a.d || 1e9) - (b.d || 1e9)));
+  return spGroup(s, raw);
 }
-const spKey = x => `${x.k}|${x.sy}|${x.t}${x.d ? '|' + x.d : ''}`;
+// v79.4: 시즌마다 종류별로 한 장 — 이주의 팀·이달의 선수·경기 최우수처럼 여러 번 받은 상은 한 장으로 합치고 뒷면에 횟수·월·경기를 적는다
+const baseT = t => String(t || '').replace(/\s*\((\d+)월\)\s*$/, '');
+const fmtMD = d => { if (d == null || !C.ymd) return ''; const [, m, dd] = C.ymd(d); return `${m}월 ${dd}일`; };
+function spGroup(s, raw) {
+  const G = new Map(), res = [];
+  for (const x of raw) { if (x.k === 'ntc') { res.push(x); continue; } const gk = x.k + '|' + x.sy; let g = G.get(gk); if (!g) { g = { k: x.k, sy: x.sy, club: x.club, y: x.y, cur: x.cur || (s.ss && s.w && x.sy === s.w.year ? 1 : 0), mem: [], gkey: 'G|' + gk }; G.set(gk, g); res.push(g); } g.mem.push(x); if (x.club && !g.club) g.club = x.club; }
+  for (const g of G.values()) {
+    const M = g.mem, n = M.length, last = M[M.length - 1];
+    g.t = n > 1 ? `${baseT(M[0].t)} ×${n}` : M[0].t; g.top = last.top; g.o = last.o; g.d = n === 1 ? last.d : undefined; g.n = n;
+    const mon = M.map(x => (String(x.t).match(/\((\d+)월\)/) || [])[1]).filter(Boolean);
+    g.v = n === 1 ? (last.v || '') : mon.length === n ? `${mon.join('·')}월` : M.every(x => x.d != null) ? `${n}회 · ${fmtMD(M[0].d)} ~ ${fmtMD(last.d)}` : M.map(x => baseT(x.t)).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3).join(' · ');
+    g.list = n > 1 ? M.map(x => { const mo = (String(x.t).match(/\((\d+)월\)/) || [])[1]; return [mo ? `${mo}월` : x.d != null ? fmtMD(x.d) : baseT(x.t), mo ? (x.v || baseT(x.t)) : x.d != null ? (x.v || '') : (x.v || '')].filter(Boolean).join(' · '); }) : null;
+  }
+  spMigrate(s, [...G.values()]);
+  return res;
+}
+// 예전 카드(합치기 전 키)의 사진·보관·스택을 합친 카드로 옮기고, 새로 생긴 카드는 지금 시즌 기본 프로필 사진(투명 배경 그대로)을 복사해 발급
+function spMigrate(s, groups) {
+  const W = s.wc; if (!W) return; const M = W.spc = W.spc || {}, A = W.spArc = W.spArc || {}, T = W.spStk = W.spStk || {};
+  for (const g of groups) {
+    if (M[g.gkey]) continue;
+    const olds = g.mem.map(spKey), st = M[g.gkey] = { key: g.gkey, clubName: '' };
+    const src = olds.map(k => M[k]).find(x => x && x.img); // 직접 바꾼 사진 우선
+    if (src) { for (const k of ['img', 'imgSrc', 'imgZ', 'imgX', 'imgY', 'imgB', 'imgG', 'imgCut', 'imgA', 'imgT', 'imgH', 'imgS', 'lg']) if (src[k] != null) st[k] = src[k]; }
+    else if (g.cur) { const ph = s.p.photo || s.p.photoSrc; if (ph) { const B = W.spImg = W.spImg || {}; let hk = 0; for (let i = 0; i < ph.length; i += Math.max(1, Math.floor(ph.length / 4000))) hk = (hk * 31 + ph.charCodeAt(i)) >>> 0; const ik = 'i' + hk.toString(36) + '_' + ph.length.toString(36); if (!B[ik]) B[ik] = ph; st.imgK = ik; } }
+    if (olds.some(k => A[k])) A[g.gkey] = 1;
+    const sk = olds.map(k => T[k]).find(Boolean); if (sk) T[g.gkey] = sk;
+  }
+}
+const spKey = x => x.gkey || `${x.k}|${x.sy}|${x.t}${x.d ? '|' + x.d : ''}`;
 const spStore = (s, key) => { const W = s.wc; const M = W.spc = W.spc || {}; return M[key] = M[key] || { key, clubName: '' }; };
+const modeOf = L => { const c = {}; for (const v of L) if (v) c[v] = (c[v] || 0) + 1; return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || L[0]; };
 // v79.3: 특별 카드 포지션 — 경기 카드(이주의 팀·경기 최우수 등)는 그 경기에 선 자리, 이달의 상은 그 달 가장 많이 선 자리, 시즌 카드는 그 시즌 가장 많이 선 자리
 function spPos(s, x, r, cur) {
   const ms = cur ? ((s.ss && s.ss.matches) || []).filter(m => m.played).map(m => ({ d: m.d, pp: m.pp, mi: m.min || 90, cl: m.club })) : ((r && r.log) || []).filter(l => l.p).map(l => ({ d: l.d, pp: l.pp, mi: l.mi || 90, cl: l.cl }));
@@ -448,10 +479,10 @@ U.spData = function (s, i) {
   const six = six0(s.p).map(([k, v]) => [k, Math.round(v - (C.ovrOf(s.p) - ovr))]);
   const ntk = NTK.includes(x.k), nat = s.p.nat;
   const stt = ntk ? ntStats(s, x.sy) : stintStats(s, { d: 0, y: x.sy, club: x.club }, { d: 1e9, y: x.sy });
-  const photo = st.img || (cur ? (s.p.photoSrc || s.p.photo) : photoAt(s, r.age, x.club));
+  const photo = st.img || (st.imgK && s.wc.spImg && s.wc.spImg[st.imgK]) || (cur ? (s.p.photo || s.p.photoSrc) : photoAt(s, r.age, x.club));
   const NC = U.NATCOL && U.NATCOL[nat];
-  const D = { i, n: L.length, now: cur, card: st, label: seasonL(x.sy), age: cur ? s.p.age : r.age, ovr, ovr0: ovr, pos: spPos(s, x, r, cur), club: ntk ? null : x.club, clubName: ntk ? `${C.natName ? C.natName(nat) : nat} 국가대표` : (cl.name || ''), c1: ntk ? (NC ? NC[0] : '#c8102e') : cl.c1, c2: cl.c2,
-    six, t: stt.t, tro: [], aw: [], ballon: 0, best: 0, type: 'special', photo, sp: { k: x.k, t: x.t, v: x.v || '', en: th.en, ko: th.ko, cls: SPCLS(x.k), th }, key };
+  const D = { i, n: L.length, now: cur, card: st, label: seasonL(x.sy), age: cur ? s.p.age : r.age, ovr, ovr0: ovr, pos: x.mem && x.mem.length > 1 ? modeOf(x.mem.map(z => spPos(s, z, r, cur))) : spPos(s, x.mem ? x.mem[0] : x, r, cur), club: ntk ? null : x.club, clubName: ntk ? `${C.natName ? C.natName(nat) : nat} 국가대표` : (cl.name || ''), c1: ntk ? (NC ? NC[0] : '#c8102e') : cl.c1, c2: cl.c2,
+    six, t: stt.t, tro: [], aw: [], ballon: 0, best: 0, type: 'special', photo, sp: { k: x.k, t: x.t, v: x.v || '', list: x.list || null, n: x.n || 1, en: th.en, ko: th.ko, cls: SPCLS(x.k), th }, key };
   D.cut = !!(st.img && (st.imgCut || st.imgA)) || isAlphaUrl(photo); st.clubName = `${th.ko}`;
   return D;
 };
@@ -514,11 +545,67 @@ U.cardPng = async function (s, D, side) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * K}" height="${H * K}" viewBox="0 0 ${W} ${H}"><style>${css}</style><foreignObject x="0" y="0" width="${W}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${W}px;height:${H}px">${xml}</div></foreignObject></svg>`;
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  try { if (im.decode) await im.decode(); } catch (e) { /* */ }
   const cv = document.createElement('canvas'); cv.width = W * K; cv.height = H * K; const x = cv.getContext('2d'); x.drawImage(im, 0, 0, W * K, H * K);
-  return cv.toDataURL('image/png');
+  // v79.4: 사파리는 SVG 안의 사진을 첫 그리기에서 빠뜨리는 일이 있어 잠깐 뒤 한 번 더 그린다
+  await new Promise(r => setTimeout(r, 120)); x.clearRect(0, 0, W * K, H * K); x.drawImage(im, 0, 0, W * K, H * K);
+  const blob = await new Promise(r => { try { cv.toBlob(r, 'image/png'); } catch (e) { r(null); } });
+  if (!blob) throw new Error('canvas');
+  return blob;
 };
-const dl = (url, name) => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); setTimeout(() => a.remove(), 100); };
+// v79.4: 이미지 저장 — 휴대폰은 공유 시트(사진에 저장), 그 밖에는 내려받기. 둘 다 안 되면 미리보기를 띄워 길게 눌러 저장
+const dl = async (blob, name) => {
+  const file = typeof File !== 'undefined' ? new File([blob], name, { type: blob.type || 'image/png' }) : null;
+  const mobile = matchMedia && matchMedia('(pointer:coarse)').matches;
+  if (mobile && file && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return 'share'; } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; } }
+  const url = URL.createObjectURL(blob);
+  try { const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener'; document.body.append(a); a.click(); setTimeout(() => a.remove(), 100); } catch (e) { /* */ }
+  if (mobile) U.overlay(close => [h('div', { class: 'head' }, h('h2', null, '카드 이미지'), h('div', { class: 'mute', style: { fontSize: '12.5px' } }, '저장이 되지 않았다면 이미지를 길게 눌러 \'사진에 저장\'을 고르세요.')), h('div', { class: 'body', style: { display: 'grid', justifyItems: 'center', gap: '10px' } }, h('img', { src: url, alt: name, style: { width: 'min(78vw,320px)', borderRadius: '12px' } }), h('button', { class: 'btn sm', onclick: () => close() }, '닫기'))], { cls: 'pcdl' });
+  else setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return 'dl';
+};
+U.saveImg = async (src, name) => { const b = typeof src === 'string' ? await (await fetch(src)).blob() : src; return dl(b, name); };
 // ---------- 보기 창: ‹ › 로 넘기기, 뒤집기·돌리기·사진 편집·PNG. opt.sp = 특별 카드 목록 / opt.reveal = 카드팩 뜯기부터 ----------
+// v79.4: 끌어서 스택에 넣고 빼기 (파일 옮기듯) — 길게 누르거나(터치) 끌기 시작(마우스)하면 카드가 손가락을 따라오고,
+//  다른 카드 위에 놓으면 둘을 한 스택으로, 스택 위에 놓으면 그 스택에 넣기, '스택에서 빼기' 칸에 놓으면 빼기
+let DRG = null, DRGon = false;
+function stkDrag(s, grid, EM) {
+  const W = s.wc;
+  const tgtAt = (x, y) => { const e = document.elementFromPoint(x, y); return e ? e.closest('.pcout, [data-key], [data-stk]') : null; };
+  const clear = g => { document.querySelectorAll('.pcdrop').forEach(e => e.classList.remove('pcdrop')); };
+  const end = (ok, ev) => {
+    const S0 = DRG; if (!S0) return; DRG = null; clearTimeout(S0.tm); const t = ok && S0.on ? tgtAt(ev.clientX, ev.clientY) : null;
+    S0.grid.classList.remove('pcdragging'); if (S0.gh) S0.gh.remove(); if (S0.zone) S0.zone.remove(); clear();
+    if (!ok || !S0.on) return;
+    const T = W.spStk = W.spStk || {}, k = S0.key; let msg = '';
+    const stkOf = e => { const z = e && (e.dataset.stk ? e : e.closest('[data-stk]')); return z && z.dataset.stk && z.dataset.stk !== 'null' ? z.dataset.stk : null; };
+    if (t && t.classList.contains('pcout')) { if (T[k]) { delete T[k]; msg = '스택에서 뺐습니다.'; } }
+    else if (t && t.dataset.key && t.dataset.key !== k && !t.closest('.pcstk')) { const k2 = t.dataset.key, sid = T[k2] || ('st' + Date.now().toString(36)); if (T[k] !== sid) { T[k2] = sid; T[k] = sid; msg = '한 스택으로 묶었습니다.'; } }
+    else if (t && stkOf(t) && T[k] !== stkOf(t)) { T[k] = stkOf(t); msg = '스택에 넣었습니다.'; }
+    if (!msg) return;
+    const cnt = {}; for (const kk in T) cnt[T[kk]] = (cnt[T[kk]] || 0) + 1; for (const kk in T) if (cnt[T[kk]] < 2) delete T[kk]; // 한 장만 남은 스택은 푼다
+    toast(msg); U.save && U.save(); U.stay();
+  };
+  const begin = () => { const D = DRG; if (!D) return; D.on = true; const r = D.el.getBoundingClientRect(); D.dx = D.x0 - r.left; D.dy = D.y0 - r.top;
+    const gh = D.el.cloneNode(true); gh.classList.add('pcghost'); Object.assign(gh.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: 9999, pointerEvents: 'none', margin: 0 }); document.body.append(gh); D.gh = gh;
+    D.grid.classList.add('pcdragging'); if ((W.spStk || {})[D.key]) { D.zone = h('div', { class: 'pcout' }, '여기에 놓으면 스택에서 빼기'); D.grid.prepend(D.zone); } if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* */ } };
+  grid.addEventListener('pointerdown', ev => {
+    if (EM.on || ev.button > 0) return; const el = ev.target.closest('[data-key]'); if (!el || !grid.contains(el)) return;
+    DRG = { grid, el, key: el.dataset.key, x0: ev.clientX, y0: ev.clientY, on: false, touch: ev.pointerType !== 'mouse', id: ev.pointerId, begin, end };
+    if (DRG.touch) DRG.tm = setTimeout(begin, 380);
+  });
+  grid.addEventListener('touchmove', e => { if (DRG && DRG.on) e.preventDefault(); }, { passive: false });
+  grid.addEventListener('contextmenu', e => { if (DRG) e.preventDefault(); });
+  if (!DRGon) { DRGon = true;
+    window.addEventListener('pointermove', ev => { const D = DRG; if (!D || ev.pointerId !== D.id) return; const dx = ev.clientX - D.x0, dy = ev.clientY - D.y0;
+      if (!D.on) { if (D.touch) { if (Math.hypot(dx, dy) > 10) { clearTimeout(D.tm); DRG = null; } return; } if (Math.hypot(dx, dy) > 7) D.begin(); else return; }
+      D.gh.style.left = (ev.clientX - D.dx) + 'px'; D.gh.style.top = (ev.clientY - D.dy) + 'px';
+      document.querySelectorAll('.pcdrop').forEach(e => e.classList.remove('pcdrop')); const e0 = document.elementFromPoint(ev.clientX, ev.clientY), t = e0 && e0.closest('.pcout, [data-key], [data-stk]'); if (t && t !== D.el && !D.el.contains(t)) (t.closest('.pcstk') || t).classList.add('pcdrop'); });
+    window.addEventListener('pointerup', ev => { const D = DRG; if (!D || ev.pointerId !== D.id) return; const on = D.on; D.end(true, ev); if (on) { const kill = e => { e.stopPropagation(); e.preventDefault(); }; window.addEventListener('click', kill, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', kill, { capture: true }), 400); } });
+    window.addEventListener('pointercancel', ev => { const D = DRG; if (D && ev.pointerId === D.id) D.end(false, ev); });
+  }
+  return grid;
+}
 // v79.3: 선수 카드 편집 막대 — 여러 장 골라 사진 한 번에 (올리기·붙여넣기·기본 사진)
 function edBar1(s, list) {
   const E = U.st.pcedit1 = U.st.pcedit1 || { on: false, sel: {} };
@@ -566,7 +653,7 @@ U.cardView = function (i, opt) {
     const nav = h('div', { class: 'pcnav' }, h('button', { class: 'shnavb', 'aria-label': '이전 카드', onclick: () => step(-1) }, '‹'), cnt, h('button', { class: 'shnavb', 'aria-label': '다음 카드', onclick: () => step(1) }, '›'));
     setTimeout(() => draw(!!opt.reveal), 0);
     const st = () => holder.querySelector('.pcstage');
-    const png = async side => { const D = get(k); if (!D) return; try { const u = await U.cardPng(s, D, side); dl(u, `${String(s.p.name || 'player').replace(/\s+/g, '_')}_${D.sp ? D.sp.en.replace(/[^A-Z]+/g, '') : D.clubName.replace(/\s+/g, '')}_${D.label.replace('/', '-')}${side === 'back' ? '_back' : ''}.png`); toast('PNG로 저장했습니다.'); } catch (e) { console.error(e); toast('이 브라우저에서는 카드를 이미지로 만들 수 없습니다.'); } };
+    const png = async side => { const D = get(k); if (!D) return; try { const u = await U.cardPng(s, D, side); const how = await dl(u, `${String(s.p.name || 'player').replace(/\s+/g, '_')}_${D.sp ? D.sp.en.replace(/[^A-Z]+/g, '') : D.clubName.replace(/\s+/g, '')}_${D.label.replace('/', '-')}${side === 'back' ? '_back' : ''}.png`); if (how === 'dl') toast('PNG로 저장했습니다.'); } catch (e) { console.error(e); toast('이 브라우저에서는 카드를 이미지로 만들 수 없습니다.'); } };
     const editPhoto = () => { if (sp) { const D = get(k); U.cardPhoto(D.card, () => draw()); } else U.cardPhoto(k, () => draw()); };
     // v79: 레전드 시즌 직접 고르기 (선수 카드) · 보관함 (특별 카드)
     const lgTxt = () => { const D = get(k); if (!D || D.sp) return ''; const c = D.card; return c.lg === 1 ? '레전드 시즌: 켜짐' : c.lg === 0 ? '레전드 시즌: 꺼짐' : `레전드 시즌: 자동 (${D.auto ? '켜짐' : '꺼짐'})`; };
@@ -617,29 +704,29 @@ U.pages.cards = function () {
   const SYS = [...new Set(SPX.map(d => d.label))].sort().reverse(), sy = U.st.pcsy && SYS.includes(U.st.pcsy) ? U.st.pcsy : '';
   const SPF = (v2 === 'arc' ? SPX.filter(d => ARC[d.key]) : SPX.filter(d => !ARC[d.key] && (!GRP[v2] || GRP[v2].includes(d.sp.k)))).filter(d => !sy || d.label === sy);
   // v79: 같은 종류·같은 시즌 카드(이주의 팀 등)는 한 묶음으로 — 누르면 펼친다 · v79.3: 직접 만든 스택(s.wc.spStk)도 한 묶음
-  const STK = s.wc.spStk || {}, gk = d => STK[d.key] ? 'u:' + STK[d.key] : `${d.sp.k}|${d.label}|${String(d.sp.t).replace(/\s*\(\d+월\)\s*$/, '')}`, GR = new Map();
+  const STK = s.wc.spStk || {}, gk = d => STK[d.key] ? 'u:' + STK[d.key] : 'k:' + d.key, GR = new Map(); // v79.4: 종류·시즌 자동 묶음은 카드 합치기로 대체 — 직접 만든 스택만
   for (const d of SPF.slice().reverse()) { const k2 = gk(d); if (!GR.has(k2)) GR.set(k2, []); GR.get(k2).push(d); }
   const ex = U.st.pcexp || null, after = () => U.stay(), NLs = SPF.slice().reverse().map(z => z.i);
   // v79.3: 편집 모드 — 여러 장을 골라 보관함 이동 · 스택 만들기·풀기 · 사진 한 번에 바꾸기
   const EM = U.st.pcedit = U.st.pcedit || { on: false, sel: {} }, selN = () => Object.keys(EM.sel).filter(k3 => EM.sel[k3]).length;
   const pick = d => { EM.sel[d.key] = !EM.sel[d.key]; U.stay(); };
   const openOrPick = (d, L2) => EM.on ? (() => pick(d)) : (() => U.cardView(d.i, { sp: 1, after, list: L2 ? L2.map(z => z.i) : NLs }));
-  const miniE = (d, L2) => { const el = mini(s, d, openOrPick(d, L2)); if (EM.on) { el.classList.add('pcsel'); if (EM.sel[d.key]) el.classList.add('on'); } return el; };
+  const miniE = (d, L2) => { const el = mini(s, d, openOrPick(d, L2)); el.dataset.key = d.key; if (EM.on) { el.classList.add('pcsel'); if (EM.sel[d.key]) el.classList.add('on'); } return el; };
   const tiles = []; for (const [k2, L2] of GR) {
     if (L2.length === 1) { tiles.push(miniE(L2[0])); continue; }
     if (EM.on) { for (const d of L2) tiles.push(miniE(d, L2)); continue; }
-    if (ex === k2) { tiles.push(h('div', { class: 'pcgrpx' }, h('div', { class: 'pcgrph' }, h('b', null, `${L2[0].sp.ko} · ${L2[0].label} · ${L2.length}장`), h('span', null,
+    if (ex === k2) { tiles.push(h('div', { class: 'pcgrpx', 'data-stk': k2.startsWith('u:') ? k2.slice(2) : null }, h('div', { class: 'pcgrph' }, h('b', null, `${L2[0].sp.ko} · ${L2[0].label} · ${L2.length}장`), h('span', null,
         h('button', { class: 'btn sm ghost', onclick: () => { const A = s.wc.spArc = s.wc.spArc || {}; const on = v2 !== 'arc'; for (const d of L2) { if (on) A[d.key] = 1; else delete A[d.key]; } U.st.pcexp = null; U.save && U.save(); toast(on ? `${L2.length}장을 보관함으로 옮겼습니다.` : `${L2.length}장을 꺼냈습니다.`); U.stay(); } }, v2 === 'arc' ? '모두 꺼내기' : '묶음 보관'),
         h('button', { class: 'btn sm ghost', onclick: () => { U.st.pcexp = null; U.stay(); } }, '접기'))),
       h('div', { class: 'pcgrid' }, ...L2.map(d => miniE(d, L2))))); continue; }
-    tiles.push(h('div', { class: 'pcstk', title: `${L2.length}장 — 눌러서 펼치기` }, mini(s, L2[0], () => { U.st.pcexp = k2; U.stay(); }), h('span', { class: 'pcx' }, `×${L2.length}`)));
+    tiles.push(h('div', { class: 'pcstk', 'data-stk': k2.startsWith('u:') ? k2.slice(2) : null, title: `${L2.length}장 — 눌러서 펼치기 · 카드를 끌어다 놓으면 이 스택에 넣기` }, mini(s, L2[0], () => { U.st.pcexp = k2; U.stay(); }), h('span', { class: 'pcx' }, `×${L2.length}`)));
   }
   if (NTD.length) root.append(h('div', { class: 'sec' }, h('h3', null, '국가대표 카드', sub(`${NTD.length}장 · A매치를 뛴 시즌마다 한 장`)), h('div', { class: 'in' }, h('div', { class: 'pcgrid' }, ...NTD.slice().reverse().map(d => mini(s, d, () => U.cardView(d.i, { sp: 1, list: NTD.slice().reverse().map(z => z.i) })))))));
   root.append(h('div', { class: 'sec' }, h('h3', null, '특별 카드', sub(`${SPX.length}장 · 우승·수상·경기 활약·기록마다 · 종류마다 디자인이 다릅니다`)),
     h('div', { class: 'in' }, edBar(s, SPF, EM, selN),
       h('div', { class: 'pccolbar' }, h('select', { class: 'pcsysel', 'aria-label': '시즌', onchange: e => { U.st.pcsy = e.target.value; U.st.pcexp = null; U.stay(); } }, h('option', { value: '' }, '모든 시즌'), ...SYS.map(y => h('option', { value: y, selected: y === sy ? true : null }, y))),
       h('div', { class: 'seg' }, ...[['all', '전체'], ['win', '우승'], ['aw', '시즌·이달의 상'], ['match', '경기 활약'], ['mile', '기록·커리어'], ['ntx', '국가대표'], ['arc', `보관함${nArc ? ' ' + nArc : ''}`]].map(([k, l]) => h('button', { class: v2 === k ? 'on' : '', onclick: () => { U.st.pcspf = k; U.st.pcexp = null; U.stay(); } }, l)))),
-      SPF.length ? h('div', { class: 'pcgrid' }, ...tiles)
+      SPF.length ? stkDrag(s, h('div', { class: 'pcgrid pcdnd' }, ...tiles), EM)
       : h('div', { class: 'empty' }, v2 === 'arc' ? '보관한 카드가 없습니다. 카드를 열어 \'보관함으로 옮기기\'를 누르거나, 묶음을 펼쳐 \'묶음 보관\'을 누르세요.' : '아직 이 종류의 특별 카드가 없습니다.'),
       h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '8px' } }, '우승 · 시즌·이달의 상 · 이주의 팀(리그 평점 7.8 이상) · 컵 경기 최우수(평점 7.6 이상) · 해트트릭 · 프로 데뷔골 · 센추리온(한 구단 100·200·300경기, 한 구단 100골, 통산 100골 단위·500경기) · 퓨처 스타(21세 이하 15경기·평점 7.0 이상 시즌) · 셰이프시프터(주 포지션 변경) · 한 시대의 끝(5시즌 이상 뛴 구단을 떠날 때) · 글로브트로터(3·5개국 리그) · A매치 데뷔·첫 골·50·100경기 · 영광의 길(국가대표 대회 4강 이상)'))));
   if (U.photoHistSec) { const ph = U.photoHistSec(s); if (ph) root.append(ph); }

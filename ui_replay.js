@@ -240,4 +240,7 @@ U.scenePopup = function (o) {
       h('div', { class: 'body' }, stage, prog, res, h('div', { class: 'rpctl' }, ...nav, h('button', { class: 'btn sm', onclick: () => run() }, '다시 보기'), spdB, autoB, favB, h('button', { class: 'btn ghost sm', onclick: () => close.x() }, '닫기')))];
   }, { cls: 'rpbox' });
 };
+// v79.4: 2D 바둑알 장면 재현은 비활성화 (백로그). 코드는 그대로 두고 진입점만 끈다 — 되살리려면 index.html에 tl_*·hl_direct 스크립트를 다시 넣고 아래 줄을 지운다
+U.NO2D = true;
+U._goalReplay = U.goalReplay; U._scenePopup = U.scenePopup; U.goalReplay = null; U.scenePopup = null;
 })(window);

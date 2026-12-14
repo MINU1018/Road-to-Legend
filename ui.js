@@ -65,7 +65,9 @@ async function flushMx(o) {
   const w = o && o.w; if (!w) return;
   // 진행 중인 해의 기록은 계속 채워지므로 바뀌었을 때만 쓰고 메모리에 남겨 둔다
   const curLb = w.cal ? C.wLabel(w.year) : null;
-  if (w.mxPending) for (const lb of Object.keys(w.mxPending)) { const st = w.mxPending[lb]; mxCache[lb] = st; if (lb === curLb && !st._dirty) continue; try { const d = st._dirty; delete st._dirty; await kvSet('mx:' + lb, JSON.stringify(st)); if (lb === curLb) { /* keep */ } else delete w.mxPending[lb]; void d; } catch (e) { console.error('mx save', e); } }
+  if (w.mxPending) for (const lb of Object.keys(w.mxPending)) { const st = w.mxPending[lb]; mxCache[lb] = st; if (lb === curLb && !st._dirty) continue; try { const d = st._dirty; delete st._dirty;
+      // v79.4: 새로 만든 보관 기록이 이미 기기에 있는 같은 시즌 기록을 덮어쓰지 않게, 없는 대회만 합친다
+      if (st._fresh) { delete st._fresh; const t0 = await kvGet('mx:' + lb), old = t0 ? GM.parse(t0) : null; if (old) for (const g of ['L', 'CUP', 'CONT', 'INTL']) for (const k in old[g] || {}) if (!(k in (st[g] = st[g] || {}))) st[g][k] = old[g][k]; } await kvSet('mx:' + lb, JSON.stringify(st)); if (lb === curLb) { /* keep */ } else delete w.mxPending[lb]; void d; } catch (e) { console.error('mx save', e); } }
   if (w.mxDrop) { for (const lb of w.mxDrop) { delete mxCache[lb]; await kvDel('mx:' + lb); } w.mxDrop = []; }
   // 시즌 중 추가된 이적 기록(무소속 영입 등)을 해당 이적시장 기록에 합친다
   if (w.txAdd) for (const lb of Object.keys(w.txAdd)) {
@@ -130,6 +132,8 @@ async function loadSide(S) {
   if (S.w.cal && !S.w.cal.h) { const ks = await kvGet('chk'); if (ks != null) { S.w.cal.h = {}; chKeys = ks; chCache.clear(); for (const k of ks.split('|').filter(Boolean)) { const t = await kvGet('ch:' + k); if (t) { S.w.cal.h[k] = GM.parse(t) || {}; chCache.set(k, fnv(t)); } } } else { const ht = await kvGet('calh'); S.w.cal.h = ht ? (GM.parse(ht) || {}) : {}; if (C._hd) for (const k in S.w.cal.h) C._hd.add(k); } }
   if (!S.w.ps) S.w.ps = await psRead();
   if (S.w.arch && C._ad && (await kvGet('ark')) == null) for (const k in S.w.arch) C._ad.add(k); // 예전 저장(보관 기록이 저장 안에 있던 형식): 다음 저장 때 시즌별로 옮긴다
+  // v79.4: 진행 중인 해의 경기 보관 기록을 다시 메모리로 — 예전에는 새로고침 뒤 빈 보관 기록을 새로 만들어, 그 해에 끝난 리그·컵·대륙 대회 기록을 덮어써 지웠다
+  if (S.w.cal && (S.w.mxKeys || []).includes(C.wLabel(S.w.year))) { const lb = C.wLabel(S.w.year); if (!(S.w.mxPending && S.w.mxPending[lb])) { const t = await kvGet('mx:' + lb), st = t ? GM.parse(t) : null; if (st) { if (st.gp) Object.defineProperty(st, 'P', { value: C.calDict(S.w).P, enumerable: false, writable: true, configurable: true }); S.w.mxPending = S.w.mxPending || {}; S.w.mxPending[lb] = st; mxCache[lb] = st; } } }
   if (!S.w.arch) { const ks = await kvGet('ark'); if (ks != null) { S.w.arch = {}; for (const k of ks.split('|').filter(Boolean)) { const t = await kvGet('ar:' + k); if (t) S.w.arch[k] = GM.parse(t); } } }
 }
 // v79: 분할 저장 — 세계 데이터의 큰 부분(구단 명단은 리그별, 나머지는 항목별)을 조각으로 나누고, 지난번과 달라진 조각만 쓴다.

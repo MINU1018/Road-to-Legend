@@ -672,7 +672,7 @@ U.wcMyRow = function (m, onOpen) {
     h('span', { class: 'res ' + res }, `${m.gf}-${m.ga}`, m.pens ? U.pkB() : null, m.et ? U.etB() : null), play, h('span', { class: 'ga' }, ga), rtEl));
 };
 // v78: 지금 시즌 보관소에 없으면(세계 시즌이 먼저 넘어간 리그 개막 즈음 등) 지난 시즌 보관소까지 찾아본다
-const openMine = m => () => { const s = S(); let o = null; try { o = findMatch(s, m); } catch (e) { console.error(e); } if (o) return U.showMatch(o); findOld(s, m, o2 => { if (o2) U.showMatch(o2); else toast(m.comp === 'youth' ? '유스 경기는 상세 기록이 없습니다.' : m.comp === 'nt' || m.comp === 'ntY' ? '이 대표팀 경기는 상세 기록을 찾지 못했습니다.' : '이 경기의 상세 기록을 찾지 못했습니다.'); }); };
+const openMine = m => () => { const s = S(); let o = null; try { o = findMatch(s, m); } catch (e) { console.error(e); } if (o) return U.showMatch(o); findOld(s, m, o2 => { if (!o2) o2 = U.recMatch(m); if (o2) U.showMatch(o2); else toast(m.comp === 'youth' ? '유스 경기는 상세 기록이 없습니다.' : m.comp === 'nt' || m.comp === 'ntY' ? '이 대표팀 경기는 상세 기록을 찾지 못했습니다.' : '이 경기의 상세 기록을 찾지 못했습니다.'); }); };
 function findOld(s, m, cb) {
   if (!m || ['youth', 'nt', 'ntY'].includes(m.comp) || !U.withMx || !U.clubFx) return cb(null);
   const club = m.club || (s.ss && s.ss.club) || s.car.club, [yy, mm] = C.ymd(m.d), ys = [...new Set([s.ss && s.ss.year, mm >= 7 ? yy : yy - 1, s.w.year - 1, yy].filter(y => y != null && y !== s.w.year))];
@@ -845,8 +845,20 @@ function findAt(s, clubId, d, src, opp) {
 // 내 경기 기록(커리어 공통)에서 경기 상세 열기: 지난 시즌은 경기 보관소를 불러온 뒤
 U.openMyMatch = function (clubId, d, wy) {
   const s = S(), live = wy == null || (s.w.cal && wy === s.w.year), src = live ? 'live' : C.wLabel(wy);
-  const go = () => { const o = findAt(s, clubId, d, src); if (o) U.showMatch(o); else toast('이 경기는 상세 기록이 없습니다.'); };
-  if (live || U.mxCached(src)) go(); else { toast('경기 기록을 불러오는 중…', 1500); U.withMx(src, go); }
+  const recOf = () => { const L = live ? ((s.ss && s.ss.matches) || []).filter(m => m.d === d) : [].concat(...(s.hist || []).filter(r => r.y === wy || r.y == null).map(r => (r.log || []).filter(x => x.d === d && (!clubId || !x.cl || x.cl === clubId)).map(x => Object.assign({ club: x.cl || r.club }, x)))); const m = L.find(z => z.mx); return m ? U.recMatch(m) : null; };
+  const go = () => { const o = findAt(s, clubId, d, src) || recOf(); if (o) U.showMatch(o); else toast('이 경기는 상세 기록이 없습니다.'); };
+  if (live || U.mxCached(src)) go(); else if (!(s.w.mxKeys || []).includes(src)) go(); else { toast('경기 기록을 불러오는 중…', 1500); U.withMx(src, go); }
+};
+// v79.4: 내 경기 기록에 남긴 상세 기록(이벤트·명단)으로 경기 상세 열기 — 시즌 보관 기록이 없거나 찾지 못할 때
+U.recMatch = function (m) {
+  const s = S(), w = s.w; if (!m || !m.mx || !m.mx.l || !w.cal || !C.calDict) return null;
+  const x = m.mx, comp = m.comp || m.c, nat = comp === 'nt', me = nat ? s.p.nat : (m.club || m.cl || (s.ss && s.ss.club)), opp = m.opp || m.oi; if (!me || !opp) return null;
+  const a = x.s ? opp : me, b = x.s ? me : opp, ga = x.s ? m.ga : m.gf, gb = x.s ? m.gf : m.ga;
+  const pw = m.pens || m.pen ? ((m.pens || m.pen) === 'W' ? me : opp) : null;
+  let d = null; try { d = C.MD.decode({ P: C.calDict(w).P }, [m.stage || m.s || '', a, b, ga, gb, x.e, x.l, pw, m.d].concat(x.et ? [1] : [])); } catch (e) { console.error(e); return null; }
+  if (!d || !d.ln || !d.ln.length) return null;
+  const cn = m.compName || m.cn || (nat ? 'A매치' : ''), stg = m.stage || m.s || '';
+  return { title: `${cn}${stg ? ' · ' + stg : ''} · ${C.fmtDateY ? C.fmtDateY(m.d) : m.d}`, a, b, ga, gb, pw, d, nat, key: `R|${m.d}|${a}|${b}`, ctx: { date: m.d } };
 };
 // 대표팀 경기 (A매치·국제 대회): 그날 기록된 행에서 찾는다 (v46)
 function findNt(s, m) {
@@ -920,6 +932,7 @@ U.openMine = function (m) {
   if (m.comp === 'youth' || m.comp === 'ntY') { toast('유스·연령별 경기는 상세 기록이 없습니다.'); return; }
   let o = null; try { o = findMatch(s, m); } catch (e) { console.error(e); }
   if (o) { U.showMatch(o); return; }
+  { const r = U.recMatch(m); if (r) { U.showMatch(r); return; } }
   if (m.comp !== 'nt' && s.ss && U.openMyMatch) { U.openMyMatch(m.club || s.ss.club, m.d); return; }
   toast('이 경기는 상세 기록이 없습니다.');
 };
@@ -990,8 +1003,13 @@ U.liveMatch = async function (o, m) {
   // 장면 다시보기 (v50): 이벤트 줄의 ▶ → 팝업에서 터치라인 엔진으로 그 장면 재현 (골·자책골·퇴장·결정적 기회·내 슈팅)
   const RT = CX.RT;
   if (RT) for (const x of T) x.kev = CX.kev(x);
+  // v79.4: 실시간 티커 — 경기 상세 '티커'와 같은 장면 카드(해설·경기 전 소개 포함)를 시간에 맞춰 아래에 쌓아 올린다
+  let TK = [];
+  try { const Bx = U.showMatch(Object.assign({}, o, { _embed: 1, _v: null, _re: null })); TK = [...Bx.querySelectorAll('.fmtl > *')].map((el, i) => ({ t: +el.dataset.t || 0, el, i })); } catch (e) { console.error(e); }
+  TK.sort((a, b) => a.t - b.t || a.i - b.i);
+  const T0 = Math.min(-1, ...TK.map(x => x.t)) - .6;
   return overlay(close => {
-    let t = 0, spd = spdBox.speed || 2, playing = true, done = false, timer = null;
+    let t = T0, spd = spdBox.speed || 2, playing = true, done = false, timer = null, kk = 0, stick = true;
     const shut = r => { clearTimeout(timer); if (pill) { pill.remove(); pill = null; } close(r); };
     const openScene = x => { if (playing) { playing = false; clearTimeout(timer); ctl(); } U.scenePopup({ teams: RT, nameOf, key: o.key || '', title: '장면 다시보기', sub: `${tnm(0)} vs ${tnm(1)} · ${U.fmtMin ? U.fmtMin(x.m, x.et) : x.m + "'"}`, ev: Object.assign({}, x.kev, { score: score(x.m - .01), clock: U.fmtMin ? U.fmtMin(x.m, x.et) : x.m + "'" }) }); };
     // v52: 중계 안의 이름·팀 링크 → 중계를 잠시 접고(일시정지) 그 화면으로. 아래 '중계로 돌아가기'로 다시 펼친다
@@ -1003,7 +1021,7 @@ U.liveMatch = async function (o, m) {
     const shut0 = shut;
     close.x = () => { if (pill) { restore(); return; } shut0('go'); }; // X·Esc·뒤로 = '나가기' (진행은 계속). 접혀 있으면 다시 펼치기
     const clock = h('div', { class: 'lvclock' }), sc = h('div', { class: 'lvscore' }), prog = h('div', { class: 'lvprog' }, h('i'));
-    const feed = h('div', { class: 'lvfeed' }), stats = h('div', { class: 'lvstats' }), me = h('div', { class: 'lvme' });
+    const feed = h('div', { class: 'lvfeed tkfeed fmtl', onscroll: () => { if (feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 60) stick = true; }, onwheel: () => { requestAnimationFrame(() => { stick = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 60; }); }, ontouchmove: () => { stick = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 60; } }), stats = h('div', { class: 'lvstats' }), me = h('div', { class: 'lvme' });
     const head = h('div', { class: 'head lvhead' }, h('div', { class: 'lbl' }, o.title || ''),
       h('div', { class: 'lvrow' }, h('div', { class: 'lvt' }, tmark(0, 36), h('b', null, tLink(0, o.nat ? C.natName(o.a) : (cA || {}).name || ''))), h('div', { class: 'lvmid' }, sc, clock), h('div', { class: 'lvt r' }, h('b', null, tLink(1, o.nat ? C.natName(o.b) : (cB || {}).name || '')), tmark(1, 36))), prog);
     const shown = new Set();
@@ -1011,10 +1029,11 @@ U.liveMatch = async function (o, m) {
     const paint = () => {
       const [a, b] = score(t);
       sc.textContent = `${a} - ${b}`;
-      clock.textContent = done ? (ETM ? '연장 종료' : '경기 종료') : t <= 45 ? `${Math.floor(t)}'` : t < 46 ? '하프타임' : t <= 90 ? `${Math.floor(t)}'` : ETM ? `연장 ${Math.floor(t)}'` : `90+${Math.floor(t - 90)}'`;
-      prog.firstChild.style.width = Math.min(100, t / end * 100) + '%';
-      T.forEach((x, i) => { if (x.m <= t && !shown.has(i)) { shown.add(i); feed.prepend(h('div', { class: 'lvev s' + x.s + (x.me ? ' me' : '') + ' k-' + x.k, style: { '--tc': col[x.s] } }, h('span', { class: 'mn' }, U.fmtMin ? U.fmtMin(x.m, x.et) : x.m + "'"), h('span', { class: 'ic' }, ICON[x.k] || '·'), h('span', { class: 'tx' }, h('b', null, x.pid != null ? [x.pre || '', pLink(x.pid, nameOf(x.pid)), x.suf || ''] : x.t), x.sub ? h('small', null, x.aid ? ['도움 ', pLink(x.aid, nameOf(x.aid))] : x.sub) : null), h('span', { class: 'tm' }, tmark(x.s, 18), h('small', null, o.nat ? tnm(x.s) : ((x.s === 0 ? cA : cB) || {}).short || '')), x.kev && RT ? h('button', { class: 'rpbtn', title: '장면 다시보기', onclick: () => openScene(x) }, '▶') : null)); if (x.k === 'goal') { sc.classList.remove('flash'); void sc.offsetWidth; sc.classList.add('flash'); } } });
-      const A = stat(t, 0), B = stat(t, 1);
+      clock.textContent = done ? (ETM ? '연장 종료' : '경기 종료') : t < 0 ? '경기 전' : t <= 45 ? `${Math.floor(t)}'` : t < 46 ? '하프타임' : t <= 90 ? `${Math.floor(t)}'` : ETM ? `연장 ${Math.floor(t)}'` : `90+${Math.floor(t - 90)}'`;
+      prog.firstChild.style.width = Math.max(0, Math.min(100, t / end * 100)) + '%';
+      { let add = 0; while (kk < TK.length && TK[kk].t <= t) { const el = TK[kk++].el; el.classList.add('tkin'); feed.append(el); add++; }
+        if (add && stick) requestAnimationFrame(() => { feed.scrollTo({ top: feed.scrollHeight, behavior: done || spd > 2 || !playing ? 'auto' : 'smooth' }); }); }
+      const A = stat(Math.max(0, t), 0), B = stat(Math.max(0, t), 1);
       const row = (l, va, vb, fmt) => { const tot = (va + vb) || 1; return h('div', { class: 'lvst' }, h('span', { class: 'v' }, fmt ? fmt(va) : va), h('div', { class: 'lb' }, h('span', { class: 'lbl' }, l), h('div', { class: 'bars' }, h('i', { style: { width: (va / tot * 100) + '%', background: col[0] } }), h('i', { style: { width: (vb / tot * 100) + '%', background: col[1] } }))), h('span', { class: 'v' }, fmt ? fmt(vb) : vb)); };
       stats.replaceChildren(row('점유율', A.pos, B.pos, v => v + '%'), row('슈팅', A.sh, B.sh), row('유효 슈팅', A.sot, B.sot), row('기대 득점 (xG)', +A.xg.toFixed(2), +B.xg.toFixed(2), v => v.toFixed(2)), row('코너킥', A.corn, B.corn), row('파울', A.foul, B.foul));
       const r = rAt(t);
@@ -1030,16 +1049,16 @@ U.liveMatch = async function (o, m) {
       t = nt;
       if (t >= end) { done = true; playing = false; }
       paint(); if (done) ctl(); // v77: 버튼 줄은 상태가 바뀔 때만 다시 그린다 — 진행 중 0.1~0.3초마다 다시 그려 터치가 사라진 버튼에 떨어지던 문제
-      if (!done) timer = setTimeout(step, t > 45 && t < 46 ? 900 / spd : 260 / spd);
+      if (!done) timer = setTimeout(step, t < 0 ? 560 / spd : t > 45 && t < 46 ? 900 / spd : 260 / spd);
     };
     const ctlBox = h('div', { class: 'lvctl' });
     const ctl = () => {
       ctlBox.replaceChildren(...[
         done ? null : h('button', { class: 'btn ghost sm lvpp', onclick: () => { playing = !playing; clearTimeout(timer); if (playing) step(); ctl(); } }, playing ? '일시정지' : '재생'),
+        done ? null : h('button', { class: 'btn ghost sm lvnx', title: '다음 장면 하나만 보기 (일시정지)', onclick: () => { playing = false; clearTimeout(timer); if (kk < TK.length) t = Math.max(t, TK[kk].t); else t = end; if (t >= end) { t = end; done = true; } paint(); ctl(); } }, '다음 ›'),
         done ? null : seg(SPD.map(([k, l]) => [k, l]), spd, k => { spd = k; spdBox.speed = k; }),
         done ? null : h('button', { class: 'btn ghost sm', onclick: () => { clearTimeout(timer); t = end; done = true; playing = false; paint(); ctl(); } }, '결과로'),
         h('button', { class: 'btn ghost sm', onclick: () => U.showMatch(o) }, '경기 기록'),
-        done && ms && U.goalReplay && T.some(x => x.k === 'goal') ? h('button', { class: 'btn ghost sm', onclick: () => rpl(null) }, '▶ 골 장면') : null,
         h('span', { style: { flex: 1 } }),
         mine ? h('button', { class: 'btn ghost sm', onclick: () => shut('stop') }, '진행 멈추기') : null,
         h('button', { class: 'btn sm lvgo', onclick: () => shut('go') }, !mine ? '닫기' : done ? '계속' : '나가기')].filter(Boolean));

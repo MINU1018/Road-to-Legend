@@ -250,7 +250,7 @@ U.showMatch = function (o) {
   let col = [teamColor(w, o.a, o.nat, 0), teamColor(w, o.b, o.nat, 1)];
   if (colDist(col[0], col[1]) < 90) col[1] = colDist(col[0], '#5fa8ff') > 90 ? '#5fa8ff' : '#e9ecf1';
   const tname = sd => { const id = sd ? o.b : o.a; return o.nat ? C.natName(id) : ((w.clubs[id] || {}).short || (w.clubs[id] || {}).name || ''); };
-  U.overlay(close => {
+  const build = close => {
     const head = h('div', { class: 'head mhead' },
       h('div', { class: 'lbl' }, o.title || ''),
       h('div', { class: 'mscore' }, h('div', { class: 'mt' }, teamHead(w, o.a, o.nat, 34, close)), h('div', { class: 'ms' }, `${o.ga} - ${o.gb}`, (o.et || (o.d && o.d.et)) ? h('div', { class: 'mute', style: { fontSize: '12px' } }, '연장전 끝') : null, o.pw ? h('div', { class: 'mute', style: { fontSize: '12px' } }, U.pkB(), ` 승부차기 ${o.nat ? C.natName(o.pw) : (w.clubs[o.pw] || {}).name || ''} 승`) : null, !o.nat && C.derbyOf && C.derbyOf(o.a, o.b) ? h('div', { class: 'mderby' }, C.derbyOf(o.a, o.b)) : null, !o.nat && C.attend && w.clubs[o.a] ? h('div', { class: 'mute', style: { fontSize: '11.5px' } }, `관중 ${C.attend(w, o.a, o.b, C.MD.attKey(o.a, o.b, o.ga, o.gb, ((o.d && o.d.ev) || []).filter(e => 'gpo'.includes(e.k)).map(e => e.m)), /결승/.test(o.title || '')).toLocaleString()}명`) : null), h('div', { class: 'mt r' }, teamHead(w, o.b, o.nat, 34, close))),
@@ -313,7 +313,7 @@ U.showMatch = function (o) {
           : h('div', { class: 'mev ' + (x.s ? 'r' : 'l'), style: { '--tc': col[x.s] } }, h('span', { class: 'mm' }, U.fmtMin(x.m, x.et)), h('span', { class: 'mi k' + x.e.k }, ICON[x.e.k]),
             h('span', null, pname(x.e.p, close), h('span', { class: 'mute' }, ` · ${KIND[x.e.k]}${fkOf(x.e) ? ' (직접 프리킥)' : ''}`), x.e.a ? h('span', { class: 'mute evast' }, ' · ', U.bootIcon(14), ' ', pname(x.e.a, close)) : null),
             hasLn && U.goalReplay && 'gpo'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '골 장면 다시보기', onclick: ev => { ev.stopPropagation(); replay(x.e); } }, '▶')
-            : hasLn && U.openMatchScene && 'r2'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '장면 다시보기', onclick: ev => { ev.stopPropagation(); U.openMatchScene(o, { m: x.m, e: x.e }); } }, '▶') : null));
+            : hasLn && U.openMatchScene && !U.NO2D && 'r2'.includes(x.e.k) ? h('button', { class: 'rpbtn', title: '장면 다시보기', onclick: ev => { ev.stopPropagation(); U.openMatchScene(o, { m: x.m, e: x.e }); } }, '▶') : null));
         const etI = tl.findIndex(x => x.et); if (etI >= 0) rows.splice(etI, 0, h('div', { class: 'mht' }, '연장전'));
         if (ht > 0) rows.splice(ht, 0, h('div', { class: 'mht' }, '하프타임'));
         const nG = d.ev.filter(e => 'gpo'.includes(e.k)).length;
@@ -404,20 +404,20 @@ U.showMatch = function (o) {
     }
     function crestOf(sd) { const id = sd ? o.b : o.a; return o.nat ? U.natCrest(id, 18) : crest(w.clubs[id] || null, 18); }
     // ---------- v77: 티커 (FotMob식) — 장면 카드: 분·제목, 선수 줄, 해설, 슈팅 그림·골문·지표 표, 가상 기자 코멘트 ----------
-    function tickerTab(B) {
+    function tickerTab(B, emb) {
       const FM = U.fm, M = hasLn ? getMs() : null, shots = M ? M.shots : [], it = [], nm = id => shortName(nameOf(id)), tn = sd => tname(sd);
       { const pk = [o.a, o.b].sort().join('|') + (o.nat ? '|n' : ''); if (!(U._h2h && U._h2h[pk]) && U._h2hRun !== pk) { U._h2hRun = pk; h2hScan(o.a, o.b, o.nat).then(list => { (U._h2h = U._h2h || {})[pk] = list; U._h2hRun = null; if (v.tab === 'tick' && body.isConnected) render(); }); } }
       const shotOf = e => shots.find(z => z.res === '골' && z.m === e.m && z.s === e.s && (z.p === e.p || e.k === 'o'));
       const cnt = [0, 0], K = key + '|';
       const evs = d.ev.slice().sort((a, b) => ((a.et ? 1000 : 0) + a.m) - ((b.et ? 1000 : 0) + b.m));
       for (const e of evs) {
-        if ('gpo'.includes(e.k)) { cnt[e.s]++; it.push({ k: 'goal', m: e.m, et: e.et, s: e.s, e, sc: cnt.slice(), z: shotOf(e) }); if (e.a && e.k !== 'o') it.push({ k: 'ast', m: e.m, et: e.et, s: e.s, e, ord: -.1 }); }
+        if ('gpo'.includes(e.k)) { cnt[e.s]++; it.push({ k: 'goal', m: e.m, et: e.et, s: e.s, e, sc: cnt.slice(), z: shotOf(e) }); if (e.a && e.k !== 'o') it.push({ k: 'ast', m: e.m, et: e.et, s: e.s, e, ord: emb || v.tkOrd === 'asc' ? .1 : -.1 }); }
         else if (e.k === 'y') it.push({ k: 'y', m: e.m, et: e.et, s: e.s, e });
         else if ('r2'.includes(e.k)) it.push({ k: 'r', m: e.m, et: e.et, s: e.s, e });
       }
       if (hasLn) {
         for (const sd of [0, 1]) for (const [pin, pout] of subPairs(d.ln[sd])) it.push({ k: 'sub', m: pin.on, s: sd, pin: pin.id, pout: pout.id });
-        for (const z of shots) if (z.res !== '골' && (z.big || z.xg >= .22 || z.res === '골대' || (z.res === '선방' && (z.xgot || 0) >= .3))) it.push({ k: 'shot', m: z.m, s: z.s, z });
+        for (const z of shots) if (z.res !== '골') it.push({ k: (z.big || z.xg >= .22 || z.res === '골대' || (z.res === '선방' && (z.xgot || 0) >= .3)) ? 'shot' : 'shot2', m: z.m, s: z.s, z });
         for (const x of M.vars || []) it.push({ k: 'var', m: x.m, s: x.s, x });
       }
       const end = Math.max(90, ...it.map(x => x.m)), half = it.some(x => x.m > 45);
@@ -429,10 +429,12 @@ U.showMatch = function (o) {
         if (M && half) { const A0 = C.MS.team(M, 0, 0), B0 = C.MS.team(M, 1, 0); qs.push({ m: 45, ord: .7, t: `전반 xG ${f2(A0.xg)} 대 ${f2(B0.xg)}, 점유율 ${A0.pos}% 대 ${100 - A0.pos}%. ${A0.xg > B0.xg + .4 ? `내용은 ${tn(0)}이(가) 앞선다.` : B0.xg > A0.xg + .4 ? `내용은 ${tn(1)}이(가) 앞선다.` : '내용도 팽팽하다.'}` }); }
         if (mom) { const P0 = M ? M.PL[0].concat(M.PL[1]).find(p => p.id === mom) : null; qs.push({ m: end, ord: 6, t: `오늘의 선수는 ${nm(mom)}.${P0 ? ` 평점 ${(+P0.rt).toFixed(1)}${P0.st && P0.st.g ? `, ${P0.st.g}골` : ''}${P0.st && P0.st.a ? `, ${P0.st.a}도움` : ''}${P0.st && P0.st.km ? `, ${f1(P0.st.km)}km를 뛰었다` : ''}.` : ''}` }); } }
       for (const q of qs) it.push({ k: 'quote', m: q.m, ord: q.ord, t: q.t, who: FM.reporter(K + q.m) });
+      // v79.4: 경기 흐름 해설 (코너킥·반칙·점유·시간대) + 경기 전 소개
+      if (U.tkExtra) try { U.tkExtra(it, { o, d, M, K, tn, nm, end, half, mdate, emb, w, s: S() }); } catch (e) { console.error(e); }
       it.push({ k: 'ko', m: 0, ord: -1 }); if (half) it.push({ k: 'ht', m: 45, ord: .5 }); it.push({ k: 'ft', m: end, ord: 5 });
       const keyOf = x => (x.et ? 1000 : 0) + x.m + (x.ord != null ? x.ord * .01 : 0);
-      it.sort((a, b) => keyOf(a) - keyOf(b)); if (v.tkOrd !== 'asc') it.reverse();
-      const only = v.tkF === 'key';
+      it.sort((a, b) => keyOf(a) - keyOf(b)); if (!emb && v.tkOrd !== 'asc') it.reverse();
+      const only = !emb && v.tkF === 'key';
       const plRow = (id, sd, ev) => { const inf = playerInfo(id); return h('div', { class: 'fmpr', onclick: e => { if (e.target.closest('.lnk')) return; if (hasLn) openPl(id); } }, crestOf(sd), h('b', null, pname(id, close)), FM.av({ name: nameOf(id), lab: posOf(id) || '', col: col[sd], size: 40, nat: o.nat ? null : inf.nat, ev: ev ? [ev] : [], me: id === 'ME' })); };
       const mpill = x => h('span', { class: 'fmmin' }, x.k === 'ft' || x.k === 'ht' || x.k === 'ko' ? '' : U.fmtMin(x.m, x.et));
       const head = (x, t, big) => h('div', { class: 'fmth' + (big ? ' big' : '') }, mpill(x), h('span', null, t));
@@ -441,27 +443,33 @@ U.showMatch = function (o) {
         const how = !z ? '마무리' : z.sit === '페널티킥' ? '페널티킥을 침착하게 성공시켰다' : z.fk ? '직접 프리킥으로 골문 구석을 찔렀다' : z.type === '헤더' ? `${z.sit === '코너킥' ? '코너킥을 ' : ''}헤더로 받아 넣었다` : z.dx >= 18 ? `먼 거리에서 ${z.type} 슈팅으로 골망을 흔들었다` : z.one ? '골키퍼와 일대일에서 침착하게 마무리했다' : `박스 안에서 ${z.type}으로 마무리했다`;
         return `${FM.pick(K + e.m, ['골!', '들어갔다!', '골망이 흔들린다!'])} ${tn(x.s)}의 ${s0 === 1 && s1 === 0 ? '선제골' : `${s0}번째 골`}이다. ${e.a ? nm(e.a) + '의 패스를 받은 ' : ''}${nm(e.p)}이(가) ${how}. ${tn(x.s)}이(가) ${lead}.`; };
       const out = [];
+      // v79.4: 장면마다 팀 색 (왼쪽 띠·옅은 바탕) + 실시간 티커용 시각
+      const put = (x, el) => { if (!el) return; el.dataset.t = String(x.k === 'intro' ? x.t0 : ((x.et && x.m < 90 ? 90 : 0) + x.m + (x.ord != null ? x.ord * .01 : 0))); if (x.s != null && !['ko', 'ht', 'ft', 'quote'].includes(x.k)) { el.classList.add('tks', 'tks' + x.s); el.style.setProperty('--tc', col[x.s]); } out.push(el); };
       for (const x of it) {
-        if (x.k === 'ko') { if (!only) out.push(h('div', { class: 'fmsep' }, '킥오프')); }
-        else if (x.k === 'ht') out.push(h('div', { class: 'fmsep' }, `하프타임 ${(() => { const c = [0, 0]; for (const e of d.ev) if ('gpo'.includes(e.k) && e.m <= 45 && !e.et) c[e.s]++; return c.join(' - '); })()}`));
-        else if (x.k === 'ft') out.push(h('div', { class: 'fmsep ft' }, `경기 종료 ${o.ga} - ${o.gb}`));
+        if (x.k === 'ko') { if (!only) put(x, h('div', { class: 'fmsep' }, '킥오프')); }
+        else if (x.k === 'ht') put(x, h('div', { class: 'fmsep' }, `하프타임 ${(() => { const c = [0, 0]; for (const e of d.ev) if ('gpo'.includes(e.k) && e.m <= 45 && !e.et) c[e.s]++; return c.join(' - '); })()}`));
+        else if (x.k === 'ft') put(x, h('div', { class: 'fmsep ft' }, `경기 종료 ${o.ga} - ${o.gb}`));
         else if (x.k === 'goal') { const e = x.e, z = x.z, og = e.k === 'o';
-          out.push(h('div', { class: 'fmc fmtk goal' }, head(x, og ? '자책골' : '골!', true),
+          put(x, h('div', { class: 'fmc fmtk goal' }, head(x, og ? '자책골' : '골!', true),
             h('div', { class: 'fmscl' }, crestOf(0), h('b', null, `${x.sc[0]} - ${x.sc[1]}`), crestOf(1), U.goalReplay && hasLn ? h('button', { class: 'rpbtn', title: '골 장면 다시보기', onclick: ev => { ev.stopPropagation(); replay(e); } }, '▶') : null),
             plRow(e.p, og ? 1 - x.s : x.s, FM.ic(og ? 'o' : 'g')),
             h('p', { class: 'fmtx' }, og ? `${nm(e.p)}의 자책골! ${tn(x.s)}이(가) ${x.sc[x.s] > x.sc[1 - x.s] ? '리드를 잡는다' : x.sc[x.s] === x.sc[1 - x.s] ? '균형을 맞춘다' : '한 골 따라붙는다'}.` : goalLine(x)),
             z && !og ? h('div', { class: 'fmshot' }, FM.shotPitch(z), h('div', { class: 'fmshr' }, h('div', { class: 'fmgmw' }, FM.goalMouth(z.gy, z.gz), h('div', { class: 'fmxg' }, h('div', null, h('b', null, f2(z.xg || 0)), h('small', null, 'xG')), z.xgot != null ? h('div', null, h('b', null, f2(z.xgot)), h('small', null, 'xGOT')) : null)),
               h('div', { class: 'fmkv' }, ...[['슛 유형', z.type || '-'], ['상황', sitTxt(z)], ['결과', '골']].map(([k2, v2]) => h('div', null, h('span', null, k2), h('b', null, v2)))))) : null)); }
         else if (only) continue;
-        else if (x.k === 'ast') out.push(h('div', { class: 'fmc fmtk' }, head(x, '어시스트', true), plRow(x.e.a, x.s, FM.ic('a')), h('p', { class: 'fmtx' }, FM.pick(K + 'a' + x.m, [`${nm(x.e.a)}의 정확한 패스가 골로 이어졌다.`, `${nm(x.e.a)}이(가) 수비 사이로 찔러 준 공이 결정적이었다.`, `${nm(x.e.a)}의 움직임과 패스 타이밍이 완벽했다.`]))));
-        else if (x.k === 'y' || x.k === 'r') { const red = x.k === 'r'; out.push(h('div', { class: 'fmc fmtk' }, head(x, red ? (x.e.k === '2' ? '경고 누적 퇴장' : '퇴장') : '경고'), plRow(x.e.p, x.s, FM.ic(red ? (x.e.k === '2' ? '2' : 'r') : 'y')), red ? h('p', { class: 'fmtx' }, `${tn(x.s)}은(는) 남은 시간을 10명으로 싸워야 한다.`) : null)); }
-        else if (x.k === 'sub') out.push(h('div', { class: 'fmc fmtk' }, head(x, `교체 · ${tn(x.s)}`), h('div', { class: 'fmsub' }, h('div', null, FM.ic('in'), h('b', null, pname(x.pin, close))), h('div', null, FM.ic('out'), h('span', null, pname(x.pout, close))))));
-        else if (x.k === 'var') out.push(h('div', { class: 'fmc fmtk' }, head(x, 'VAR'), h('p', { class: 'fmtx' }, `${nm(x.x.p)}의 골이 취소된다 — ${x.x.why}.`)));
+        else if (x.k === 'ast') put(x, h('div', { class: 'fmc fmtk' }, head(x, '어시스트', true), plRow(x.e.a, x.s, FM.ic('a')), h('p', { class: 'fmtx' }, FM.pick(K + 'a' + x.m, [`${nm(x.e.a)}의 정확한 패스가 골로 이어졌다.`, `${nm(x.e.a)}이(가) 수비 사이로 찔러 준 공이 결정적이었다.`, `${nm(x.e.a)}의 움직임과 패스 타이밍이 완벽했다.`]))));
+        else if (x.k === 'y' || x.k === 'r') { const red = x.k === 'r'; put(x, h('div', { class: 'fmc fmtk' }, head(x, red ? (x.e.k === '2' ? '경고 누적 퇴장' : '퇴장') : '경고'), plRow(x.e.p, x.s, FM.ic(red ? (x.e.k === '2' ? '2' : 'r') : 'y')), red ? h('p', { class: 'fmtx' }, `${tn(x.s)}은(는) 남은 시간을 10명으로 싸워야 한다.`) : null)); }
+        else if (x.k === 'sub') put(x, h('div', { class: 'fmc fmtk' }, head(x, `교체 · ${tn(x.s)}`), h('div', { class: 'fmsub' }, h('div', null, FM.ic('in'), h('b', null, pname(x.pin, close))), h('div', null, FM.ic('out'), h('span', null, pname(x.pout, close))))));
+        else if (x.k === 'var') put(x, h('div', { class: 'fmc fmtk' }, head(x, 'VAR'), h('p', { class: 'fmtx' }, `${nm(x.x.p)}의 골이 취소된다 — ${x.x.why}.`)));
         else if (x.k === 'shot') { const z = x.z, gk = z.gk ? nm(z.gk) : '골키퍼';
           const t = z.res === '선방' ? `${nm(z.p)}의 ${z.type === '헤더' ? '헤더' : '슈팅'}! ${gk}이(가) 몸을 날려 막아낸다.` : z.res === '골대' ? `${nm(z.p)}의 슈팅이 골대를 때린다! ${tn(z.s)}에겐 아쉬운 장면.` : z.res === '막힘' ? `${nm(z.p)}이(가) 때린 슈팅, 수비 몸에 맞고 나간다.` : `${z.big ? '결정적인 기회! ' : ''}${nm(z.p)}의 ${z.type === '헤더' ? '헤더' : '슈팅'}이 골문을 벗어난다.`;
-          out.push(h('div', { class: 'fmc fmtk plain' }, h('div', { class: 'fmtm' }, U.fmtMin(z.m)), h('p', { class: 'fmtx' }, t, h('span', { class: 'fmxgp' }, `xG ${f2(z.xg || 0)}`)))); }
-        else if (x.k === 'quote') out.push(FM.quote(x.who, x.t));
+          put(x, h('div', { class: 'fmc fmtk plain' }, h('div', { class: 'fmtm' }, U.fmtMin(z.m)), h('p', { class: 'fmtx' }, t, h('span', { class: 'fmxgp' }, `xG ${f2(z.xg || 0)}`)))); }
+        else if (x.k === 'shot2') { const z = x.z; put(x, h('div', { class: 'fmc fmtk plain sm' }, h('div', { class: 'fmtm' }, U.fmtMin(z.m)), h('p', { class: 'fmtx' }, U.tkShot2 ? U.tkShot2(z, nm, tn, K) : `${nm(z.p)}의 슈팅`, h('span', { class: 'fmxgp' }, `xG ${f2(z.xg || 0)}`)))); }
+        else if (x.k === 'cm') put(x, h('div', { class: 'fmc fmtk plain sm cm' }, h('div', { class: 'fmtm' }, x.m > 0 ? U.fmtMin(x.m) : ''), h('p', { class: 'fmtx' }, x.t)));
+        else if (x.k === 'intro') put(x, h('div', { class: 'fmc fmintro' + (x.s != null ? '' : ' n') }, x.s != null ? h('div', { class: 'fmih' }, crestOf(x.s), h('b', null, tn(x.s)), x.tag ? h('span', { class: 'chip' }, x.tag) : null) : h('div', { class: 'fmih' }, h('b', null, x.h)), ...(x.rows || []).map(r => h('p', { class: 'fmtx' }, r))));
+        else if (x.k === 'quote') put(x, FM.quote(x.who, x.t));
       }
+      if (emb) { B.append(h('div', { class: 'fmtl' }, ...out)); return; }
       B.append(h('div', { class: 'tkbar' }, h('div', { class: 'seg' }, ...[['all', '전체'], ['key', '골만']].map(([k, l]) => h('button', { class: (v.tkF || 'all') === k ? 'on' : '', onclick: () => { v.tkF = k; render(); } }, l))),
         h('div', { class: 'seg' }, ...[['desc', '최신순'], ['asc', '처음부터']].map(([k, l]) => h('button', { class: (v.tkOrd || 'desc') === k ? 'on' : '', onclick: () => { v.tkOrd = k; render(); } }, l)))),
         h('div', { class: 'fmtl' }, ...out),
@@ -720,10 +728,14 @@ U.showMatch = function (o) {
       return out.filter(m => { const k2 = [m.a, m.b, m.ga, m.gb, m.dt, m.comp].join('|'); if (seen.has(k2)) return false; seen.add(k2); return true; }).sort((x, y) => (y.dt || 0) - (x.dt || 0));
     }
     function sameM(a, b, ga, gb, dt) { return a === o.a && b === o.b && ga === o.ga && gb === o.gb && (!ctx || ctx.date == null || dt === ctx.date); }
+    // v79.4: 실시간 티커(중계 팝업)용 — 팝업 없이 티커 장면만 만들어 돌려준다
+    if (o._embed) { const Bx = h('div'); tickerTab(Bx, true); return Bx; }
     const wrap = h('div', null, tabs, body);
     render();
     return [head, wrap];
-  }, { cls: 'mpop', clickClose: true, reopen: o._re || (o._re = () => U.showMatch(o)), theme: U.compTheme ? U.compTheme(o.title, (o.ctx && (o.ctx.key || o.ctx.stage)) || (o.nat ? 'A매치' : '')) : null });
+  };
+  if (o._embed) return build(() => {});
+  U.overlay(build, { cls: 'mpop', clickClose: true, reopen: o._re || (o._re = () => U.showMatch(o)), theme: U.compTheme ? U.compTheme(o.title, (o.ctx && (o.ctx.key || o.ctx.stage)) || (o.nat ? 'A매치' : '')) : null });
 };
 const ATKR = new Set(['ST', 'W', 'AM']);
 // v76: 평점 이유 — 그 경기 기록에서 평점을 올린 요인·깎은 요인을 몇 개만 골라 칩으로 (초록 = 올린 이유, 빨강 = 깎인 이유)

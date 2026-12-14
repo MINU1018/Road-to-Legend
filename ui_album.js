@@ -42,7 +42,7 @@ function viewer(s, id) {
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '선수 앨범'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, s.p.name)),
       h('div', { class: 'body albview' }, img, meta, cap,
         h('div', { class: 'pcbtns' }, h('button', { class: 'btn sm ghost', onclick: () => { i = (i - 1 + A.list.length) % A.list.length; draw(); } }, '‹ 이전'), h('button', { class: 'btn sm ghost', onclick: () => { i = (i + 1) % A.list.length; draw(); } }, '다음 ›'),
-          h('button', { class: 'btn sm ghost', onclick: async () => { const e = A.list[i]; const u = await fullOf(A, e); if (!u) return; const a = document.createElement('a'); a.href = u; a.download = `${s.p.name}_${e.y}_${e.id}.${/webp/.test(u) ? 'webp' : /png/.test(u) ? 'png' : 'jpg'}`; document.body.append(a); a.click(); a.remove(); } }, '내려받기'),
+          h('button', { class: 'btn sm ghost', onclick: async () => { const e = A.list[i]; const u = await fullOf(A, e); if (!u) return; const fn = `${s.p.name}_${e.y}_${e.id}.${/webp/.test(u) ? 'webp' : /png/.test(u) ? 'png' : 'jpg'}`; if (U.saveImg) { try { await U.saveImg(u, fn); return; } catch (er) { console.error(er); } } const a = document.createElement('a'); a.href = u; a.download = fn; document.body.append(a); a.click(); a.remove(); } }, '내려받기'),
           h('button', { class: 'btn sm ghost', onclick: async () => { const e = A.list[i]; if (!e) return; if (!confirm('이 사진을 앨범에서 지울까요?')) return; await U.albumDel(e.id); if (!A.list.length) return close(); i = Math.min(i, A.list.length - 1); draw(); U.stay && U.stay(); } }, '지우기')))];
   }, { cls: 'albbox', clickClose: true });
 }

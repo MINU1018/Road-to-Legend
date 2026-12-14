@@ -170,7 +170,8 @@ const BANK = { lg: ['dom', 'lg'], cup: ['dom'], cont: ['cont'], intl: [], am: []
 // 교체 명단 인원 (대회 규정): EPL·분데스리가·리그 1 9명, 라리가 12명, 세리에 A 15명, UEFA 대회 12명, 월드컵·대륙 대회 본선 15명, A매치 12명, 하부 리그 7명
 const BENCH = { ENG: 9, ESP: 12, ITA: 15, GER: 9, FRA: 9, BRA: 12, POR: 9, NED: 9 };
 MD.benchN = (w, kind, key, ck) => {
-  if (kind === 'intl') return C.ntMd26 && ck && !C.ntMd26(String(ck).replace(/^I:/, '')) ? 12 : 15; // 월드컵·유로 26명(교체 15), 그 밖 23명(교체 12) if (kind === 'am') return 12;
+  if (kind === 'intl') return C.ntMd26 && ck && !C.ntMd26(String(ck).replace(/^I:/, '')) ? 12 : 15; // 월드컵·유로 26명(교체 15), 그 밖 23명(교체 12)
+  if (kind === 'am') return 12;
   const c = w && w.clubs[key]; if (!c) return 12;
   if (kind === 'cont') return 12;
   const L = c.lg && w.lg[c.lg], nat = L ? L.nation : c.nat, tier = L ? L.tier || 1 : 1;
@@ -487,6 +488,8 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     if (kind === 'lg' || kind === 'cont') { const LX = W0.lxi = W0.lxi || {}; for (let s = 0; s < 2; s++) { const k = sides[s].key; if (!W0.clubs[k] || W0.clubs[k].lite) continue; LX[k] = P[s].filter(x => x.start && x.id !== 'ME').map(x => x.id).join(',') + (LX[k] ? '|' + LX[k].split('|')[0] : ''); } }
   } catch (e) { console.error('flow', e); }
   if (CX) try { discAfter(CX, kind, sides, P, ev); recAfter(CX, kind, sides, P, ev, ga, gb, id => { for (const sd of sides) { const x = sd.sq.find(z => z.id === id); if (x) return x.n; } return id; }); if (C.pkHook) C.pkHook(CX, kind, sides, ev, ga, gb); if (C.lrecHook) C.lrecHook(CX, sides, P, ev, ga, gb); if (C.crMatch && CX.w && CX.ck) C.crMatch(CX.w, sides[0].key, sides[1].key, ga, gb, CX.ck); } catch (e) { console.error('rec', e); }
+  // v79.4: 내 경기는 상세 기록(이벤트·명단 문자열)을 내 경기 기록에도 남긴다 — 시즌 보관 기록이 없어도(불러온 저장 등) 그 경기를 연다
+  if (u && u.rec) u.rec.mx = { e: evS, l: lnS, s: u.side || 0, et: ET ? 1 : 0, ck: CX ? CX.ck || '' : '' };
   return { ev: evS, ln: lnS, P };
 };
 MD.momPick = cands => { let b = null; for (const c of cands) { if (!b || c.rt > b.rt || (c.rt === b.rt && (c.ga > b.ga || (c.ga === b.ga && ((c.win && !b.win) || (c.win === b.win && c.start > b.start)))))) b = c; } return b; };

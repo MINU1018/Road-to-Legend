@@ -139,7 +139,7 @@ const curStore = w => {
   const lb = C.wLabel(w.year);
   w.mxPending = w.mxPending || {};
   let st = w.mxPending[lb];
-  if (!st) { st = w.mxPending[lb] = C.MD.newStore(lb, w.year); st.gp = 1; w.mxKeys = (w.mxKeys || []).filter(x => x !== lb).concat(lb); }
+  if (!st) { st = w.mxPending[lb] = C.MD.newStore(lb, w.year); st.gp = 1; if ((w.mxKeys || []).includes(lb)) st._fresh = 1; w.mxKeys = (w.mxKeys || []).filter(x => x !== lb).concat(lb); }
   if (st.gp && st.P !== dictOf(w).P) Object.defineProperty(st, 'P', { value: dictOf(w).P, enumerable: false, writable: true, configurable: true });
   st._dirty = 1;
   return st;
@@ -1425,6 +1425,8 @@ C.liveStore = function (S) {
   const w = S.w; if (!w.cal) return null;
   const st = { live: 1, label: 'live', L: {}, CUP: {}, CONT: {}, INTL: {} };
   Object.defineProperty(st, 'P', { value: dictOf(w).P, enumerable: false });
+  // v79.4: 이번 해에 이미 끝난 리그·컵·대륙·국제 대회 (진행 중 기록에서 빠지고 보관 기록으로 옮겨진 것)도 함께
+  { const done = w.mxPending && w.mxPending[C.wLabel(w.year)]; if (done) for (const g of ['L', 'CUP', 'CONT', 'INTL']) for (const k in done[g] || {}) st[g][k] = done[g][k]; }
   for (const id in w.cal.lg) { const x = C.liveLeagueRows(S, id); if (x) st.L[id] = x.L; }
   for (const k in w.cal.cup) { const c = w.cal.cup[k], h = w.cal.h[k]; if (h && h.rows) st.CUP[c.nat + ':' + c.kind] = h.rows; }
   for (const k in w.cal.cont) { const c = w.cal.cont[k], h = w.cal.h[k]; if (h && h.rows) st.CONT[c.k] = h.rows; }

@@ -73,7 +73,9 @@ U.shotViz = function (opt) {
   const order = shots.map((z, i) => i).sort((a, b) => (shots[a].res === '골') - (shots[b].res === '골'));
   const dotEl = [];
   for (const i of order) { const z = shots[i], [x, y] = Gm.P(z, z.dx, z.dy), c = col(z), goal = z.res === '골';
-    const e = sv('circle', { cx: x, cy: y, r: rOf(z), fill: goal ? c : onT(z) ? c : 'transparent', 'fill-opacity': goal ? 1 : onT(z) ? .42 : 0, stroke: goal ? '#fff' : c, 'stroke-width': goal ? .32 : .26, 'stroke-opacity': goal ? 1 : .9 });
+    // v79.4: 골은 유효 슈팅과 확실히 구분 — 흰 테두리 + 바깥 고리 + 조금 더 크게
+    if (goal) dots.append(sv('circle', { cx: x, cy: y, r: rOf(z) + .75, fill: 'none', stroke: c, 'stroke-width': .3, 'stroke-opacity': .95 }));
+    const e = sv('circle', { cx: x, cy: y, r: goal ? Math.max(rOf(z), small[0] + .55) : rOf(z), fill: goal ? c : onT(z) ? c : 'transparent', 'fill-opacity': goal ? 1 : onT(z) ? .42 : 0, stroke: goal ? '#fff' : c, 'stroke-width': goal ? .42 : .26, 'stroke-opacity': goal ? 1 : .9 });
     dotEl[i] = e; dots.append(e); }
   svg.append(dots);
   // 선 + 선택 원 + 호버 원
@@ -101,7 +103,7 @@ U.shotViz = function (opt) {
   root.append(...[h('div', { class: 'shpw' }, svg), opt.legend === false ? null : legend(), shots.length ? nav : h('div', { class: 'mute shempty' }, opt.empty || '슈팅이 없습니다'), shots.length ? info : null, extra].filter(Boolean));
   root.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); } else if (e.key === 'ArrowRight') { step(1); e.preventDefault(); } });
   function legend() { const c = opt.legendCol || '#8b94a3';
-    return h('div', { class: 'shleg2 mute' }, h('span', null, h('i', { class: 'lg2', style: { background: c, borderColor: '#fff' } }), '골'), h('span', null, h('i', { class: 'lg2', style: { background: c + '6b', borderColor: c } }), '유효 슈팅'), h('span', null, h('i', { class: 'lg2', style: { borderColor: c } }), '빗나감·막힘'), h('span', null, '원 크기 = xG'), h('span', { class: 'shtip' }, '원을 누르면 슈팅 경로')); }
+    return h('div', { class: 'shleg2 mute' }, h('span', null, h('i', { class: 'lg2', style: { background: c, borderColor: '#fff', boxShadow: `0 0 0 2px ${c}` } }), '골'), h('span', null, h('i', { class: 'lg2', style: { background: c + '6b', borderColor: c } }), '유효 슈팅'), h('span', null, h('i', { class: 'lg2', style: { borderColor: c } }), '빗나감·막힘'), h('span', null, '원 크기 = xG'), h('span', { class: 'shtip' }, '원을 누르면 슈팅 경로')); }
   function step(dv) { if (!shots.length) return; const seq = shots.map((z, i) => i); const k = seq.indexOf(cur); select(seq[(k + dv + seq.length) % seq.length], true); }
   let tmr = null;
   function select(i, anim) {
@@ -143,6 +145,7 @@ U.shotViz = function (opt) {
 };
 // 슈팅 장면 다시보기 버튼 (경기 o: showMatch에 쓰는 객체)
 U.shotReplayBtn = function (o, z) {
+  if (U.NO2D) return null; // v79.4: 2D 장면 재현 비활성화
   if (!U.openMatchScene || !o || !o.d || !o.d.ln || !z || !z.p) return null;
   const e = z.res === '골' ? (o.d.ev || []).find(e => 'gp'.includes(e.k) && e.s === z.s && e.m === z.m && e.p === z.p) : null;
   return h('button', { class: 'btn ghost sm shrp', onclick: () => U.openMatchScene(o, e ? { m: z.m, k: 'goal', e } : { m: z.m, k: 'chance', sh: z }) }, '▶ 장면 다시보기');

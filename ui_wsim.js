@@ -242,7 +242,7 @@ U.pages.wsim = function () {
   { const pg = progressSec(s, today); if (pg) aside.append(pg); } // v69: 시즌 진행은 사이드 맨 위
   const tp = U.txPanel(s, { compact: true, sel: sv.txSel, onSel: d => { sv.txSel = d; U.stay(); } }); if (tp) aside.append(tp);
   const nm = U.newsMini(s, 6); if (nm) aside.append(nm);
-  if (U.wcFavSec && (s.wfav || []).length) aside.append(U.wcFavSec(s)); // v68: 관전 모드 명장면
+  if (U.wcFavSec && !U.NO2D && (s.wfav || []).length) aside.append(U.wcFavSec(s)); // v68: 관전 모드 명장면
   const lm = leagueMini(s, sv); if (lm) aside.append(lm);
   const lc = lastSeasonCard(s); if (lc) aside.append(lc);
   aside.append(U.followManager(s));

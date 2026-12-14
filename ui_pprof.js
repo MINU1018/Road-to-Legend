@@ -179,7 +179,8 @@ U.pfValueChart = function (s, pid, e, c, P) {
 function pMatches(s, pid, label, clubs, nat) {
   const w = s.w, K = pid + '|' + label + (label === 'live' ? '|' + (w.cal ? w.cal.d : 0) : '');
   U._pm = U._pm || new Map(); if (U._pm.has(K)) return U._pm.get(K);
-  const st = label === 'live' ? U.liveSt() : (U.mxCached(label) || U.withMx(label, () => U.stay()));
+  const hasMx = label === 'live' || (w.mxKeys || []).includes(label);
+  const st = label === 'live' ? U.liveSt() : hasMx ? (U.mxCached(label) || U.withMx(label, () => U.stay())) : { L: {}, CUP: {}, CONT: {}, INTL: {} };
   if (!st) return null;
   const out = [], cs = new Set(clubs.filter(Boolean));
   const push = (o, d) => { if (!d || !d.ln) return; const side = d.ln[0].some(x => x.id === pid) ? 0 : d.ln[1].some(x => x.id === pid) ? 1 : -1; if (side < 0) return; o.side = side; o.me = d.ln[side].find(x => x.id === pid); o.d = d; out.push(o); };
@@ -195,6 +196,12 @@ function pMatches(s, pid, label, clubs, nat) {
     const nm = grpName(grp, k), pw = r[7] != null ? (grp === 'INTL' ? r[7] : C.cidOf(w, r[7])) : null;
     push({ ck, comp: nm, stage: r[0], dt: r[8], a: A, b: B, ga: r[3], gb: r[4], pw, et: r[9] ? 1 : 0, nat: grp === 'INTL', title: `${nm} · ${r[0]}${r[8] != null ? ' · ' + C.fmtDateY(r[8]) : ''}`, ctx: { st, grp, key: k, stage: r[0], date: r[8] } }, MD.decode(st, r));
   }
+  // v79.4: 내 선수는 내 경기 기록에 남긴 상세 기록으로 빈 경기를 채운다 (보관 기록이 지워졌거나 일부만 남은 시즌)
+  if (pid === 'ME' && U.recMatch) {
+    const have = new Set(out.map(o => o.dt)), recs = label === 'live' ? ((s.ss && s.ss.matches) || []) : [].concat(...(s.hist || []).filter(r => C.wLabel(r.y) === label).map(r => (r.log || []).map(x => Object.assign({ club: x.cl || r.club }, x))));
+    for (const m of recs) { if (!m.mx || have.has(m.d) || m.y) continue; const o = U.recMatch(m); if (!o) continue; const ck0 = m.mx.ck || '', [t0, k1, k2] = ck0.split(':');
+      const ck = t0 === 'L' ? 'L' : t0 === 'C' ? (k2 === 'lcup' ? 'lcup:' : 'cup:') + k1 : t0 === 'K' ? 'cont:' + k1 : t0 === 'I' || t0 === 'A' ? 'nt:' + k1 : (m.comp || m.c || 'x');
+      push({ ck, lid: t0 === 'L' ? k1 : undefined, comp: m.compName || m.cn || '', stage: m.stage || m.s || '', dt: m.d, a: o.a, b: o.b, ga: o.ga, gb: o.gb, pw: o.pw, nat: !!o.nat, title: o.title, ctx: o.ctx }, o.d); have.add(m.d); } }
   out.sort((x, y) => (y.dt || 0) - (x.dt || 0));
   U._pm.set(K, out); if (U._pm.size > 30) U._pm.delete(U._pm.keys().next().value);
   return out;
@@ -268,7 +275,7 @@ function pctl(pool, mt, A, p90, grp, pid) {
 U.pfSeason = function (s, pid, e, c, P, seasons) {
   const w = s.w, v = PST(); if (v.pid !== pid) { v.pid = pid; v.sl = null; v.comp = 'all'; v.pg = 0; v.p90 = 0; v.shf = {}; v.shot = null; v.team = 'all'; }
   const nat = e ? e[5] : P && P.nat;
-  const usable = seasons.filter(sn => sn.live || (w.mxKeys || []).includes(sn.wl)).slice().reverse();
+  const usable = seasons.filter(sn => sn.live || (w.mxKeys || []).includes(sn.wl) || (pid === 'ME' && (s.hist || []).some(r => C.wLabel(r.y) === sn.wl && (r.log || []).some(x => x.mx)))).slice().reverse();
   if (!usable.length) return { main: [], side: [] };
   const def = usable.find(x => !x.live || x.items.some(it => (it.apps || 0) > 0)) || usable[0]; // v60: 새 시즌 첫 경기 전에는 막 끝난 시즌
   const sn = usable.find(x => (x.live ? 'live' : x.wl) === v.sl) || def; const label = sn.live ? 'live' : sn.wl; v.sl = label;

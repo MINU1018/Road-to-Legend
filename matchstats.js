@@ -174,7 +174,8 @@ function build(o) {
     const sh = { s, m, p: p ? p.id : null, res: kind === 'goal' ? '골' : kind === 'saved' ? '선방' : kind === 'block' ? '막힘' : '빗나감', as: null, rec: 1 };
     sh.type = pen ? (A.foot === 'L' ? '왼발' : '오른발') : rs.t === 'H' ? '헤더' : rs.t === 'L' ? '왼발' : '오른발';
     sh.sit = pen ? '페널티킥' : rs.t === 'F' && rs.ob !== 0 && (rs.y || 0) >= 17 ? '세트피스' : r() < .12 ? '역습' : '일반 플레이';
-    sh.dx = pen ? 11 : Math.round(clamp(rs.y || 12, 1.5, rs.t === 'H' ? 12.5 : 40) * 10) / 10; // v76: 헤더는 12.5m 안에서 sh.dy = pen ? 0 : Math.round(clamp(((rs.x == null ? 50 : rs.x) - 50) * .68, -30, 30) * 10) / 10;
+    sh.dx = pen ? 11 : Math.round(clamp(rs.y || 12, 1.5, rs.t === 'H' ? 12.5 : 40) * 10) / 10; // v76: 헤더는 12.5m 안에서
+    sh.dy = pen ? 0 : Math.round(clamp(((rs.x == null ? 50 : rs.x) - 50) * .68, -30, 30) * 10) / 10;
     sh.inBox = sh.dx <= 16.5 && Math.abs(sh.dy) <= 20.16 ? 1 : 0; sh.xg = Math.max(.01, Math.round((rs.xg || .05) * 100) / 100); sh.big = sh.xg >= .3 || rs.big ? 1 : 0;
     if (!pen && rs.big && rs.t !== 'H' && sh.dx < 15) sh.one = 1; if (sh.sit === '세트피스') sh.fk = 1;
     sh.pr = pen ? 0 : Math.round(clamp(C.XG.prFor(sh), .02, .98) * 100) / 100;

@@ -310,7 +310,7 @@ U.wcReel = function (o) {
   }, 40);
 };
 U.wcReelBar = function (compact) {
-  const s = S(); if (!s || !s.wc || !s.ss) return null;
+  const s = S(); if (!s || !s.wc || !s.ss || U.NO2D) return null; // v79.4: 2D 장면 재현 비활성화
   const pl = s.ss.matches.filter(m => m.played && m.st && m.comp !== 'youth' && m.comp !== 'ntY');
   const g = pl.reduce((a, m) => a + (m.st.goals || 0), 0), a = pl.reduce((x, m) => x + (m.st.assists || 0), 0);
   return h('div', { class: 'reelbar' + (compact ? ' sm' : '') },
@@ -322,6 +322,7 @@ U.wcReelBar = function (compact) {
 
 // ================= 명장면 (스토리 탭) =================
 U.wcFavSec = function (s) {
+  if (U.NO2D) return null; // v79.4: 2D 장면 재현 비활성화 (저장된 명장면 목록은 그대로 둔다)
   const F = U.favArr ? U.favArr(s) : ((s.wc && s.wc.fav) || []);
   const nameOf = id => C.MD && C.MD.nameOf ? C.MD.nameOf(id, s) : String(id);
   const play = i => U.scenePopup({ list: F.map(x => ({ teams: x.teams, key: x.key, title: x.title, sub: x.sub, ev: x.ev, names: x.names })), start: i, nameOf, onClose: () => U.stay && U.stay() });

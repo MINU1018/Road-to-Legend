@@ -872,9 +872,9 @@ function totalAgg(ms, filter) { const t = blankStats(); for (const m of ms) if (
 C.totalAgg = totalAgg;
 // 경기 로그용 세부 기록: 골 유형(프리킥·페널티·헤더·중거리), 슈팅, 상대 ID, 클럽
 C.logExtra = m => {
-  if (!m.played || !m.st) return { oi: m.opp, cl: m.club || null };
+  if (!m.played || !m.st) return { oi: m.opp, cl: m.club || null, mx: m.mx || undefined };
   const sh = m.shots || [], gl = sh.filter(x => x.g);
-  return { oi: m.opp, em: m.evm && m.evm.length ? m.evm : undefined, fk: gl.filter(x => x.t === 'F').length, pk: gl.filter(x => x.t === 'P').length, hd: gl.filter(x => x.t === 'H').length, ob: gl.filter(x => x.ob).length, sh: m.st.shots, sot: m.st.sot, xg: +(m.st.xg || 0).toFixed(2), kp: m.st.chances, pa: m.st.passAtt ? Math.round(m.st.passOk / m.st.passAtt * 100) : 0, tk: m.st.tackles + m.st.ints, dr: m.st.dribOk, ca: m.st.concOn || 0, sv: m.st.saves || 0, cs: m.st.cs || 0, clr: m.st.clear || 0, bl: m.st.blocks || 0 };
+  return { oi: m.opp, em: m.evm && m.evm.length ? m.evm : undefined, fk: gl.filter(x => x.t === 'F').length, pk: gl.filter(x => x.t === 'P').length, hd: gl.filter(x => x.t === 'H').length, ob: gl.filter(x => x.ob).length, sh: m.st.shots, sot: m.st.sot, xg: +(m.st.xg || 0).toFixed(2), kp: m.st.chances, pa: m.st.passAtt ? Math.round(m.st.passOk / m.st.passAtt * 100) : 0, tk: m.st.tackles + m.st.ints, dr: m.st.dribOk, ca: m.st.concOn || 0, sv: m.st.saves || 0, cs: m.st.cs || 0, clr: m.st.clear || 0, bl: m.st.blocks || 0, mx: m.mx || undefined };
 };
 const avgRating = st => st.rated ? +(st.ratingSum / st.rated).toFixed(2) : 0;
 C.avgRating = avgRating;
