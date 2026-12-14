@@ -80,6 +80,7 @@ const trTxt = x => typeof x === 'string' ? x : (x.t || x.n || x.name || '');
 //  모양은 % 꼭짓점 하나로 정의해 CSS clip-path(앞·뒷면·두께·작은 카드)와 테두리 SVG에 함께 쓴다
 const SHP = {
   shield: [[14, 0], [86, 0], [100, 7], [100, 88], [50, 100], [0, 88], [0, 7]],
+  fut: [[0, 8.5], [2.34, 8.34], [4.59, 7.85], [6.67, 7.07], [8.49, 6.01], [9.98, 4.72], [11.09, 3.25], [11.77, 1.66], [12, 0], [88, 0], [88.23, 1.66], [88.91, 3.25], [90.02, 4.72], [91.51, 6.01], [93.33, 7.07], [95.41, 7.85], [97.66, 8.34], [100, 8.5], [100, 85], [99.4, 88.2], [97.8, 90.4], [95.4, 91.8], [50, 100], [4.6, 91.8], [2.2, 90.4], [0.6, 88.2], [0, 85]], // v79.1: 모든 카드 같은 모양 — 위 두 모서리가 안으로 파이고 아래가 완만하게 모이는 카드
   crown: [[0, 6], [16, 6], [24, 0], [32, 6], [42, 6], [50, 0], [58, 6], [68, 6], [76, 0], [84, 6], [100, 6], [100, 90], [86, 100], [14, 100], [0, 90]],
   arch: (() => { const P = [[0, 96], [0, 14]]; for (let i = 1; i < 12; i++) { const a = Math.PI - i / 12 * Math.PI; P.push([+(50 + 50 * Math.cos(a)).toFixed(2), +(14 - 14 * Math.sin(a)).toFixed(2)]); } P.push([100, 14], [100, 96], [96, 100], [4, 100]); return P; })(),
   oct: [[10, 0], [90, 0], [100, 6], [100, 94], [90, 100], [10, 100], [0, 94], [0, 6]],
@@ -98,13 +99,13 @@ const SPLOOK = {
 };
 const TLOOK = { bronze: ['shield', '', ''], silver: ['shield', '', ''], gold: ['shield', '', ''], rare: ['shield', '', 'corner'], elite: ['shield', 'spark', 'double'], best: ['shield', 'rays', 'gem'] };
 const lookOf = D => D.sp ? (SPLOOK[SPALIAS[D.sp.k] || D.sp.k] || ['shield', 'holo', 'corner']) : (TLOOK[D.tier || tierOf(D.ovr, D.best)] || TLOOK.gold);
-const lookCls = D => { const [a, b, c] = lookOf(D); return ` shp-${a}${b ? ' fx-' + b : ''}${c ? ' orn-' + c : ''}`; };
+const lookCls = D => { const [, b, c] = lookOf(D); return ` shp-fut${b ? ' fx-' + b : ''}${c ? ' orn-' + c : ''}`; }; // v79.1: 모양은 하나로 고정, 종류는 색·테두리·효과·장식으로만
 const pts = (sh, ins) => (SHP[sh] || SHP.shield).map(([x, y]) => { let X = x * 2.8, Y = y * 4.04; if (ins) { X = 140 + (X - 140) * (280 - ins * 2) / 280; Y = 202 + (Y - 202) * (404 - ins * 2) / 404; } return X.toFixed(1) + ',' + Y.toFixed(1); }).join(' ');
 U.cardClip = sh => 'polygon(' + (SHP[sh] || SHP.shield).map(([x, y]) => x + '% ' + y + '%').join(',') + ')';
 // 테두리 장식 (SVG): gem 위쪽 보석 · corner 모서리 꺾쇠 · double 이중 안쪽선 · side 양옆 세로 띠
 function ornSvg(orn, sh) {
   const top = (SHP[sh] || SHP.shield).filter(p => p[0] === 50).sort((a, b) => a[1] - b[1])[0], ty = top ? top[1] * 4.04 : 0;
-  if (orn === 'gem') { const y = Math.max(ty, 6) + 14; return `<g transform="translate(140 ${y})"><path d="M0-11 9 0 0 11-9 0Z" fill="var(--pb)" stroke="var(--pi)" stroke-opacity=".7" stroke-width="1.2"/><path d="M0-11 0 11M-9 0 9 0" stroke="var(--pi)" stroke-opacity=".35" stroke-width=".7"/><path d="M-60 0H-16M16 0H60" stroke="var(--pi)" stroke-opacity=".45" stroke-width="1"/><circle cx="-64" r="2" fill="var(--pi)" fill-opacity=".55"/><circle cx="64" r="2" fill="var(--pi)" fill-opacity=".55"/></g>`; }
+  if (orn === 'gem') { const y = 381; return `<g transform="translate(140 ${y})"><path d="M0-11 9 0 0 11-9 0Z" fill="var(--pb)" stroke="var(--pi)" stroke-opacity=".7" stroke-width="1.2"/><path d="M0-11 0 11M-9 0 9 0" stroke="var(--pi)" stroke-opacity=".35" stroke-width=".7"/><path d="M-60 0H-16M16 0H60" stroke="var(--pi)" stroke-opacity=".45" stroke-width="1"/><circle cx="-64" r="2" fill="var(--pi)" fill-opacity=".55"/><circle cx="64" r="2" fill="var(--pi)" fill-opacity=".55"/></g>`; }
   if (orn === 'double') return `<polygon points="${pts(sh, 17)}" fill="none" stroke="var(--pi)" stroke-opacity=".3" stroke-width="1.1"/><polygon points="${pts(sh, 20)}" fill="none" stroke="var(--pi)" stroke-opacity=".14" stroke-width=".7" stroke-dasharray="2 3"/>`;
   if (orn === 'corner') { const c = (x, y, dx, dy) => `<path d="M${x} ${y + dy * 26}V${y}H${x + dx * 26}" fill="none" stroke="var(--pi)" stroke-opacity=".55" stroke-width="1.6"/><path d="M${x + dx * 5} ${y + dy * 16}V${y + dy * 5}H${x + dx * 16}" fill="none" stroke="var(--pi)" stroke-opacity=".3" stroke-width=".9"/>`; return c(22, 44, 1, 1) + c(258, 44, -1, 1) + c(22, 342, 1, -1) + c(258, 342, -1, -1); }
   if (orn === 'side') return `<g stroke="var(--pi)" stroke-opacity=".38" stroke-width="1"><path d="M15 70V300M265 70V300"/></g><g fill="var(--pi)" fill-opacity=".5">${[0, 1, 2, 3].map(i => `<rect x="12" y="${92 + i * 52}" width="6" height="18" rx="2"/><rect x="262" y="${92 + i * 52}" width="6" height="18" rx="2"/>`).join('')}</g>`;
@@ -112,7 +113,7 @@ function ornSvg(orn, sh) {
 }
 let gid = 0;
 function frame(D) {
-  const k = 'pcg' + (++gid), [sh, , orn] = D ? lookOf(D) : ['shield'];
+  const k = 'pcg' + (++gid), orn = D ? lookOf(D)[2] : '', sh = 'fut';
   const el = document.createElement('div'); el.className = 'pcframe';
   el.innerHTML = `<svg viewBox="0 0 280 404" preserveAspectRatio="none" aria-hidden="true"><defs>
 <linearGradient id="${k}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#fff" stop-opacity=".12"/><stop offset=".55" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></linearGradient>
@@ -122,10 +123,13 @@ function frame(D) {
 }
 const layers = D => [h('div', { class: 'pcbg' }), h('div', { class: 'pcglow' }), h('div', { class: 'pcfx' }), h('div', { class: 'pcfoil' }), h('div', { class: 'pcglare' }), h('div', { class: 'pcfxt' }), frame(D)];
 // v73: 앞면 — OVR·포지션을 붙이고, 능력치는 아래 한 줄(라벨 위·숫자 아래), 바닥은 등급(또는 특별 카드 이름)·시즌
+// v79.1: 팀 관련 수상·기록 카드는 오른쪽 위에 걸쳐 희미한 팀 엠블럼
+const TEAMK = new Set(['club', 'fanv', 'league', 'cup', 'lcup', 'cont', 'cent', 'eoae']);
+const teamWm = (s, D, sz) => { const c = D.sp && TEAMK.has(D.sp.k) ? s.w.clubs[D.club] : null; return c && U.crest ? h('div', { class: 'pccwm', 'aria-hidden': 'true' }, U.crest(c, sz)) : null; };
 function front(s, D, T) {
   const cl = s.w.clubs[D.club];
   const LY = layers(D);
-  return h('div', { class: 'pcf pcface' }, ...LY.slice(0, 3),
+  return h('div', { class: 'pcf pcface' }, ...LY.slice(0, 3), teamWm(s, D, 190),
     D.sp ? h('div', { class: 'pcrib' }, D.sp.en) : null,
     h('div', { class: 'pcph' + (D.cut ? ' cut' : '') }, D.photo ? h('img', { src: D.photo, alt: '', draggable: 'false' }) : h('div', { class: 'pcsil' }, String(s.p.name || '?').slice(0, 1))),
     h('div', { class: 'pcl' }, h('b', { class: 'pcovr' }, String(D.ovr)), h('span', { class: 'pcpos' }, D.pos), h('i', { class: 'pcsep' }),
@@ -425,7 +429,7 @@ U.spList = s => specials(s);
 function mini(s, D, onclick) {
   const t = D.sp ? null : tierOf(D.ovr, D.best), T = D.sp ? D.sp.th : TIERS[t], c = s.w.clubs[D.club];
   return h('button', { class: 'pccard' + (D.sp ? ' sp ' + D.sp.cls : ' t-' + t) + (T.dark ? ' dark' : '') + lookCls(D), style: Object.assign({ '--pa': T.a, '--pb': T.b, '--pi': T.ink }, D.sp ? { '--spbg': T.bg } : {}), title: D.sp ? `${D.sp.t} · ${D.label}` : `${D.clubName} · ${D.label} ${typeL(D.type)} · ${T.l}`, onclick },
-    D.sp ? h('span', { class: 'rib' }, D.sp.en) : null,
+    teamWm(s, D, 90), D.sp ? h('span', { class: 'rib' }, D.sp.en) : null,
     h('b', null, String(D.ovr)), h('span', { class: 'pos' }, D.pos), c && U.crest ? h('span', { class: 'cr' }, U.crest(c, 18)) : null,
     D.photo ? h('img', { src: D.photo, alt: '', class: D.cut ? 'cut' : '' }) : h('i', null, String(s.p.name || '?').slice(0, 1)),
     h('em', null, nm(s).slice(0, 16)),
