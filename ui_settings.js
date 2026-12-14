@@ -93,6 +93,11 @@ U.viewSettings = function () {
     row('큰 행사 멈춤·배너', "'다음 경기'로 진행할 때 이적시장 개장·마감, 내 리그·팔로우한 리그의 개막·최종 라운드, 내 대회·팔로우한 대회의 개막·결승 전날 멈추고 배너를 띄웁니다", toggle('bigBan', cfg.bigBan !== false, v => { cfg.bigBan = v; saveCfg(); })),
     row('결승 하이라이트 자동 재생', '위 대회의 결승이 끝나면 경기 상세와 골 장면 모아보기를 바로 엽니다', toggle('bigFinal', cfg.bigFinal !== false, v => { cfg.bigFinal = v; saveCfg(); }))));
   add('etc', logoCard());
+  // v79: 자동 저장 빈도 · 지금 저장
+  add('save', card('자동 저장', '기기(브라우저)에 저장하는 빈도. 세계 데이터는 조각으로 나눠 바뀐 부분만 씁니다.',
+    row('빈도', '자주 = 단계·경기일마다 (진행 중에는 8초에 한 번까지) · 7일마다 = 게임 안 날짜로 7일마다, 이적·계약·시즌 전환 같은 큰 일은 바로 · 수동 = 아래 \'지금 저장\'을 누를 때만 (앱이 꺼지면 마지막 저장 뒤 진행은 사라집니다)',
+      seg('autosave', cfg.autosave || 'often', [['often', '자주'], ['week', '7일마다'], ['manual', '수동']], v => { cfg.autosave = v; saveCfg(); })),
+    row('지금 저장', U.saveDirty && U.saveDirty() ? '저장하지 않은 진행이 있습니다' : '마지막 진행까지 저장돼 있습니다', h('button', { class: 'btn sm', onclick: async () => { const t = toast('저장 중…', 20000); await U.saveNow(); if (t && t.remove) t.remove(); toast('저장했습니다.'); U.render(); } }, '지금 저장'))));
   add('save', saveCard());
   if (U.aiSettingsCard) add('etc', U.aiSettingsCard()); // v65
   if (U.cloud) add('save', cloudCard());

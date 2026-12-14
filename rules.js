@@ -271,15 +271,16 @@ function monthAwards(S, d) {
   const g = L.reduce((a, x) => a + ((x.st && x.st.goals) || 0), 0), as = L.reduce((a, x) => a + ((x.st && x.st.assists) || 0), 0);
   const rt = C.ratingW ? C.ratingW(L) : L.reduce((a, x) => a + (x.rating || 0), 0) / L.length;
   // 리그 전체에서 한 명 — 평점·공격 포인트가 그 달 리그 최상위여야 한다. 같은 시즌에 이미 받았으면 확률이 줄어든다
-  const ga = g + as * .7, sc = rt + ga * .1 + (ga >= 4 ? .15 : 0), T = 7.85 - (lg.tier > 1 ? .12 : 0) + (['ENG', 'ESP', 'ITA', 'GER', 'FRA'].includes(lg.nation) ? .05 : 0);
+  const sh = S.rcal != null && L.every(x => x.d >= S.rcal) ? .4 : 0; // v79: 평점 척도를 세계 평점에 맞춘 만큼 기준도 내린다
+  const ga = g + as * .7, sc = rt + ga * .1 + (ga >= 4 ? .15 : 0), T = 7.85 - sh - (lg.tier > 1 ? .12 : 0) + (['ENG', 'ESP', 'ITA', 'GER', 'FRA'].includes(lg.nation) ? .05 : 0);
   const won = (ss.mAw || []).filter(a => a.k === 'potm').length, R0 = st(S);
-  const p = (rt >= 7.3 || ga >= 4) ? clamp(1 / (1 + Math.exp(-(sc - T) * 4)) * .55 * Math.pow(.55, won), 0, .6) : 0;
+  const p = (rt >= 7.3 - sh || ga >= 4) ? clamp(1 / (1 + Math.exp(-(sc - T) * 4)) * .55 * Math.pow(.55, won), 0, .6) : 0;
   const lab = `${lg.name} 이달의 선수 (${pm}월)`;
-  if (R() < p) { (ss.mAw = ss.mAw || []).push({ t: lab, k: 'potm', v: `${L.length}경기 ${g}골 ${as}도움 · 평점 ${rt.toFixed(2)}` }); S.p.rep = Math.min(100, (S.p.rep || 0) + 2); note(S, `${lab} 수상 — ${L.length}경기 ${g}골 ${as}도움`, 1); news(S, `${S.p.name}, ${lab} 수상`, 'good'); }
+  if (R() < p) { (ss.mAw = ss.mAw || []).push({ t: lab, k: 'potm', v: `${L.length}경기 ${g}골 ${as}도움 · 평점 ${rt.toFixed(2)}`, o: C.ovrOf(S.p) }); S.p.rep = Math.min(100, (S.p.rep || 0) + 2); note(S, `${lab} 수상 — ${L.length}경기 ${g}골 ${as}도움`, 1); news(S, `${S.p.name}, ${lab} 수상`, 'good'); }
   else if (sc >= T - .25) { const W = winnerOf(S, lg); if (W) news(S, `${lab}: ${W} — ${S.p.name}은(는) 후보에 올랐다`, 'transfer'); }
   // 이달의 골: 그 달 중거리·프리킥·발리 골
   const wn = ss.wonder || 0, w0 = R0.wM && R0.wM.y === ss.year ? R0.wM.v : 0; R0.wM = { y: ss.year, v: wn };
-  if (wn > w0 && R() < Math.min(.7, .35 * (wn - w0))) { const t = `${lg.name} 이달의 골 (${pm}월)`; (ss.mAw = ss.mAw || []).push({ t, k: 'gotm' }); S.p.rep = Math.min(100, (S.p.rep || 0) + 1); note(S, `${t} 수상`, 1); news(S, `${S.p.name}, ${t} 수상`, 'good'); }
+  if (wn > w0 && R() < Math.min(.7, .35 * (wn - w0))) { const t = `${lg.name} 이달의 골 (${pm}월)`; (ss.mAw = ss.mAw || []).push({ t, k: 'gotm', o: C.ovrOf(S.p) }); S.p.rep = Math.min(100, (S.p.rep || 0) + 1); note(S, `${t} 수상`, 1); news(S, `${S.p.name}, ${t} 수상`, 'good'); }
 }
 function winnerOf(S, lg) { const cl = (lg.clubs || []).map(id => S.w.clubs[id]).filter(c => c && c.sq && c.id !== S.car.club).sort((a, b) => b.str - a.str).slice(0, 5); if (!cl.length) return null; const c = cl[Math.floor(R() * cl.length)];
   const e = (c.sq || []).filter(x => ['ST', 'LW', 'RW', 'CAM', 'CF', 'CM'].includes(x[1])).sort((a, b) => b[2] - a[2])[0]; if (!e) return null; const nm = C.MD && C.MD.nameOf ? C.MD.nameOf(e[0], S) : String(e[0]); return `${nm} (${c.name})`; }

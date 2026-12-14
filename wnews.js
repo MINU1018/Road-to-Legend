@@ -32,6 +32,8 @@ function push(S, n) {
   n.id = (w.newsSeq = (w.newsSeq || 0) + 1);
   L.push(n);
   if (L.length > MAX + 40) L.splice(0, L.length - MAX);
+  // v79: 3시즌보다 오래된 뉴스는 지운다 (이번 시즌 + 지난 3시즌만)
+  if (C.dayOf && w.year && L.length && (w.newsCut || 0) !== w.year) { w.newsCut = w.year; const d0 = C.dayOf(w.year - 3, 7, 1); let k = 0; while (k < L.length && (L[k].d || 0) < d0) k++; if (k) L.splice(0, k); }
 }
 // 같은 문장이 연달아 나오지 않게 고른다 (최근에 쓴 것 제외)
 const RECENT = {};

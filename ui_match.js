@@ -748,8 +748,9 @@ U.rateWhy = function (p, res, cards) {
   if (gk && t.sav >= 4) add(up, 3 + t.sav * .5, `선방 ${t.sav}회`);
   if (gk && t.prev >= .5) add(up, 3 + t.prev * 2, `실점 방지 +${t.prev.toFixed(2)}`);
   if (gk && t.prev <= -.5) add(dn, 3 - t.prev * 2, `실점 방지 ${t.prev.toFixed(2)}`);
-  if (defr && t.conc === 0 && p.min >= 60) add(up, gk ? 5 : 3, '무실점');
-  if (defr && t.conc >= 3) add(dn, 2 + t.conc * .5, `${t.conc}실점`);
+  const cOn = t.cOn != null ? t.cOn : t.conc; // v79: 골키퍼만 세던 실점을 뛰던 시간의 팀 실점으로
+  if (defr && cOn === 0 && p.min >= 60) add(up, gk ? 5 : 3, '무실점');
+  if (defr && cOn >= 2) add(dn, 2 + cOn * .5, `출전 중 ${cOn}실점`);
   if (cards && cards.r) add(dn, 12, '퇴장');
   if (cards && cards.y) add(dn, 2, '경고');
   if (cards && cards.og) add(dn, 8, '자책골');

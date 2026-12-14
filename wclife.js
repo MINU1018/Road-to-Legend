@@ -221,7 +221,55 @@ L.month = function (S) {
   if (O.mental && p.morale < 48) p.morale = clamp(p.morale + 3, 0, 100);
 };
 // 성장 계산에 쓰는 보정 (wcareer.js growCore에서 읽는다)
-L.growMod = S => { const ef = k => { const l = L.optLv(S, k); return l ? C.WC.TIER[l].e : 0; }; return { trainer: ef('trainer'), mental: ef('mental') }; }; // v61: 등급 배수 (0이면 없음)
+L.growMod = S => { const ef = k => { const l = L.optLv(S, k); return l ? C.WC.TIER[l].e : 0; }; return { trainer: ef('trainer') + (life(S).camp === year(S) ? .5 : 0) /* v79: 개인 전지훈련 캠프 */, mental: ef('mental') }; }; // v61: 등급 배수 (0이면 없음)
+
+// ---------- v79: 추천 세팅 — 지금 수입·재산으로 생활 지출·지원 스태프 단계를 고른다 ----------
+// mode: save 절약(월 수입의 12%) · bal 균형(30%) · inv 투자(55%). 재산이 넉넉하면 2년에 나눠 쓸 만큼 조금 더한다
+L.REC = { save: ['절약', .12], bal: ['균형', .3], inv: ['적극 투자', .55] };
+L.recPlan = function (S, mode) {
+  const p = S.p, w = S.car.wage || 0, y = year(S), Lf = life(S), M = L.REC[mode] || L.REC.bal;
+  const spon = (Lf.spon || []).filter(x => x.y0 <= y && x.y1 >= y).reduce((a, x) => a + x.inc, 0), inc = w * 52 / 12 + spon / 12;
+  const B = inc * M[1] + (mode === 'save' ? 0 : Math.min(Math.max(0, p.money || 0) / 24, inc * M[1]) * .5);
+  const c = S.w.clubs[S.car.club] || {}, abroad = ((S.w.lg[c.lg] || {}).nation || c.nat) !== p.nat;
+  const items = [['opt', 'trainer', 1], ['opt', 'mental', .75], abroad ? ['sup', 'family', .7] : null, C.WC.SUP && C.WC.SUP.pr ? ['sup', 'pr', .5] : null, ['opt', 'charity', .3], ['opt', 'lux', mode === 'inv' ? .25 : .12]].filter(Boolean);
+  const wsum = items.reduce((a, x) => a + x[2], 0), mon = (kd, k, lv) => Math.round((kd === 'opt' ? L.optCost(S, k, lv) : C.WC.supCost(S, k, lv)) / 12);
+  let carry = 0; const plan = [];
+  for (const [kd, k, wt] of items) { const cap = B * wt / wsum + carry; let lv = 0; for (let i = C.WC.TIERN || 7; i >= 1; i--) if (mon(kd, k, i) <= cap) { lv = i; break; }
+    const m = lv ? mon(kd, k, lv) : 0; carry = Math.max(0, cap - m); plan.push([kd, k, lv, m]); }
+  return { plan, total: plan.reduce((a, x) => a + x[3], 0), inc: Math.round(inc), B: Math.round(B) };
+};
+L.applyPlan = function (S, plan) { let n = 0; for (const [kd, k, lv] of plan) { const r = kd === 'opt' ? L.optSet(S, k, lv || false) : C.WC.supSet(S, k, lv || false); if (!r || !r.no) n++; } C.WC.note(S, '추천 세팅으로 생활 지출·지원 스태프를 맞췄다', 0); return { ok: 1, n }; };
+
+// ---------- v79: 일회성 지출 — 한 번 내고 바로 효과 (재사용: season 시즌마다 한 번 · once 한 번만 · club 구단마다 한 번 · 숫자 = 일) ----------
+L.ONE = [
+  ['camp', '개인 전지훈련 캠프', '2주 동안 전문 코치와 개인 훈련 — 이번 시즌 끝 성장 폭이 조금 커집니다', 1.6, 'season'],
+  ['recov', '회복 장비 구입', '냉각 치료기·산소 캡슐을 집에 들입니다 — 부상 체질이 조금 좋아집니다', 1.2, 'once'],
+  ['trip', '가족 여행', '짧은 휴가 — 기분이 크게 오릅니다', .7, 90],
+  ['fan', '팬 사인회·이벤트', '팬과 만나는 행사 — 팬 여론과 명성이 조금 오릅니다', .5, 120],
+  ['donate', '고향 유소년 축구 기부', '유소년 시설·장비 기부 — 명성과 팬 여론이 오릅니다', 2.5, 'season'],
+  ['media', '미디어 트레이닝', '인터뷰·언론 대응 집중 교육 — 이번 시즌 명성 하락이 줄어듭니다', .6, 'season'],
+  ['house', '현지 집 구입', '구단 근처에 집을 삽니다 — 이 구단에 있는 동안 현지 적응이 빨라지고 기분이 안정됩니다', 12, 'club']
+];
+L.oneCost = (S, k) => { const it = L.ONE.find(x => x[0] === k); return it ? Math.max(20000, Math.round((S.car.wage || 2000) * 52 / 12 * it[3] / 1000) * 1000) : 0; };
+L.oneWhy = function (S, k) { // 지금 쓸 수 없는 이유 (없으면 null)
+  const it = L.ONE.find(x => x[0] === k), Lf = life(S), U0 = Lf.one = Lf.one || {}, d = S.w.cal ? S.w.cal.d : 0, last = U0[k]; if (!it) return '없는 항목';
+  if (!S.car.club && ['house', 'fan'].includes(k)) return '소속 구단이 없습니다';
+  if (last != null) { const r = it[4]; if (r === 'once') return '이미 했습니다';
+    if (r === 'season' && last.y === year(S)) return '이번 시즌에 이미 했습니다'; if (r === 'club' && last.c === S.car.club) return '이 구단에서 이미 했습니다'; if (typeof r === 'number' && d - last.d < r) return `${r - (d - last.d)}일 뒤에 다시 할 수 있습니다`; }
+  if ((S.p.money || 0) < L.oneCost(S, k)) return '재산이 부족합니다'; return null; };
+L.oneDo = function (S, k) {
+  const why = L.oneWhy(S, k); if (why) return { no: 1, why };
+  const it = L.ONE.find(x => x[0] === k), Lf = life(S), p = S.p, v = L.oneCost(S, k), d = S.w.cal ? S.w.cal.d : 0;
+  p.money -= v; L.led(S, 'life', it[1], -v); (Lf.one = Lf.one || {})[k] = { d, y: year(S), c: S.car.club };
+  if (k === 'camp') Lf.camp = year(S);
+  if (k === 'recov' && p.hid) p.hid.inj = clamp((p.hid.inj || 1) * .93, .3, 2.5);
+  if (k === 'trip') p.morale = clamp((p.morale || 60) + 12, 0, 100);
+  if (k === 'fan') { C.WC.fansV(S, .04); p.rep = clamp((p.rep || 0) + .6, 0, 100); }
+  if (k === 'donate') { C.WC.fansV(S, .03); p.rep = clamp((p.rep || 0) + 1.5, 0, 100); C.news(S, `${p.name}, 고향 유소년 축구에 기부`, 'info', false); }
+  if (k === 'media') Lf.mediaY = year(S);
+  if (k === 'house') { Lf.house = S.car.club; p.morale = clamp((p.morale || 60) + 6, 0, 100); }
+  C.WC.note(S, `${it[1]} (${C.fmtEUR(v)})`, 1); return { ok: 1, why: `${it[1]} — ${C.fmtEUR(v)}를 썼습니다.` };
+};
 
 // ---------- 시즌 끝 정산 ----------
 function settle(S) {

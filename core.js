@@ -316,8 +316,12 @@ function marketValue(p, ctx) {
     if (ctx.minShare != null) v *= clamp(.75 + ctx.minShare * .4, .75, 1.15);
     if (ctx.contractYrs != null && ctx.contractYrs <= 1 && a >= 22) v *= .8;
   }
+  v = valSat(v);
   return Math.max(10000, Math.round(v / 10000) * 10000);
 }
+// v79: 시장가치 상한 — 1억 2천만 유로 위로는 점점 덜 오르고 약 2억 6천만 유로에 수렴 (예전: 계수가 겹쳐 4억 유로를 넘기도 했다)
+const valSat = v => v <= 120e6 ? v : 120e6 + 140e6 * (1 - Math.exp(-(v - 120e6) / 140e6));
+C.valSat = valSat;
 C.marketValue = marketValue;
 // AI 선수 이적료 (유로): 같은 가치 곡선 × 나이 × 리그 × 남은 계약 × 협상 운
 // 나이 계수: 20대 중반까지 거의 유지, 28세부터 완만하게, 31세 이후 빠르게 (소수 나이도 받는다)

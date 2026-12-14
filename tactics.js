@@ -205,10 +205,11 @@ C.formFor = (w, id, M, sq) => {
   return b > a + .02 ? M.f2 : M.f;
 };
 // 팀 베스트 11 (감독 주 포메이션, 흔들림 없이)
-C.bestXI = (w, id) => {
+C.bestXI = (w, id, me) => {
   const c = w.clubs[id]; if (!c) return null;
   const M = C.mgrOf ? C.mgrOf(w, id) : null; if (M) C.mgrStyle(M, c.nat);
-  const sq = C.MD.clubSide(w, id, w.year).sq;
+  let sq = C.MD.clubSide(w, id, w.year).sq;
+  if (me) sq = sq.filter(x => x.id !== 'ME').concat([me]); // v79: 내 구단이면 나도 후보 (예전: 명단 데이터에 내가 없어 베스트 11에서 빠졌다)
   return C.pickLineup(sq, { form: M ? M.f : '4-2-3-1', noise: 0, imp: 1 });
 };
 // 전력 보정(약하게): 베스트 11이 포메이션에 얼마나 맞는지 + 감독 지도력. 매주 다시 계산

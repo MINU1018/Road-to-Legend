@@ -851,12 +851,13 @@ function clubMgrRates(s, root, id) {
 function clubXI(s, root, id) {
   const w = s.w, c = w.clubs[id]; if (c.lite || !C.bestXI || !C.mgrOf) return;
   const M = C.mgrOf(w, id); if (!M) return; C.mgrStyle(M, c.nat);
-  const L = C.bestXI(w, id); if (!L || !L.xi.length) return;
+  const meX = s.p && s.car && s.car.club === id && !s.retired ? { id: 'ME', n: s.p.name, pos: s.p.pos, ovr: Math.round(C.effOvr(s.p)), age: s.p.age, fam: s.p.fam } : null;
+  const L = C.bestXI(w, id, meX); if (!L || !L.xi.length) return;
   const FS = C.FORMS[L.form], col = c.c1 && U.lum(c.c1) > .16 && U.lum(c.c1) < .92 ? c.c1 : (c.c2 || '#5fa8ff'), tc = U.lum(col) > .6 ? '#111' : '#fff';
   const pitch = h('div', { class: 'xipitch' }, h('div', { class: 'lpl xbox' }), h('div', { class: 'lpl xsix' }), h('div', { class: 'lpl xarc' }));
   for (const sl of L.xi) {
     const [pos, fx, fy] = FS[sl.i], f = C.posFit(sl.x, pos), off = f < .96;
-    pitch.append(h('div', { class: 'xpp', style: { left: (6 + fx * .88) + '%', top: (96 - fy * 1.02) + '%' }, title: off ? `원래 ${sl.x.pos} · 이 자리 적합도 ${Math.round(f * 100)}%` : '', onclick: () => { if (sl.x.id[0] !== '~') U.openPlayer(sl.x.id); } },
+    pitch.append(h('div', { class: 'xpp' + (sl.x.id === 'ME' ? ' me' : ''), style: { left: (6 + fx * .88) + '%', top: (96 - fy * 1.02) + '%' }, title: off ? `원래 ${sl.x.pos} · 이 자리 적합도 ${Math.round(f * 100)}%` : '', onclick: () => { if (sl.x.id === 'ME') U.openMe && U.openMe(); else if (sl.x.id[0] !== '~') U.openPlayer(sl.x.id); } },
       h('div', { class: 'lpc', style: { background: col, color: tc } }, pos), h('span', { class: 'xov' + (off ? ' off' : '') }, Math.round(C.posEff(sl.x, pos))),
       h('div', { class: 'lpn' }, (n => { const t = String(n).split(' '); return t.length > 1 && t[t.length - 1].length > 2 ? t[t.length - 1] : n; })(sl.x.n || ''))));
   }

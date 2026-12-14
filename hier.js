@@ -23,15 +23,19 @@ const cache = new Map();
 HI.of = function (w, c, S) {
   if (!c || !c.sq) return null;
   const me = S && S.wc && S.car && S.car.club === c.id && S.mode !== 'world' ? S : null;
-  const key = (w.cal ? Math.floor(w.cal.d / 7) : yearOf(w)) + '|' + c.sq.length + '|' + (me ? 'm' + (S.car.years || 0) + ((S.wc.cap && S.wc.cap.club === c.id) ? 'c' : '') : '');
+  const key = (w.cal ? Math.floor(w.cal.d / 30) : yearOf(w)) /* v79: 매주 → 매달 */ + '|' + c.sq.length + '|' + (me ? 'm' + (S.car.years || 0) + ((S.wc.cap && S.wc.cap.club === c.id) ? 'c' : '') : '');
   const hit = cache.get(c.id); if (hit && hit.key === key) return hit.v;
+  const prev = hit && hit.v ? hit.v.by : null; // v79: 지난번 계층 — 자리 잡은 선수는 쉽게 밀려나지 않는다
   const seeded = !!(c.his); c.his = 1;
   const sq = c.sq.filter(e => e[0] !== 'ME');
   const ovs = sq.map(e => e[2]).sort((a, b) => a - b), med = ovs.length ? ovs[Math.floor(ovs.length / 2)] : 65, Y = yearOf(w);
   const L = sq.map(e => {
     const age = e[3] || 25, ten = Y - joinYear(w, c, e, seeded), loan = e[7] && e[7] !== c.id ? 1 : 0;
     const q = clamp((e[2] - med) / 7, -1, 1.6), apps = e[11] == null ? 15 : e[11], rt = e[12] ? e[12] / 100 : 0;
-    const sc = 1.1 * clamp((age - 19) / 11, 0, 1) + 1.3 * clamp(ten / 5, 0, 1) + 1.5 * q + .8 * clamp(apps / 26, 0, 1) + .4 * (rt ? clamp((rt - 6.6) / .5, -1, 1) : 0) + (hash(e[0]) - .5) * .5 - loan * 1.2;
+    // v79: 근속(최대 7년)·원클럽(이 구단 출신) 비중을 키우고, 시즌 중 출전·평점은 덜 흔들리게
+    const home = ten >= 5 && ten >= age - 19 ? .35 : 0;
+    let sc = 1.1 * clamp((age - 19) / 11, 0, 1) + 1.9 * clamp(ten / 7, 0, 1) + home + 1.4 * q + .5 * clamp(apps / 26, 0, 1) + .3 * (rt ? clamp((rt - 6.6) / .5, -1, 1) : 0) + (hash(e[0]) - .5) * .5 - loan * 1.2;
+    if (prev && prev[String(e[0])] && prev[String(e[0])] <= 3) sc += [0, .45, .35, .2][prev[String(e[0])]];
     const cap = loan ? 3 : age <= 20 ? (q > 1.2 ? 3 : 4) : ten < 1 && age < 28 ? 3 : ten < 1 ? 2 : 1;
     return { id: String(e[0]), e, sc, cap, age, ten };
   });
@@ -40,13 +44,23 @@ HI.of = function (w, c, S) {
     const pl = ss && ss.matches ? ss.matches.filter(m => m.played && !['youth', 'nt', 'ntY'].includes(m.comp)) : [], apps = pl.length, rated = pl.filter(m => m.rating), rt = rated.length ? rated.reduce((a, m) => a + m.rating, 0) / rated.length : 0;
     const lastApps = (S.hist[S.hist.length - 1] || {}).total ? S.hist[S.hist.length - 1].total.apps : 0, appsE = Math.max(apps * (38 / Math.max(6, (ss && ss.matches || []).filter(m => m.d <= (w.cal ? w.cal.d : 0) && !['youth', 'nt', 'ntY'].includes(m.comp)).length || 38)), S.hist.length && S.hist[S.hist.length - 1].club === c.id ? lastApps * .7 : 0);
     const capt = S.wc.cap && S.wc.cap.club === c.id ? (S.wc.cap.k === 'full' ? .9 : .45) : S.wc.vcap === c.id ? .35 : 0, mgr = ((S.wc.rel || {}).mgr || {}).v || 0, ld = (S.wc.per || []).includes('leader') ? .3 : 0;
-    const sc = 1.1 * clamp((age - 19) / 11, 0, 1) + 1.3 * clamp(ten / 5, 0, 1) + 1.5 * q + .8 * clamp(appsE / 26, 0, 1) + .4 * (rt ? clamp((rt - 6.6) / .5, -1, 1) : 0) + capt + .3 * clamp(mgr, -1, 1) + ld - (S.car.status === 'loan' ? 1.2 : 0) - (S.car.status === 'youth' ? 1 : 0);
+    const yth = (S.hist || []).some(hh => hh.club === c.id && hh.status === 'youth') ? .35 : 0; // 이 구단 유스 출신 (원클럽)
+    const loyal = ten >= 2 ? Math.min(.3, (+S.wc.renewN || 0) * .1) : 0; // 재계약으로 남은 선수
+    const sc = 1.1 * clamp((age - 19) / 11, 0, 1) + 1.9 * clamp(ten / 7, 0, 1) + yth + loyal + 1.4 * q + .5 * clamp(appsE / 26, 0, 1) + .3 * (rt ? clamp((rt - 6.6) / .5, -1, 1) : 0) + capt + .3 * clamp(mgr, -1, 1) + ld - (S.car.status === 'loan' ? 1.2 : 0) - (S.car.status === 'youth' ? 1 : 0);
     const cap = S.car.status === 'loan' ? 3 : S.car.status === 'youth' ? 4 : age <= 20 ? (q > 1.2 ? 3 : 4) : ten < 1 && age < 28 && !capt ? 3 : ten < 1 && !capt ? 2 : 1;
     L.push({ id: 'ME', me: 1, sc, cap, age, ten });
   }
   L.sort((a, b) => b.sc - a.sc);
   const n = L.length, slots = [0, clamp(Math.round(n * .1), 2, 3), Math.round(n * .18), Math.round(n * .3), 1e9];
   for (const x of L) { let t = x.cap; while (t < 4 && slots[t] <= 0) t++; x.lv = t; slots[t]--; }
+  // v79: 내 계층은 한 번에 한 칸씩, 오를 때는 한 달·내려갈 때는 두 달 이상 지나야 바뀐다
+  if (me) { const x = L.find(y => y.me), d = w.cal ? w.cal.d : Y * 365, H0 = S.wc.hiLv;
+    if (x && H0 && H0.club === c.id && H0.lv) {
+      if (x.lv < H0.lv) x.lv = d - H0.d >= 30 ? H0.lv - 1 : H0.lv;
+      else if (x.lv > H0.lv) x.lv = d - H0.d >= 60 ? Math.min(4, H0.lv + 1) : H0.lv;
+      x.lv = Math.max(x.lv, x.cap);
+    }
+    if (x && (!H0 || H0.club !== c.id || H0.lv !== x.lv)) S.wc.hiLv = { club: c.id, lv: x.lv, d }; }
   const by = {}; for (const x of L) by[x.id] = x.lv;
   const capX = L.find(x => !x.me && x.lv === 1);
   const v = { list: L, by, cap: capX ? capX.id : null, key };

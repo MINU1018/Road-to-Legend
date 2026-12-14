@@ -297,6 +297,8 @@ function build(o) {
   }
   // 실점 (자책골 포함, 골키퍼가 뛰던 시간)
   for (const e of d.ev) if ('gpo'.includes(e.k)) { const k = gkAt(1 - e.s, e.m); if (k) { addTo(k.id, 'conc'); if (e.k !== 'o') addTo(k.id, 'concNO'); } }
+  // v79: 뛰던 시간의 팀 실점 (모든 선수 — 평점 이유 '무실점'·'N실점'은 이것으로)
+  for (const e of d.ev) if ('gpo'.includes(e.k)) for (const q of onAt(1 - e.s, e.m)) addTo(q.id, 'cOn');
   for (const e of d.ev) { if (e.k === 'g' || e.k === 'p') addTo(e.p, 'g'); if (e.a) addTo(e.a, 'a'); if (e.k === 'y') addTo(e.p, 'y'); if (e.k === 'r' || e.k === '2') addTo(e.p, 'r'); }
   // 팀 수준 목표치 → 선수에게 분배 (합계 보존)
   const tot = [{}, {}];
@@ -415,7 +417,7 @@ function build(o) {
   // 선수 파생: 수비적 행동, 볼 경합 합
   for (const p of P.values()) {
     const t = p.st;
-    for (const k of ['g', 'a', 'sh', 'sot', 'shOff', 'shBlk', 'post', 'shIn', 'kp', 'bigC', 'bigMiss', 'blk', 'sav', 'dive', 'savIn', 'faced', 'conc', 'concNO', 'y', 'r']) t[k] = t[k] || 0;
+    for (const k of ['g', 'a', 'sh', 'sot', 'shOff', 'shBlk', 'post', 'shIn', 'kp', 'bigC', 'bigMiss', 'blk', 'sav', 'dive', 'savIn', 'faced', 'conc', 'concNO', 'cOn', 'y', 'r']) t[k] = t[k] || 0;
     for (const k of ['xg', 'npxg', 'xgot', 'xa', 'xgotF']) t[k] = t[k] || 0;
     t.def = (t.tkl || 0) + (t.int || 0) + (t.blk || 0) + (t.clr || 0);
     t.duelW = (t.gdW || 0) + (t.adW || 0);

@@ -85,6 +85,19 @@ U.pickPhoto = async () => {
   const url = await cropper(im); if (!url) return false;
   const r = await U.setPhoto(url); if (U.ai) await U.ai.noteUpload(S()); return r; // v65: 직접 올린 사진은 AI 사진의 기준 얼굴
 };
+// v79: 붙여넣기 — 복사한 이미지를 그대로 (투명 배경 PNG·WebP도 투명도 유지). 버튼은 클립보드 읽기, Ctrl/⌘+V는 어디서든
+const blobUrl = b => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(b); });
+U.pasteUrl = async () => {
+  try { if (navigator.clipboard && navigator.clipboard.read) { const items = await navigator.clipboard.read(); for (const it of items) { const t = it.types.find(x => /^image\//.test(x)); if (t) return await blobUrl(await it.getType(t)); } toast('클립보드에 이미지가 없습니다. 이미지를 복사한 뒤 다시 누르세요.'); return null; } } catch (e) { /* 권한 거부 등 */ }
+  toast('이 브라우저에서는 버튼으로 붙여넣을 수 없습니다. 화면에서 Ctrl+V(⌘V)를 누르세요.', 3600); return null;
+};
+U.pasteFromEvent = async e => { const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(x => x.kind === 'file' && /^image\//.test(x.type)); if (!it) return null; const f = it.getAsFile(); return f ? blobUrl(f) : null; };
+const urlImg = u => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = u; });
+U.pastePhoto = async u => { u = u || await U.pasteUrl(); if (!u) return false; const im = await urlImg(u); if (!im) { toast('이미지를 읽지 못했습니다.'); return false; } const url = await cropper(im); if (!url) return false; const r = await U.setPhoto(url); if (U.ai) await U.ai.noteUpload(S()); return r; };
+document.addEventListener('paste', async e => {
+  const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); if (typing || document.querySelector('.pcedcv, .avcrop')) return;
+  const s = S(); if (!s || !s.p || s.viewOnly) return; const u = await U.pasteFromEvent(e); if (!u) return; e.preventDefault(); U.pastePhoto(u);
+});
 U.setPhoto = async url => { const s = S(); if (!s || !s.p || !url) return false;
   seedHist(s); s.p.photo = url; if (U._lastSrc) { s.p.photoSrc = U._lastSrc; U._lastSrc = null; } await addHist(s, url); U.save && U.save(); toast('프로필 사진을 바꿨습니다.'); U.stay && U.stay(); return true; };
 // ---------- v54 사진 기록: 바꿀 때마다 작은 사본(게임 날짜·나이·소속)을 저장 파일에, 로그인돼 있으면 원본을 클라우드에 ----------
@@ -145,12 +158,12 @@ U.photoHistSec = function (s) {
 };
 U.photoMenu = () => {
   const p = U.myPhoto();
-  if (!p) return U.pickPhoto();
   U.overlay(close => [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '프로필 사진')),
     h('div', { class: 'body', style: { display: 'grid', gap: '12px', justifyItems: 'center' } }, U.avatar(132),
-      h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center', lineHeight: 1.5 } }, '홈 카드 · 프로필 · 옆 메뉴 · 경기 중계 · 2D 장면(내 선수 원) · 스토리 · 시즌 결산에 보입니다.'),
+      h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center', lineHeight: 1.5 } }, '홈 카드 · 프로필 · 옆 메뉴 · 경기 중계 · 2D 장면(내 선수 원) · 스토리 · 시즌 결산에 보입니다. 복사한 이미지는 \'붙여넣기\'나 Ctrl+V(⌘V)로 바로 넣을 수 있고, 투명 배경은 그대로 유지됩니다.'),
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } },
-        h('button', { class: 'btn sm', onclick: () => { close(); setTimeout(() => U.pickPhoto(), 60); } }, '다른 사진 올리기'),
+        h('button', { class: 'btn sm', onclick: () => { close(); setTimeout(() => U.pickPhoto(), 60); } }, p ? '다른 사진 올리기' : '사진 올리기'),
+        h('button', { class: 'btn sm ghost', onclick: async () => { const u = await U.pasteUrl(); if (!u) return; close(); setTimeout(() => U.pastePhoto(u), 60); } }, '붙여넣기'),
         U.ai ? h('button', { class: 'btn ghost sm', onclick: () => { close(); setTimeout(() => U.ai.open(), 60); } }, 'AI로 만들기') : null,
         h('button', { class: 'btn ghost sm', onclick: () => { close(); setTimeout(() => U.photoHistory(), 60); } }, `사진 기록${(S().p.photoHist || []).length ? ` (${S().p.photoHist.length})` : ''}`),
         h('button', { class: 'btn ghost sm', onclick: () => { const s = S(); if (s && s.p) { delete s.p.photo; U.save && U.save(); } close(); toast('프로필 사진을 지웠습니다.'); U.stay && U.stay(); } }, '사진 지우기'),

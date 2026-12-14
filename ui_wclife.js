@@ -93,15 +93,35 @@ function optSec(s) {
         U.tierSeg(lv, i => `${T[i - 1]}\n${eur(Math.round(L().optCost(s, k, i) / 12))}/월`, v => { const r = L().optSet(s, k, v || false); if (r.no) toast(r.why); redo(); })); }),
     h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '7단계 — 낮은 단계는 싸고 효과도 조금, 높은 단계는 비싸고 효과가 큽니다 (5단계 「보통」 대비 비용 1.5%~6.5배, 효과 10%~2.3배). 매달 1일에 냅니다. 효과는 숫자로 보이지 않고 확률로만 작용합니다.'));
 }
+// v79: 추천 세팅 — 지금 수입·재산 기준으로 생활 지출·지원 스태프 단계를 한 번에
+function recSec(s) {
+  const v = U.st.finRec = U.st.finRec || 'bal', R0 = L().recPlan(s, v), NM = k => (L().OPT[k] || (C.WC.SUP[k] || [k]))[0];
+  const TL = (kd, k, lv) => lv ? ((kd === 'opt' ? L().OPTT[k] : C.WC.SUPT[k]) || [])[lv - 1] || C.WC.TIER[lv].l : '안 함';
+  const cur = (kd, k) => kd === 'opt' ? L().optLv(s, k) : C.WC.supLv(s, k);
+  const seg = h('div', { class: 'seg' }, ...Object.entries(L().REC).map(([k, [l, r]]) => h('button', { class: v === k ? 'on' : '', onclick: () => { U.st.finRec = k; U.stay(); } }, `${l} · ${Math.round(r * 100)}%`)));
+  return sec('추천 세팅', `월 수입 ${eur(R0.inc)} 기준`, seg,
+    h('div', { class: 'recl' }, ...R0.plan.map(([kd, k, lv, m]) => { const c0 = cur(kd, k), ch = c0 !== lv; return h('div', { class: 'kvrow' + (ch ? ' ch' : '') }, h('span', null, NM(k), h('small', { class: 'mute' }, ch ? ` (지금 ${TL(kd, k, c0)})` : ' (지금과 같음)')), h('b', null, `${TL(kd, k, lv)}${m ? ' · ' + eur(m) + '/월' : ''}`)); }),
+      h('div', { class: 'kvrow tot' }, h('span', null, '합계'), h('b', null, `${eur(R0.total)}/월 · 예산 ${eur(R0.B)}`))),
+    h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginTop: '8px' } }, h('button', { class: 'btn sm', onclick: () => { L().applyPlan(s, R0.plan); toast('추천 세팅을 적용했습니다.'); redo(); } }, '이대로 적용'),
+      h('small', { class: 'mute' }, '성장(트레이너)·멘탈을 먼저, 해외에서 뛰면 생활 지원, 그다음 홍보·기부·생활 순으로 예산을 나눕니다. 적용한 뒤에도 아래에서 하나씩 바꿀 수 있습니다.')));
+}
+// v79: 일회성 지출 — 한 번 내고 바로 효과
+function oneSec(s) {
+  return sec('일회성 지출', '한 번 내고 바로 효과',
+    ...L().ONE.map(([k, n, d, , r]) => { const why = L().oneWhy(s, k), c = L().oneCost(s, k);
+      return h('div', { class: 'wcsup' }, h('div', null, h('b', null, n), h('small', { class: 'mute' }, d + (r === 'season' ? ' · 시즌마다 한 번' : r === 'once' ? ' · 한 번만' : r === 'club' ? ' · 구단마다 한 번' : ` · ${r}일마다`))),
+        h('span', { class: 'mute', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, eur(c)),
+        h('button', { class: 'btn sm', disabled: why ? true : null, title: why || '', onclick: () => { const x = L().oneDo(s, k); toast(x.why || '', 3000); redo(); } }, why && /이미|뒤에/.test(why) ? '완료' : '지출')); }));
+}
 // v61: 부상 관리 — 지금 부상 치료 방법 고르기 · 부상 이력
 function injSec(s) {
-  const ss = s.ss, H = (s.p.injHist || []).slice(-5).reverse(), on = ss && ss.inj > 0, T = L().TREAT || [], lv = C.WC.supLv(s, 'med');
+  const ss = s.ss, H = (s.p.injHist || []).slice(-5).reverse(), on = ss && ss.inj > 0, T = L().TREAT || [], lv = 0;
   if (!on && !H.length) return null;
   return sec('부상 관리', on ? `부상 중 · 복귀까지 ${ss.inj}일` : '현재 부상 없음',
     on ? (ss.injT ? h('div', { class: 'mute', style: { fontSize: '12.5px' } }, `이번 부상은 ${(T.find(x => x.k === ss.injT) || {}).n || ''}에서 치료 중입니다.`) :
       h('div', { style: { display: 'grid', gap: '6px' } }, ...T.map(t => { const c = Math.round(t.c(s.car.wage || 1000) / 1000) * 1000; return h('div', { class: 'wcsup' }, h('div', null, h('b', null, t.n), h('small', { class: 'mute' }, t.d)), h('span', { class: 'mute', style: { fontSize: '12px' } }, eur(c)), h('button', { class: 'btn sm', disabled: (s.p.money || 0) < c, onclick: () => { const r = L().treat(s, t.k); toast(r.why, 3200); redo(); } }, '치료')); }))) : null,
     H.length ? h('div', { class: 'ctlist', style: { marginTop: '8px' } }, ...H.map(x => h('div', { class: 'kvrow' }, h('span', { class: 'mute' }, `${x.age}세 · ${x.comp || ''}`), h('b', null, `${x.kind} ${x.days}일${x.reinj ? ' (재발)' : ''}${x.after && x.after.length ? ' · ' + x.after.join(', ') : ''}`)))) : null,
-    h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, `부상은 경기(출전 시간·최근 2주 부하)와 훈련 중에 확률로 생깁니다. 복귀 직후·최근 1년에 자주 다쳤으면 위험이 커지고, 큰 부상은 후유증(스피드 저하·노쇠 가속·부상 체질화)이 남을 수 있습니다. 지원 스태프의 의료팀 등급이 높을수록 부상 확률·결장 기간·재발 위험이 줄어듭니다${lv ? ` (지금 ${C.WC.SUPT.med[lv - 1]})` : ''}.`));
+    h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, `부상은 경기(출전 시간·최근 2주 부하)와 훈련 중에 확률로 생깁니다. 복귀 직후·최근 1년에 자주 다쳤으면 위험이 커지고, 큰 부상은 후유증(스피드 저하·노쇠 가속·부상 체질화)이 남을 수 있습니다. 에이전트의 '부상 예방' 단계가 높을수록 부상 확률·결장 기간·재발 위험이 줄어듭니다.`));
 }
 
 function invSec(s) {
@@ -199,13 +219,12 @@ const only = s => !C.WCL || !s.wc ? [h('div', { class: 'empty' }, '월드 커리
 // v73: 탭 분리 — 재무(재산·계약·스폰서·지출·투자) / 에이전트(지금 에이전트·업무·찾기) / 부상
 U.wcAgentTab = function (s) { const o = only(s); if (o) return o; return [h('div', { class: 'wclg' }, h('div', { class: 'wclcol' }, agentSec(s), agWorkSec(s)), h('div', { class: 'wclcol' }, agSearchSec(s)))]; };
 U.wcFinTab = function (s) { const o = only(s); if (o) return o;
-  const right = h('div', { class: 'wclcol' }, sponSec(s), optSec(s)); if (U.wcSupPanel) right.append(U.wcSupPanel(s, ['pr', 'family'])); right.append(invSec(s));
+  const right = h('div', { class: 'wclcol' }, recSec(s), sponSec(s), optSec(s)); if (U.wcSupPanel) right.append(U.wcSupPanel(s, ['pr', 'family'])); right.append(oneSec(s), invSec(s));
   return [h('div', { class: 'wclg' }, h('div', { class: 'wclcol' }, moneySec(s), contractSec(s), txLink()), right)]; };
 U.wcInjTab = function (s, hist) { const o = only(s); if (o) return o;
   const ag = C.WC.agOf(s), l = ag ? C.WC.agL(s, 'inj') : 0;
   const left = h('div', { class: 'wclcol' }, injSec(s) || sec('부상 관리', '현재 부상 없음', h('div', { class: 'empty' }, '부상 중이면 여기서 치료 방법을 고릅니다.')));
-  if (U.wcSupPanel) left.append(U.wcSupPanel(s, ['med']));
-  left.append(sec('에이전트 부상 업무', ag ? (l ? `${ag.n} · 부상 ${l}단계` : `${ag.n} · 맡지 않음`) : '에이전트 없음', h('div', { class: 'mute', style: { fontSize: '12.5px' } }, l ? '부상 중일 때 에이전트 탭에서 \'부상 관리\'를 맡기면 전문의·재활 센터를 연결해 복귀를 앞당깁니다. 단계가 높을수록 많이·자주 줄어듭니다.' : '부상 영역을 맡는 에이전트가 있으면 재활 센터 연결로 복귀를 앞당길 수 있습니다.')));
+  left.append(sec('부상 예방 (에이전트)', ag ? (l ? `${ag.n} · 부상 예방 ${l}단계` : `${ag.n} · 맡지 않음`) : '에이전트 없음', h('div', { class: 'mute', style: { fontSize: '12.5px' } }, l ? `컨디셔닝·의료 전문가를 연결해 부상 확률과 재발 위험을 낮추고, 다쳤을 때 회복도 조금 빨라집니다. 30대 노쇠도 조금 늦춥니다. 단계가 높을수록 효과가 큽니다 (지금 ${l}단계). 단계는 에이전트 탭에서 바꿉니다.` : '에이전트 탭에서 \'부상 예방\' 영역을 맡기면 부상 확률·재발 위험이 줄어듭니다. 다쳤을 때는 위의 치료 방법을 고릅니다.')));
   return [h('div', { class: 'wclg' }, left, h('div', { class: 'wclcol' }, ...(hist || [])))]; };
 })(window);
 // 홈 화면 요약 (에이전트·생활)

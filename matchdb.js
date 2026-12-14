@@ -471,7 +471,9 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
   // 경기 최우수 선수(MOM): 평점 최고 → 공격 포인트 → 이긴 팀 → 선발 순 (화면에서도 같은 규칙으로 다시 고른다)
   { const res = goals[0] > goals[1] ? 0 : goals[1] > goals[0] ? 1 : -1, cands = [];
     for (let s = 0; s < 2; s++) P[s].forEach((x, i) => cands.push({ x, id: x.id, rt: x.rt, ga: x.g + x.a, win: res === s, start: x.start, s, i }));
-    const m = MD.momPick(cands); if (m) m.x.mom = 1; }
+    const m = MD.momPick(cands); if (m) m.x.mom = 1;
+    // v79: 내 경기면 MOM도 이 결과로 (예전엔 내 평점 기준선만 넘으면 따로 MOM — 같은 경기에 MOM이 둘)
+    if (u && u.rec && u.rec.st) { const me = !!(m && m.id === 'ME'); u.rec.motm = me; if (me) u.rec.st.motm = 1; else delete u.rec.st.motm; } }
   // 압축 저장: 선수 = 사전 번호(62진수), 평점 = 한 글자(4.5~10.0을 0.1 단위), 교체 투입 '+분', 교체 아웃 '-분'
   const enc = id => b62(pix(st, id));
   const evS = ev.map(e => `${e[0]}${e.et ? e[1] + 100 : e[1]}.${e[2]}.${enc(e[3])}${e[4] != null ? '.' + enc(e[4]) : ''}`).join('|');

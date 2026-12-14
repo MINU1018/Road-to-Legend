@@ -94,9 +94,15 @@ TX.defTerms = function (S, o) {
     loyal: o.type === 'loan' ? 0 : r1e4(w * (o.fee ? 4 : 8) * vr), agent: C.WC.agOf && C.WC.agOf(S) ? r1e4(w * 3) : 0, app: r100(w * .05 * vb), unused: 0, goal: gk ? 0 : r100(w * .12 * vb), ast: gk ? 0 : r100(w * .06 * vb), csb: gk || ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(S.p.pos) ? r100(w * .06 * vb) : 0,
     sg: { n: 0, v: 0 }, toty: 0, promo: t2 ? r1e4(w * 6) : 0, title: r1e4(w * 3), cont: 0,
     bo: esp ? r1e4(val * 3.2) : 0, boK: 'all', relF: 0, npF: 0, sellOn: 0, rise: S.p.age <= 21 && hv % 3 ? 5 + (hv % 2) * 5 : 0, top: 0, appsR: S.p.age <= 21 && hv % 4 === 0 ? { n: 15, v: r100(w * .2) } : { n: 0, v: 0 }, promoR: 0, relegC: t2 ? 0 : 0, capsR: { n: 0, v: 0 }, optExt: young && !o.pre ? 1 : 0, autoApps: 0, autoPromo: 0, coach: 0, noSale: 0 };
+  // v79: 상황별 기본 조항 — 하부 리그 구단은 승격 시 주급 인상, 어린 선수는 매년 주급 인상·출전 후 인상을 보통 기본으로 넣는다
+  if (o.type !== 'loan') {
+    if (t2) { t.promoR = 10 + (hv % 4) * 5; if (S.p.age <= 27 && hv % 2) t.autoPromo = 1; }
+    if (S.p.age <= 23) { t.rise = Math.max(t.rise, S.p.age <= 21 ? 8 + (hv % 3) : 5 + (hv % 2) * 2); if (!(t.appsR && t.appsR.n)) t.appsR = { n: S.p.age <= 21 ? 10 : 15, v: r100(w * (S.p.age <= 21 ? .25 : .15)) }; }
+    const V = S.wc && C.PV && S.ss ? C.PV.view(S) : null; if (V && V.conf > .4 && V.v >= (c.str || 70) + 5 && (lgOf(S, c).tier || 1) >= 2) t.relF = r1e4(val * .6); // 상위 리그로 갈 만한 선수: 강등 시 방출 허용
+  }
   if (o.type === 'loan') Object.assign(t, { loyal: 0, title: 0, promo: 0, goal: 0, ast: 0, csb: 0, optExt: 0, bo: 0 });
   if (o.type === 'renew') { const car = S.car, K = car.ct || {}; // v60: 재계약은 지금 계약 조항에서 출발한다 (바이아웃은 올리는 쪽으로)
-    Object.assign(t, { loyal: r1e4(w * 3 * vr), app: Math.max(t.app, K.app || 0), goal: Math.max(t.goal, K.goal || 0), ast: Math.max(t.ast, K.ast || 0), csb: Math.max(t.csb, K.csb || 0), bo: car.bo ? r1e4(Math.max(car.bo, val * (o.def ? 2.6 : 2))) : esp ? r1e4(val * 3.2) : 0, sellOn: 0, optExt: 0, rise: 0 }); }
+    Object.assign(t, { loyal: r1e4(w * 3 * vr), app: Math.max(t.app, K.app || 0), goal: Math.max(t.goal, K.goal || 0), ast: Math.max(t.ast, K.ast || 0), csb: Math.max(t.csb, K.csb || 0), bo: car.bo ? r1e4(Math.max(car.bo, val * (o.def ? 2.6 : 2))) : esp ? r1e4(val * 3.2) : 0, sellOn: 0, optExt: 0, rise: S.p.age <= 23 ? t.rise : 0 }); }
   return t;
 };
 const cp = t => JSON.parse(JSON.stringify(t));
@@ -128,7 +134,7 @@ TX.cost = function (S, o, t) {
 };
 // ---------- 구단의 허용치 (재정·스쿼드·나를 원하는 정도·인내심) ----------
 TX.negInit = function (S, o) {
-  if (o.ng2 && o.ng2.v === 57) return o.ng2;
+  if (o.ng2 && o.ng2.v === 79) return o.ng2;
   const c = S.w.clubs[o.club] || {}, ng = C.WC.negInit(S, o), ag = C.WC.agA ? (C.WC.agA(S, 'neg') + C.WC.agA(S, 'rel')) / 2 : 0;
   const head = (ng.max / Math.max(1, ng.w0) - 1) * 100 + ((c.str || 70) >= 80 ? 0 : 3);
   const fin = clamp(((c.cash || 0) / Math.max(1, (c.rev || 1) * .25) - 1) * 4, -6, 6);
@@ -143,8 +149,14 @@ TX.negInit = function (S, o) {
   const hasAg = C.WC.agOf && C.WC.agOf(S) ? (C.WC.agL && C.WC.agL(S, 'ct') < 2 ? .6 : 1) : 0; // v58: 에이전트가 협상하면 구단이 더 참고, 더 많이 양보한다 (v73: 계약 2단계부터 계약서 검토까지 다 해서 온전히)
   const pat = clamp(Math.round(60 + hasAg * 10 + ag * 8 + rnd(0, 20)), 50, 100);
   const agB = hasAg * 3 + ag * 1.5;
-  const parts = { head, fin, need, want, ag: agB };
-  return (o.ng2 = { v: 57, w0: ng.w0, r0: ng.r0, head, parts, P: head + 2 + fin + need + want + agB, pat, pat0: pat, locks, n: 0, hist: [], base: cp(TX.defTerms(S, o)), club: null, mine: null });
+  // v79: 협상력 — 아쉬운 쪽이 양보한다. 지금 활약이 이 구단 수준보다 높을수록, 재계약이면 남은 계약이 짧을수록·지금 주축일수록, 노리는 구단이 많을수록 구단이 더 허용한다
+  let lev = 0; const V = S.wc && C.PV && S.ss ? C.PV.view(S) : null;
+  if (V && V.conf > .25) lev += clamp((V.v - (c.str || 70)) * .55, -2.5, 6);
+  if (o.type === 'renew') { const yl = TX.yearsLeft ? TX.yearsLeft(S) : 2, role = (S.ss && S.ss.role) || S.lastRole; lev += yl <= 1 ? 4 : yl === 2 ? 2 : 0; if (['key', 'starter'].includes(role)) lev += 2; }
+  { const hot = TX.st(S).deals.filter(x => x !== o && !x.dead && !x.done && x.type !== 'loan' && x.type !== 'renew').length; lev += Math.min(4, hot) * (o.type === 'renew' ? 1.6 : .8); }
+  lev = clamp(lev, -3, 12);
+  const parts = { head, fin, need, want, ag: agB, lev };
+  return (o.ng2 = { v: 79, w0: ng.w0, r0: ng.r0, head, parts, P: head + 2 + fin + need + want + agB + lev, pat, pat0: pat, locks, n: 0, hist: [], base: cp(TX.defTerms(S, o)), club: null, mine: null });
 };
 // v59: 다른 구단도 나를 노리면 뺏기기 싫어서 더 허용한다
 NEG.rivals = (S, o) => TX.st(S).deals.filter(x => x !== o && !x.done && !x.dead && !x.at && x.type !== 'loan' && x.type !== 'renew' && x.cs && x.cs.st !== 'no').length;

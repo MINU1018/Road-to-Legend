@@ -90,7 +90,12 @@ TX.ask = function (S, o) {
   const ag = S.p.age, pe = C.potEstimate ? C.potEstimate(S.p).est : 0, gap = pe - C.ovrOf(S.p), V = C.PV ? C.PV.view(S) : null;
   if (ag <= 23 && gap >= 4) m *= 1.2 + Math.min(.6, (gap - 4) * .05) + (ag <= 21 ? .2 : 0);
   if (V && V.conf > .3 && V.f.rel > .15) m *= 1 + Math.min(.5, V.f.rel * .6);
-  return Math.round(v * m / 1e5) * 1e5;
+  // v79: 계수가 겹쳐 가치의 수 배(예: 4천억 제의에 2.9조 요구)가 되던 것 — 요구 배수는 최대 2.2배(방금 재계약 2.6배), 금액은 3억 5천만 유로까지.
+  //  그 이상 지키고 싶은 선수는 값을 부르는 대신 '판매 불가'로 거절한다 (o.nfs)
+  const cap = TX.lockedIn(S) && o.type !== 'loan' ? 2.6 : 2.2;
+  if (m > cap * 1.25 && o.type !== 'loan') o.nfs = 1;
+  m = Math.min(m, cap);
+  return Math.round(Math.min(v * m, 350e6) / 1e5) * 1e5;
 };
 // 사는 구단이 낼 수 있는 최대 이적료
 TX.maxBid = function (S, o) {
@@ -121,6 +126,7 @@ TX.clubRound = function (S, o) {
   cs.n++;
   // 큰돈: 요구액을 크게 넘으면 핵심 선수라도 판다
   if (o.fee >= cs.ask) { cs.st = 'ok'; o.acc = true; o.sell = ['backup', 'reserve'].includes((S.ss && S.ss.role) || S.lastRole) && !(S.p.age <= 23 && C.potEstimate && C.potEstimate(S.p).est - C.ovrOf(S.p) >= 4); return 'ok'; } // v78: 유망주는 '팔고 싶어 한다'로 보지 않는다
+  if (o.nfs && cs.n === 1 && o.fee < cs.ask * 1.15) { cs.st = 'no'; cs.nfs = 1; o.acc = false; return 'no'; } // v79: 판매 불가 — 요구액을 크게 넘는 제의가 아니면 바로 거절
   if (cs.n > 3 || cs.max < cs.ask * .93 && cs.n >= 2) { cs.st = 'no'; o.acc = false; return 'no'; }
   const nb = Math.min(cs.max, Math.round((o.fee + (cs.ask - o.fee) * rnd(.45, 1.05)) / 1e5) * 1e5);
   if (nb <= o.fee) { cs.st = 'no'; o.acc = false; return 'no'; }

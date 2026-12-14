@@ -394,6 +394,7 @@ const isBig = (S, m) => {
 WC.isBig = isBig;
 WC.onMatch = function (S, m) {
   if (!S.wc || !S.ss) return { ev: null, watch: false };
+  if (S.rcal == null) S.rcal = (S.hist && S.hist.length) || S.ss.matches.some(x => x !== m && x.played && x.d < m.d) ? (m.d || 0) : 0; // v79: 평점 척도 변경 시점 (이 날부터의 평점이 새 척도)
   const W = S.wc, nt = m.comp === 'nt' || m.comp === 'ntY', youth = m.comp === 'youth';
   WC.mgrCheck(S);
   const r = m.played && m.rating ? m.rating : null;
@@ -481,7 +482,7 @@ const WEV = {
     { label: '출전 시간을 요구한다', desc: '분명하게 말한다', out: [O(pr(.42, mv(S) * .45 + (S.p.rep - 40) * .004), '다음 몇 경기 기회를 주겠다는 답', 1, {}, '감독이 기회를 약속했습니다. 증명할 차례입니다.', { mgr: .05, rb: 1.2, chance: 3, lean: { amb: .4 } }), O(1, '감독이 불쾌해했다', -1, {}, '"자리는 훈련장에서 따는 겁니다."', { mgr: -.16, lean: { hot: .5 } })] },
     { label: '훈련으로 증명한다', desc: '불평 없이 기다린다', out: [O(pr(.5, mv(S) * .3), '코치진이 태도를 칭찬했다', 1, {}, null, { mgr: .1, lean: { pro: .5, humble: .3 } }), O(1, '달라진 건 없다', 0, { morale: -5 }, null, { mgr: .02 })] },
     { label: '임대를 원한다고 말한다', desc: S.p.age <= 23 ? '뛸 수 있는 곳으로' : '출전 우선', out: [O(1, '구단이 임대처를 알아보기로 했다', 0, { loanReq: 1, transferReq: S.p.age > 23 ? 1 : 0 }, null, { mgr: -.04 })] }] }) },
-  praise: { w: (S, m) => m && m.played && m.rating >= 7.9 ? 2.5 : 0, build: (S, m) => ({ title: '감독의 공개 칭찬', desc: `${m.oppName}전 활약 뒤 ${mgrName(S)} 감독이 기자회견에서 당신 이름을 먼저 꺼냈습니다.`, icon: 'star', opts: [
+  praise: { w: (S, m) => m && m.played && m.rating >= 7.6 ? 2.5 : 0, build: (S, m) => ({ title: '감독의 공개 칭찬', desc: `${m.oppName}전 활약 뒤 ${mgrName(S)} 감독이 기자회견에서 당신 이름을 먼저 꺼냈습니다.`, icon: 'star', opts: [
     { label: '동료들 덕분이라고 말한다', desc: '공을 돌린다', out: [O(1, '라커룸 분위기가 좋아졌다', 1, {}, null, { mgr: .05, mates: .08, lean: { humble: .6 } })] },
     { label: '자신감을 드러낸다', desc: '"더 할 수 있다"', out: [O(pr(.6, has(S, 'media') ? .15 : 0), '팬들이 환호했다', 1, { rep: 2 }, null, { fans: .08, lean: { media: .4, amb: .3 } }), O(1, '건방지다는 기사가 났다', -1, { rep: -1 }, null, { mates: -.06, lean: { hot: .3 } })] },
     { label: '조용히 넘어간다', desc: '인터뷰는 짧게', out: [O(1, '별일 없이 지나갔다', 0, {}, null, { lean: { quiet: .4 } })] }] }) },
@@ -761,7 +762,7 @@ WC._afterMove = (S, o) => { rel(S).mgr = null; WC.mgrCheck(S, true); initMates(S
 const ROLES = ['reserve', 'backup', 'rotation', 'starter', 'key'];
 WC.ROLES = ROLES;
 const ri_ = r => Math.max(0, ROLES.indexOf(r));
-const pvOf = S => C.ovrOf(S.p) + (S.p.rep - 45) * .04 + (S.p.age <= 22 ? clamp(C.potEstimate(S.p).est - C.ovrOf(S.p), 0, 15) * .15 : 0) - Math.max(0, S.p.age - 30) * 1.1;
+const pvOf = S => { const V = S.wc && C.PV && S.ss ? C.PV.view(S) : null; return (V && V.conf > .25 ? V.v : C.ovrOf(S.p)) + (S.p.rep - 45) * .04 /* v79: 협상 여지도 지금 활약 기준 */ + (S.p.age <= 22 ? clamp(C.potEstimate(S.p).est - C.ovrOf(S.p), 0, 15) * .15 : 0) - Math.max(0, S.p.age - 30) * 1.1; };
 WC.baseWage = (S, c) => C.wageFor(c, C.ovrOf(S.p), (S.w.lg[c.lg] || {}).nation || c.nat);
 function negInit(S, o) {
   if (o.ng) return o.ng;
@@ -831,7 +832,6 @@ WEV.promise = { w: 0, build: S => { const P = S.wc.promise; return { title: '약
 // ---------- 지원 스태프·생활 (주급으로 쓰는 돈) ----------
 // 시즌마다 비용이 나간다. 효과는 숫자로 보이지 않고 확률로만 작용한다
 const SUP = {
-  med: ['개인 의료·컨디셔닝 팀', '부상 위험과 성장 정체가 줄고, 30대의 노쇠가 조금 늦춰진다', 400000],
   pr: ['홍보·미디어 팀', '명성이 빨리 쌓이고 인터뷰가 잘 풀리는 편', 200000],
   agent: ['유명 에이전트', '이적 제안이 늘고 협상 여지가 넓어진다 (주급 수입의 8% + 기본료)', 120000],
   family: ['가족·생활 지원', '해외에서 뛸 때 적응 문제가 줄고 기분이 안정된다', 150000]
@@ -841,7 +841,7 @@ WC.SUP = SUP;
 WC.TIER = [null, { l: '기본', c: 1, e: 1 }, { l: '고급', c: 2.6, e: 1.6 }, { l: '최고급', c: 6.5, e: 2.3 }];
 WC.SUPT = { med: ['컨디셔닝 코치', '의료팀 + 물리치료사', '전담 전문의 팀'], pr: ['홍보 담당자', '홍보·미디어 팀', '글로벌 PR 에이전시'], family: ['생활 도우미', '가족·통역 지원', '전담 컨시어지'] };
 WC.supLv = (S, k) => { const v = S.wc && S.wc.sup ? S.wc.sup[k] : 0; return v ? clamp(+v || 1, 1, 3) : 0; };
-WC.supEf = (S, k) => { const l = WC.supLv(S, k); return l ? WC.TIER[l].e : 0; };
+WC.supEf = (S, k) => { const l = WC.supLv(S, k); return l ? WC.TIER[l].e : 0; }; // (agents.js가 다시 정의: 'med'는 에이전트 부상 예방)
 // v54 에이전트: 여러 명 중 고른다. 능력 — 협상(neg)·인맥(net)·미디어(med)·관계(rel), 0~3 (관계는 −1이면 구단과 마찰)
 WC.AGENTS = [
   { id: 'loc', n: '한지석', t: '로컬 에이전트', d: '수수료가 싸고 지금 리그 사정에 밝다. 큰 구단 연결은 약하다.', base: 30000, pct: .04, a: { neg: 1, net: 1, med: 0, rel: 2 }, rep: 0 },

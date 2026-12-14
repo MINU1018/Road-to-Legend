@@ -14,7 +14,7 @@ const cname = id => (S().w.clubs[id] || {}).name || '구단';
 U.txClubBox = function (o, after) {
   const s = S(), cs = o.cs || (TX() ? TX().initClub(s, o) : null); if (!cs) return null;
   const seeAsk = C.WC.agOf && C.WC.agOf(s);
-  const st = cs.renew ? ['good', `지금 구단의 재계약 제안${o.why ? ' · ' + o.why : ''} · 이적료 없음`] : cs.free ? ['good', o.pre ? '사전 계약 (자유 이적) · 내 구단 동의 필요 없음' : '자유 계약 · 내 구단 동의 필요 없음'] : cs.bo ? ['good', `바이아웃 ${eur(o.fee)} 지불 · 내 구단이 막을 수 없음`] : cs.st === 'ok' ? ['good', `내 구단 합의 · 이적료 ${eur(o.fee)}`] : cs.st === 'no' ? ['bad', `내 구단 거절 · 제의 ${eur(o.fee)}${seeAsk ? ` (요구 ${eur(cs.ask)})` : ''}`] : ['', `구단 간 협상 중 · 제의 ${eur(o.fee)}${seeAsk ? ` / 요구 ${eur(cs.ask)}` : ''}${cs.n ? ` · ${cs.n}차 협상` : " · 협상 시작 전"}`];
+  const st = cs.renew ? ['good', `지금 구단의 재계약 제안${o.why ? ' · ' + o.why : ''} · 이적료 없음`] : cs.free ? ['good', o.pre ? '사전 계약 (자유 이적) · 내 구단 동의 필요 없음' : '자유 계약 · 내 구단 동의 필요 없음'] : cs.bo ? ['good', `바이아웃 ${eur(o.fee)} 지불 · 내 구단이 막을 수 없음`] : cs.st === 'ok' ? ['good', `내 구단 합의 · 이적료 ${eur(o.fee)}`] : cs.st === 'no' ? ['bad', cs.nfs ? `내 구단 거절 · 판매 불가 선수로 분류 · 제의 ${eur(o.fee)}` : `내 구단 거절 · 제의 ${eur(o.fee)}${seeAsk ? ` (요구 ${eur(cs.ask)})` : ''}`] : ['', `구단 간 협상 중 · 제의 ${eur(o.fee)}${seeAsk ? ` / 요구 ${eur(cs.ask)}` : ''}${cs.n ? ` · ${cs.n}차 협상` : " · 협상 시작 전"}`];
   const bids = cs.bids && cs.bids.length > 1 ? h('small', { class: 'mute' }, '제의 흐름 ' + cs.bids.map(eur).join(' → ')) : null;
   const acts = cs.st === 'no' && !cs.free && !cs.bo ? h('div', { class: 'txacts' },
     h('button', { class: 'btn ghost sm', disabled: cs.req ? true : null, onclick: () => { const r = TX().pressure(s, o, 'req'); toast(r.why || '', 3200); U.save(); after && after(); } }, '이적 요청서 제출', h('small', null, '구단 신뢰 −15')),

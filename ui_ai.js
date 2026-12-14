@@ -12,7 +12,7 @@ const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k)
 const AI = U.ai = {
   key: () => ls(KK) || '', setKey: k => ls(KK, k ? k.trim() : null),
   model: () => ls(MK) || MODELS[0][0], setModel: m => ls(MK, m),
-  ask: () => ls(AK) !== '0', setAsk: on => ls(AK, on ? '1' : '0'),
+  ask: () => ls(AK) === '1', setAsk: on => ls(AK, on ? '1' : '0'), // v79: 기본은 끔 — 알림 없이 설정 > 기타에서 원할 때 만든다
   on: () => !!AI.key()
 };
 const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('이미지를 읽지 못했습니다')); im.src = src; });
@@ -173,7 +173,7 @@ U.aiSettingsCard = function () {
         h('button', { class: 'btn sm', onclick: () => { if (!inp.value.trim()) return; AI.setKey(inp.value); inp.value = ''; show(); toast('키를 저장했습니다.'); } }, '저장'),
         h('button', { class: 'btn ghost sm', onclick: () => { AI.setKey(null); show(); toast('키를 지웠습니다.'); } }, '지우기')), st,
       h('label', { class: 'kvrow' }, h('span', null, '모델'), h('select', { class: 'ngsel', onchange: e => AI.setModel(e.target.value) }, ...MODELS.map(([v, l, d]) => { const op = h('option', { value: v }, `${l} — ${d}`); if (v === AI.model()) op.selected = true; return op; }))),
-      h('label', { class: 'kvrow' }, h('span', null, '이적·새 시즌에 새 사진 제안 (알림)'), h('input', { type: 'checkbox', checked: AI.ask() ? true : null, onchange: e => AI.setAsk(e.target.checked) })),
+      h('label', { class: 'kvrow' }, h('span', null, '이적·새 시즌에 새 사진 제안 알림 (기본 꺼짐)'), h('input', { type: 'checkbox', checked: AI.ask() ? true : null, onchange: e => AI.setAsk(e.target.checked) })),
       h('div', null, h('button', { class: 'btn ghost sm', disabled: S() && S().car ? null : true, onclick: () => AI.open() }, '지금 만들기'))));
   show(); return card;
 };

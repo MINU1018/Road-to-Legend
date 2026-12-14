@@ -21,7 +21,10 @@ U.EN_FONTS = {
   bebas: ['Bebas Neue', "'Bebas Neue'", 'Bebas+Neue'],
   anton: ['Anton', "'Anton'", 'Anton'],
   space: ['Space Grotesk', "'Space Grotesk'", 'Space+Grotesk:wght@400;500;600;700'],
-  jet: ['JetBrains Mono', "'JetBrains Mono'", 'JetBrains+Mono:wght@400;500;600;700']
+  jet: ['JetBrains Mono', "'JetBrains Mono'", 'JetBrains+Mono:wght@400;500;600;700'],
+  playfair: ['Playfair Display', "'Playfair Display'", 'Playfair+Display:wght@500;600;700;800;900'],
+  plex: ['IBM Plex Sans', "'IBM Plex Sans'", 'IBM+Plex+Sans:wght@400;500;600;700'],
+  saira: ['Saira Condensed', "'Saira Condensed'", 'Saira+Condensed:wght@500;600;700;800']
 };
 U.KR_FONTS = { pretendard: "'Pretendard Variable',Pretendard", suit: "'SUIT Variable',SUIT", wanted: "'Wanted Sans Variable','Wanted Sans'", plex: "'IBM Plex Sans KR'" };
 const KR_FB = "-apple-system,BlinkMacSystemFont,system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif";
@@ -33,7 +36,7 @@ const KR_FB = "-apple-system,BlinkMacSystemFont,system-ui,'Apple SD Gothic Neo',
 U.UITHEMES = {
   base: { n: '기본', d: 'Road to Legend 기본 화면', en: ['kr', 'kr'],
     dark: { bg: '#0b0d11', p1: '#13161c', p2: '#1a1e26', p3: '#232833', ln: '#2a303b', fg: '#eef1f5', mu: '#8b94a3', ac: '#f2c14e', oa: '#1d1503' },
-    light: { bg: '#f3f4f7', p1: '#ffffff', p2: '#f1f3f6', p3: '#e6e9ef', ln: '#d8dce4', fg: '#151922', mu: '#5a6372', ac: '#a8740c', oa: '#ffffff' },
+    light: { bg: '#f1f2f4', p1: '#ffffff', p2: '#f1f3f6', p3: '#e6e9ef', ln: '#d8dce4', fg: '#151922', mu: '#5a6372', ac: '#a8740c', oa: '#ffffff' },
     shape: { r: 14, rs: 10, rb: 999, rc: 999 }, head: { tt: 'none', ls: '-.015em', w: 700 }, btn: 'ink' },
   fotmob: { n: 'FotMob', d: '밝은 바탕 · 검정 글자 · 정보 위주의 담백한 상자', en: ['mona', 'mona'],
     light: { bg: '#f5f5f5', p1: '#ffffff', p2: '#f0f0f0', p3: '#e9e9e9', ln: '#e2e2e2', fg: '#222222', mu: '#6b6b6b', ac: '#222222', oa: '#ffffff' },
@@ -82,7 +85,24 @@ U.UITHEMES.fmapp = { n: 'FotMob 앱', d: '회색 바탕 · 선 없는 큰 흰 �
   light: { bg: '#ebebeb', p1: '#ffffff', p2: '#f4f4f4', p3: '#e9e9e9', ln: '#e4e4e4', fg: '#141414', mu: '#707070', ac: '#141414', oa: '#ffffff', good: '#1f9d55', bad: '#df3b3e' },
   dark: { bg: '#121212', p1: '#1e1e1e', p2: '#282828', p3: '#323232', ln: '#2e2e2e', fg: '#f4f4f4', mu: '#9a9a9a', ac: '#f4f4f4', oa: '#121212', good: '#2fbf71', bad: '#ff5a5f' },
   shape: { r: 22, rs: 999, rb: 999, rc: 999 }, head: { tt: 'none', ls: '-.01em', w: 700 }, btn: 'ink' };
-U.UITHEME_ORDER = ['base', 'fotmob', 'fmapp', 'figma', 'framer', 'lambo', 'spacex', 'nike', 'apple', 'paper', 'wire', 'tile'];
+// v79: 구조부터 다른 테마 4종 — 색이 아니라 상자·제목·버튼·탭·옆 메뉴·위쪽 막대의 생김새와 정보 위계가 다르다
+U.UITHEMES.mag = { n: '매거진', d: '상자 대신 넓은 여백과 굵은 세리프 제목 · 머리 기호 · 밑줄 탭 · 목차식 옆 메뉴', en: ['inter', 'playfair'], lbl: 'caps',
+  light: { bg: '#f6f6f4', p1: '#ffffff', p2: '#f3f3f1', p3: '#e9e9e6', ln: '#e2e2de', fg: '#121212', mu: '#6a6a66', ac: '#c8102e', oa: '#ffffff' },
+  dark: { bg: '#121212', p1: '#191919', p2: '#202020', p3: '#2a2a2a', ln: '#2e2e2e', fg: '#f3f3f1', mu: '#9d9d98', ac: '#ff4d5e', oa: '#121212' },
+  shape: { r: 2, rs: 0, rb: 0, rc: 0 }, head: { tt: 'none', ls: '-.01em', w: 800 }, btn: 'ink' };
+U.UITHEMES.bcast = { n: '중계 그래픽', d: 'TV 중계 자막처럼 — 사선으로 잘린 제목 띠 · 굵은 대문자 · 각진 버튼 · 스코어 막대 같은 위쪽 막대', en: ['inter', 'saira'],
+  dark: { bg: '#070b18', p1: '#0f1629', p2: '#162038', p3: '#1f2b48', ln: '#26365a', fg: '#f3f6fc', mu: '#8f9cba', ac: '#c8ff1a', oa: '#070b18' },
+  light: { bg: '#eef1f6', p1: '#ffffff', p2: '#f2f4f9', p3: '#e3e8f1', ln: '#d5dbe7', fg: '#0a1124', mu: '#56617a', ac: '#0b3bff', oa: '#ffffff' },
+  shape: { r: 3, rs: 2, rb: 2, rc: 2 }, head: { tt: 'uppercase', ls: '.02em', w: 800 }, btn: 'accent' };
+U.UITHEMES.game = { n: '게임 메뉴', d: '축구 게임 메뉴처럼 — 빛나는 테두리 · 그라데이션 버튼 · 큰 타일 메뉴 · 각진 숫자', en: ['dmsans', 'anton'],
+  dark: { bg: '#0b0919', p1: '#151231', p2: '#1d1940', p3: '#28234f', ln: '#373070', fg: '#f6f4ff', mu: '#a5a0cc', ac: '#22e3ff', oa: '#04131a' },
+  light: { bg: '#eceef7', p1: '#ffffff', p2: '#f3f2fb', p3: '#e6e3f6', ln: '#d6d2ef', fg: '#15122c', mu: '#5d5980', ac: '#6236ff', oa: '#ffffff' },
+  shape: { r: 14, rs: 12, rb: 12, rc: 8 }, head: { tt: 'uppercase', ls: '.03em', w: 400 }, btn: 'accent' };
+U.UITHEMES.pro = { n: '프로 분석', d: '분석 도구처럼 — 촘촘한 정보 · 회색 머리줄이 있는 상자 · 작은 각진 버튼 · 고정폭 숫자', en: ['plex', 'plex'], lbl: 'caps',
+  light: { bg: '#f3f4f6', p1: '#ffffff', p2: '#f7f8fa', p3: '#eceef2', ln: '#dde1e7', fg: '#161b26', mu: '#647084', ac: '#1d4ed8', oa: '#ffffff' },
+  dark: { bg: '#0e1117', p1: '#151922', p2: '#1b202a', p3: '#232936', ln: '#2b3240', fg: '#e5e8ee', mu: '#8892a6', ac: '#5b9bff', oa: '#0e1117' },
+  shape: { r: 6, rs: 4, rb: 4, rc: 3 }, head: { tt: 'none', ls: '0', w: 600 }, btn: 'accent' };
+U.UITHEME_ORDER = ['base', 'mag', 'bcast', 'game', 'pro', 'fotmob', 'fmapp', 'figma', 'framer', 'lambo', 'spacex', 'nike', 'apple', 'paper', 'wire', 'tile'];
 U.STRUCTS = [['theme', '테마 기본'], ['box', '상자'], ['line', '줄 구분'], ['wire', '테두리만'], ['flat', '면 (선 없음)']];
 U.structNow = () => { const v = C.cfg.struct; return v && v !== 'theme' ? v : (U.UITHEMES[U.themeKey()].st || 'box'); };
 

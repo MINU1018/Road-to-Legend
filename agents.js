@@ -20,7 +20,7 @@ WC.AGAREA = [
   ['fin', '재무', '세금·지출 관리, 은퇴 후 진로', '시즌이 끝날 때 수입의 1~4.2%를 아껴 줍니다. 2단계부터 은퇴 후 진로 설계'],
   ['rep', '명성', '언론 대응·이미지 관리', '부진·논란 때 명성 하락을 15~55% 줄입니다'],
   ['spn', '스폰서', '광고·용품·초상권 계약', '광고 계약 성사 가능성과 금액이 오릅니다'],
-  ['inj', '부상', '전문의·재활 센터 연결', '부상 중 복귀를 앞당깁니다 (단계가 높을수록 많이·자주)'],
+  ['inj', '부상 예방', '컨디셔닝·의료 전문가 연결', '부상 확률·재발 위험을 낮추고 회복을 조금 앞당깁니다 (단계가 높을수록 크게) · 30대 노쇠도 조금 늦춥니다'],
   ['life', '생활', '해외 정착(통역·집·가족)·적응', '해외 이적 때 기분·적응이 빨라지고, 단계마다 현지 적응이 빨라집니다']
 ];
 WC.AGAK = WC.AGAREA.map(x => x[0]);
@@ -157,14 +157,15 @@ WC.agExpire = function (S) { const W = S.wc; if (!W || !W.sup || !W.sup.agent) r
 const sc0 = WC.supCost; WC.supCost = (S, k, lv) => k === 'agent' ? (WC.agOf(S) ? (S.wc.agC ? S.wc.agC.yr : WC.agCost(S, WC.agOf(S))) : 0) : sc0(S, k, lv);
 
 // ---------- 효과 ----------
-WC.agRepCut = S => 1 - [0, .15, .25, .35, .45, .55][WC.agL(S, 'rep')]; // 명성 하락에 곱한다
-WC.agLifeAdapt = S => [1, 1.15, 1.3, 1.45, 1.6, 1.8][WC.agL(S, 'life')]; // 현지 적응 속도
+// v79: 일회성 지출 — 미디어 트레이닝(이번 시즌 명성 하락 ×.85) · 현지 집 구입(그 구단에 있는 동안 적응 ×1.25)
+const lifeOf = S => (C.WCL && C.WCL.of ? C.WCL.of(S) : null) || {};
+WC.agRepCut = S => (1 - [0, .15, .25, .35, .45, .55][WC.agL(S, 'rep')]) * (lifeOf(S).mediaY === S.w.year ? .85 : 1); // 명성 하락에 곱한다
+WC.agLifeAdapt = S => [1, 1.15, 1.3, 1.45, 1.6, 1.8][WC.agL(S, 'life')] * (lifeOf(S).house && lifeOf(S).house === S.car.club ? 1.25 : 1); // 현지 적응 속도
 if (NEG) {
   // 업무: [키, 이름, 설명, 재사용 일수(-1 자동), 필요한 영역, 필요한 단계]
   NEG.AGSV = [
     ['renew', '재계약·처우 개선 협상', '지금 구단과 재계약·주급 인상을 대신 협상합니다', 120, 'ct', 1],
     ['ad', '광고·용품·초상권 계약', '브랜드 광고, 용품 후원, 초상권·라이선싱 계약을 찾아 조건을 맞춥니다', 90, 'spn', 1],
-    ['injury', '부상 관리', '부상 중일 때 전문의·재활 센터를 연결해 복귀를 앞당깁니다', 60, 'inj', 1],
     ['future', '은퇴 후 진로 설계', '지도자 자격·방송·사업을 미리 준비합니다 (29세부터, 시즌마다 한 번)', 0, 'fin', 2],
     ['legal', '계약서 검토·분쟁 대응', '자동 — 개인 협상에서 불리한 조항을 걸러 구단의 허용 폭이 넓어집니다', -1, 'ct', 2],
     ['tax', '세무·재무 관리', '자동 — 시즌이 끝날 때 세금·지출을 줄여 순수입이 늘어납니다', -1, 'fin', 1],
@@ -205,7 +206,8 @@ WC.SUPT = { med: ['동네 물리치료', '스포츠 마사지', '파트타임 �
 const tierMig = S => { const W = S.wc; if (!W || W.tv7) return; W.tv7 = 1; const bump = o => { for (const k in o || {}) if (k !== 'agent' && o[k]) o[k] = clamp((+o[k] || 1) + 4, 1, 7); }; bump(W.sup); if (W.life) bump(W.life.opt); };
 WC.tierMig = tierMig;
 WC.supLv = (S, k) => { tierMig(S); const v = S.wc && S.wc.sup ? S.wc.sup[k] : 0; return v ? clamp(+v || 1, 1, 7) : 0; };
-WC.supEf = (S, k) => { const l = WC.supLv(S, k); return l ? WC.TIER[l].e : 0; };
+// v79: 의료팀(매달 투자)은 없앴다 — 그 효과(부상 확률·재발·회복·노쇠)는 에이전트 '부상 예방' 단계(1~5 → .6~2.3)로
+WC.supEf = (S, k) => { if (k === 'med') { const l = WC.agOf(S) ? WC.agL(S, 'inj') : 0; return [0, .6, 1, 1.4, 1.8, 2.3][l] || 0; } const l = WC.supLv(S, k); return l ? WC.TIER[l].e : 0; };
 const L = C.WCL;
 if (L) {
   L.OPTT = { trainer: ['홈트레이닝 앱', '동네 헬스장 PT', '파트타임 트레이너', '주 2회 개인 PT', '개인 트레이너', '전담 트레이닝 팀', '세계적 퍼포먼스 센터'],

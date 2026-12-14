@@ -37,7 +37,7 @@ function matchFeed(S, m) {
     let t = null, s = 0;
     if (g >= 3) { t = pick([`${p.name} 해트트릭! ${cn}, ${vs} ${m.gf}-${m.ga}`, `${vs}을 지배한 ${p.name}, 혼자 ${g}골`]); s = 1; }
     else if (g === 2) { t = pick([`${p.name} 멀티골, ${cn} ${win ? '승리 견인' : '고군분투'}`, `${vs} ${p.name} 두 골`]); s = 1; }
-    else if (m.motm || r >= 8.2) { t = pick([`${vs} 최고의 선수는 ${p.name}`, `평점 ${r.toFixed(1)}, ${p.name}의 날`, `${p.name}, ${vs}에서 존재감 증명`]); s = 1; }
+    else if (m.motm || r >= 7.9) { t = pick([`${vs} 최고의 선수는 ${p.name}`, `평점 ${r.toFixed(1)}, ${p.name}의 날`, `${p.name}, ${vs}에서 존재감 증명`]); s = 1; }
     else if (g === 1 && big) { t = pick([`${p.name}, 큰 경기에서 한 방`, `${vs} ${p.name} 결정적인 골`]); s = 1; }
     else if (r <= 5.8) { t = pick([`${p.name}, ${vs} 최악의 하루`, `${vs} 부진… ${p.name}에게 쏟아진 혹평`, `평점 ${r.toFixed(1)}, ${p.name} 고개 숙였다`]); s = -1; }
     else if (big && loss && r < 6.4) { t = `${vs} 패배, ${p.name}도 침묵`; s = -1; }

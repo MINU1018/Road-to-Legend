@@ -4,7 +4,7 @@ Copero식 **축구 선수 커리어 시뮬레이션**과 **세계 관전 모드*
 빌드 단계 없이 정적 HTML + 순수 JavaScript로 돌아가며, 진행 상황은 브라우저(IndexedDB)에 저장됩니다.
 
 - 배포: https://roadtolegend-beige.vercel.app/
-- 현재 버전: **v78** (2026-12-13)
+- 현재 버전: **v79** (2026-12-14)
 
 | 규모 (새 세계 기준) | |
 |---|---|
@@ -186,7 +186,7 @@ git push -u origin main
 | `legends.js` | 10K | 구단 레전드 판정 (구단 위상별 문턱, 주역 우승·승격, 원클럽맨, 기량), 해마다 갱신 |
 | **v40 추가** | | |
 | `wcareer.js` | 86K | 월드 커리어 엔진 `C.WC` (v54 에이전트 `AGENTS`·`agOf`·`agA`·`agSet`): 생성(`create` 나이·단계·구단·성격), 6개 대분류 정규화(`initOff`·`norm`·`six`), AI식 성장(`grow`, 갈림길 `GEV`), 관계(`mgrCheck`·`mgrV`·`fansV`·동료 `addMate`), 경기 뒤 처리(`onMatch`), 사건(`WEV`, 기존 사건 선별 `KEEP`, 칩 문구 `qual`), 이적 수락 여부(`markOffers`)·거절·강행, 은퇴(`retireNow`)·관전 전환(`toWorld`). 기존 `GM`/`C` 함수를 감싸 S.wc일 때만 동작 |
-| `ui_wcareer.js` | 113K | 월드 커리어 화면: 시작 화면(`viewWCNew`), 홈(`wcHub`: 선수 카드·진행·관계·설정 + 그날 경기·리그 순위·뉴스·커리어 표), 관계 페이지(`pages.rel`), 시즌 결산 능력치(`wcGrowBox`), 진행 중 대화(`wcEvent`)·라이브 중계(`wcLive`), 내 선수(`wcProfile`: 일반 선수 프로필 카드 `pfSeason`·`pfCareer`를 'ME' 기록으로 재사용 + 관계·성장·일지 탭), 내 경기 줄(`wcMyRow`)·홈 패널(`wcMyPanel`) |
+| `ui_wcareer.js` | 122K | 월드 커리어 화면: 시작 화면(`viewWCNew`), 홈(`wcHub`: 선수 카드·진행·관계·설정 + 그날 경기·리그 순위·뉴스·커리어 표), 관계 페이지(`pages.rel`), 시즌 결산 능력치(`wcGrowBox`), 진행 중 대화(`wcEvent`)·라이브 중계(`wcLive`), 내 선수(`wcProfile`: 일반 선수 프로필 카드 `pfSeason`·`pfCareer`를 'ME' 기록으로 재사용 + 관계·성장·일지 탭), 내 경기 줄(`wcMyRow`)·홈 패널(`wcMyPanel`) |
 | **v39 추가** | | |
 | `data_rivals.js` | 11K | 구단 라이벌 254쌍 `F.RIVALS` [A, B, 더비 이름, 강도 1~3] (유럽 주요·하부 리그, 남미, 북중미, 아시아) |
 | `ui_mfind.js` | 19K | 경기 탐색 탭: 시즌·대회·팀 A/B 맞대결·선수 출전·날짜·결과·홈/원정·이벤트·정렬로 보관된 모든 경기 검색 |
@@ -201,7 +201,7 @@ git push -u origin main
 | `core.js` | 34K | 난수, 능력치, 포지션 OVR, 성장·노화, 시장 가치 |
 | `world.js` | 117K | 세계 생성(리그·구단·스쿼드), 승강, 노화·은퇴, AI 이적, 2군·임대 적용 |
 | `cups.js` | 8K | 국내 컵 구성과 추첨 (오픈 / 두 포트) |
-| `season.js` | 74K | 커리어 시즌: 일정, 출전, 경기별 기록·평점, 징계, 시즌 종료 |
+| `season.js` | 75K | 커리어 시즌: 일정, 출전, 경기별 기록·평점, 징계, 시즌 종료 |
 | `history.js` | 38K | 세계 기록: 순위·득점/도움 순위·우승 이력 |
 | `matchdb.js` | 50K | AI 경기 기록(명단·득점·도움·카드·평점), 경기 단위 압축 저장 |
 | `matchstats.js` | 42K | 경기 세부 통계 (슈팅·xG·패스·선수 지표). 결정적(같은 경기 = 같은 통계). v54: 기대 득점 모델 `C.XG`(거리·골문 각도·부위·압박·1대1·역습·직접 프리킥 로지스틱, xGOT = xG + 골문 도착 위치), 슈팅마다 골문 도착 위치 `gy·gz`·막힌 거리 `bd`·압박 `pr`, 내가 뛴 경기는 내 경기 기록(`C.MS.mineOf`)의 슈팅·세부 기록을 그대로 써서 커리어 기록과 일치 |
@@ -215,7 +215,7 @@ git push -u origin main
 | `flags_pack.js` | 307K | 국기 (flag-icons, 60×45 WebP) |
 | `logos.js` | 17K | 사용자가 올린 PNG/ZIP 로고를 이름으로 매칭 |
 | **화면** | | |
-| `ui.js` | 176K | 공용 유틸·아이콘·홈·생성·허브·상단 검색 |
+| `ui.js` | 180K | 공용 유틸·아이콘·홈·생성·허브·상단 검색 |
 | `ui_pages.js` | 62K | 커리어 FotMob식 페이지 |
 | `ui_world.js` | 77K | 리그·컵·대륙 대회 페이지 |
 | `ui_match.js` | 91K | 경기 상세 팝업 (탭·라인업·통계·선수 경기 상세) |
@@ -225,9 +225,9 @@ git push -u origin main
 | `ui_wsim.js` / `ui_cal.js` | 38K / 17K | 관전 모드 진행 / 달력·이적시장 타임라인 |
 | `ui_news.js` / `ui_cer.js` | 24K / 12K | 팔로우·뉴스 / 시상식 |
 | `ui_explore.js` / `ui_games.js` / `ui_settings.js` / `ui_extra.js` | | 내 경기 탐색 / 결정적 순간 / 설정 / 상점·도전과제·일대기 |
-| `wclife.js` | 24K | 월드 커리어 개인 생활·에이전트 `C.WCL`: 생활 지출(`OPT` 개인 트레이너·멘탈 코치·자선 재단·화려한 생활), 투자(`invest`), 스폰서(`sponAccept`), 관심 구단(매달 `month` → 주시·관심·영입 검토)·문의(`ask`)·이적시장 제안(`windowOffers`), 시즌 끝 정산(`settle`), 사건 `agentCall` |
+| `wclife.js` | 29K | 월드 커리어 개인 생활·에이전트 `C.WCL`: 생활 지출(`OPT` 개인 트레이너·멘탈 코치·자선 재단·화려한 생활), 투자(`invest`), 스폰서(`sponAccept`), 관심 구단(매달 `month` → 주시·관심·영입 검토)·문의(`ask`)·이적시장 제안(`windowOffers`), 시즌 끝 정산(`settle`), 사건 `agentCall` |
 | `wcstory.js` | 40K | 월드 커리어 이야기 `C.WCS`: 라이벌 선수(`pickRival`·`rvNow`·맞대결·시즌 비교), 라커룸 사건(주장 선거·외국인 동료·몸싸움·친구의 이적 고민·훈련 내기·연승 회식·베테랑 은퇴), 라이벌 사건(맞대결 예고·비교 기사), 국가대표 서사(데뷔·데뷔골·메이저 대회 최종 명단·명단 탈락 사건), 미디어·팬 반응 피드(`feed`) |
-| `ui_wclife.js` | 30K | 내 선수 '에이전트·생활' 탭(`U.wcAgentTab`)·홈 요약(`U.wcLifeMini`) |
+| `ui_wclife.js` | 33K | 내 선수 '에이전트·생활' 탭(`U.wcAgentTab`)·홈 요약(`U.wcLifeMini`) |
 | `ui_wcstory.js` | 8K | 내 선수 '스토리' 탭(`U.wcStoryTab`: 라이벌 비교·대표팀 기록·피드)·홈 요약(`U.wcStoryMini`) |
 | `ui_motion.js` | 45K | 2D 움직임 엔진 `U.MOT` (v46): 선수 22명 조향 이동(최고 속도 7.7~8.6m/s·가속 한계, 순간이동 없음), 실제 포메이션 자리(`C.FORMS` + 출전 명단의 자리 번호), 팀 대형·압박·커버·대인 마크·침투, 그 순간 위치로 고르는 빌드업(7~28m 패스, 받고 0.6~1.4초 뒤 판단, 장면 중 가로채기 없음), 공 물리(패스 거리별 속도·감속, 크로스·로빙 포물선, 슈팅), 각본 장면 `scene`(빌드업 → 마지막 패스 타이밍 → 슈팅 → 골·선방·빗나감·골대·막힘, 코너킥·프리킥·PK 배치, 퇴장 반칙, 골 세리머니), 각본 없는 흐름 `ambientStep`, 캔버스 그리기 `draw`·보간 `lerpF` |
 | `ui_shot.js` | 16K | 슈팅 맵 (v54, `U.shotViz`): 경기 상세(가로 전체)·선수 프로필·데이터센터(세로 반 코트) 공용. 가장 가까운 슈팅을 누르면 선택 원이 옮겨 가고 골문 도착 지점까지 선이 그려짐, 슛 유형·상황·결과·수비 압박·거리·키 패스, 골문 그림(도착 위치)·xG·xGOT, ‹ ›·방향키로 앞뒤, `U.shotReplayBtn` 장면 다시보기 |
@@ -239,24 +239,24 @@ git push -u origin main
 | `dc.js` | 19K | 데이터센터 계산 (v53, `C.DC`; v54 범위 `DC.scopes` — 리그·대륙 대회·국내 컵·국가대항전, `DC.teamsOf`, 허용 슈팅 `shotsA`): 상세 기록 경기마다 경기 세부 통계 엔진을 돌려 팀·선수 지표 합산(`DC.league`, 메모리 캐시), 팀 지표 목록 `DC.TM`·선수 지표 `DC.PM`, 리그 순위·백분위 `DC.rank`, 자동 코멘트 `DC.comments` |
 | `ui_dc.js` | 37K | 데이터센터 화면 (v53, `U.pages.dc`·`U.dcView`; v54 팀 검색 `searchBox`, 대회 범위 선택, 허용 슈팅 지도): 개요(레이더·코멘트·공수 사분면) · 공격(득점 루트 도넛·슈팅 지도·시간대·팀 내 순위) · 수비 · 빌드업 · 체력(활동량·최고 속도·스프린트) · 선수(축 고르기 산점도·정렬 표) · 리그 비교(사분면·열지도 표), 모든 점·막대 마우스 올림 말풍선 |
 | `ui_club.js` | 31K | 내 구단 (v53, `U.pages.club`): 구단 현황, 감독·구단 요청(출전 시간·포지션 변경·불만 표출 즉시 / 재계약·포지션 보강·이적·임대 며칠 뒤 `U.clubReqDay`), 보강 수락 시 실제 영입(`trySign`), 포지션별 선수층, 팀 데이터 |
-| `tx.js` | 44K | 이적 협상 엔진 `C.TX` (v56): 구단 신뢰 `ctOf`·`ctV`, 구단 간 협상 `ask`·`initClub`·`clubRound`·`clubSettle`·`pressure`·방어적 재계약 `maybeDefend`, 개인 협상 `ITEMS`·`negInit`·`cost`·`ask2`·`applyTerms`, 메디컬 `medical`, 합류 `onJoin`·시즌 수입 `seasonPay`, 매일 처리 `day`(수시 제의·가로채기·사전 계약·바이아웃), 직접 제의 `direct`, 확정 `finish`·`GM.midMove`, 이적시장 연결 `markAll`·`toWindow`·강등 조항 `relFree` |
+| `tx.js` | 45K | 이적 협상 엔진 `C.TX` (v56): 구단 신뢰 `ctOf`·`ctV`, 구단 간 협상 `ask`·`initClub`·`clubRound`·`clubSettle`·`pressure`·방어적 재계약 `maybeDefend`, 개인 협상 `ITEMS`·`negInit`·`cost`·`ask2`·`applyTerms`, 메디컬 `medical`, 합류 `onJoin`·시즌 수입 `seasonPay`, 매일 처리 `day`(수시 제의·가로채기·사전 계약·바이아웃), 직접 제의 `direct`, 확정 `finish`·`GM.midMove`, 이적시장 연결 `markAll`·`toWindow`·강등 조항 `relFree` |
 | `ui_tx.js` | 24K | 이적센터 UI (v56, v62 탭 `U.pages.txc`): 구단 협상 상자 `U.txClubBox`(요청서·언론 플레이), 개인 협상 표 `U.txNeg`, 거래 목록 `U.txPanel`, 직접 제의 `U.txDirect`, 매일 알림 `U.txDay`, 알림 목록 `U.txTodo` |
-| `neg.js` | 60K | 개인 협상 엔진 `C.NEG` (v57): 항목 정의 `GROUPS`, 기본안 `TX.defTerms`, 비용 `TX.cost`, 구단 허용치 `TX.negInit`·`NEG.tol`, 제시·수정안 `TX.ask2`, 메디컬·등록 일정 `TX.schedule`·`NEG.step`·`NEG.complete`, 조항 적용 `TX.onJoin`·`TX.seasonPay`·`TX.windowOpen`·바이아웃 대상 `NEG.boOK` |
+| `neg.js` | 62K | 개인 협상 엔진 `C.NEG` (v57): 항목 정의 `GROUPS`, 기본안 `TX.defTerms`, 비용 `TX.cost`, 구단 허용치 `TX.negInit`·`NEG.tol`, 제시·수정안 `TX.ask2`, 메디컬·등록 일정 `TX.schedule`·`NEG.step`·`NEG.complete`, 조항 적용 `TX.onJoin`·`TX.seasonPay`·`TX.windowOpen`·바이아웃 대상 `NEG.boOK` |
 | `ui_neg.js` | 13K | 개인 협상 화면 (v57) `U.txNeg`: 직접 입력, 현재 계약·구단 안·내 요구 비교, 수정 항목 빨간 표시, 인내심 막대, 합의 후 잠금 |
 | `fonts/anton.woff` | 20K | 선수 카드 글꼴 (Anton, SIL OFL — `fonts/anton-OFL.txt`) |
-| `ui_theme.js` | 20K | 테마 (v72): 테마 정의 `U.UITHEMES`, 글꼴 목록 `U.EN_FONTS`·`U.KR_FONTS`, 적용 `U.themeApply`, 색 계산(배경→상자·선·글자), 설정 화면의 테마 고르기·색·글꼴 줄 |
-| `agents.js` | 21K | 에이전트 (v73): 무작위 명단 `C.WC.agPool`·생성 `agGen`, 영역 단계 `agL`·`agSetLv`, 계약·해지·위약금, 업무 단계 조건, 생활 지출·지원 스태프 7단계 |
-| `hier.js` | 12K | 선수단 계층 (v73): `C.HI.of`·`me`·`bonus`·`damp`, 요청·팬·재계약·주장 연결, 라커룸 사건 3종 |
+| `ui_theme.js` | 22K | 테마 (v72): 테마 정의 `U.UITHEMES`, 글꼴 목록 `U.EN_FONTS`·`U.KR_FONTS`, 적용 `U.themeApply`, 색 계산(배경→상자·선·글자), 설정 화면의 테마 고르기·색·글꼴 줄 |
+| `agents.js` | 22K | 에이전트 (v73): 무작위 명단 `C.WC.agPool`·생성 `agGen`, 영역 단계 `agL`·`agSetLv`, 계약·해지·위약금, 업무 단계 조건, 생활 지출·지원 스태프 7단계 |
+| `hier.js` | 13K | 선수단 계층 (v73): `C.HI.of`·`me`·`bonus`·`damp`, 요청·팬·재계약·주장 연결, 라커룸 사건 3종 |
 | `ui_hier.js` | 3K | 계층 화면 (v73): 피라미드 `U.hierPyr`, 구단 계층 탭, 내 계층, 선수 칩 |
 | `posplan.js` | 6K | 감독 포지션 구상 (v74): `C.WC.posPlanOf`·`mgrExp`, 사건 `mgrPlan` |
 | `ui_album.js` | 7K | 선수 앨범 (v74): IndexedDB에 사진, 저장 파일에는 목록만 · 시즌별 격자·보기·설명·내려받기 |
 | `perf.js` | 8K | v78 활약 평가: 팀 평균 평점 대비 활약·리그·팀 수준·선발 비중 → 몸값·이적 제의·역할·재계약, 매달 OVR 조정 |
 | `ui_fm.js` | 6K | v77 FotMob식 경기 화면 부품: 선수 원(이니셜·국기·이벤트·평점), 평점 색, 카드, 아이콘 범례, 가상 기자 코멘트, 슈팅 그림·골문 |
-| `ui_card.js` | 68K | 선수 카드 (v57): 카드 발급 `C.cardIssue`·목록 `C.cards`, 카드 데이터 `U.cardData`, 3D 카드 `U.card3d`(두께·베벨·각도 반사), 사진 편집 `U.cardPhoto`, 보기 창 `U.cardView`, 카드 모음 `U.cardSec` |
+| `ui_card.js` | 81K | 선수 카드 (v57): 카드 발급 `C.cardIssue`·목록 `C.cards`, 카드 데이터 `U.cardData`, 3D 카드 `U.card3d`(두께·베벨·각도 반사), 사진 편집 `U.cardPhoto`, 보기 창 `U.cardView`, 카드 모음 `U.cardSec` |
 | `rules.js` | 41K | 실제 규정·제도 (v66): 이적 조항·워크퍼밋·비EU·명단 등록·컵 출전 제한·이중국적·해외 적응·월간·협회상·재정 규정 |
 | `ui_rules.js` | 10K | 규정 화면 (v66): 거래 카드 조항, 이적센터 규정·조항, 국적·대표팀, 해외 적응 |
 | `ui_ai.js` | 25K | AI 프로필 사진 (v65): Gemini 호출, 만들기 창, 알림 제안, 설정 카드 |
-| `ui_conv.js` | 48K | 편의 기능 (v51): 프로필 사진(`U.avatar`·`U.pickPhoto`·`U.setPhoto`·`U.photoMenu`, 256px 정사각 JPEG 자르기; v54 사진 기록 `U.photoHistory`·`U.photoHistSec`), 옆 메뉴 내 선수(`U.sideMe`), 알림 모아보기(`U.bellBtn`·`U.openBell`: 관계·언론·팬 + 처리할 제안), 경기 전 브리핑(`U.wcBrief`), 내 하이라이트 모음(`U.wcReel`·`U.wcReelBar`), 명장면 목록(`U.wcFavSec`), PC 단축키(`U.keyHelp`) |
+| `ui_conv.js` | 50K | 편의 기능 (v51): 프로필 사진(`U.avatar`·`U.pickPhoto`·`U.setPhoto`·`U.photoMenu`, 256px 정사각 JPEG 자르기; v54 사진 기록 `U.photoHistory`·`U.photoHistSec`), 옆 메뉴 내 선수(`U.sideMe`), 알림 모아보기(`U.bellBtn`·`U.openBell`: 관계·언론·팬 + 처리할 제안), 경기 전 브리핑(`U.wcBrief`), 내 하이라이트 모음(`U.wcReel`·`U.wcReelBar`), 명장면 목록(`U.wcFavSec`), PC 단축키(`U.keyHelp`) |
 | `ui_boxes.js` | 12K | 상자 접기·펴기(모든 화면) + 홈 화면 상자를 끌어서 왼쪽·오른쪽 칸 어디로든 옮기기 (같은 화면의 칸은 `data-dz` 앞 두 글자로 한 무리, 상자 열쇠는 제목에서 날짜·요일을 뺀 것, `localStorage['rtl-boxes']`) |
 | `cloud.js` | 14K | 클라우드 저장 (`U.cloud`): Supabase 로그인(이메일 링크·구글·GitHub)·Storage 슬롯 3개 + 시즌 끝 자동 저장, v54 프로필 사진 원본(`putPhoto`·`getPhoto`·`delPhoto`, `saves/<id>/photos/`) |
 | `api/config.js` | 1K | Vercel 서버리스 함수: Supabase 공개 URL·공개 키만 돌려준다 (환경 변수에서) |
@@ -354,6 +354,18 @@ git push -u origin main
 - `w.coachQ` 지도자 수업 중인 은퇴 선수 `{pid, n, nat, b, pk(전성기 OVR), rep, pc, leg(레전드 구단), last, ready(데뷔 해), q}`, `w.coachR` 수업을 마치고 하위 구단 자리를 기다리는 지도자. 감독 객체 `pid`(선수 기록 연결)·`ex`(선수 출신)·`leg`
 - 선수 성격 추가: `pt` 출전 시간 우선 · `money` 돈 · `brand` 명문 선호 (`C.mkt.persona`)
 - 이적 기록 메타 추가: `vt` 출전 시간 확보용(베테랑) 임대, `ws:60` 임대 구단 주급 60% 부담, `pt` 출전 시간을 찾아 이적, `br` 구단 이름값에 끌린 이적
+
+### v79 추가 필드
+- 평점: `C.calibR(role, r, min)` 내 평점을 세계 경기 평점과 같은 척도로 (역할별 평균·편차) · `S.rcal` 새 척도가 시작된 날 · MOM은 세계 경기 기록(`MD.play`)이 함께 정한다 (`rec.motm`)
+- 경기 통계: 선수마다 뛰던 시간의 팀 실점 `st.cOn` (평점 이유 '무실점'·'출전 중 N실점')
+- 시장가치 상한 `C.valSat` (1억 2천만 유로 위로 완만, 약 2억 6천만에 수렴) · 요구 이적료 배수 최대 2.2(재계약 직후 2.6)·3억 5천만 유로, 더 지키려면 `o.nfs` 판매 불가
+- 협상력 `ng2.parts.lev` (활약 수준 − 구단 수준, 재계약 남은 기간·주축 여부, 노리는 구단 수) · 상황별 기본 조항(하부 리그 승격 시 주급 인상·자동 연장, 23세 이하 연간 인상·출전 후 인상)
+- 팀 내 계층: 매달 다시 계산, 근속·원클럽 비중↑, 지난 계층 가산, 내 계층은 한 칸씩(오를 때 30일·내려갈 때 60일) `S.wc.hiLv`
+- 카드: `card.lg` 레전드 시즌 직접 지정(1·0·자동) · `S.wc.spArc` 특별 카드 보관함 · 수상 `a.o` 받을 때 OVR · `hist[].pfl` 지난 시즌 매달 OVR 변화 · 카드 모양·효과·장식 `SPLOOK`/`TLOOK`
+- 재무: `L.recPlan(S, mode)`·`L.applyPlan` 추천 세팅 · `L.ONE`·`L.oneDo` 일회성 지출(`life.one`, `camp`·`mediaY`·`house`) · 의료팀(`sup.med`) 폐지 → 에이전트 '부상 예방'(`agL(S,'inj')`)
+- 저장: 분할 저장 `sc:<리그>`(구단 명단)·`sw:<항목>` + 본 저장 `_split` 목록, 조각 해시가 같으면 쓰지 않음 · `C.cfg.autosave` (`often`·`week`·`manual`)
+- 홈 위젯 v2 `rtl-widgets` = `{ v: 2, order, size: {k: s|m|l|f}, off, opt, cols: { d, m } }` · 아이콘 바로가기 위젯
+- 테마 `mag`(매거진)·`bcast`(중계 그래픽)·`game`(게임 메뉴)·`pro`(프로 분석)
 
 ### v78 추가 필드
 - `perf.js` (새 파일): `C.PV` 활약 평가 — `teamR(m)` 그 경기 팀 평균 평점 추정 · `form(S, n)` 최근 n경기 팀 평균 대비 활약(`rel`)·선발 비중 · `level(S)` 활약 OVR(팀 수준 + 활약 × 6.5 + 선발 보정 + 수상) · `view(S)` 시장·구단이 보는 수준(`v`, 신뢰도 `conf`) · `ratingEq(S)` 평점 환산 · `monthly(S, d)` 매달 1일 OVR 조정 · `roleTick(S)` 경기마다 역할 재평가·시즌 중 재계약 · `seasonDelta(S)`
@@ -735,6 +747,9 @@ TC.liveStore(S)   // 이번 시즌 리그·컵 진행 상황
 
 ## 11. 알려진 한계
 
+- (v79) 지난 시즌 보관 기록(w.arch)은 여러 화면이 바로 읽어서, 이번에도 불러올 때 모두 메모리에 올린다 (계획했던 지연 로딩은 하지 않음).
+- (v79) 평점 척도를 바꾸기 전 경기의 평점은 그대로다 (예전 경기 기준의 이주의 팀 카드 문턱도 그대로 8.7).
+- (v79) 일회성 지출 효과는 확률·보정으로만 작용한다.
 - (v78) 활약 평가의 '팀 평균 평점'은 경기 결과(골 득실)로 추정한 값이다. 경기 상세의 선수별 평점 평균과 조금 다를 수 있다.
 - (v78) 매달 OVR 조정은 내 선수만 한다. 다른 선수 OVR은 시즌 단위로 바뀐다.
 - (v78) 교체로 짧게 뛰는 선수는 표본이 적어 월간 OVR 조정이 거의 없다 (시즌 끝 성장은 그대로).
@@ -831,6 +846,9 @@ TC.liveStore(S)   // 이번 시즌 리그·컵 진행 상황
 ## 12. 로드맵 — 현실감을 위한 추가 예정 기능
 
 현재 상태에서 **현실감 대비 효과가 큰 순서**로 정리했습니다. 난이도는 ★(작음)~★★★(큼).
+
+### 완료 (v79)
+내 평점을 세계 경기 평점과 같은 척도로 맞춤(평균 +0.3~0.6·흔들림 1.5배 → 같게), MOM은 경기 기록과 같은 규칙, 평점 이유 '무실점'을 뛰던 시간의 팀 실점으로, 현재 베스트 11에 내 선수 포함, 시장가치·요구 이적료 상한과 판매 불가, 협상력·상황별 기본 조항, 팀 내 계층 안정화, 수상 묶음 표시, 카드 뒷면 시즌 경계(다음 시즌 발롱도르·수상이 앞 시즌에 붙던 문제), 레전드 시즌 직접 지정·특별 카드 보관함·같은 종류 묶음, 특별 카드 모양·효과·장식 7×7×4, 추천 세팅·일회성 지출, 의료팀 월 투자 폐지(에이전트 부상 예방), AI 프로필 알림 기본 끔, 사진 붙여넣기·안쪽 빈틈 배경 지우기·누른 곳 지우기, 분할 저장·자동 저장 빈도, 뉴스 3시즌 보관, 홈 위젯 v2(열 개수·크기·아이콘·끌어서 순서), 화이트 모드 정리, 화면 가장자리 8px 여백 제거, 상자 흐림 제거, 새 테마 4종.
 
 ### 완료 (v78)
 활약 평가(팀 평균 평점 대비·리그·팀 수준·선발 비중)로 몸값·이적 제의·주급·팀 내 역할·재계약을 경기마다 다시 계산, 매달 1일 활약 OVR 조정(시즌 최대 +15, 하락은 작게)·시즌 끝 성장 중복 제거·카드에 '이번 시즌 OVR ±N' 표시, 시즌 중 역할 승격과 재계약 제의, 23세 이하 유망주·잘하는 선수는 쉽게 팔지 않음, 90분 퇴장 선수의 추가 시간 골 기록 수정, 연속 골 몰림 완화(4분 안 연속 골 14% → 2%), 경기 화면 선수 원 포지션 표기·작게, 카드 뒷면 흐름 배치(겹침)·빈 특수 카드 기록 숨김, 리그 개막 즈음 지난 시즌 경기 상세를 못 찾던 문제(지난 시즌 보관소까지 검색), 큰 행사 배너가 다른 팝업 위에 뜨지 않게
@@ -1014,6 +1032,7 @@ AI 카드 누적·퇴장 징계 · 연전 피로·로테이션 · 후반 추가�
 
 | 버전 | 주요 내용 |
 |---|---|
+| v79 | 평점 척도·MOM · 무실점 이유 · 베스트 11 · 이적료 상한·협상력·조항 · 계층 안정화 · 수상 묶음 · 카드(시즌 경계·레전드 지정·보관함·묶음·디자인) · 재무 추천·일회성 · 부상 예방 · 사진 붙여넣기·배경 · 분할 저장 · 위젯 v2 · 화이트 모드 · 테마 4종 |
 | v78 | 활약 평가 기준 몸값·제의·역할·재계약·월간 OVR · 퇴장 뒤 골·연속 골 몰림 · 선수 원 포지션 · 카드 뒷면 · 지난 시즌 경기 상세 검색 · 배너 겹침 |
 | v77 | 평점 이유 선수 화면 · 경기 상세 FotMob식(티커·라인업·통계·상대 전적) · 구단 개요 베스트 11·과거 순위·감독 승률 · FotMob 앱 테마 · 중계 팝업 고정·버튼 · 2D 장면 계산·세트피스·자책골 |
 | v76 | 평점 이유 칩 · 선택지 팝업 통일 · 글자/배율 −/+ · 홈 위젯 설정 · 화면 구조·새 테마 3종 · 확대 막기 · 퇴장 뒤 교체 수정 · 도전과제 재정리·알림 미루기 · 2D 장면 개선 · 경고 다시보기 제거 · 유스 인원 · 클라우드 8칸 · 경기 중계 탭 · 탭·제목 정리 |

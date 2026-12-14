@@ -48,7 +48,8 @@ C.cardIssue = function (S, o) {
 };
 // 그 카드 기간(입단 ~ 다음 카드)의 그 구단 기록
 function stintStats(s, card, next) {
-  const t = { apps: 0, goals: 0, assists: 0, min: 0, rs: 0, rn: 0, motm: 0 }, d0 = card.d || 0, d1 = next ? next.d : 1e9, y0 = card.y, y1 = next ? next.y : 1e9;
+  // v79: 다음 카드가 다음 시즌에 시작하면 그 시즌은 이 카드에 넣지 않는다 (예전: 다음 시즌 발롱도르·수상이 앞 시즌 카드 뒷면에도 붙고, 앞 시즌까지 레전드 시즌이 됐다)
+  const t = { apps: 0, goals: 0, assists: 0, min: 0, rs: 0, rn: 0, motm: 0 }, d0 = card.d || 0, d1 = next ? next.d : 1e9, y0 = card.y, y1 = next ? (next.y > y0 ? next.y - 1 : next.y) : 1e9;
   const add = (x, cl) => { if (!x.p || x.c === 'nt' || x.c === 'ntY' || x.c === 'youth' || cl !== card.club) return; if (x.d != null && (x.d < d0 || x.d >= d1)) return; t.apps++; t.goals += x.g || 0; t.assists += x.a || 0; t.min += x.mi || 0; if (x.r) { t.rs += x.r; t.rn++; } if (x.mo) t.motm++; };
   for (const r of s.hist) { if (!r.log || r.y < y0 || r.y > y1) continue; for (const x of r.log) add(x, x.cl || r.club); }
   if (s.ss && !next) for (const m of s.ss.matches) add({ p: m.played, c: m.comp, d: m.d, g: m.played ? m.st.goals : 0, a: m.played ? m.st.assists : 0, mi: m.played ? (m.st.min || m.min || 0) : 0, r: m.rating, mo: m.motm }, m.club || s.ss.club);
@@ -64,34 +65,67 @@ U.cardData = function (s, i) {
   const now = i === L.length - 1 && card.club === s.car.club, next = L[i + 1], st = stintStats(s, card, next), cl = s.w.clubs[card.club] || {};
   const ovr = now ? C.ovrOf(s.p) : card.ovr1 != null ? card.ovr1 : card.ovr, six = now ? six0(s.p) : card.six1 || card.six || six0(s.p).map(([k, v]) => [k, Math.round(v - (C.ovrOf(s.p) - ovr))]);
   // v59: 레전드 시즌은 내 활약이 뚜렷할 때만 — 발롱도르 3위 안, 올해의 팀·MVP·득점왕, 또는 리그·대륙 우승 + 그 구단에서 20경기 이상·평점 7.0 이상
-  const best = (st.ballon && st.ballon <= 3) || st.aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) || (st.tro.some(x => ['league', 'cont'].includes(x.k)) && st.t.apps >= 20 && st.t.rating >= 7) ? 1 : 0;
+  const auto = (st.ballon && st.ballon <= 3) || st.aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) || (st.tro.some(x => ['league', 'cont'].includes(x.k)) && st.t.apps >= 20 && st.t.rating >= 6.95) ? 1 : 0;
+  const best = card.lg === 1 || card.lg === 0 ? card.lg : auto; // v79: 직접 고른 값이 있으면 그것 (card.lg: 1 레전드 · 0 일반 · 없음 자동)
   // v73: 날짜(년.월) 대신 시즌으로
   const D = { i, n: L.length, now, card, label: seasonL(card.y), age: now ? s.p.age : card.age1 || card.age, ovr, ovr0: card.ovr, pos: now ? s.p.pos : card.pos, club: card.club, clubName: cl.name || card.clubName, c1: cl.c1, c2: cl.c2, lgName: (s.w.lg[cl.lg] || {}).name || '',
-    six, t: st.t, tro: st.tro, aw: st.aw, ballon: st.ballon, best, type: card.type, fee: card.fee, photo: card.img || (now ? (s.p.photoSrc || s.p.photo) : photoAt(s, card.age1 || card.age, card.club)), value: now ? s.value : null };
+    six, t: st.t, tro: st.tro, aw: st.aw, ballon: st.ballon, best, auto, type: card.type, fee: card.fee, photo: card.img || (now ? (s.p.photoSrc || s.p.photo) : photoAt(s, card.age1 || card.age, card.club)), value: now ? s.value : null };
   D.cut = !!(card.img && (card.imgCut || card.imgA)) || isAlphaUrl(D.photo); return D;
 };
 const nm = s => String(s.p.name || '').toUpperCase();
 const seasonL = y => C.wLabel ? C.wLabel(y) : `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
 const isAlphaUrl = u => typeof u === 'string' && /^data:image\/(png|webp)/.test(u); // v73: 투명 배경 사진은 가장자리를 흐리지 않는다 (네모 테두리 방지)
 const trTxt = x => typeof x === 'string' ? x : (x.t || x.n || x.name || '');
-// 카드 외곽선(베벨): 바깥은 빛을 받는 쪽이 밝고 반대쪽이 어두운 그라데이션, 안쪽은 얇은 금속선
-const SHAPE = '39.2,0 240.8,0 280,28.3 280,355.5 140,404 0,355.5 0,28.3';
-const INNER = '43,9 237,9 271,33 271,350 140,393 9,350 9,33';
+// v79: 카드 모양·효과·장식을 종류마다 다르게 — 모양(외곽) 7가지 × 움직이는 효과 7가지 × 테두리 장식 4가지
+//  모양은 % 꼭짓점 하나로 정의해 CSS clip-path(앞·뒷면·두께·작은 카드)와 테두리 SVG에 함께 쓴다
+const SHP = {
+  shield: [[14, 0], [86, 0], [100, 7], [100, 88], [50, 100], [0, 88], [0, 7]],
+  crown: [[0, 6], [16, 6], [24, 0], [32, 6], [42, 6], [50, 0], [58, 6], [68, 6], [76, 0], [84, 6], [100, 6], [100, 90], [86, 100], [14, 100], [0, 90]],
+  arch: (() => { const P = [[0, 96], [0, 14]]; for (let i = 1; i < 12; i++) { const a = Math.PI - i / 12 * Math.PI; P.push([+(50 + 50 * Math.cos(a)).toFixed(2), +(14 - 14 * Math.sin(a)).toFixed(2)]); } P.push([100, 14], [100, 96], [96, 100], [4, 100]); return P; })(),
+  oct: [[10, 0], [90, 0], [100, 6], [100, 94], [90, 100], [10, 100], [0, 94], [0, 6]],
+  banner: [[6, 0], [94, 0], [100, 4], [100, 100], [50, 93], [0, 100], [0, 4]],
+  dia: [[50, 0], [100, 8], [100, 87], [50, 100], [0, 87], [0, 8]],
+  notch: [[0, 3], [38, 3], [43, 0], [57, 0], [62, 3], [100, 3], [100, 88], [58, 100], [42, 100], [0, 88]]
+};
+// 종류별 [모양, 효과, 장식] (효과: rays 빛줄기 · spark 반짝임 · holo 홀로그램 · aura 테두리 광 · smoke 연기 · grid 격자·스캔 · streak 속도선)
+const SPLOOK = {
+  league: ['crown', 'rays', 'gem'], cup: ['crown', 'streak', 'gem'], lcup: ['crown', 'grid', 'double'], cont: ['crown', 'spark', 'gem'], nt: ['crown', 'rays', 'double'],
+  ballon: ['arch', 'holo', 'gem'], mvp: ['arch', 'aura', 'corner'], pfa: ['arch', 'holo', 'corner'], fanv: ['arch', 'smoke', 'corner'],
+  boot: ['notch', 'rays', 'side'], assist: ['notch', 'grid', 'side'], young: ['notch', 'spark', 'side'], tots: ['notch', 'holo', 'double'], potm: ['notch', 'smoke', 'side'], gotm: ['notch', 'streak', 'side'],
+  totw: ['oct', 'grid', 'side'], motm: ['oct', 'aura', 'side'], hat: ['oct', 'streak', 'corner'], debut: ['oct', 'spark', 'corner'],
+  cent: ['banner', 'rays', 'corner'], fstar: ['banner', 'spark', 'corner'], eoae: ['banner', 'smoke', 'double'], globe: ['banner', 'grid', 'corner'], shape: ['banner', 'holo', 'double'], rtg: ['banner', 'rays', 'gem'],
+  ntc: ['dia', 'aura', 'double'], ntdeb: ['dia', 'spark', 'corner'], ntgoal: ['dia', 'rays', 'gem'], ntcap: ['dia', 'holo', 'gem']
+};
+const TLOOK = { bronze: ['shield', '', ''], silver: ['shield', '', ''], gold: ['shield', '', ''], rare: ['shield', '', 'corner'], elite: ['shield', 'spark', 'double'], best: ['shield', 'rays', 'gem'] };
+const lookOf = D => D.sp ? (SPLOOK[SPALIAS[D.sp.k] || D.sp.k] || ['shield', 'holo', 'corner']) : (TLOOK[D.tier || tierOf(D.ovr, D.best)] || TLOOK.gold);
+const lookCls = D => { const [a, b, c] = lookOf(D); return ` shp-${a}${b ? ' fx-' + b : ''}${c ? ' orn-' + c : ''}`; };
+const pts = (sh, ins) => (SHP[sh] || SHP.shield).map(([x, y]) => { let X = x * 2.8, Y = y * 4.04; if (ins) { X = 140 + (X - 140) * (280 - ins * 2) / 280; Y = 202 + (Y - 202) * (404 - ins * 2) / 404; } return X.toFixed(1) + ',' + Y.toFixed(1); }).join(' ');
+U.cardClip = sh => 'polygon(' + (SHP[sh] || SHP.shield).map(([x, y]) => x + '% ' + y + '%').join(',') + ')';
+// 테두리 장식 (SVG): gem 위쪽 보석 · corner 모서리 꺾쇠 · double 이중 안쪽선 · side 양옆 세로 띠
+function ornSvg(orn, sh) {
+  const top = (SHP[sh] || SHP.shield).filter(p => p[0] === 50).sort((a, b) => a[1] - b[1])[0], ty = top ? top[1] * 4.04 : 0;
+  if (orn === 'gem') { const y = Math.max(ty, 6) + 14; return `<g transform="translate(140 ${y})"><path d="M0-11 9 0 0 11-9 0Z" fill="var(--pb)" stroke="var(--pi)" stroke-opacity=".7" stroke-width="1.2"/><path d="M0-11 0 11M-9 0 9 0" stroke="var(--pi)" stroke-opacity=".35" stroke-width=".7"/><path d="M-60 0H-16M16 0H60" stroke="var(--pi)" stroke-opacity=".45" stroke-width="1"/><circle cx="-64" r="2" fill="var(--pi)" fill-opacity=".55"/><circle cx="64" r="2" fill="var(--pi)" fill-opacity=".55"/></g>`; }
+  if (orn === 'double') return `<polygon points="${pts(sh, 17)}" fill="none" stroke="var(--pi)" stroke-opacity=".3" stroke-width="1.1"/><polygon points="${pts(sh, 20)}" fill="none" stroke="var(--pi)" stroke-opacity=".14" stroke-width=".7" stroke-dasharray="2 3"/>`;
+  if (orn === 'corner') { const c = (x, y, dx, dy) => `<path d="M${x} ${y + dy * 26}V${y}H${x + dx * 26}" fill="none" stroke="var(--pi)" stroke-opacity=".55" stroke-width="1.6"/><path d="M${x + dx * 5} ${y + dy * 16}V${y + dy * 5}H${x + dx * 16}" fill="none" stroke="var(--pi)" stroke-opacity=".3" stroke-width=".9"/>`; return c(22, 44, 1, 1) + c(258, 44, -1, 1) + c(22, 342, 1, -1) + c(258, 342, -1, -1); }
+  if (orn === 'side') return `<g stroke="var(--pi)" stroke-opacity=".38" stroke-width="1"><path d="M15 70V300M265 70V300"/></g><g fill="var(--pi)" fill-opacity=".5">${[0, 1, 2, 3].map(i => `<rect x="12" y="${92 + i * 52}" width="6" height="18" rx="2"/><rect x="262" y="${92 + i * 52}" width="6" height="18" rx="2"/>`).join('')}</g>`;
+  return '';
+}
 let gid = 0;
-function frame() {
-  const k = 'pcg' + (++gid);
+function frame(D) {
+  const k = 'pcg' + (++gid), [sh, , orn] = D ? lookOf(D) : ['shield'];
   const el = document.createElement('div'); el.className = 'pcframe';
   el.innerHTML = `<svg viewBox="0 0 280 404" preserveAspectRatio="none" aria-hidden="true"><defs>
 <linearGradient id="${k}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#fff" stop-opacity=".12"/><stop offset=".55" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></linearGradient>
 <linearGradient id="${k}b" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs>
-<polygon points="${SHAPE}" fill="none" stroke="url(#${k}a)" stroke-width="9"/><polygon points="${INNER}" fill="none" stroke="url(#${k}b)" stroke-width="2.2"/><polygon points="${INNER}" fill="none" stroke="var(--pi)" stroke-opacity=".28" stroke-width=".8" transform="translate(140 202) scale(.965) translate(-140 -202)"/></svg>`;
+<polygon points="${pts(sh)}" fill="none" stroke="url(#${k}a)" stroke-width="9"/><polygon points="${pts(sh, 9)}" fill="none" stroke="url(#${k}b)" stroke-width="2.2"/><polygon points="${pts(sh, 12)}" fill="none" stroke="var(--pi)" stroke-opacity=".28" stroke-width=".8"/>${ornSvg(orn, sh)}</svg>`;
   return el;
 }
-const layers = () => [h('div', { class: 'pcbg' }), h('div', { class: 'pcglow' }), h('div', { class: 'pcfoil' }), h('div', { class: 'pcglare' }), frame()];
+const layers = D => [h('div', { class: 'pcbg' }), h('div', { class: 'pcglow' }), h('div', { class: 'pcfx' }), h('div', { class: 'pcfoil' }), h('div', { class: 'pcglare' }), h('div', { class: 'pcfxt' }), frame(D)];
 // v73: 앞면 — OVR·포지션을 붙이고, 능력치는 아래 한 줄(라벨 위·숫자 아래), 바닥은 등급(또는 특별 카드 이름)·시즌
 function front(s, D, T) {
   const cl = s.w.clubs[D.club];
-  return h('div', { class: 'pcf pcface' }, ...layers().slice(0, 2),
+  const LY = layers(D);
+  return h('div', { class: 'pcf pcface' }, ...LY.slice(0, 3),
     D.sp ? h('div', { class: 'pcrib' }, D.sp.en) : null,
     h('div', { class: 'pcph' + (D.cut ? ' cut' : '') }, D.photo ? h('img', { src: D.photo, alt: '', draggable: 'false' }) : h('div', { class: 'pcsil' }, String(s.p.name || '?').slice(0, 1))),
     h('div', { class: 'pcl' }, h('b', { class: 'pcovr' }, String(D.ovr)), h('span', { class: 'pcpos' }, D.pos), h('i', { class: 'pcsep' }),
@@ -99,21 +133,22 @@ function front(s, D, T) {
     h('div', { class: 'pcname' }, nm(s)),
     h('div', { class: 'pcsix' }, ...D.six.map(([k, v]) => h('div', null, h('b', null, String(Math.round(v))), h('span', null, k)))), // 크게 볼 때는 3 × 2
     h('div', { class: 'pcfoot' }, h('span', null, D.sp ? D.sp.ko : T.l), h('i'), h('span', null, D.label)),
-    ...layers().slice(2));
+    ...LY.slice(3));
 }
 // 뒷면 — 나이를 함께 적고, 입단·떠날 때 OVR 줄은 없앤다 (시즌마다 카드가 나오므로)
 function back(s, D, T) {
   const t = D.t || {}, rows = [['경기', t.apps || 0], ['골', t.goals || 0], ['도움', t.assists || 0], ['평균 평점', t.rating ? t.rating.toFixed(2) : '-'], ['출전 시간', `${(t.min || 0).toLocaleString()}분`], ['경기 최우수', t.motm || 0]];
   const tro = (D.tro || []).map(trTxt).filter(Boolean), aw = (D.aw || []).map(trTxt).filter(Boolean);
   const join = D.sp ? `${D.label} · ${D.age}세` : `${D.label} ${typeL(D.type)} · ${D.age}세${D.fee ? ` · 이적료 ${C.fmtEUR(D.fee)}` : ''}`;
-  return h('div', { class: 'pcb pcface' }, ...layers().slice(0, 2),
+  const LY = layers(D);
+  return h('div', { class: 'pcb pcface' }, ...LY.slice(0, 2),
     h('div', { class: 'pcbcol' }, // v78: 머리·기록·수상 줄을 위에서부터 차례로 쌓는다 (고정 위치라 글이 길면 겹치던 문제)
     h('div', { class: 'pcbh' }, cl0(s, D), h('b', null, D.sp ? D.sp.t : (D.clubName || '')), h('span', null, D.sp ? `${D.clubName || ''} · ${join}` : join)),
     D.sp && !(t.apps || t.min) ? null : h('div', { class: 'pcbst' }, ...rows.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, String(v))))), // v78: 기록이 없는 특수 카드는 0만 늘어놓지 않는다
     h('div', { class: 'pcbx' }, D.sp && D.sp.v ? h('div', null, D.sp.v) : null, D.ballon ? h('div', null, `발롱도르 ${D.ballon}위`) : null,
       ...tro.slice(0, 4).map(x => h('div', null, '🏆 ' + x)), tro.length > 4 ? h('div', null, `외 우승 ${tro.length - 4}회`) : null, ...aw.slice(0, 3).map(x => h('div', null, '★ ' + x)), D.value ? h('div', null, `이적 가치 ${C.fmtEUR(D.value)}`) : null)),
     h('div', { class: 'pcfoot' }, h('span', null, nm(s)), h('i'), h('span', null, `${D.i + 1} / ${D.n}`)),
-    ...layers().slice(2));
+    ...LY.slice(3));
 }
 const cl0 = (s, D) => { const c = s.w.clubs[D.club]; return c && U.crest ? h('span', { class: 'pcbcrest' }, U.crest(c, 44)) : null; };
 // 두께: 같은 모양 판을 앞뒤 사이에 겹쳐 쌓는다
@@ -123,7 +158,7 @@ const TH = 4.4, EDGE = (() => { const A = [], n = 10; for (let i = -n; i <= n; i
 U.card3d = function (s, D, opt) {
   opt = opt || {};
   const tk = tierOf(D.ovr, D.best), T = D.sp ? D.sp.th : TIERS[tk];
-  const card = h('div', { class: 'pc3' + (T.dark ? ' dark' : '') + (D.sp ? ' sp ' + D.sp.cls : ' t-' + tk), style: Object.assign({ '--pa': T.a, '--pb': T.b, '--pe': T.e, '--pi': T.ink, '--foil': T.foil, '--cc': D.c1 || '#3987e5' }, D.sp ? { '--spbg': T.bg } : {}) },
+  const card = h('div', { class: 'pc3' + (T.dark ? ' dark' : '') + (D.sp ? ' sp ' + D.sp.cls : ' t-' + tk) + lookCls(D), style: Object.assign({ '--pa': T.a, '--pb': T.b, '--pe': T.e, '--pi': T.ink, '--foil': T.foil, '--cc': D.c1 || '#3987e5' }, D.sp ? { '--spbg': T.bg } : {}) },
     ...EDGE.map(([z, sc, br]) => h('div', { class: 'pcedge', style: { transform: `translateZ(${z.toFixed(2)}px) scale(${sc.toFixed(4)})`, filter: `brightness(${br.toFixed(3)})` } })), front(s, D, T), back(s, D, T));
   const stage = h('div', { class: 'pcstage' }, card);
   let ry = opt.ry || 0, rx = 0, vy = 0, drag = null, raf = 0, hov = null, tgt = ry;
@@ -159,7 +194,8 @@ U.card3d = function (s, D, opt) {
 const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 const pickFile = () => new Promise(res => { const inp = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } }); inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return res(null); const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(f); }; document.body.append(inp); inp.click(); setTimeout(() => inp.remove(), 60000); });
 // v58: 흰색·단색 배경 지우기 — 가장자리에서 시작해 배경색과 비슷한 픽셀을 지우고(채우기), 경계는 부드럽게
-function cutBg(im, tol) {
+function cutBg(im, tol, opt) {
+  opt = opt || {};
   const M = 1200, sc = Math.min(1, M / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height)), W = Math.max(1, Math.round((im.naturalWidth || im.width) * sc)), H = Math.max(1, Math.round((im.naturalHeight || im.height) * sc));
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H);
   const D = x.getImageData(0, 0, W, H), P = D.data, N = W * H;
@@ -175,13 +211,25 @@ function cutBg(im, tol) {
   for (let k = 0; k <= K; k++) { for (let X = 0; X < W; X++) { seed(k * W + X); seed((H - 1 - k) * W + X); } for (let Y = 0; Y < H; Y++) { seed(Y * W + k); seed(Y * W + W - 1 - k); } }
   // 가장자리 띠는 배경과 이어져 있으면(바로 안쪽이 배경) 색이 달라도 지운다 — 네모난 테두리가 남지 않게
   for (let k = 0; k < K; k++) { for (let X = 0; X < W; X++) { const t = k * W + X, b = (H - 1 - k) * W + X; if (!mark[t] && mark[(K) * W + X]) { mark[t] = 1; } if (!mark[b] && mark[(H - 1 - K) * W + X]) { mark[b] = 1; } } for (let Y = 0; Y < H; Y++) { const l = Y * W + k, r = Y * W + W - 1 - k; if (!mark[l] && mark[Y * W + K]) mark[l] = 1; if (!mark[r] && mark[Y * W + W - 1 - K]) mark[r] = 1; } }
-  while (qh < qt) { const i = q[qh++], X = i % W, Y = (i / W) | 0; if (X > 0) seed(i - 1); if (X < W - 1) seed(i + 1); if (Y > 0) seed(i - W); if (Y < H - 1) seed(i + W); }
+  const flood = () => { while (qh < qt) { const i = q[qh++], X = i % W, Y = (i / W) | 0; if (X > 0) seed(i - 1); if (X < W - 1) seed(i + 1); if (Y > 0) seed(i - W); if (Y < H - 1) seed(i + W); } };
+  flood();
+  // v79: 직접 누른 곳(팔과 몸통 사이 같은 빈틈)에서도 같은 세기로 채워 지운다
+  for (const [u, v] of opt.seeds || []) { const X = Math.round(clamp(u, 0, 1) * (W - 1)), Y = Math.round(clamp(v, 0, 1) * (H - 1)), i = Y * W + X; if (!mark[i]) { const d0 = dist(i); if (d0 <= T * 2.2) { const T0 = Math.max(T, d0 + 8); const sd = j => { if (!mark[j] && dist(j) <= T0) { mark[j] = 1; q[qt++] = j; } }; mark[i] = 1; q[qt++] = i; while (qh < qt) { const j = q[qh++], x2 = j % W, y2 = (j / W) | 0; if (x2 > 0) sd(j - 1); if (x2 < W - 1) sd(j + 1); if (y2 > 0) sd(j - W); if (y2 < H - 1) sd(j + W); } } } }
+  // v79: 안쪽 빈틈 자동 — 가장자리와 이어지지 않았지만 배경색과 거의 같고 고른(얼룩 없는) 덩어리는 지운다 (옷의 흰 부분은 주름·그림자로 고르지 않아 남는다)
+  if (opt.holes !== false) { const seen = new Uint8Array(N), comp = new Int32Array(N), Tin = T * .7, minA = Math.max(40, N * .0005), maxA = N * .12;
+    for (let s0 = 0; s0 < N; s0++) { if (mark[s0] || seen[s0] || dist(s0) > Tin) continue;
+      let n = 0, sum = 0, sq = 0; comp[n++] = s0; seen[s0] = 1;
+      for (let h2 = 0; h2 < n; h2++) { const j = comp[h2], dj = dist(j); sum += dj; sq += dj * dj; const x2 = j % W, y2 = (j / W) | 0;
+        for (const k of [x2 > 0 ? j - 1 : -1, x2 < W - 1 ? j + 1 : -1, y2 > 0 ? j - W : -1, y2 < H - 1 ? j + W : -1]) if (k >= 0 && !seen[k] && !mark[k] && dist(k) <= Tin) { seen[k] = 1; comp[n++] = k; } }
+      const mean = sum / n, sd2 = Math.sqrt(Math.max(0, sq / n - mean * mean));
+      if (n >= minA && n <= maxA && mean <= T * .42 && sd2 <= T * .2) for (let h2 = 0; h2 < n; h2++) mark[comp[h2]] = 1; } }
   let cut = 0;
   for (let i = 0; i < N; i++) { if (mark[i]) { P[i * 4 + 3] = 0; cut++; continue; }
     const X = i % W, Y = (i / W) | 0, nb = (X > 0 && mark[i - 1]) || (X < W - 1 && mark[i + 1]) || (Y > 0 && mark[i - W]) || (Y < H - 1 && mark[i + W]);
     if (nb) { const a = Math.max(0, Math.min(1, (dist(i) - T * .55) / (T * .9))); P[i * 4 + 3] = Math.round(P[i * 4 + 3] * a); } }
   x.putImageData(D, 0, 0); cv._cut = cut / N; return cv;
 }
+U._cutBg = cutBg; // 테스트용
 // v61: 사람 실루엣 (머리·귀·턱·목·승모근·어깨·가슴) — 사진 칸(178×196) 기준 배치
 const SIL = 'M50 6C38.5 6 31 14.5 30.6 26.2c-.2 4.4.4 8.6 1.4 12.2-1.9.2-3.1 1.9-2.8 4.4.4 3.6 2 7 4.3 7.8.9 5.6 3.4 10.4 7 13.5v7.6c-2.6 2.7-7.5 4.6-14.2 6.4C14.6 81.2 7.8 85.6 5.4 93.4 3.4 100 2.6 112 2.4 126h95.2c-.2-14-1-26-3-32.6-2.4-7.8-9.2-12.2-20.9-15.3-6.7-1.8-11.6-3.7-14.2-6.4v-7.6c3.6-3.1 6.1-7.9 7-13.5 2.3-.8 3.9-4.2 4.3-7.8.3-2.5-.9-4.2-2.8-4.4 1-3.6 1.6-7.8 1.4-12.2C69 14.5 61.5 6 50 6Z';
 const SILP = { upper: { s: 1.25, x: 26.5, y: 40 }, bust: { s: 1.78, x: 0, y: 16 }, face: { s: 3.1, x: -66, y: 6 } };
@@ -194,7 +242,7 @@ U.cardPhoto = function (ci, after) {
   const s = S(), L = C.cards(s), card = ci && typeof ci === 'object' ? ci : L[ci]; if (!card) return; // v73: 특별 카드는 카드 객체를 직접 받는다
   const srcs = []; if (s.p.photoSrc) srcs.push(['원본 사진', s.p.photoSrc]); if (s.p.photo) srcs.push(['프로필 사진', s.p.photo]); for (const e of (s.p.photoHist || []).slice().reverse()) if (e.md || e.full || e.th) srcs.push([`${e.age}세${e.md || e.full ? '' : ' (작은 사진)'}`, e.md || e.full || e.th]); // v61: 중간 해상도 우선
   const W = 178, H = 196, K = 3; // 카드 사진 칸 (고해상도 화면을 위해 3배로 저장)
-  let src = srcOf(s, card.imgSrc) || (srcs.length ? srcs[0][1] : null), im = null, cutIm = null, z = card.imgZ || 1, ox = card.imgX || 0, oy = card.imgY || 0, br = card.imgB || 100, bw = card.imgG || 0, cut = !!card.imgCut, tol = card.imgT || 40;
+  let src = srcOf(s, card.imgSrc) || (srcs.length ? srcs[0][1] : null), im = null, cutIm = null, z = card.imgZ || 1, ox = card.imgX || 0, oy = card.imgY || 0, br = card.imgB || 100, bw = card.imgG || 0, cut = !!card.imgCut, tol = card.imgT || 40, holes = card.imgH !== 0, seeds = (card.imgS || []).slice(), wand = false;
   return U.overlay(close => {
     const cv = h('canvas', { width: W * K, height: H * K, class: 'pcedcv' }), x = cv.getContext('2d'), info = h('small', { class: 'mute pcedinfo' });
     // v61: 맞추기 가이드 — 사람 실루엣을 겹쳐 놓고 얼굴·어깨 위치를 카드마다 똑같이 맞춘다 (상반신·어깨·얼굴 3가지)
@@ -219,10 +267,13 @@ U.cardPhoto = function (ci, after) {
       ctx.filter = `brightness(${br}%) grayscale(${bw}%)`; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(I, ((W - w) / 2 + ox) * k, ((H - hh) / 2 + oy) * k, w * k, hh * k); ctx.filter = 'none'; };
     const draw = () => paint(x, K, true);
     const mkCut = () => { cutIm = null; if (!cut || !im) { info.textContent = im ? `원본 ${im.naturalWidth}×${im.naturalHeight}px${Math.max(im.naturalWidth, im.naturalHeight) < 500 ? ' · 작은 사진이라 흐릴 수 있습니다' : ''}` : ''; return; }
-      try { cutIm = cutBg(im, tol); info.textContent = `배경 ${Math.round(cutIm._cut * 100)}% 지움${cutIm._cut < .05 ? ' · 배경이 단색이 아니면 잘 지워지지 않습니다' : ''}`; } catch (e) { cutIm = null; info.textContent = '이 사진은 배경을 지울 수 없습니다.'; } };
+      try { cutIm = cutBg(im, tol, { holes, seeds }); info.textContent = `배경 ${Math.round(cutIm._cut * 100)}% 지움${cutIm._cut < .05 ? ' · 배경이 단색이 아니면 잘 지워지지 않습니다' : ''}`; } catch (e) { cutIm = null; info.textContent = '이 사진은 배경을 지울 수 없습니다.'; } };
     const use = async (u, keep) => { src = u; im = u ? await loadImg(u) : null; if (!keep) { z = 1; ox = 0; oy = 0; zr.value = 1; } mkCut(); draw(); };
     let dg = null;
-    cv.addEventListener('pointerdown', e => { dg = { x: e.clientX, y: e.clientY, ox, oy }; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* */ } });
+    cv.addEventListener('pointerdown', e => {
+      if (wand && cut && im) { const r = cv.getBoundingClientRect(), f = W / r.width, cx = (e.clientX - r.left) * f, cy = (e.clientY - r.top) * f, iw = im.naturalWidth, ih = im.naturalHeight, base = Math.max(W / iw, H / ih), w = iw * base * z, hh = ih * base * z;
+        const u = (cx - ((W - w) / 2 + ox)) / w, v = (cy - ((H - hh) / 2 + oy)) / hh; if (u >= 0 && u <= 1 && v >= 0 && v <= 1) { seeds.push([Math.round(u * 1000) / 1000, Math.round(v * 1000) / 1000]); mkCut(); draw(); undoB.disabled = false; } return; }
+      dg = { x: e.clientX, y: e.clientY, ox, oy }; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* */ } });
     cv.addEventListener('pointermove', e => { if (!dg) return; const r = cv.getBoundingClientRect(), f = W / r.width; ox = dg.ox + (e.clientX - dg.x) * f; oy = dg.oy + (e.clientY - dg.y) * f; draw(); });
     cv.addEventListener('pointerup', () => { dg = null; }); cv.addEventListener('pointercancel', () => { dg = null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); z = clamp(z * (e.deltaY < 0 ? 1.06 : 1 / 1.06), 1, 4); zr.value = z; draw(); }, { passive: false });
@@ -230,20 +281,27 @@ U.cardPhoto = function (ci, after) {
     const brr = h('input', { type: 'range', min: 60, max: 140, step: 1, value: br, oninput: e => { br = +e.target.value; draw(); } });
     const bwr = h('input', { type: 'range', min: 0, max: 100, step: 1, value: bw, oninput: e => { bw = +e.target.value; draw(); } });
     const tr = h('input', { type: 'range', min: 12, max: 90, step: 1, value: tol, disabled: cut ? null : true, onchange: e => { tol = +e.target.value; mkCut(); draw(); } });
-    const cb = h('input', { type: 'checkbox', checked: cut ? true : null, onchange: e => { cut = e.target.checked; tr.disabled = !cut; mkCut(); draw(); } });
+    const cb = h('input', { type: 'checkbox', checked: cut ? true : null, onchange: e => { cut = e.target.checked; tr.disabled = !cut; hb.disabled = !cut; wandB.disabled = !cut; mkCut(); draw(); } });
+    const hb = h('input', { type: 'checkbox', checked: holes ? true : null, disabled: cut ? null : true, onchange: e => { holes = e.target.checked; mkCut(); draw(); } });
+    const wandB = h('button', { class: 'btn sm ghost', disabled: cut ? null : true, onclick: () => { wand = !wand; wandB.classList.toggle('on', wand); wandB.textContent = wand ? '누른 곳 지우기: 켜짐' : '누른 곳 지우기'; cv.style.cursor = wand ? 'crosshair' : ''; } }, '누른 곳 지우기');
+    const undoB = h('button', { class: 'btn sm ghost', disabled: seeds.length ? null : true, onclick: () => { seeds.pop(); undoB.disabled = !seeds.length; mkCut(); draw(); } }, '되돌리기');
     const pick = h('div', { class: 'pcedsrc' }, ...srcs.slice(0, 12).map(([l, u]) => h('button', { class: 'pcedth', title: l, onclick: () => use(u) }, h('img', { src: u, alt: '' }), h('small', null, l))),
-      h('button', { class: 'pcedth up', onclick: async () => { const u = await pickFile(); if (u) use(await shrink(u, 1000)); } }, h('i', null, '+'), h('small', null, '새 사진')));
+      h('button', { class: 'pcedth up', onclick: async () => { const u = await pickFile(); if (u) use(await shrink(u, 1000)); } }, h('i', null, '+'), h('small', null, '새 사진')),
+      h('button', { class: 'pcedth up', title: '복사한 이미지 붙여넣기 (투명 배경 유지) · Ctrl/⌘+V도 됩니다', onclick: async () => { const u = U.pasteUrl ? await U.pasteUrl() : null; if (u) use(await shrink(u, 1000)); } }, h('i', null, '⎘'), h('small', null, '붙여넣기')));
+    const onPaste = async e => { if (!cv.isConnected) { document.removeEventListener('paste', onPaste); return; } const u = U.pasteFromEvent ? await U.pasteFromEvent(e) : null; if (u) { e.preventDefault(); use(await shrink(u, 1000)); } };
+    document.addEventListener('paste', onPaste); const cl0 = close; close = (...a) => { document.removeEventListener('paste', onPaste); return cl0(...a); };
     // v73: 앨범 사진도 고를 수 있다 (고르면 긴 변 1000px로 줄여 카드에 씀)
     if (U.albumList) for (const e of U.albumList(s).slice(-12).reverse()) { const im0 = h('img', { alt: '' }); U.albumThumb(s, e.id).then(u => { if (u) im0.src = u; }); pick.insertBefore(h('button', { class: 'pcedth', title: `앨범 · ${e.cap || e.age + '세'}`, onclick: async () => { const u = await U.albumFull(s, e.id); if (u) use(await shrink(u, 1000)); } }, im0, h('small', null, `앨범 ${e.age}세`)), pick.lastChild); }
     const save = () => { const out = document.createElement('canvas'); out.width = W * K; out.height = H * K; paint(out.getContext('2d'), K, false); let url = null;
       let alpha = cut; if (!alpha) { try { const d = out.getContext('2d').getImageData(0, 0, out.width, out.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] < 250) { alpha = true; break; } } catch (e) { /* */ } } // v73: 투명 배경 사진은 JPEG로 바꾸면 검은 네모가 생긴다
       try { url = alpha ? out.toDataURL('image/webp', .92) : out.toDataURL('image/jpeg', .9); if (alpha && !/^data:image\/webp/.test(url)) url = out.toDataURL('image/png'); } catch (e) { toast('이 사진은 쓸 수 없습니다.'); return; }
-      Object.assign(card, { img: im ? url : null, imgSrc: srcRef(s, src), imgZ: z, imgX: ox, imgY: oy, imgB: br, imgG: bw, imgCut: cut ? 1 : 0, imgA: alpha ? 1 : 0, imgT: tol }); U.save && U.save(); toast('카드 사진을 바꿨습니다.'); close(); after && after(); };
+      Object.assign(card, { img: im ? url : null, imgSrc: srcRef(s, src), imgZ: z, imgX: ox, imgY: oy, imgB: br, imgG: bw, imgCut: cut ? 1 : 0, imgA: alpha ? 1 : 0, imgT: tol, imgH: holes ? 1 : 0, imgS: seeds.length ? seeds : undefined }); U.save && U.save(); toast('카드 사진을 바꿨습니다.'); close(); after && after(); };
     setTimeout(() => use(src, true), 0);
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, '카드 사진 편집'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, `${card.clubName || ''} 카드`)),
       h('div', { class: 'body pcedbody' }, h('div', { class: 'pcedl' }, gbox, h('small', { class: 'mute' }, '눈금자(위·왼쪽)를 끌어 가이드 선을 만들고, 선을 끌어 옮기거나 밖으로 끌어내 지웁니다. 가이드는 모든 카드에 똑같이 보입니다.'), h('div', { class: 'pcgbtn' }, h('small', { class: 'mute' }, '실루엣'), ...gbtn), info, h('small', { class: 'mute' }, '끌어서 위치 · 휠·슬라이더로 확대. 실루엣에 얼굴·어깨를 맞추면 카드마다 위치가 같아집니다. 이 카드에만 적용됩니다.')),
         h('div', { class: 'pcedr' }, h('div', { class: 'pcedh' }, '사진 고르기'), pick,
           h('label', { class: 'pcedck' }, cb, h('span', null, '배경 지우기 (흰색·단색 배경)')), h('label', { class: 'pcedrg' }, h('span', null, '세기'), tr),
+          h('label', { class: 'pcedck' }, hb, h('span', null, '안쪽 빈틈도 지우기 (팔과 몸 사이 등)')), h('div', { class: 'pcgbtn' }, wandB, undoB, h('small', { class: 'mute' }, '켜고 사진에서 남은 배경을 누르면 그 부분을 지웁니다')),
           h('label', { class: 'pcedrg' }, h('span', null, '확대'), zr), h('label', { class: 'pcedrg' }, h('span', null, '밝기'), brr), h('label', { class: 'pcedrg' }, h('span', null, '흑백'), bwr),
           h('div', { class: 'pcedact' }, h('button', { class: 'btn sm', onclick: save }, '저장'), card.img ? h('button', { class: 'btn sm ghost', onclick: () => { Object.assign(card, { img: null, imgSrc: null }); U.save && U.save(); close(); after && after(); } }, '기본 사진으로') : null, h('button', { class: 'btn sm ghost', onclick: () => close() }, '취소'))))];
   }, { cls: 'pcedbox' });
@@ -302,13 +360,14 @@ function specials(s) {
   const push = (x, r) => out.push(Object.assign({ club: r.club, sy: r.y }, x));
   for (const r of s.hist || []) {
     for (const t of r.trophies || []) push({ k: t.k, t: trTxt(t), y: t.y || r.label || r.y }, r);
-    for (const a of r.awards || []) push({ k: a.k, t: trTxt(a), v: a.v, y: a.y || r.label || r.y }, r);
+    for (const a of r.awards || []) push({ k: a.k, t: trTxt(a), v: a.v, o: a.o, y: a.y || r.label || r.y }, r);
     if (r.ballon && r.ballon <= 10) push({ k: 'ballon', t: r.ballon === 1 ? '발롱도르 수상' : `발롱도르 ${r.ballon}위`, y: r.label || r.y, top: r.ballon }, r);
   }
-  const ss = s.ss; if (ss && s.car) { const r = { club: ss.club || s.car.club, y: s.w.year, label: ss.label }; for (const t of ss.trophies || []) push({ k: t.k, t: trTxt(t), y: ss.label || s.w.year, cur: 1 }, r); for (const a of (ss.mAw || []).concat(ss.awards || [])) push({ k: a.k, t: trTxt(a), v: a.v, y: ss.label || s.w.year, cur: 1 }, r); }
+  const ss = s.ss; if (ss && s.car) { const r = { club: ss.club || s.car.club, y: s.w.year, label: ss.label }; for (const t of ss.trophies || []) push({ k: t.k, t: trTxt(t), y: ss.label || s.w.year, cur: 1 }, r); for (const a of (ss.mAw || []).concat(ss.awards || [])) push({ k: a.k, t: trTxt(a), v: a.v, o: a.o, y: ss.label || s.w.year, cur: 1 }, r); }
   // 경기 기록
   const L = allLogs(s), capp = {}, cgl = {}, ntSeason = {}; let tg = 0, ta = 0, nta = 0, deb = 0, ntd = 0, ntg = 0;
   const clubNm = id => (s.w.clubs[id] || {}).name || '';
+  const newR = x => s.rcal != null && x.d != null && x.d >= s.rcal; // v79: 평점 척도를 맞춘 뒤의 경기 (그 전 경기는 예전 기준)
   for (const x of L) {
     if (x.y || x.c === 'youth' || x.c === 'ntY' || !x.p) continue;
     const r = { club: x.cl, y: x.sy }, vs = x.o ? `vs ${x.o}` : '';
@@ -321,8 +380,8 @@ function specials(s) {
     capp[x.cl] = (capp[x.cl] || 0) + 1; ta++; cgl[x.cl] = (cgl[x.cl] || 0) + (x.g || 0); const tg0 = tg; tg += x.g || 0;
     if (x.g > 0 && !deb) { deb = 1; push({ k: 'debut', t: '프로 데뷔골', v: `${clubNm(x.cl)} ${vs}`, d: x.d }, r); }
     if (x.g >= 3) push({ k: 'hat', t: x.g >= 4 ? `${x.g}골 경기` : '해트트릭', v: `${vs} · ${x.cn || ''}`, d: x.d }, r);
-    if (x.c === 'league' && x.r >= 8.7) push({ k: 'totw', t: '이주의 팀', v: `${vs} · 평점 ${(+x.r).toFixed(1)}`, d: x.d }, r);
-    if (x.c !== 'league' && x.mo && x.r >= 8) push({ k: 'motm', t: `${x.cn || '컵'} 경기 최우수`, v: `${vs}${x.s ? ' · ' + x.s : ''} · 평점 ${(+x.r).toFixed(1)}`, d: x.d }, r);
+    if (x.c === 'league' && x.r >= (newR(x) ? 7.8 : 8.7)) push({ k: 'totw', t: '이주의 팀', v: `${vs} · 평점 ${(+x.r).toFixed(1)}`, d: x.d }, r);
+    if (x.c !== 'league' && x.mo && x.r >= (newR(x) ? 7.6 : 8)) push({ k: 'motm', t: `${x.cn || '컵'} 경기 최우수`, v: `${vs}${x.s ? ' · ' + x.s : ''} · 평점 ${(+x.r).toFixed(1)}`, d: x.d }, r);
     if ([100, 200, 300].includes(capp[x.cl])) push({ k: 'cent', t: `${clubNm(x.cl)} ${capp[x.cl]}경기`, v: '한 구단 출전 기록', d: x.d }, r);
     if (cgl[x.cl] >= 100 && cgl[x.cl] - (x.g || 0) < 100) push({ k: 'cent', t: `${clubNm(x.cl)} 100골`, v: '한 구단 득점 기록', d: x.d }, r);
     for (const n of [100, 200, 300, 400, 500]) if (tg0 < n && tg >= n) push({ k: 'cent', t: `통산 ${n}골`, v: '프로 통산', d: x.d }, r);
@@ -347,7 +406,10 @@ const spStore = (s, key) => { const W = s.wc; const M = W.spc = W.spc || {}; ret
 U.spData = function (s, i) {
   const L = specials(s); if (!L.length) return null; i = i == null || i < 0 ? L.length - 1 : Math.min(i, L.length - 1); const x = L[i], key = spKey(x), st = spStore(s, key), th = spTheme(x.k);
   const r = (s.hist || []).find(z => z.y === x.sy && z.club === x.club) || (s.hist || []).find(z => z.y === x.sy) || null, cur = !r;
-  const ovr = cur ? C.ovrOf(s.p) : (r.ovr1 || r.ovr0 || C.ovrOf(s.p)), cl = s.w.clubs[x.club] || {};
+  // v79: 특별 카드는 그 시점 OVR — 상을 받을 때 적어 둔 값, 없으면 경기 날짜 기준으로 그 뒤 매달 변화를 되돌린 값
+  let ovr = cur ? C.ovrOf(s.p) : (r.ovr1 || r.ovr0 || C.ovrOf(s.p));
+  if (x.o) ovr = x.o; else if (x.d != null) { const lg = cur ? ((s.wc.pfY && s.wc.pfY.y === x.sy && s.wc.pfY.log) || []).map(e => [e.d, e.dv || 0]) : (r.pfl || []); ovr -= lg.filter(e => e[0] > x.d).reduce((a, e) => a + e[1], 0); }
+  ovr = Math.round(ovr); const cl = s.w.clubs[x.club] || {};
   const six = six0(s.p).map(([k, v]) => [k, Math.round(v - (C.ovrOf(s.p) - ovr))]);
   const ntk = NTK.includes(x.k), nat = s.p.nat;
   const stt = ntk ? ntStats(s, x.sy) : stintStats(s, { d: 0, y: x.sy, club: x.club }, { d: 1e9, y: x.sy });
@@ -362,7 +424,7 @@ U.spList = s => specials(s);
 // 작은 카드 (컬렉션 격자): OVR 바로 아래 포지션, 사진, 이름, 능력치 한 줄, 시즌·등급
 function mini(s, D, onclick) {
   const t = D.sp ? null : tierOf(D.ovr, D.best), T = D.sp ? D.sp.th : TIERS[t], c = s.w.clubs[D.club];
-  return h('button', { class: 'pccard' + (D.sp ? ' sp ' + D.sp.cls : ' t-' + t) + (T.dark ? ' dark' : ''), style: Object.assign({ '--pa': T.a, '--pb': T.b, '--pi': T.ink }, D.sp ? { '--spbg': T.bg } : {}), title: D.sp ? `${D.sp.t} · ${D.label}` : `${D.clubName} · ${D.label} ${typeL(D.type)} · ${T.l}`, onclick },
+  return h('button', { class: 'pccard' + (D.sp ? ' sp ' + D.sp.cls : ' t-' + t) + (T.dark ? ' dark' : '') + lookCls(D), style: Object.assign({ '--pa': T.a, '--pb': T.b, '--pi': T.ink }, D.sp ? { '--spbg': T.bg } : {}), title: D.sp ? `${D.sp.t} · ${D.label}` : `${D.clubName} · ${D.label} ${typeL(D.type)} · ${T.l}`, onclick },
     D.sp ? h('span', { class: 'rib' }, D.sp.en) : null,
     h('b', null, String(D.ovr)), h('span', { class: 'pos' }, D.pos), c && U.crest ? h('span', { class: 'cr' }, U.crest(c, 18)) : null,
     D.photo ? h('img', { src: D.photo, alt: '', class: D.cut ? 'cut' : '' }) : h('i', null, String(s.p.name || '?').slice(0, 1)),
@@ -407,7 +469,7 @@ U.cardPng = async function (s, D, side) {
   const T = D.sp ? D.sp.th : TIERS[tierOf(D.ovr, D.best)], tk = tierOf(D.ovr, D.best);
   const face = side === 'back' ? back(s, D, T) : front(s, D, T);
   face.style.transform = 'none'; face.style.backfaceVisibility = 'visible';
-  const box = h('div', { class: 'pc3 pcexport' + (T.dark ? ' dark' : '') + (D.sp ? ' sp ' + D.sp.cls : ' t-' + tk), style: Object.assign({ position: 'fixed', left: '-2000px', top: '0', width: '280px', height: '404px', transform: 'none', '--pa': T.a, '--pb': T.b, '--pe': T.e, '--pi': T.ink, '--foil': T.foil, '--cc': D.c1 || '#3987e5', '--fx': '30%', '--fy': '20%', '--gl': '.45', '--sh': '0px' }, D.sp ? { '--spbg': T.bg } : {}) }, face);
+  const box = h('div', { class: 'pc3 pcexport' + (T.dark ? ' dark' : '') + (D.sp ? ' sp ' + D.sp.cls : ' t-' + tk) + lookCls(D), style: Object.assign({ position: 'fixed', left: '-2000px', top: '0', width: '280px', height: '404px', transform: 'none', '--pa': T.a, '--pb': T.b, '--pe': T.e, '--pi': T.ink, '--foil': T.foil, '--cc': D.c1 || '#3987e5', '--fx': '30%', '--fy': '20%', '--gl': '.45', '--sh': '0px' }, D.sp ? { '--spbg': T.bg } : {}) }, face);
   document.body.append(box);
   await Promise.all([...box.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
   const clone = box.cloneNode(true); inline(box, clone); box.remove();
@@ -430,7 +492,7 @@ U.cardView = function (i, opt) {
   const get = j => sp ? U.spData(s, j) : U.cardData(s, j);
   U.overlay(close => {
     const holder = h('div', { class: 'pcwrap' }), cap = h('div', { class: 'pccap mute' }), cnt = h('span', { class: 'pcn mute' });
-    const draw = reveal => { const D = get(k); if (!D) return; const st = U.card3d(s, D, { ry: reveal ? 180 : 0 }); holder.querySelectorAll('.pkx,.pkrv,.pkskip').forEach(x => x.remove()); holder.replaceChildren(st);
+    let draw = reveal => { const D = get(k); if (!D) return; const st = U.card3d(s, D, { ry: reveal ? 180 : 0 }); holder.querySelectorAll('.pkx,.pkrv,.pkskip').forEach(x => x.remove()); holder.replaceChildren(st);
       const T = D.sp ? D.sp.th : TIERS[tierOf(D.ovr, D.best)]; cap.textContent = D.sp ? `${D.sp.t} · ${D.clubName} · ${D.label}` : `${D.clubName} · ${D.label} ${typeL(D.type)} · ${T.l}`; cnt.textContent = `${k + 1} / ${L.length}`;
       if (reveal) packOpen(holder, s, D, st); };
     const nav = h('div', { class: 'pcnav' }, h('button', { class: 'shnavb', 'aria-label': '이전 카드', onclick: () => { k = (k - 1 + L.length) % L.length; draw(); } }, '‹'), cnt, h('button', { class: 'shnavb', 'aria-label': '다음 카드', onclick: () => { k = (k + 1) % L.length; draw(); } }, '›'));
@@ -438,6 +500,12 @@ U.cardView = function (i, opt) {
     const st = () => holder.querySelector('.pcstage');
     const png = async side => { const D = get(k); if (!D) return; try { const u = await U.cardPng(s, D, side); dl(u, `${String(s.p.name || 'player').replace(/\s+/g, '_')}_${D.sp ? D.sp.en.replace(/[^A-Z]+/g, '') : D.clubName.replace(/\s+/g, '')}_${D.label.replace('/', '-')}${side === 'back' ? '_back' : ''}.png`); toast('PNG로 저장했습니다.'); } catch (e) { console.error(e); toast('이 브라우저에서는 카드를 이미지로 만들 수 없습니다.'); } };
     const editPhoto = () => { if (sp) { const D = get(k); U.cardPhoto(D.card, () => draw()); } else U.cardPhoto(k, () => draw()); };
+    // v79: 레전드 시즌 직접 고르기 (선수 카드) · 보관함 (특별 카드)
+    const lgTxt = () => { const D = get(k); if (!D || D.sp) return ''; const c = D.card; return c.lg === 1 ? '레전드 시즌: 켜짐' : c.lg === 0 ? '레전드 시즌: 꺼짐' : `레전드 시즌: 자동 (${D.auto ? '켜짐' : '꺼짐'})`; };
+    const lgBtn = sp ? null : h('button', { class: 'btn sm ghost', onclick: () => { const D = get(k); if (!D) return; const c = D.card; c.lg = c.lg == null ? (D.auto ? 0 : 1) : c.lg === (D.auto ? 0 : 1) ? (D.auto ? 1 : 0) : undefined; if (c.lg === undefined) delete c.lg; lgBtn.textContent = lgTxt(); U.save && U.save(); draw(); } }, '');
+    const arcTxt = () => { const D = get(k); return D && D.key && ((s.wc.spArc || {})[D.key]) ? '보관함에서 꺼내기' : '보관함으로 옮기기'; };
+    const arcBtn = sp ? h('button', { class: 'btn sm ghost', onclick: () => { const D = get(k); if (!D || !D.key) return; const A = s.wc.spArc = s.wc.spArc || {}; if (A[D.key]) delete A[D.key]; else A[D.key] = 1; arcBtn.textContent = arcTxt(); U.save && U.save(); toast(A[D.key] ? '보관함으로 옮겼습니다. 컬렉션의 \'보관함\'에서 볼 수 있습니다.' : '컬렉션으로 꺼냈습니다.'); opt.after && opt.after(); } }, '') : null;
+    const draw0 = draw; draw = reveal => { draw0(reveal); if (lgBtn) lgBtn.textContent = lgTxt(); if (arcBtn) arcBtn.textContent = arcTxt(); };
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, sp ? '특별 카드' : '선수 카드'), h('h2', { style: { margin: '2px 0 0', fontSize: '18px' } }, s.p.name)),
       h('div', { class: 'body pcbody' }, holder, cap, nav, h('div', { class: 'pcbtns' },
         h('button', { class: 'btn sm', onclick: () => st() && st()._flip() }, '뒤집기'),
@@ -445,7 +513,7 @@ U.cardView = function (i, opt) {
         h('button', { class: 'btn sm ghost', onclick: editPhoto }, '사진 편집'),
         h('button', { class: 'btn sm ghost', onclick: () => png('front') }, 'PNG (앞면)'),
         h('button', { class: 'btn sm ghost', onclick: () => png('back') }, 'PNG (뒷면)'),
-        h('button', { class: 'btn sm ghost', onclick: () => draw(true) }, '카드팩 다시 뜯기')),
+        h('button', { class: 'btn sm ghost', onclick: () => draw(true) }, '카드팩 다시 뜯기'), lgBtn, arcBtn),
         h('div', { class: 'mute pchint' }, '끌어서 돌리기 · 두 번 누르면 뒤집기 · 마우스를 올리면 기울어집니다'))];
   }, { cls: 'pcbox', clickClose: true });
 };
@@ -476,13 +544,26 @@ U.pages.cards = function () {
       list.length ? h('div', { class: 'pcgrid' }, ...list.map(d => mini(s, d, () => U.cardView(d.i)))) : h('div', { class: 'empty' }, '카드가 없습니다.'))));
   const NTD = SPD.filter(d => d.sp.k === 'ntc'), SPX = SPD.filter(d => d.sp.k !== 'ntc'), v2 = U.st.pcspf = U.st.pcspf || 'all';
   const GRP = { all: null, win: ['league', 'cup', 'lcup', 'cont', 'nt'], aw: ['boot', 'assist', 'mvp', 'pfa', 'pfaY', 'young', 'tots', 'potm', 'gotm', 'fanv', 'ballon'], match: ['totw', 'motm', 'hat', 'debut'], mile: ['cent', 'fstar', 'eoae', 'globe', 'shape'], ntx: ['ntdeb', 'ntgoal', 'ntcap', 'rtg', 'nt'] };
-  const SPF = SPX.filter(d => !GRP[v2] || GRP[v2].includes(d.sp.k));
+  const ARC = s.wc.spArc || {}, nArc = SPX.filter(d => ARC[d.key]).length;
+  const SPF = v2 === 'arc' ? SPX.filter(d => ARC[d.key]) : SPX.filter(d => !ARC[d.key] && (!GRP[v2] || GRP[v2].includes(d.sp.k)));
+  // v79: 같은 종류·같은 시즌 카드(이주의 팀 등)는 한 묶음으로 — 누르면 펼친다
+  const gk = d => `${d.sp.k}|${d.label}|${String(d.sp.t).replace(/\s*\(\d+월\)\s*$/, '')}`, GR = new Map();
+  for (const d of SPF.slice().reverse()) { const k2 = gk(d); if (!GR.has(k2)) GR.set(k2, []); GR.get(k2).push(d); }
+  const ex = U.st.pcexp || null, after = () => U.stay();
+  const tiles = []; for (const [k2, L2] of GR) {
+    if (L2.length === 1) { tiles.push(mini(s, L2[0], () => U.cardView(L2[0].i, { sp: 1, after }))); continue; }
+    if (ex === k2) { tiles.push(h('div', { class: 'pcgrpx' }, h('div', { class: 'pcgrph' }, h('b', null, `${L2[0].sp.ko} · ${L2[0].label} · ${L2.length}장`), h('span', null,
+        h('button', { class: 'btn sm ghost', onclick: () => { const A = s.wc.spArc = s.wc.spArc || {}; const on = v2 !== 'arc'; for (const d of L2) { if (on) A[d.key] = 1; else delete A[d.key]; } U.st.pcexp = null; U.save && U.save(); toast(on ? `${L2.length}장을 보관함으로 옮겼습니다.` : `${L2.length}장을 꺼냈습니다.`); U.stay(); } }, v2 === 'arc' ? '모두 꺼내기' : '묶음 보관'),
+        h('button', { class: 'btn sm ghost', onclick: () => { U.st.pcexp = null; U.stay(); } }, '접기'))),
+      h('div', { class: 'pcgrid' }, ...L2.map(d => mini(s, d, () => U.cardView(d.i, { sp: 1, after })))))); continue; }
+    tiles.push(h('div', { class: 'pcstk', title: `${L2.length}장 — 눌러서 펼치기` }, mini(s, L2[0], () => { U.st.pcexp = k2; U.stay(); }), h('span', { class: 'pcx' }, `×${L2.length}`)));
+  }
   if (NTD.length) root.append(h('div', { class: 'sec' }, h('h3', null, '국가대표 카드', sub(`${NTD.length}장 · A매치를 뛴 시즌마다 한 장`)), h('div', { class: 'in' }, h('div', { class: 'pcgrid' }, ...NTD.slice().reverse().map(d => mini(s, d, () => U.cardView(d.i, { sp: 1 })))))));
   root.append(h('div', { class: 'sec' }, h('h3', null, '특별 카드', sub(`${SPX.length}장 · 우승·수상·경기 활약·기록마다 · 종류마다 디자인이 다릅니다`)),
-    h('div', { class: 'in' }, h('div', { class: 'pccolbar' }, h('div', { class: 'seg' }, ...[['all', '전체'], ['win', '우승'], ['aw', '시즌·이달의 상'], ['match', '경기 활약'], ['mile', '기록·커리어'], ['ntx', '국가대표']].map(([k, l]) => h('button', { class: v2 === k ? 'on' : '', onclick: () => { U.st.pcspf = k; U.stay(); } }, l)))),
-      SPF.length ? h('div', { class: 'pcgrid' }, ...SPF.slice().reverse().map(d => mini(s, d, () => U.cardView(d.i, { sp: 1 }))))
-      : h('div', { class: 'empty' }, '아직 이 종류의 특별 카드가 없습니다.'),
-      h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '8px' } }, '우승 · 시즌·이달의 상 · 이주의 팀(리그 평점 8.7 이상) · 컵 경기 최우수(평점 8.0 이상) · 해트트릭 · 프로 데뷔골 · 센추리온(한 구단 100·200·300경기, 한 구단 100골, 통산 100골 단위·500경기) · 퓨처 스타(21세 이하 15경기·평점 7.0 이상 시즌) · 셰이프시프터(주 포지션 변경) · 한 시대의 끝(5시즌 이상 뛴 구단을 떠날 때) · 글로브트로터(3·5개국 리그) · A매치 데뷔·첫 골·50·100경기 · 영광의 길(국가대표 대회 4강 이상)'))));
+    h('div', { class: 'in' }, h('div', { class: 'pccolbar' }, h('div', { class: 'seg' }, ...[['all', '전체'], ['win', '우승'], ['aw', '시즌·이달의 상'], ['match', '경기 활약'], ['mile', '기록·커리어'], ['ntx', '국가대표'], ['arc', `보관함${nArc ? ' ' + nArc : ''}`]].map(([k, l]) => h('button', { class: v2 === k ? 'on' : '', onclick: () => { U.st.pcspf = k; U.st.pcexp = null; U.stay(); } }, l)))),
+      SPF.length ? h('div', { class: 'pcgrid' }, ...tiles)
+      : h('div', { class: 'empty' }, v2 === 'arc' ? '보관한 카드가 없습니다. 카드를 열어 \'보관함으로 옮기기\'를 누르거나, 묶음을 펼쳐 \'묶음 보관\'을 누르세요.' : '아직 이 종류의 특별 카드가 없습니다.'),
+      h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '8px' } }, '우승 · 시즌·이달의 상 · 이주의 팀(리그 평점 7.8 이상) · 컵 경기 최우수(평점 7.6 이상) · 해트트릭 · 프로 데뷔골 · 센추리온(한 구단 100·200·300경기, 한 구단 100골, 통산 100골 단위·500경기) · 퓨처 스타(21세 이하 15경기·평점 7.0 이상 시즌) · 셰이프시프터(주 포지션 변경) · 한 시대의 끝(5시즌 이상 뛴 구단을 떠날 때) · 글로브트로터(3·5개국 리그) · A매치 데뷔·첫 골·50·100경기 · 영광의 길(국가대표 대회 4강 이상)'))));
   if (U.photoHistSec) { const ph = U.photoHistSec(s); if (ph) root.append(ph); }
   if (U.albumSec) root.append(U.albumSec(s));
   return root;

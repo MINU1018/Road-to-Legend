@@ -189,7 +189,7 @@ function onSeason(S, r) {
   const st = stats(S), t = r.total, p = S.p;
   const age = r.age;
   if (age <= 18 && t.goals >= 5) unlock(S, 'teen5');
-  if (age <= 19 && t.apps >= 20 && (t.goals >= 15 || r.rating >= 7.3)) unlock(S, 'wonderkid');
+  if (age <= 19 && t.apps >= 20 && (t.goals >= 15 || r.rating >= 7.1)) unlock(S, 'wonderkid');
   if (t.goals >= 20) unlock(S, 's20');
   if (t.goals >= 30) unlock(S, 's30');
   if (t.goals >= 50) unlock(S, 's50');

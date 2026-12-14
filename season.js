@@ -202,8 +202,19 @@ function matchRating(p, st, res) {
     const blunder = st.yellow || st.red || (st.penTaken - st.penGoals) > 0 || (['CB', 'FB', 'DM', 'GK'].includes(role) && st.concOn > 0);
     if (st.min < 45 && !blunder) r = Math.max(r, 6.0);
   }
+  r = calibR(role, r, st.min);
   return +clamp(r, 3.2, 10).toFixed(1);
 }
+// v79: 내 평점을 세계 경기 평점(matchdb, 다른 모든 선수)과 같은 척도로 — 같은 경기 표본에서 잰 역할별 평균·편차를 맞춘다
+//  (예전: 기록 기반 평점이 평균 +0.3~0.6 높고 흔들림이 1.5배 커서 나만 평점·MOM이 쏠렸다)
+const RCAL = { GK: [7.21, 1.2, 6.63, .56], CB: [6.96, .6, 6.65, .49], FB: [7.17, .74, 6.73, .5], DM: [7.14, .67, 6.76, .45], CM: [7.28, .68, 6.8, .46], AM: [7.18, .72, 6.75, .48], W: [7.31, .78, 6.75, .5], ST: [7.25, .89, 6.82, .6] };
+function calibR(role, r, min) {
+  const k = RCAL[role] || RCAL.CM, full = k[2] + (r - k[0]) * k[3] / k[1];
+  if (min >= 60) return full;
+  const f = clamp(min / 90, 0, 1); // 교체로 짧게 뛰면 세계 평점처럼 6.5 근처로 모은다
+  return 6.5 + (full - 6.5) * (.45 + .25 * f + (min >= 45 ? .2 : 0));
+}
+C.calibR = calibR;
 C.matchRating = matchRating;
 // v76: 평점 이유 — matchRating과 같은 항목을 묶어서 '올린 요인 · 깎은 요인'을 큰 순서로 (경기 기록 칩용, 무작위 흔들림은 제외)
 C.rateParts = function (pos, st, res) {
@@ -691,11 +702,12 @@ async function userMatch(S, o, hooks) {
     if (rec.rating) { rec.st.ratingSum = rec.rating; rec.st.rated = 1; }
     if (C.RL) try { C.RL.after(S, rec, o); } catch (e) { console.error(e); } // v66: 해외 적응 보정 · 컵 출전 기록
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
-    if (rec.rating >= 8.3 || (rec.rating >= 7.9 && res > 0 && rec.st.goals + rec.st.assists >= 2)) { rec.st.motm = 1; rec.motm = true; }
-    // 신뢰도·폼
-    S.car.trust = clamp(S.car.trust + (rec.rating - 6.85) * 1.6 * (sel.start ? 1 : .5), 0, 100);
+    // MOM: 세계 경기 기록(matchdb)이 함께 만들어지면 거기서 다시 고른다(모든 선수 같은 규칙). 없을 때만 이 기준
+    if (rec.rating >= 7.9 || (rec.rating >= 7.6 && res > 0 && rec.st.goals + rec.st.assists >= 2)) { rec.st.motm = 1; rec.motm = true; }
+    // 신뢰도·폼 (v79: 평점 척도를 맞춰 기준점도 평균 6.75로)
+    S.car.trust = clamp(S.car.trust + (rec.rating - 6.75) * 1.6 * (sel.start ? 1 : .5), 0, 100);
     ss.recent = (ss.recent || []).concat(rec.rating).slice(-6);
-    S.car.formAdj = clamp(((ss.recent.reduce((a, b) => a + b, 0) / ss.recent.length) - 6.85) * 2.4, -3, 3);
+    S.car.formAdj = clamp(((ss.recent.reduce((a, b) => a + b, 0) / ss.recent.length) - 6.75) * 2.4, -3, 3);
     // 카드·부상
     if (rec.st.red) { ss.susp += rint(1, 3); }
     if (rec.st.yellow && o.kind === 'L') { ss.yellows++; if (ss.yellows % 5 === 0) ss.susp += 1; }

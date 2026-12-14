@@ -48,6 +48,7 @@ PF.monthly = function (S, d) {
   const inM = m => { const [yy, mm] = C.ymd(m.d); return yy === py && mm === pm; };
   const M = (S.ss.matches || []).filter(m => PRO(m) && inM(m) && (m.club == null || m.club === S.ss.club));
   const mins = M.reduce((a, m) => a + (m.min || 0), 0);
+  if (W.pfY && W.pfY.y !== S.ss.year && W.pfY.log) { const r = (S.hist || []).filter(z => z.y === W.pfY.y).pop(); if (r && !r.pfl) r.pfl = W.pfY.log.filter(x => x.dv).map(x => [x.d, x.dv]); } // v79: 지난 시즌 매달 변화 (특별 카드의 그때 OVR)
   const Y = W.pfY && W.pfY.y === S.ss.year ? W.pfY : (W.pfY = { y: S.ss.year, up: 0, dn: 0, acc: 0, log: [] });
   if (M.length < 2 || mins < 150) { Y.log.push({ d, n: M.length, dv: 0 }); return; }
   const f = PF.form(S, 10, d), lv = PF.level(S, f); if (lv == null) return;
