@@ -364,7 +364,7 @@ U.showMatch = function (o) {
       const half = sd => {
         const el = h('div', { class: 'fmhalf ' + (sd ? 'away' : 'home') }, h('div', { class: 'fmpl box' }), h('div', { class: 'fmpl six' }), h('div', { class: 'fmpl arc' }), h('div', { class: 'fmpl mid' }));
         // 그 자리를 처음 뛴 선수(선발). 교체로 들어온 선수는 아래 벤치 칸에
-        const place = (p, fx, fy) => { const x = sd ? 100 - fx : fx, y = sd ? 100 - fy : fy; el.append(node(p, x, y, sd)); };
+        const place = (p, fx, fy) => { const x = sd ? fx : 100 - fx, y = sd ? 94 - fy : fy; el.append(node(p, x, y, sd)); }; // v79.3: 위쪽(홈)은 아래를 보고 공격하므로 좌우를 뒤집는다(예전엔 반대로 뒤집혀 LB·RB, LW·RW가 바뀌어 보였다) · 아래쪽(원정) 골키퍼 이름이 칸 밖으로 나가지 않게 6% 위로
         const R = fmOf(sd);
         if (R.fk) { const isG = p => R.FS[p.sl][0] === 'GK', fys = R.xi.filter(p => !isG(p)).map(p => R.FS[p.sl][2]), f0 = Math.min(...fys), sp = Math.max(1, Math.max(...fys) - f0); // 골키퍼는 골문 앞, 나머지는 수비~최전방을 칸 높이에 맞춰 펼친다
           for (const p of R.xi) { const [, fx, fy] = R.FS[p.sl]; place(p, 9 + fx * .82, isG(p) ? 5 : 24 + (fy - f0) / sp * 64); } }

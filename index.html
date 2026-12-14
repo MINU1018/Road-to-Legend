@@ -33,7 +33,7 @@
 }
 html, body { height: 100%; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 19; background: var(--bg); }
 * { box-sizing: border-box; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -48,7 +48,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 
 /* 상단 바 */
-.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.top { position: sticky; top: 0; padding-top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); } /* v79.3: 상태 표시줄 영역까지 위쪽 막대 색으로 채운다 (스크롤하면 위쪽이 뚫려 떠 있는 것처럼 보이던 것) */
 .top .wrap { display: flex; align-items: center; gap: 18px; height: 56px; }
 .brand { display: flex; align-items: center; gap: 9px; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: .02em; white-space: nowrap; }
 .brand .mk svg { display: block; }
@@ -1856,7 +1856,7 @@ kbd{display:inline-block;min-width:64px;text-align:center;padding:3px 8px;border
 :root[data-mode="light"][data-skin="slate"]{--gold:#3e5a8f;--gold2:#2c4370}
 :root[data-mode="light"][data-skin="navy"]{--bg:#eef2f8;--panel3:#e2e8f2}
 :root[data-mode="light"][data-skin="oled"]{--bg:#ffffff;--panel2:#f2f2f2}
-:root[data-mode="light"] .top{background:color-mix(in srgb,var(--bg) 90%,transparent)}
+:root[data-mode="light"] .top{background:var(--bg)}
 :root[data-mode="light"] .chip{color:var(--fg)}
 :root[data-mode="light"] .finhead .good,:root[data-mode="light"] .findet .good{color:#1d9a57}:root[data-mode="light"] .finhead .bad,:root[data-mode="light"] .findet .bad{color:#c9343a}
 :root[data-mode="light"] .modal,:root[data-mode="light"] .ovbox{box-shadow:0 20px 60px rgba(20,25,35,.25)}
@@ -2475,7 +2475,7 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adju
 :root[data-theme="fmapp"] .panel,:root[data-theme="fmapp"] .sec{border:0!important;box-shadow:none!important;backdrop-filter:none!important;background:var(--panel)!important}
 :root[data-theme="fmapp"] .panel > .ph,:root[data-theme="fmapp"] .sec > h3{background:none!important;border-bottom:0!important;font-weight:700}
 :root[data-theme="fmapp"] .panel > .ph::before,:root[data-theme="fmapp"] .sec > h3::before{display:none!important}
-:root[data-theme="fmapp"] .top:has(> .topw){background:color-mix(in srgb,var(--bg) 78%,transparent)!important;backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border-bottom:0!important}
+:root[data-theme="fmapp"] .top:has(> .topw){background:var(--bg)!important;backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border-bottom:0!important}
 :root[data-theme="fmapp"] .seg{background:var(--panel2);border-radius:999px}:root[data-theme="fmapp"] .seg button{border-radius:999px}
 :root[data-theme="fmapp"] .pftabs button.on::after{background:var(--fg)}:root[data-theme="fmapp"] .mtabs button.on{box-shadow:inset 0 -3px 0 var(--fg)!important;border-color:transparent!important}
 :root[data-theme="fmapp"] .ltable th{border-bottom:0;color:var(--mute)}:root[data-theme="fmapp"] .ltable td{border-bottom:1px solid var(--line)}
@@ -2602,7 +2602,7 @@ body{margin:0}
 :root[data-theme="game"] .seg button{text-transform:uppercase;letter-spacing:.04em;font-weight:800}
 :root[data-theme="game"] .seg button.on{background:linear-gradient(135deg,var(--gold),#7b5cff);color:#fff;box-shadow:0 0 14px color-mix(in srgb,var(--gold) 45%,transparent)}
 :root[data-theme="game"] .mtabs button.on{border-bottom-color:var(--gold);text-shadow:0 0 12px color-mix(in srgb,var(--gold) 60%,transparent)}
-:root[data-theme="game"] .top:has(>.topw){background:color-mix(in srgb,var(--bg) 85%,transparent)!important;border-bottom:1px solid color-mix(in srgb,var(--gold) 30%,var(--line))}
+:root[data-theme="game"] .top:has(>.topw){background:var(--bg)!important;border-bottom:1px solid color-mix(in srgb,var(--gold) 30%,var(--line))}
 :root[data-theme="game"] .brand{font-family:var(--font-head);text-transform:uppercase;letter-spacing:.05em;font-weight:400}
 :root[data-theme="game"] .side{border-right:0;background:transparent}
 :root[data-theme="game"] .sgl{font-family:var(--font-head);font-size:12px;font-weight:400;letter-spacing:.14em;color:var(--gold)}
@@ -2675,6 +2675,36 @@ h3:has(> .foldb) > .foldb{right:12px!important;top:calc(50% + 7px)!important}
 .pc3.sp .pcrib{max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:9px;letter-spacing:.12em}
 .pccwm{opacity:.22}
 .pc3.dark .pccwm,.pccard.dark .pccwm{filter:brightness(1.7) saturate(.55);opacity:.2}
+
+.fmhalf{height:470px}
+
+.side:not(.drawer){top:calc(57px + env(safe-area-inset-top,0px))}
+
+/* v79.3: 선수 사진은 효과(반짝임·홀로그램·격자·빛줄기)보다 위 — 글자만 사진 위 */
+.pc3 .pcph{z-index:5}.pc3 .pcfxt,.pc3 .pcfoil,.pc3 .pcglare,.pc3 .pcglines{z-index:2}.pc3 .pcframe{z-index:6}
+.pc3 .pcl,.pc3 .pcname,.pc3 .pcsix,.pc3 .pcfoot,.pc3 .pcrib{z-index:8}
+.pccard img{z-index:3}.pccard b,.pccard .pos,.pccard .cr,.pccard .rib,.pccard .msx,.pccard .u{z-index:4}
+/* 위쪽 짧은 카드 이름: 작게, 테두리에서 떨어지게 */
+.pc3.sp .pcrib{top:24px!important;font-size:9px!important;letter-spacing:.18em;padding:3px 10px 2px;max-width:none}
+.pccard .rib{top:3.4%!important;left:38%;right:8%;font-size:5.6px!important;line-height:1.2;letter-spacing:.12em}
+
+/* v79.3: 효과 5가지 추가 — 금속 띠 · 대리석 결 · 물결 · 성운 · 색종이 */
+.fx-band .pcfx::before{inset:-25%;background:linear-gradient(118deg,transparent 28%,color-mix(in srgb,var(--pi) 34%,transparent) 34%,color-mix(in srgb,#fff 22%,transparent) 37%,transparent 44%,transparent 52%,color-mix(in srgb,var(--pb) 55%,transparent) 58%,color-mix(in srgb,var(--pi) 22%,transparent) 62%,transparent 70%);opacity:.9}
+.fx-band .pcfx::after{left:-10%;right:-10%;top:58%;height:2px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--pi) 60%,transparent),transparent);transform:rotate(-8deg)}
+.fx-marble .pcfx::before{inset:0;background:repeating-linear-gradient(32deg,transparent 0 22px,color-mix(in srgb,var(--pi) 14%,transparent) 22px 23px,transparent 23px 41px),repeating-linear-gradient(-58deg,transparent 0 37px,color-mix(in srgb,var(--pi) 10%,transparent) 37px 38px,transparent 38px 63px),radial-gradient(70% 50% at 30% 25%,color-mix(in srgb,#fff 18%,transparent),transparent 70%)}
+.fx-wave .pcfx::before{inset:-30%;background:repeating-radial-gradient(circle at 70% 20%,transparent 0 14px,color-mix(in srgb,var(--pi) 13%,transparent) 14px 15.5px);-webkit-mask-image:radial-gradient(circle at 70% 20%,#000,transparent 70%);mask-image:radial-gradient(circle at 70% 20%,#000,transparent 70%)}
+.fx-nebula .pcfx::before,.fx-nebula .pcfx::after{border-radius:50%;filter:blur(22px);opacity:.6}
+.fx-nebula .pcfx::before{width:80%;height:55%;left:-20%;top:10%;background:radial-gradient(closest-side,color-mix(in srgb,var(--pi) 45%,transparent),transparent)}
+.fx-nebula .pcfx::after{width:85%;height:60%;right:-25%;top:35%;background:radial-gradient(closest-side,color-mix(in srgb,#ff4fd8 40%,var(--pb)),transparent)}
+.fx-confetti .pcfxt::before{inset:0;background:linear-gradient(35deg,var(--pi) 0 0) 12% 14%/5px 2px no-repeat,linear-gradient(-20deg,#ffd54a 0 0) 84% 10%/6px 2px no-repeat,linear-gradient(70deg,#7ee7ff 0 0) 9% 46%/5px 2px no-repeat,linear-gradient(10deg,#ff7aa8 0 0) 90% 40%/6px 2px no-repeat,linear-gradient(-50deg,var(--pi) 0 0) 22% 70%/4px 2px no-repeat,linear-gradient(45deg,#ffd54a 0 0) 78% 72%/5px 2px no-repeat;opacity:.85}
+.pc3.fx-band .pcfx::before{animation:pcdrift 10s ease-in-out infinite}.pc3.fx-wave .pcfx::before{animation:pcspin 80s linear infinite}.pc3.fx-nebula .pcfx::before{animation:pcdrift 11s ease-in-out infinite}.pc3.fx-nebula .pcfx::after{animation:pcdrift 14s ease-in-out infinite reverse}.pc3.fx-confetti .pcfxt::before{animation:pctw 3s ease-in-out infinite}
+.pc3.sp .pcl{top:44px}
+.pccard u{z-index:4}
+
+.pcedbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.pcedbar.on{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}.pcedbar.on>b{margin-right:auto;font-size:13px}
+.pccard.pcsel{opacity:.5;transition:opacity .12s,transform .12s}.pccard.pcsel.on{opacity:1;transform:scale(.97)}
+.pccard.pcsel.on::after,.pccard.pcsel.on:hover::after{content:'✓';position:absolute;inset:auto;left:auto;right:14%;top:9%;transform:none;transition:none;z-index:9;width:22px;height:22px;border-radius:50%;background:var(--accent,#3b82f6);color:#fff;font:800 13px/22px system-ui;text-align:center}
+.pcsysel{height:34px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);padding:0 10px;font:inherit;font-size:13px}
 </style>
 
 <div id="app"></div>
