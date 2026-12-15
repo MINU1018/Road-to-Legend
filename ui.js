@@ -1441,9 +1441,23 @@ const COMPLBL = { league: '리그', cup: '국내 컵', lcup: '리그컵', cont: 
 // 대회 태그: 국가대표 경기는 'A매치'로 뭉뚱그리지 않고 대회명(월드컵·아시안컵 등)을 그대로 보여준다
 function compTag(comp, name, stage) {
   const lbl = (comp === 'nt' || comp === 'ntY') && name && name !== 'A매치' ? name.replace(/^FIFA /, '') : (COMPLBL[comp] || '');
-  return h('span', { class: 'cpt cp-' + (COMPCLS[comp] || 'l'), title: name || '' }, lbl + (stage ? ' · ' + stage : ''));
+  return h('span', { class: 'cpt cp-' + (COMPCLS[comp] || 'l'), title: name || '' }, U.compIco ? U.compIco(name, 13) : null, lbl + (stage ? ' · ' + stage : ''));
 }
 U.compTag = compTag; U.COMPCLS = COMPCLS;
+// v79.5: 대회·리그 로고 (comp_pack.js) — ID('ENG1'·'C:ENG:cup')나 한글 이름('프리미어리그'·'FA컵')으로 찾는다. 없으면 null
+let CNM = null;
+const CUPNM = { 'FA컵': 'C:ENG:cup', 'EFL컵': 'C:ENG:lcup', '카라바오컵': 'C:ENG:lcup', '코파 델 레이': 'C:ESP:cup', '코파 이탈리아': 'C:ITA:cup', 'DFB 포칼': 'C:GER:cup', '쿠프 드 프랑스': 'C:FRA:cup', '일왕배': 'C:JPN:cup' };
+U.compKey = x => {
+  const P = G.TC_COMPLOGO; if (!P || !x) return null; x = String(x);
+  const id0 = x.replace(/^(C:[A-Z]+:l?cup):\d+$/, '$1'); if (P.id[id0]) return id0;
+  for (const pre in P.pre) if (id0.startsWith(pre)) return id0;
+  if (!CNM) { CNM = Object.assign({}, CUPNM); for (const L of [].concat((G.FC27 || {}).leagues || [], (G.TC_EXT || {}).leagues || [])) if (L && L.name && L.id) CNM[L.name] = L.id; }
+  const nm = x.split(' · ')[0].trim(); if (CNM[nm]) return CNM[nm];
+  const base = nm.replace(/\s*[A-Z]조$/, '').trim(); for (const k in CNM) if (k.replace(/\s*[A-Z]조$/, '').trim() === base) return CNM[k];
+  return null;
+};
+U.compLogoUrl = x => { const P = G.TC_COMPLOGO, k = U.compKey(x); if (!k) return null; let f = P.id[k]; if (!f) for (const pre in P.pre) if (k.startsWith(pre)) { f = P.pre[pre]; break; } return f && P.img[f] ? { url: P.img[f], dark: (P.dark || []).includes(f) } : null; };
+U.compIco = (x, sz) => { const L = U.compLogoUrl(x); if (!L) return null; const im = h('img', { class: 'cico' + (L.dark ? ' dk' : ''), src: L.url, alt: '', width: sz || 16, height: sz || 16, loading: 'lazy' }); return im; };
 // v69: 경기마다 대회 단계 — 리그 'n R / 38'·'최종 라운드', 컵·리그컵 'n강·결승', 대륙 대회 '리그 페이즈 n/8차전·16강 1차전'
 let fxC = null;
 U.myFx = S => { if (!S || !S.ss || !C.userFixtures) return []; const k = (S.w.cal ? S.w.cal.d : 0) + '|' + S.ss.club + '|' + S.ss.matches.length; if (!fxC || fxC.k !== k || fxC.S !== S) fxC = { k, S, L: C.userFixtures(S) }; return fxC.L; };

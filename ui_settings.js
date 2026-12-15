@@ -105,7 +105,7 @@ U.viewSettings = function () {
   if (U.boxesReset) { const bs = U.boxesState();
     add('etc', card('화면 상자 · 홈 위젯', '상자 머리의 ▾로 접고 폅니다. 커리어 홈은 오른쪽 위 ⚙ 위젯에서 켜고 끄기·순서·칸·세부 옵션을 고릅니다 (v76). 이 브라우저에 기억합니다.', h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       h('button', { class: 'btn ghost sm', onclick: () => { U.boxesReset('fold'); toast('접은 상자를 모두 펼쳤습니다.'); } }, `접은 상자 모두 펼치기 (${bs.folds})`),
-      U.widgetSettings ? h('button', { class: 'btn ghost sm', onclick: () => U.widgetSettings() }, '커리어 홈 위젯 설정') : null,
+      U.widgetSettings ? h('button', { class: 'btn ghost sm', onclick: () => U.widgetSettings() }, '커리어 홈 위젯 편집') : null,
       U.widgetsReset ? h('button', { class: 'btn ghost sm', onclick: () => { U.widgetsReset(); toast('커리어 홈 위젯을 처음 배치로 되돌렸습니다.'); } }, '위젯 처음 배치로') : null))); }
   add('etc', h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, h('button', { class: 'btn ghost sm', onclick: async () => { C.setCfg(null); await saveCfg(); toast('설정을 기본값으로 되돌렸습니다.'); U.render(); } }, '설정 기본값으로')));
   const TABS = [['look', '화면'], ['game', '게임'], ['save', '저장'], ['etc', '기타']], cur = TAB[U.st.setTab] ? U.st.setTab : 'look';

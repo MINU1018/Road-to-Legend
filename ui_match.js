@@ -252,7 +252,7 @@ U.showMatch = function (o) {
   const tname = sd => { const id = sd ? o.b : o.a; return o.nat ? C.natName(id) : ((w.clubs[id] || {}).short || (w.clubs[id] || {}).name || ''); };
   const build = close => {
     const head = h('div', { class: 'head mhead' },
-      h('div', { class: 'lbl' }, o.title || ''),
+      h('div', { class: 'lbl' }, U.compIco ? U.compIco((o.ctx && (o.ctx.lg || o.ctx.ck)) || o.title || '', 16) : null, (o.title || '').replace(/\s*live\b/i, '')),
       h('div', { class: 'mscore' }, h('div', { class: 'mt' }, teamHead(w, o.a, o.nat, 34, close)), h('div', { class: 'ms' }, `${o.ga} - ${o.gb}`, (o.et || (o.d && o.d.et)) ? h('div', { class: 'mute', style: { fontSize: '12px' } }, '연장전 끝') : null, o.pw ? h('div', { class: 'mute', style: { fontSize: '12px' } }, U.pkB(), ` 승부차기 ${o.nat ? C.natName(o.pw) : (w.clubs[o.pw] || {}).name || ''} 승`) : null, !o.nat && C.derbyOf && C.derbyOf(o.a, o.b) ? h('div', { class: 'mderby' }, C.derbyOf(o.a, o.b)) : null, !o.nat && C.attend && w.clubs[o.a] ? h('div', { class: 'mute', style: { fontSize: '11.5px' } }, `관중 ${C.attend(w, o.a, o.b, C.MD.attKey(o.a, o.b, o.ga, o.gb, ((o.d && o.d.ev) || []).filter(e => 'gpo'.includes(e.k)).map(e => e.m)), /결승/.test(o.title || '')).toLocaleString()}명`) : null), h('div', { class: 'mt r' }, teamHead(w, o.b, o.nat, 34, close))),
       h('button', { class: 'btn ghost sm mclose', onclick: () => close() }, '닫기'));
     // v77: 점수 아래 득점자 (FotMob식: 팀 쪽에 맞춰 이름 · 분)

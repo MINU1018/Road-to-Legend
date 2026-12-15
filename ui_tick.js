@@ -32,16 +32,60 @@ function formOf(S, id, mdate) {
   return rows.map(r => { const f = r.a === id ? r.ga : r.gb, g = r.a === id ? r.gb : r.ga; return f > g ? '승' : f < g ? '패' : '무'; });
 }
 // 주의할 선수: 선발 중 이번 시즌 리그 골이 가장 많은 선수 (이 경기 골은 빼고), 없으면 능력치가 가장 높은 선수
+// v79.5: 주의할 선수 — 선발 중 이번 시즌 리그 평균 평점이 가장 높은 선수 (이 경기 전까지, 3경기 이상). 기록이 없으면 능력치
+function seasonOf(S, club, mdate) {
+  const w = S.w, c = club && w.clubs[club], x0 = c && c.lg && C.liveLeagueRows ? C.liveLeagueRows(S, c.lg) : null, P = {};
+  if (!x0) return P;
+  const pp = id => P[id] || (P[id] = { n: 0, g: 0, a: 0, rs: 0 });
+  for (const r of C.MD.leagueRows(w, x0.L)) { if ((r.a !== club && r.b !== club) || r.d == null || (mdate != null && r.d >= mdate)) continue; const sd = r.a === club ? 0 : 1, dd = C.MD.leagueMatch({ P: C.calDict(w).P }, x0.L, r.i); if (!dd || !dd.ln) continue;
+    for (const x of dd.ln[sd] || []) { const q = pp(x.id); q.n++; q.rs += x.rt || 0; }
+    for (const e of dd.ev || []) if (e.s === sd && 'gp'.includes(e.k)) { if (e.p) pp(e.p).g++; if (e.a) pp(e.a).a++; } }
+  return P;
+}
 function keyMan(S, d, sd, nm, club, mdate) {
   const ln = (d.ln && d.ln[sd] || []).filter(x => x.start && x.id && x.id !== 'ME'); if (!ln.length) return null;
-  const F = G.FC27, w = S.w, gl = {};
-  // 이 경기 전까지 이번 시즌 리그 골 (그 구단 경기 기록에서 센다)
-  const c = club && w.clubs[club], x0 = c && c.lg && C.liveLeagueRows ? C.liveLeagueRows(S, c.lg) : null;
-  if (x0) for (const r of C.MD.leagueRows(w, x0.L)) { if ((r.a !== club && r.b !== club) || r.d == null || (mdate != null && r.d >= mdate)) continue; const dd = C.MD.leagueMatch({ P: C.calDict(w).P }, x0.L, r.i); for (const e of dd.ev || []) if ('gp'.includes(e.k) && e.p) gl[e.p] = (gl[e.p] || 0) + 1; }
+  const F = G.FC27, P = club ? seasonOf(S, club, mdate) : {};
   let best = null;
-  for (const x of ln) { const g = gl[x.id] || 0, ovr = /^\d+$/.test(String(x.id)) && F && F.P[+x.id] ? F.P[+x.id][11] : 0, sc = g * 10 + ovr / 10; if (!best || sc > best.sc) best = { id: x.id, g, ovr, sc }; }
+  for (const x of ln) { const q = P[x.id], avg = q && q.n >= 3 ? q.rs / q.n : 0, ovr = /^\d+$/.test(String(x.id)) && F && F.P[+x.id] ? F.P[+x.id][11] : 0;
+    const sc = avg ? 100 + avg * 10 : ovr / 10; if (!best || sc > best.sc) best = { id: x.id, q, avg, ovr, sc }; }
   if (!best) return null;
-  return best.g >= 2 ? `주의할 선수: ${nm(best.id)} — 이번 시즌 리그 ${best.g}골.` : best.ovr ? `주의할 선수: ${nm(best.id)} — 팀에서 능력치가 가장 높은 선수 (OVR ${best.ovr}).` : `주의할 선수: ${nm(best.id)}.`;
+  if (best.avg) return `주의할 선수: ${nm(best.id)} — 올 시즌 리그 ${best.q.n}경기 ${best.q.g}골 ${best.q.a}도움 · 평점 ${best.avg.toFixed(2)}`;
+  return best.ovr ? `주의할 선수: ${nm(best.id)} — 팀 내 최고 능력치 (OVR ${best.ovr})` : `주의할 선수: ${nm(best.id)}`;
+}
+
+// v79.5: 경기 종료 요약 — 지표 비교 + 그날 경기를 한 줄로
+function summary(X, r) {
+  const { o, d, M, tn, nm } = X; if (!M) return null;
+  const T = [C.MS.team(M, 0, 2), C.MS.team(M, 1, 2)], ga = o.ga, gb = o.gb, f1 = v => (Math.round((v || 0) * 100) / 100).toFixed(2);
+  const W = ga > gb ? 0 : gb > ga ? 1 : -1, Lz = W < 0 ? -1 : 1 - W, xg = [T[0].xg || 0, T[1].xg || 0], sh = [T[0].sh || 0, T[1].sh || 0], pos = [T[0].pos || 50, 100 - (T[0].pos || 50)];
+  const big = [T[0].bigC || 0, T[1].bigC || 0], sot = [T[0].sot || 0, T[1].sot || 0];
+  const rows = [`슈팅 ${sh[0]}–${sh[1]} · 유효 ${sot[0]}–${sot[1]} · xG ${f1(xg[0])}–${f1(xg[1])} · 점유율 ${pos[0]}%–${pos[1]}%`];
+  const goals = (d.ev || []).filter(e => 'gpo'.includes(e.k)).sort((a, b) => (a.et ? 200 : 0) + a.m - ((b.et ? 200 : 0) + b.m));
+  // 역전 여부·결승골 시각
+  let sa = 0, sb = 0, trailed = [false, false], decider = null;
+  for (const e of goals) { if (e.s === 0) sa++; else sb++; if (sa < sb) trailed[0] = true; if (sb < sa) trailed[1] = true; if (W >= 0 && decider == null && (W === 0 ? sa : sb) === (W === 0 ? gb : ga) + 1 && e.s === W) decider = e; }
+  const L = [];
+  if (W < 0) {
+    const hi = xg[0] - xg[1] >= .6 ? 0 : xg[1] - xg[0] >= .6 ? 1 : -1;
+    if (hi >= 0) L.push(`${josa(tn(hi), '이', '가')} 기대 득점 ${f1(xg[hi])}로 더 많은 기회를 만들었지만 마무리가 부족해 승점 1에 그쳤다.`);
+    else if (ga + gb === 0) L.push(pickR(r, ['양 팀 모두 결정적인 장면을 많이 만들지 못한 채 득점 없이 비겼다.', '단단한 수비 싸움 끝에 0-0.']));
+    else L.push(pickR(r, ['지표도 결과도 팽팽했다. 공평한 무승부.', `주고받는 흐름 속에 ${ga}-${gb} 무승부로 끝났다.`]));
+  } else {
+    const wx = xg[W], lx = xg[Lz], gd = Math.abs(ga - gb);
+    if (lx - wx >= .5) L.push(`${josa(tn(Lz), '이', '가')} xG ${f1(lx)}로 앞섰지만, ${josa(tn(W), '이', '가')} 적은 기회를 효율적으로 살려 이겼다.`);
+    else if (pos[W] <= 42 && sh[W] < sh[Lz]) L.push(`점유율은 ${tn(Lz)} ${pos[Lz]}%. ${josa(tn(W), '은', '는')} 공을 내주고 역습으로 승리를 가져갔다.`);
+    else if (gd >= 3 || (wx - lx >= 1.5 && sh[W] >= sh[Lz] * 1.6)) L.push(`${josa(tn(W), '이', '가')} 슈팅 ${sh[W]}개, xG ${f1(wx)}로 경기를 지배하며 완승을 거뒀다.`);
+    else L.push(pickR(r, [`${josa(tn(W), '이', '가')} 근소하게 앞선 흐름을 끝까지 지켜 ${ga}-${gb}로 이겼다.`, `팽팽한 승부에서 ${josa(tn(W), '이', '가')} 한 끗 차이로 웃었다.`]));
+    if (trailed[W]) L.push(`${josa(tn(W), '은', '는')} 끌려가던 경기를 뒤집은 역전승이다.`);
+    if (decider && !decider.et && decider.m >= 85) L.push(`${decider.m}분 ${nm(decider.p)}의 골이 승부를 갈랐다.`);
+  }
+  const conc = [gb, ga];
+  for (const sd of [0, 1]) { const sv = T[1 - sd].sav || 0; if (conc[sd] === 0 && sv >= 4) { const gk = (d.ln[sd] || []).find(x => x.start); L.push(`${tn(sd)} 골키퍼${gk ? ' ' + nm(gk.id) : ''}의 선방이 무실점을 지켰다.`); } }
+  if (big[0] + big[1] >= 4 && Math.abs(big[0] - big[1]) >= 2) { const hb = big[0] > big[1] ? 0 : 1; L.push(`빅 찬스는 ${tn(hb)} ${big[hb]}회, ${tn(1 - hb)} ${big[1 - hb]}회.`); }
+  // 최고 평점
+  let mvp = null; for (let sd = 0; sd < 2; sd++) for (const x of d.ln[sd] || []) if (x.rt && (!mvp || x.rt > mvp.rt)) mvp = { id: x.id, rt: x.rt, s: sd };
+  if (mvp) L.push(`최고 평점은 ${nm(mvp.id)} (${mvp.rt.toFixed(1)}).`);
+  return rows.concat(L);
 }
 
 // it: 티커 항목 배열에 해설(cm)·경기 전 소개(intro)를 더한다
@@ -83,6 +127,8 @@ U.tkExtra = function (it, X) {
       const [a80, b80] = sc(80); add(freeMin(80, 85), a80 === b80 ? '남은 10분, 균형을 깰 한 방이 필요하다.' : `${josa(tn(a80 > b80 ? 1 : 0), '이', '가')} 총공세에 나선다. ${josa(tn(a80 > b80 ? 0 : 1), '은', '는')} 걸어 잠근다.`, a80 === b80 ? null : (a80 > b80 ? 1 : 0));
       add(90, `추가 시간은 ${2 + Math.floor(r() * 5)}분.`, null, .1); }
   }
+  // 경기 종료 요약 (종료 알림 바로 뒤)
+  { const rows = summary(X, r); if (rows) it.push({ k: 'intro', h: '경기 요약', rows, m: end, ord: 6, t0: (end || 90) + .06 }); }
   // 코너킥·반칙·오프사이드 (기록된 수만큼, 반 안에서 고르게)
   if (HH) for (let hh = 0; hh < 2; hh++) for (const sd of [0, 1]) {
     const T = HH[hh][sd] || {}, lo = hh ? 47 : 2, hi = hh ? 89 : 44;

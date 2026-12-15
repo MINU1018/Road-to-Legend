@@ -398,9 +398,11 @@ U.pfCareer = function (s, pid, P, path, seasons) {
     const y = sn.live ? w.year - 2000 : sn.y, by = new Map();
     for (const it of its) { const key = it.youth ? it.club + '|Y' : it.club; const k = by.get(key) || { a: 0, g: 0, as: 0, rs: 0, ra: 0, loan: 0, cid: it.club, yth: it.youth ? (it.ylab || '유스') : '' }; k.a += it.apps || 0; k.g += it.g || 0; k.as += it.a || 0; if (it.rt != null && it.apps) { k.rs += it.rt * it.apps; k.ra += it.apps; } if (it.nd) k.nd = 1; if (it.loan) k.loan = 1; by.set(key, k); }
     const cl = [...by.keys()].sort((p, q) => (by.get(p).yth ? 1 : 0) - (by.get(q).yth ? 1 : 0) || pIdx(by.get(q).cid, y) - pIdx(by.get(p).cid, y));
+    const sr0 = sRows.length;
     for (const key of cl) { const k = by.get(key), id = k.cid, pi = pIdx(id, y), ln = k.loan || (pi >= 0 && path[pi].loan);
       const dz = v => k.nd && !k.a ? '-' : v;
       sRows.push(h('div', { class: 'pfcr s4' + (ln ? ' loan' : '') }, tcr(id, 20), h('div', null, h('b', { class: w.clubs[id] ? 'lnk' : '', onclick: () => { if (w.clubs[id]) U.openClub(id); } }, tnm(id)), ln ? h('span', { class: 'segtag loan' }, '임대') : null, k.yth ? h('span', { class: 'segtag' }, k.yth) : null, h('small', { class: 'mute' }, sn.live ? sn.label : sn.pre ? sn.label : sn.wl)), h('span', null, dz(k.a)), h('span', null, dz(k.g)), h('span', null, dz(k.as)), h('span', null, k.ra ? U.rt2(k.rs / k.ra) : '-'))); }
+    if (sRows.length - sr0 > 1) { const g = sRows.splice(sr0); sRows.push(h('div', { class: 'pfcrg' }, ...g)); } // v79.5: 한 시즌 두 구단 → 한 묶음 안에 위아래로
   }
   // 시즌별 차트용: 클럽 경기 합계 (오래된 순)
   const chL = []; for (const sn of seasons) { const its = sn.items.filter(it => it.club && it.cat !== 'nt' && !it.nd && !it.youth); if (!its.length) continue; const y = sn.live ? w.year - 2000 : sn.y; const a = its.reduce((q, it) => q + (it.apps || 0), 0), rated = its.filter(it => it.rt != null), ra = rated.reduce((q, it) => q + it.apps, 0), rs = rated.reduce((q, it) => q + it.rt * it.apps, 0);
@@ -445,7 +447,7 @@ U.pfTrophies = function (s, pid, P, seasons) {
   if (pre) for (const t of pre) { const k = w.clubs[t.cid] || {}, nat = (w.lg[k.lg] || {}).nation || k.nat; add(t.cid, crest(w.clubs[t.cid] || null, 22), k.name, C.natName(nat), t.name, C.calType && C.calType(nat) === 'cy' ? String(t.y) : C.wLabel(t.y)); }
   if (!by.size) return null;
   return h('div', { class: 'sec' }, h('h3', null, '트로피'), h('div', { class: 'in pftr' }, ...[...by.values()].map(g => h('div', { class: 'pftg' }, h('div', { class: 'pftgh' + (g.key === 'nat' && P && P.nat || w.clubs[g.key] ? ' lnk' : ''), onclick: () => { if (g.key === 'nat') { if (P && P.nat) U.openNat(P.nat); } else if (w.clubs[g.key]) U.openClub(g.key); } }, g.crestEl, h('div', null, h('b', null, g.title), g.sub ? h('small', { class: 'mute' }, g.sub) : null)),
-    ...[...g.list.values()].map(t => h('div', { class: 'pftr1' + ([...new Set(t.ys)].length > 3 ? ' lng' : '') }, h('b', null, [...new Set(t.ys)].length), U.trophy ? U.trophy('cup', 14, '#f2c14e') : '🏆', h('span', null, t.n), h('small', { class: 'mute' }, `(${[...new Set(t.ys)].join(', ')})`)))))));
+    ...[...g.list.values()].map(t => h('div', { class: 'pftr1' + ([...new Set(t.ys)].length > 3 ? ' lng' : '') }, h('b', null, [...new Set(t.ys)].length), U.trophy ? U.trophy('cup', 14, '#f2c14e') : '🏆', U.compIco ? U.compIco(String(t.n).replace(/\s*(우승|준우승)$/, ''), 15) : null, h('span', null, t.n), h('small', { class: 'mute' }, `(${[...new Set(t.ys)].join(', ')})`)))))));
 };
 
 // ---------- 소개 ----------

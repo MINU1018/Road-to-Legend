@@ -146,7 +146,7 @@ function front(s, D, T) {
       h('span', { class: 'pcflag' }, U.flag ? U.flag(s.p.nat, 38) : null), cl && U.crest ? h('span', { class: 'pccrest' }, U.crest(cl, 42)) : null),
     h('div', { class: 'pcname' }, nm(s)),
     h('div', { class: 'pcsix' }, ...D.six.map(([k, v]) => h('div', null, h('b', null, String(Math.round(v))), h('span', null, k)))), // 크게 볼 때는 3 × 2
-    h('div', { class: 'pcfoot' }, h('span', null, D.sp ? D.sp.ko : T.l), h('i'), h('span', null, D.label)),
+    h('div', { class: 'pcfoot' }, h('span', null, D.sp ? D.sp.ko : T.l), D.comp ? h('img', { class: 'pccomp' + (D.comp.dark ? ' dk' : ''), src: D.comp.url, alt: '' }) : h('i'), h('span', null, D.label)),
     ...LY.slice(3));
 }
 // 뒷면 — 나이를 함께 적고, 입단·떠날 때 OVR 줄은 없앤다 (시즌마다 카드가 나오므로)
@@ -379,20 +379,20 @@ function allLogs(s) {
 const natOf = (s, cid) => { const c = s.w.clubs[cid]; return c ? ((s.w.lg[c.lg] || {}).nation || c.nat) : null; };
 function specials(s) {
   const out = [];
-  const push = (x, r) => out.push(Object.assign({ club: r.club, sy: r.y }, x));
+  const push = (x, r) => out.push(Object.assign({ club: r.club, sy: r.y, cn: r.cn, lgId: r.lgId }, x));
   for (const r of s.hist || []) {
-    for (const t of r.trophies || []) push({ k: t.k, t: trTxt(t), y: t.y || r.label || r.y }, r);
+    for (const t of r.trophies || []) push({ k: t.k, t: trTxt(t), y: t.y || r.label || r.y, tro: 1, lgId: r.lgId }, r);
     for (const a of r.awards || []) push({ k: a.k, t: trTxt(a), v: a.v, o: a.o, y: a.y || r.label || r.y }, r);
     if (r.ballon && r.ballon <= 10) push({ k: 'ballon', t: r.ballon === 1 ? '발롱도르 수상' : `발롱도르 ${r.ballon}위`, y: r.label || r.y, top: r.ballon }, r);
   }
-  const ss = s.ss; if (ss && s.car) { const r = { club: ss.club || s.car.club, y: s.w.year, label: ss.label }; for (const t of ss.trophies || []) push({ k: t.k, t: trTxt(t), y: ss.label || s.w.year, cur: 1 }, r); for (const a of (ss.mAw || []).concat(ss.awards || [])) push({ k: a.k, t: trTxt(a), v: a.v, o: a.o, y: ss.label || s.w.year, cur: 1 }, r); }
+  const ss = s.ss; if (ss && s.car) { const r = { club: ss.club || s.car.club, y: s.w.year, label: ss.label }; for (const t of ss.trophies || []) push({ k: t.k, t: trTxt(t), y: ss.label || s.w.year, cur: 1, tro: 1 }, r); for (const a of (ss.mAw || []).concat(ss.awards || [])) push({ k: a.k, t: trTxt(a), v: a.v, o: a.o, y: ss.label || s.w.year, cur: 1 }, r); }
   // 경기 기록
   const L = allLogs(s), capp = {}, cgl = {}, ntSeason = {}; let tg = 0, ta = 0, nta = 0, deb = 0, ntd = 0, ntg = 0;
   const clubNm = id => (s.w.clubs[id] || {}).name || '';
   const newR = x => s.rcal != null && x.d != null && x.d >= s.rcal; // v79: 평점 척도를 맞춘 뒤의 경기 (그 전 경기는 예전 기준)
   for (const x of L) {
     if (x.y || x.c === 'youth' || x.c === 'ntY' || !x.p) continue;
-    const r = { club: x.cl, y: x.sy }, vs = x.o ? `vs ${x.o}` : '';
+    const r = { club: x.cl, y: x.sy, cn: x.cn }, vs = x.o ? `vs ${x.o}` : '';
     if (x.c === 'nt') { nta++; ntSeason[x.sy] = (ntSeason[x.sy] || 0) + 1;
       if (!ntd) { ntd = 1; push({ k: 'ntdeb', t: 'A매치 데뷔', v: vs, d: x.d }, r); }
       if (x.g > 0 && !ntg) { ntg = 1; push({ k: 'ntgoal', t: 'A매치 첫 골', v: vs, d: x.d }, r); }
@@ -429,7 +429,7 @@ const baseT = t => String(t || '').replace(/\s*\((\d+)월\)\s*$/, '');
 const fmtMD = d => { if (d == null || !C.ymd) return ''; const [, m, dd] = C.ymd(d); return `${m}월 ${dd}일`; };
 function spGroup(s, raw) {
   const G = new Map(), res = [];
-  for (const x of raw) { if (x.k === 'ntc') { res.push(x); continue; } const gk = x.k + '|' + x.sy; let g = G.get(gk); if (!g) { g = { k: x.k, sy: x.sy, club: x.club, y: x.y, cur: x.cur || (s.ss && s.w && x.sy === s.w.year ? 1 : 0), mem: [], gkey: 'G|' + gk }; G.set(gk, g); res.push(g); } g.mem.push(x); if (x.club && !g.club) g.club = x.club; }
+  for (const x of raw) { if (x.k === 'ntc') { res.push(x); continue; } const gk = x.k + '|' + x.sy + (x.tro ? '|' + baseT(x.t) : ''); /* 우승 트로피는 대회마다 따로 */ let g = G.get(gk); if (!g) { g = { k: x.k, sy: x.sy, club: x.club, y: x.y, tro: x.tro, cn: x.cn, lgId: x.lgId, cur: x.cur || (s.ss && s.w && x.sy === s.w.year ? 1 : 0), mem: [], gkey: 'G|' + gk }; G.set(gk, g); res.push(g); } g.mem.push(x); if (x.club && !g.club) g.club = x.club; }
   for (const g of G.values()) {
     const M = g.mem, n = M.length, last = M[M.length - 1];
     g.t = n > 1 ? `${baseT(M[0].t)} ×${n}` : M[0].t; g.top = last.top; g.o = last.o; g.d = n === 1 ? last.d : undefined; g.n = n;
@@ -445,7 +445,7 @@ function spMigrate(s, groups) {
   const W = s.wc; if (!W) return; const M = W.spc = W.spc || {}, A = W.spArc = W.spArc || {}, T = W.spStk = W.spStk || {};
   for (const g of groups) {
     if (M[g.gkey]) continue;
-    const olds = g.mem.map(spKey), st = M[g.gkey] = { key: g.gkey, clubName: '' };
+    const olds = g.mem.map(spKey).concat(g.gkey !== 'G|' + g.k + '|' + g.sy ? ['G|' + g.k + '|' + g.sy] : []), st = M[g.gkey] = { key: g.gkey, clubName: '' };
     const src = olds.map(k => M[k]).find(x => x && x.img); // 직접 바꾼 사진 우선
     if (src) { for (const k of ['img', 'imgSrc', 'imgZ', 'imgX', 'imgY', 'imgB', 'imgG', 'imgCut', 'imgA', 'imgT', 'imgH', 'imgS', 'lg']) if (src[k] != null) st[k] = src[k]; }
     else if (g.cur) { const ph = s.p.photo || s.p.photoSrc; if (ph) { const B = W.spImg = W.spImg || {}; let hk = 0; for (let i = 0; i < ph.length; i += Math.max(1, Math.floor(ph.length / 4000))) hk = (hk * 31 + ph.charCodeAt(i)) >>> 0; const ik = 'i' + hk.toString(36) + '_' + ph.length.toString(36); if (!B[ik]) B[ik] = ph; st.imgK = ik; } }
@@ -455,6 +455,17 @@ function spMigrate(s, groups) {
 }
 const spKey = x => x.gkey || `${x.k}|${x.sy}|${x.t}${x.d ? '|' + x.d : ''}`;
 const spStore = (s, key) => { const W = s.wc; const M = W.spc = W.spc || {}; return M[key] = M[key] || { key, clubName: '' }; };
+// v79.5: 특별 카드의 대회 로고 — 우승은 대회 이름, 경기 카드는 그 경기 대회, 리그 시상은 그 시즌 리그
+const LGAW = ['potm', 'totw', 'tots', 'boot', 'gboot', 'poty', 'ypoty', 'yp', 'assist', 'gk', 'cs', 'mvp', 'best11'];
+function spComp(s, x) {
+  if (!U.compLogoUrl) return null; const t = String(x.t || '').replace(/\s*×\d+$/, '');
+  if (x.tro) { const nm = baseT(t).replace(/\s*(우승|준우승|정상)$/, ''); return U.compLogoUrl(nm) || (/리그|league/i.test(nm) && x.lgId ? U.compLogoUrl(x.lgId) : null); }
+  const mem = x.mem || [x], cns = [...new Set(mem.map(z => z.cn).filter(Boolean))];
+  if (cns.length === 1) { const L = U.compLogoUrl(cns[0]); if (L) return L; }
+  if (cns.length > 1) return null; // 여러 대회에 걸친 카드는 로고 없이
+  if (LGAW.includes(x.k) || /이달의|올해의|득점왕|도움왕|베스트|리그/.test(t)) { const r = (s.hist || []).find(z => z.y === x.sy && z.club === x.club), lg = (r && r.lgId) || x.lgId || ((s.w.clubs[x.club] || {}).lg); return lg ? U.compLogoUrl(lg) : null; }
+  return null;
+}
 const modeOf = L => { const c = {}; for (const v of L) if (v) c[v] = (c[v] || 0) + 1; return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || L[0]; };
 // v79.3: 특별 카드 포지션 — 경기 카드(이주의 팀·경기 최우수 등)는 그 경기에 선 자리, 이달의 상은 그 달 가장 많이 선 자리, 시즌 카드는 그 시즌 가장 많이 선 자리
 function spPos(s, x, r, cur) {
@@ -482,7 +493,7 @@ U.spData = function (s, i) {
   const photo = st.img || (st.imgK && s.wc.spImg && s.wc.spImg[st.imgK]) || (cur ? (s.p.photo || s.p.photoSrc) : photoAt(s, r.age, x.club));
   const NC = U.NATCOL && U.NATCOL[nat];
   const D = { i, n: L.length, now: cur, card: st, label: seasonL(x.sy), age: cur ? s.p.age : r.age, ovr, ovr0: ovr, pos: x.mem && x.mem.length > 1 ? modeOf(x.mem.map(z => spPos(s, z, r, cur))) : spPos(s, x.mem ? x.mem[0] : x, r, cur), club: ntk ? null : x.club, clubName: ntk ? `${C.natName ? C.natName(nat) : nat} 국가대표` : (cl.name || ''), c1: ntk ? (NC ? NC[0] : '#c8102e') : cl.c1, c2: cl.c2,
-    six, t: stt.t, tro: [], aw: [], ballon: 0, best: 0, type: 'special', photo, sp: { k: x.k, t: x.t, v: x.v || '', list: x.list || null, n: x.n || 1, en: th.en, ko: th.ko, cls: SPCLS(x.k), th }, key };
+    six, t: stt.t, tro: [], aw: [], ballon: 0, best: 0, type: 'special', photo, comp: spComp(s, x), sp: { k: x.k, t: x.t, v: x.v || '', list: x.list || null, n: x.n || 1, en: th.en, ko: th.ko, cls: SPCLS(x.k), th }, key };
   D.cut = !!(st.img && (st.imgCut || st.imgA)) || isAlphaUrl(photo); st.clubName = `${th.ko}`;
   return D;
 };
@@ -496,6 +507,7 @@ function mini(s, D, onclick) {
     D.photo ? h('img', { src: D.photo, alt: '', class: D.cut ? 'cut' : '' }) : h('i', null, String(s.p.name || '?').slice(0, 1)),
     h('em', null, nm(s).slice(0, 16)),
     h('div', { class: 'msx' }, ...D.six.map(([k, v]) => h('span', null, h('small', null, k), String(Math.round(v))))),
+    D.comp ? h('img', { class: 'mcomp' + (D.comp.dark ? ' dk' : ''), src: D.comp.url, alt: '' }) : null,
     h('u', null, `${D.sp ? D.sp.ko : T.l} · ${D.label}`));
 }
 // ---------- 카드팩 뜯기: 포장지 위쪽을 옆으로 밀거나 누르면 찢어지고, 빛 → 국기 → 포지션 → 엠블럼 → 카드 ----------

@@ -120,7 +120,7 @@ function leagueView(s, root) {
   // v60: 새 시즌이 개막하기 전(리그 첫 경기 전)에는 막 끝난 시즌을 기본으로 보여 준다
   const started = lb => lb !== LIVE || ((w.cal && w.cal.lg && w.cal.lg[v.lg]) || {}).ri > 0;
   if (!v.season || !opts.some(o => o[0] === v.season)) v.season = opts.length ? (opts.find(o => started(o[0])) || opts[0])[0] : null;
-  root.append(h('div', { class: 'wfilter' },
+  root.append(h('div', { class: 'wfilter' }, U.compIco && v.lg ? U.compIco(v.lg, 30) : null,
     sel(v.nat, nats.map(n => [n, C.natName(n)]), x => { v.nat = x; v.lg = null; v.season = null; rerender(); }),
     sel(v.lg, lgs.map(l => [l.id, `${l.tier}부 · ${l.name}`]), x => { v.lg = x; v.season = null; rerender(); }, true),
     opts.length ? sel(v.season, opts, x => { v.season = x; rerender(); }) : null));
@@ -639,8 +639,8 @@ U.pages.table = function () {
   // 바로 가기: 주요 리그·대회 (누르면 그 대회 화면으로)
   const w = s.w, lg1 = n => Object.values(w.lg).find(l => l.nation === n && l.tier === 1);
   const QK = [];
-  const myLg = C.leagueOf(s); if (myLg) QK.push({ t: '내 리그', ic: flag(myLg.nation, 14), on: v.mode === 'league' && v.lg === myLg.id, go: () => { v.mode = 'league'; v.nat = myLg.nation; v.lg = myLg.id; v.season = null; } });
-  for (const n of ['ENG', 'ESP', 'ITA', 'GER', 'FRA', 'KOR']) { const l = lg1(n); if (l && (!myLg || l.id !== myLg.id)) QK.push({ t: l.name, ic: flag(n, 14), on: v.mode === 'league' && v.lg === l.id, go: () => { v.mode = 'league'; v.nat = n; v.lg = l.id; v.season = null; } }); }
+  const myLg = C.leagueOf(s); if (myLg) QK.push({ t: '내 리그', ic: (U.compIco && U.compIco(myLg.id, 16)) || flag(myLg.nation, 14), on: v.mode === 'league' && v.lg === myLg.id, go: () => { v.mode = 'league'; v.nat = myLg.nation; v.lg = myLg.id; v.season = null; } });
+  for (const n of ['ENG', 'ESP', 'ITA', 'GER', 'FRA', 'KOR']) { const l = lg1(n); if (l && (!myLg || l.id !== myLg.id)) QK.push({ t: l.name, ic: (U.compIco && U.compIco(l.id, 16)) || flag(n, 14), on: v.mode === 'league' && v.lg === l.id, go: () => { v.mode = 'league'; v.nat = n; v.lg = l.id; v.season = null; } }); }
   for (const k of ['UCL', 'UEL', 'UECL']) if (C.COMPS[k]) QK.push({ t: C.COMPS[k].name.replace('UEFA ', ''), ic: U.trophy ? U.trophy('cont', 14) : null, on: v.mode === 'cont' && v.ck === k, go: () => { v.mode = 'cont'; v.ck = k; v.ckseason = null; } });
   QK.push({ t: '월드컵', ic: U.trophy ? U.trophy('nt', 14) : null, on: v.mode === 'intl' && v.ipick === 'WC', go: () => { v.mode = 'intl'; v.ipick = 'WC'; v.iy = null; } });
   root.append(h('div', { class: 'cquick' }, ...QK.map(q => h('button', { class: 'cqk' + (q.on ? ' on' : ''), onclick: () => { q.go(); rerender(); } }, q.ic, h('span', null, q.t)))));

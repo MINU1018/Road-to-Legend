@@ -243,6 +243,8 @@ U.openBell = btn => {
 };
 
 // ================= 경기 전 브리핑 =================
+// v79.5: 브리핑 대회 로고 키
+const bfKey = (s, f) => { const w = s.w, c = w.clubs[s.ss && s.ss.club], nat = c && w.lg[c.lg] ? w.lg[c.lg].nation : null; return f.k === 'L' ? (c && c.lg) : f.k === 'C' ? `C:${nat}:cup` : f.k === 'LC' ? `C:${nat}:lcup` : f.k === 'E' ? f.comp : null; };
 const KN = ss => ({ L: '리그', C: ss.cupName || '컵', LC: ss.lcupName || '리그컵', E: '대륙 대회', N: 'A매치', Y: '유스·리저브' });
 U.wcBrief = function (s) {
   if (!s || !s.wc || !s.ss || !s.w.cal || !(s.phase === 'h1' || s.phase === 'h2')) return null;
@@ -291,7 +293,7 @@ U.wcBrief = function (s) {
   return h('div', { class: 'panel brief' },
     h('div', { class: 'ph', style: { padding: '12px 16px' } }, h('b', null, '경기 전 브리핑'), h('span', { class: 'chip' + (dd <= 1 ? ' gold' : '') }, dTxt)),
     h('div', { style: { display: 'grid', gap: '8px', padding: '0 16px 14px' } },
-      h('div', { class: 'bfh' }, h('span', { class: 'chip' }, comp), h('span', { class: 'mute' }, `${fmtD(f.d)} · ${f.nat ? (f.stage || '대표팀') : [f.k === 'E' || f.k === 'C' || f.k === 'LC' ? f.stage : '', f.home == null ? '' : f.home ? '홈' : '원정'].filter(Boolean).join(' · ')}`), oppEl),
+      h('div', { class: 'bfh' }, h('span', { class: 'chip' }, U.compIco ? U.compIco(bfKey(s, f), 13) : null, comp), h('span', { class: 'mute' }, `${fmtD(f.d)} · ${f.nat ? (f.stage || '대표팀') : [f.k === 'E' || f.k === 'C' || f.k === 'LC' ? f.stage : '', f.home == null ? '' : f.home ? '홈' : '원정'].filter(Boolean).join(' · ')}`), oppEl),
       ...rows.filter(Boolean)));
 };
 

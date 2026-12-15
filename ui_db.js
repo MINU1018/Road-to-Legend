@@ -196,6 +196,7 @@ function compInfo(w, key, label, club) {
   return { name: key, cat: 'league' };
 }
 // 시즌 이름: 캘린더 리그(K리그·MLS 등) 구단은 '2027', 유럽식은 '2026/27'
+U.seasonLbl = seasonLbl; U.clubSeasonLbl = (w, cid, y) => clubSeasonLbl(w, cid, y);
 function clubSeasonLbl(w, cid, y) { const c = w.clubs[cid], L = c && c.lg && w.lg[c.lg], nat = L ? L.nation : c ? c.nat : ''; return C.calType && C.calType(nat) === 'cy' ? String(y + 2000) : seasonLbl(y + 2000); }
 function playerSeasons(w, P, live) {
   if (!P && !live) return [];
@@ -210,6 +211,9 @@ function playerSeasons(w, P, live) {
     const club = nt ? null : (sn.items.find(it => it.cat === 'league') || {}).club || null; const ci = compInfo(w, key, wl, club);
     sn.items.push({ key, cat: ci.cat, name: ci.name, club, apps: +apps, g: +g, a: +a, rt: +rt / 100, min: min == null || min === '' ? null : +min, cs: +cs || 0, mom: +mom || 0, nat: nt ? P.nat : null }); }
   const out = Object.values(by).sort((a, b) => a.y - b.y);
+  // v79.5: 리그 기록이 없는 시즌(컵·대륙 대회만 뛴 시즌)은 구단이 비어 이름·로고 없이 보이던 문제 — 가장 가까운 시즌의 리그 구단으로 채운다
+  { const lgY = out.map(sn => [sn.y, (sn.items.find(it => it.cat === 'league' && it.club) || {}).club]).filter(x => x[1]);
+    for (const sn of out) for (const it of sn.items) if (!it.club && it.cat !== 'nt' && lgY.length) { let best = null; for (const [y, cid] of lgY) if (!best || Math.abs(y - sn.y) < Math.abs(best[0] - sn.y) || (Math.abs(y - sn.y) === Math.abs(best[0] - sn.y) && y < sn.y)) best = [y, cid]; it.club = best[1]; it.clubGuess = 1; } }
   // 진행 중인 대회 (세계 달력)
   if (live && live.length) {
     const sn = { y: 9999, label: '', wl: 'live', items: [], live: 1 };
@@ -320,7 +324,7 @@ function playerView(s, root, pid) {
   for (const x of path) { const xc = w.clubs[x.cid]; if (xc && xc.parent && !x.youth) { x.youth = 1; x.b2 = 1; x.ylab = '2군'; } }
   const bdy = /^\d+$/.test(String(pid)) && G.FC27.P[+pid] ? G.FC27.P[+pid][9] : LP ? LP[3] : null;
   const P0age = y => bdy == null ? null : Math.floor((C.dayOf(y + 2000, 9, 1) - bdy) / 365.25);
-  let blk = null;
+  let blk = null, tblSec = null, abEl = null;
   if (U.pfSeason && seasons.length) { try { blk = U.pfSeason(s, pid, e, c, P, seasons); main.append(...blk.main); side.append(...blk.side); } catch (err) { console.error(err); } }
   if (U.pfCareer && path.length) side.append(U.pfCareer(s, pid, P, path, seasons));
   if (U.pfTrophies) { const tr = U.pfTrophies(s, pid, P, seasons); if (tr) side.append(tr); }
@@ -339,33 +343,39 @@ function playerView(s, root, pid) {
     // 한 시즌에 리그 구단이 둘 이상(겨울 이적·임대)이면 구단별로 줄을 나눈다. 뒤에 간 구단이 위 (최근 순)
     const segsOf = (sn, i) => {
       const lgs = nt ? [] : sn.items.filter(it => it.cat === 'league');
-      if (lgs.length <= 1) return [{ key: sn.y, items: sn.items.filter(pass), single: 1 }];
+      if (lgs.length <= 1) { const its = sn.items.filter(pass), cl = nt ? [] : [...new Set(its.filter(it => it.club).map(it => it.club))];
+        if (cl.length <= 1) return [{ key: sn.y, items: its, single: 1 }];
+        const so0 = seasonOrder[sn.y] || [], ix0 = cid => { const k = so0.lastIndexOf(cid); return k < 0 ? 99 : k; }; cl.sort((x, y) => ix0(x) - ix0(y));
+        return cl.map((cid, k) => ({ key: sn.y + '|' + cid, club: cid, items: its.filter(it => it.club === cid || (!it.club && k === cl.length - 1)) })); }
       const so = seasonOrder[sn.y] || [], ix = cid => { const k = so.lastIndexOf(cid); return k < 0 ? 99 : k; };
       const ord = lgs.slice().sort((x, y) => ix(x.club) - ix(y.club));
       return ord.map((L, k) => ({ key: sn.y + '|' + L.club + '|' + k, club: L.club, tag: L.loan ? '임대' : k > 0 && ord[k - 1].loan && !L.loan && L.apps ? '임대 복귀' : null,
         items: sn.items.filter(it => (it.cat === 'league' ? it === L : it.club === L.club) && pass(it)) }));
     };
     const segRows = []; seasons.forEach((sn, i) => segsOf(sn, i).forEach(sg => segRows.push(Object.assign({ sn }, sg))));
-    for (const sg of segRows.reverse()) {
-      const sn = sg.sn, items = sg.items; if (!items.length) continue;
-      // 게임 이전(TFMKT) 줄: 평점 없음, 2025/26은 기록 없음('-')
-      const t = items.reduce((a, it) => (a.apps += it.apps || 0, a.g += it.g || 0, a.a += it.a || 0, it.rt != null && it.apps ? (a.rs += it.rt * it.apps, a.ra += it.apps) : 0, a.min = it.min == null || a.min == null ? null : a.min + it.min, it.nd ? a.nd = 1 : 0, a), { apps: 0, g: 0, a: 0, rs: 0, ra: 0, min: 0 });
-      // 유스 경기는 시즌 줄에만 보이고 통산에는 넣지 않는다
-      const ty = items.filter(it => it.youth).reduce((a, it) => (a.apps += it.apps || 0, a.g += it.g || 0, a.a += it.a || 0, a), { apps: 0, g: 0, a: 0 });
-      tot.apps += t.apps - ty.apps; tot.g += t.g - ty.g; tot.a += t.a - ty.a; tot.rs += t.rs; tot.ra += t.ra; if (t.min == null) tot.minOk = false; else tot.min += t.min;
-      const open = d.open[sg.key];
-      const lgIt = items.find(it => it.cat === 'league') || sn.items.find(it => it.cat === 'league');
-      const who = nt ? [h('span', { class: 'cc' }, U.natCrest(P ? P.nat : '', 16), h('span', null, C.natName(P ? P.nat : '')))] : sg.single ? [...new Set(items.filter(it => it.club).map(it => it.club))].map(cid => clubLink(w, cid, 16)) : [clubLink(w, sg.club, 16)];
-      const tag = nt ? null : sg.single ? (lgIt && lgIt.loan ? '임대' : null) : sg.tag;
-      tb.append(h('tr', { class: 'click' + (open ? ' on' : '') + (sn.live ? ' live' : '') + (sg.single ? '' : ' segr'), onclick: () => { d.open[sg.key] = !open; stay(); } },
-        h('td', null, h('span', { class: 'mute' }, open ? '▾ ' : '▸ '), nt ? (sn.live ? '진행 중' : sn.wl) : sn.label), h('td', null, ...who, tag ? h('span', { class: 'segtag' + (/임대/.test(tag) ? ' loan' : '') }, tag) : null),
-        h('td', null, sn.age != null ? sn.age : sn.pre && P0age(sn.y) != null ? P0age(sn.y) : ''), h('td', null, sn.ovr != null ? sn.ovr : ''), h('td', null, dash(t, t.apps)), h('td', { class: 'mute' }, mfmt(t.min)), h('td', null, h('b', null, dash(t, t.g))), h('td', null, dash(t, t.a)), h('td', null, t.ra ? U.rt2(t.rs / t.ra) : '-')));
-      if (open) for (const it of items) tb.append(h('tr', { class: 'sub' + (it.pre ? '' : ' click'), title: it.pre ? '게임 이전 기록 (대회별 경기 목록 없음)' : '눌러서 경기 목록', onclick: it.pre ? null : () => compMatches(s, pid, it.live ? 'live' : sn.wl, it) },
-        h('td'), h('td', { colspan: 3 }, h('span', { class: 'cpt cp-' + ({ league: 'l', cup: 'c', cont: 'e', nt: 'n', all: 'l' })[it.cat] }, ({ league: '리그', cup: '컵', cont: '대륙', nt: '국가대표', all: '전체' })[it.cat]), ' ', it.name, it.club && it.cat !== 'league' ? h('span', { class: 'mute', style: { fontSize: '11px' } }, ` · ${C.TM ? C.TM.teamName(w, it.club) : (w.clubs[it.club] || {}).name || ''}`) : null),
-        h('td', null, it.apps == null ? '-' : it.apps), h('td', { class: 'mute' }, mfmt(it.min)), h('td', null, it.g == null ? '-' : it.g), h('td', null, it.a == null ? '-' : it.a), h('td', null, it.apps && it.rt != null ? U.rt2(it.rt) : '-')));
+    // v79.5: 한 시즌에 구단이 둘 이상이면 한 줄 안에서 구단·기록을 위아래로 쌓는다 (이름·로고가 붙어 보이거나 두 줄로 갈라지던 것)
+    const sumT = items => items.reduce((a, it) => (a.apps += it.apps || 0, a.g += it.g || 0, a.a += it.a || 0, it.rt != null && it.apps ? (a.rs += it.rt * it.apps, a.ra += it.apps) : 0, a.min = it.min == null || a.min == null ? null : a.min + it.min, it.nd ? a.nd = 1 : 0, a), { apps: 0, g: 0, a: 0, rs: 0, ra: 0, min: 0 });
+    const bySn = []; for (const sg of segRows) { const L = bySn[bySn.length - 1]; if (L && L.sn === sg.sn) L.segs.push(sg); else bySn.push({ sn: sg.sn, segs: [sg] }); }
+    for (const G0 of bySn.reverse()) {
+      const sn = G0.sn, segs = G0.segs.filter(sg => sg.items.length).reverse(); if (!segs.length) continue;
+      const T = segs.map(sg => sumT(sg.items));
+      segs.forEach((sg, i) => { const t = T[i], ty = sg.items.filter(it => it.youth).reduce((a, it) => (a.apps += it.apps || 0, a.g += it.g || 0, a.a += it.a || 0, a), { apps: 0, g: 0, a: 0 });
+        tot.apps += t.apps - ty.apps; tot.g += t.g - ty.g; tot.a += t.a - ty.a; tot.rs += t.rs; tot.ra += t.ra; if (t.min == null) tot.minOk = false; else tot.min += t.min; });
+      const multi = segs.length > 1, key = multi ? sn.y + '|m' : segs[0].key, open = d.open[key];
+      const whoOf = sg => { const items = sg.items, lgIt = items.find(it => it.cat === 'league') || sn.items.find(it => it.cat === 'league');
+        const who = nt ? [h('span', { class: 'cc' }, U.natCrest(P ? P.nat : '', 16), h('span', null, C.natName(P ? P.nat : '')))] : sg.single ? [...new Set(items.filter(it => it.club).map(it => it.club))].slice(0, 1).map(cid => clubLink(w, cid, 16)) : [clubLink(w, sg.club, 16)];
+        const tag = nt ? null : sg.single ? (lgIt && lgIt.loan ? '임대' : null) : sg.tag;
+        return h('div', { class: 'segln' }, ...who, tag ? h('span', { class: 'segtag' + (/임대/.test(tag) ? ' loan' : '') }, tag) : null); };
+      const col = f => multi ? h('div', { class: 'segst' }, ...segs.map((sg, i) => h('div', null, f(T[i])))) : f(T[0]);
+      tb.append(h('tr', { class: 'click' + (open ? ' on' : '') + (sn.live ? ' live' : '') + (multi ? ' segm' : ''), onclick: () => { d.open[key] = !open; stay(); } },
+        h('td', null, h('span', { class: 'mute' }, open ? '▾ ' : '▸ '), nt ? (sn.live ? '진행 중' : sn.wl) : sn.label), h('td', null, ...segs.map(whoOf)),
+        h('td', null, sn.age != null ? sn.age : sn.pre && P0age(sn.y) != null ? P0age(sn.y) : ''), h('td', null, sn.ovr != null ? sn.ovr : ''), h('td', null, col(t => dash(t, t.apps))), h('td', { class: 'mute' }, col(t => mfmt(t.min))), h('td', null, col(t => h('b', null, dash(t, t.g)))), h('td', null, col(t => dash(t, t.a))), h('td', null, col(t => t.ra ? U.rt2(t.rs / t.ra) : '-'))));
+      if (open) for (const sg of segs) { if (multi) tb.append(h('tr', { class: 'sub segh' }, h('td'), h('td', { colspan: 8 }, whoOf(sg)))); for (const it of sg.items) tb.append(h('tr', { class: 'sub' + (it.pre ? '' : ' click'), title: it.pre ? '게임 이전 기록 (대회별 경기 목록 없음)' : '눌러서 경기 목록', onclick: it.pre ? null : () => compMatches(s, pid, it.live ? 'live' : sn.wl, it) },
+        h('td'), h('td', { colspan: 3 }, h('span', { class: 'cpt cp-' + ({ league: 'l', cup: 'c', cont: 'e', nt: 'n', all: 'l' })[it.cat] }, ({ league: '리그', cup: '컵', cont: '대륙', nt: '국가대표', all: '전체' })[it.cat]), ' ', U.compIco ? U.compIco(it.name, 14) : null, it.name, it.club && it.cat !== 'league' && !multi ? h('span', { class: 'mute', style: { fontSize: '11px' } }, ` · ${C.TM ? C.TM.teamName(w, it.club) : (w.clubs[it.club] || {}).name || ''}`) : null),
+        h('td', null, it.apps == null ? '-' : it.apps), h('td', { class: 'mute' }, mfmt(it.min)), h('td', null, it.g == null ? '-' : it.g), h('td', null, it.a == null ? '-' : it.a), h('td', null, it.apps && it.rt != null ? U.rt2(it.rt) : '-'))); }
     }
     if (!tb.childNodes.length) tb.append(h('tr', null, h('td', { colspan: 9, class: 'mute', style: { textAlign: 'center', padding: '14px' } }, nt ? '국가대표 대회(월드컵·대륙 대회 본선) 출전 기록이 없습니다.' : '기록이 없습니다.')));
-    main.append(h('div', { class: 'sec' }, h('h3', null, nt ? '국가대표 기록' : '시즌별 기록', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, nt ? ' 월드컵·대륙 대회 본선 경기 (친선전·예선 제외)' : ' 클럽 경기만 (국가대표는 별도 탭) · 시즌을 누르면 대회별 · 대회를 누르면 경기 목록')),
+    main.append(tblSec = h('div', { class: 'sec' }, h('h3', null, nt ? '국가대표 기록' : '시즌별 기록', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, nt ? ' 월드컵·대륙 대회 본선 경기 (친선전·예선 제외)' : ' 클럽 경기만 (국가대표는 별도 탭) · 시즌을 누르면 대회별 · 대회를 누르면 경기 목록')),
       h('div', { class: 'in pfilt' }, h('div', { class: 'seg' }, ...CATS.map(([k, l]) => h('button', { class: d.pf === k ? 'on' : '', onclick: () => { d.pf = k; stay(); } }, l))),
         !nt && clubsOf.length > 1 ? h('select', { class: 'wsel', onchange: ev => { d.pc = ev.target.value; stay(); } }, h('option', { value: '' }, '전체 구단'), ...clubsOf.map(cid => { const o = h('option', { value: cid }, (C.TM ? C.TM.teamName(w, cid) : (w.clubs[cid] || {}).name) || cid); if (cid === d.pc) o.selected = true; return o; })) : null),
       h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc ptable' }, h('thead', null, h('tr', null, ...['시즌', nt ? '대표팀' : '구단', '나이', 'OVR', '경기', '출전시간', '골', '도움', '평점'].map(x => h('th', null, x)))), tb,
@@ -386,7 +396,10 @@ function playerView(s, root, pid) {
   if (TR !== null && tmOn) boots.unshift(...C.TM.preAwards(w, pid));
   if (boots.length) side.append(h('div', { class: 'sec' }, h('h3', null, '수상'), h('div', { class: 'in chg' }, ...boots.map(t => h('span', { class: 'chip gold' }, U.linkify(t))))));
   if (TR === undefined) main.prepend(h('div', { class: 'sec' }, h('div', { class: 'in mute', style: { fontSize: '12px' } }, '게임 이전 경력(Transfermarkt)을 불러오는 중…')));
-  if (U.pfAbout && (e || P)) main.append(U.pfAbout(s, pid, e, c, P, blk));
+  if (U.pfAbout && (e || P)) main.append(abEl = U.pfAbout(s, pid, e, c, P, blk));
+  // v79.5: 내 선수 프로필과 같은 순서 — 기본 정보 · 계약 · 선수 특성(능력치) · 이적 가치 · 시즌별 기록 · 이번 시즌 데이터
+  { const bm = blk ? blk.main : [], lead = [...main.children].filter(el => el !== abEl && el !== vcEl && el !== tblSec && !bm.includes(el));
+    main.replaceChildren(...lead, ...[abEl, vcEl, tblSec].filter(Boolean), ...bm.filter(el => el.isConnected || true)); }
   if (U.pfInjuries) { const inj = U.pfInjuries(s, pid, e, c, P); if (inj) side.append(inj); }
   // 모바일: 길게 늘이지 않고 탭으로 (개요 · 시즌 · 경력 · 부상). 데스크톱에서는 탭 막대를 숨기고 전부 보여 준다
   { const tabOf = el => { const t = (el.querySelector('h3') || {}).textContent || '';
