@@ -525,13 +525,13 @@ U.loadSave = async (o, prog) => { delete o.viewOnly; const say = t => { if (prog
   say('경기 기록 저장 중'); await flushCal(S, true); await flushArch(S, true); say('선수 기록 저장 중'); await psWrite(S.w.ps); C.psDirty = false;
   say('마무리 중'); await purgeChunks(); if (!(await writeSave(S))) throw new Error('기기 저장 공간이 부족합니다.'); await kvDel('ldg'); hasSave = true; U.go('game', S.mode === 'world' ? 'wsim' : 'career'); };
 // v62: 큰 저장을 받기 전에 지금 게임을 메모리에서 내린다 (두 커리어가 동시에 메모리에 올라가지 않게). 실패하면 새로고침해 기기 저장으로 돌아간다
-U.beginLoad = function (title) { clearTimeout(saveT); U.closeAll && U.closeAll(); document.querySelectorAll('.ov,.overlay,.ovbg').forEach(x => x.remove()); S = null; Object.keys(mxCache).forEach(k => delete mxCache[k]); Object.keys(txCache).forEach(k => delete txCache[k]); chCache.clear(); if (C._hd) C._hd.clear(); scr = 'loading'; U._ldTitle = title || '불러오는 중'; render(); return t => { const e = document.getElementById('ldmsg'); if (e) e.textContent = t; }; };
+U.beginLoad = function (title) { clearTimeout(saveT); if (U.navClear) U.navClear(); U.closeAll && U.closeAll(); document.querySelectorAll('.ov,.overlay,.ovbg').forEach(x => x.remove()); S = null; Object.keys(mxCache).forEach(k => delete mxCache[k]); Object.keys(txCache).forEach(k => delete txCache[k]); chCache.clear(); if (C._hd) C._hd.clear(); scr = 'loading'; U._ldTitle = title || '불러오는 중'; render(); return t => { const e = document.getElementById('ldmsg'); if (e) e.textContent = t; }; };
 U.loadFrom = async function (get, title) { const say = U.beginLoad(title); await new Promise(r => setTimeout(r, 30));
   try { const o = await get(say); say('적용하는 중'); await new Promise(r => setTimeout(r, 30)); await U.loadSave(o, say); toast('커리어를 불러왔습니다.'); }
   catch (e) { console.error(e); U.failLoad((e && e.message) || '불러오지 못했습니다'); } };
 U.failLoad = function (msg) { const e = document.getElementById('ldmsg'); if (e) e.textContent = msg + ' — 기기에 있던 저장으로 돌아갑니다.'; setTimeout(() => location.reload(), 2600); };
 U.clearSave = async () => { await purgeMx(S); S = null; await kvDel('save'); await purgeChunks(); await psClear(); hasSave = false; U.go('home'); };
-U.setTab = t => { tab = t; U._keepY = null; render(); scrollTo(0, 0); };
+U.setTab = t => { if (t !== tab && scr === 'game' && U.navPush && !(U._navT && Date.now() - U._navT < 120)) U.navPush(); tab = t; U._keepY = null; render(); scrollTo(0, 0); }; // v79.7: 탭을 옮길 때마다 지금 화면을 기록 → 어느 화면에서든 '← 뒤로'
 U.curTab = () => tab;
 U.setTabQuiet = t => { tab = t; };
 
@@ -985,6 +985,8 @@ function viewGame() {
   if (S && (S.wc || S.mode === 'world') && ['dc', 'rank', 'mfind'].includes(tab)) { U.st.statsK = tab; tab = 'stats'; } // v61 (v68: 관전 모드도)
   if (S && S.mode !== 'world' && tab === 'wsim') tab = 'career';
   const page = tab === 'career' ? viewHub() : tab === 'stats' ? statsPage() : tab === 'guide' ? guidePage() : U.pages[tab] ? U.pages[tab]() : h('div', { class: 'empty' }, '준비 중');
+  const dbOwn = tab === 'db' && U.st.db && U.st.db.view && U.st.db.view !== 'home'; // 선수·구단 화면은 자체 '뒤로'·'검색' 단추가 있다
+  if (!dbOwn && U.navDepth && U.navDepth() > 0 && page && page.nodeType === 1) page.prepend(h('div', { class: 'navbk' }, h('button', { class: 'btn ghost sm', onclick: () => U.navBack() }, '← 뒤로')));
   w.append(h('div', { class: 'shell' }, sideNav(false), h('main', { class: 'mainc' }, page)));
   if (U.wsRunBar) { const rb = U.wsRunBar(); if (rb) w.append(rb); }
   return w;

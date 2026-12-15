@@ -241,8 +241,10 @@ U.followSync = followSync;
 const WKEY = 'rtl-widgets';
 // v79: 위젯 v2 — 한 줄 순서 + 열 개수(PC·휴대폰 따로 1~4) + 위젯마다 크기(아이콘·보통·넓게·전체). 아이콘 크기는 정사각 타일로 누르면 그 화면으로
 const WDEF = [ // [열쇠, 이름, 기본 크기, 기본 켜짐, 설명, 옵션, 끌 수 없음]
-  ['act', '진행', 'f', 1, '시즌 진행·이적 결정 (끌 수 없음)', null, 1],
   ['card', '내 선수 카드', 'm', 1, 'OVR·포지션·역할·능력치·성격·감독', [['six', '능력치 막대', [[1, '보이기'], [0, '숨기기']]], ['per', '성격 칩', [[1, '보이기'], [0, '숨기기']]], ['mgr', '감독 줄', [[1, '보이기'], [0, '숨기기']]]]],
+  ['act', '진행', 'f', 1, '시즌 진행·이적 결정 (끌 수 없음)', null, 1],
+  ['cer', '대회 배너', 'f', 1, '시상식·대회 소식 배너', null],
+  ['hero', '대회 현황', 'l', 1, '진행 중인 국제 대회', null],
   ['brief', '경기 전 브리핑', 'm', 1, '다음 경기 상대·전력 비교', null],
   ['mine', '이번 시즌 내 경기', 'l', 1, '출전 기록 · 평점 (평점을 누르면 이유)', [['n', '경기 수', [[5, '5'], [8, '8'], [12, '12'], [20, '20']], 8], ['sum', '요약 칸', [[1, '보이기'], [0, '숨기기']]]]],
   ['agent', '에이전트', 's', 1, '에이전트 탭 바로가기', null],
@@ -257,14 +259,12 @@ const WDEF = [ // [열쇠, 이름, 기본 크기, 기본 켜짐, 설명, 옵션,
   ['next', '다음 경기', 'm', 0, '다음 일정 · 남은 날짜', [['n', '보여 줄 경기', [[1, '1경기'], [3, '3경기'], [5, '5경기']], 3]]],
   ['form', '최근 폼', 'm', 0, '최근 경기 평점 막대', [['n', '경기 수', [[5, '5'], [10, '10'], [15, '15']], 10], ['cmp', '대회', [['all', '전체'], ['lg', '리그만']]]]],
   ['stats', '시즌 기록 요약', 'm', 0, '이번 시즌 출전·골·도움·평점·출전 시간', [['cmp', '대회', [['all', '전체'], ['lg', '리그만']]], ['per90', '90분당 기록', [[0, '숨기기'], [1, '보이기']]]]],
-  ['cer', '대회 배너', 'f', 1, '시상식·대회 소식 배너', null],
   ['league', '리그 순위표', 'm', 1, '팔로우 리그 순위표', [['rows', '표시 팀 수', [[5, '5'], [8, '8'], [12, '12'], [20, '전체']], 8]]],
   ['news', '최신 뉴스', 'm', 1, '내 구단·리그 소식 먼저', [['n', '개수', [[3, '3'], [6, '6'], [10, '10']], 6]]],
   ['tx', '이적시장', 'l', 1, '이적시장 기간에만 보임', null],
   ['rel', '관계', 'm', 1, '팬·대표팀·가까운 동료', [['m', '동료 수', [[0, '없음'], [2, '2명'], [4, '4명'], [6, '6명']], 4]]],
   ['story', '스토리', 'm', 1, '라이벌·대표팀·명장면', null],
   ['life', '생활', 'm', 1, '재산·지원 인력·생활 단계', null],
-  ['hero', '대회 현황', 'l', 1, '진행 중인 국제 대회', null],
   ['day', '오늘의 경기', 'l', 1, '그날 열리는 경기', null],
   ['youth', '유스 리그', 'm', 1, '유스 시절 리그 순위·기록', null],
   ['follow', '팔로우', 'm', 1, '관심 구단·리그·국가', null],
@@ -276,22 +276,25 @@ const NOTILE = new Set(['act', 'cer', 'hero', 'day', 'youth', 'set', 'follow']);
 // v79.6: 위젯 v4 — 모듈 격자. 화면 가로 폭으로 휴대폰 4칸 · 태블릿 6칸 · PC 8칸, 한 칸은 정사각형 모듈.
 //  위젯마다 정해진 크기(가로×세로 모듈) 중에서만 고른다 — 자유롭게 늘리면 배치가 깨져서
 const WG = { m: { cols: 4, gap: 10 }, t: { cols: 6, gap: 12 }, d: { cols: 8, gap: 14 } };
-const FULLW = new Set(['act', 'cer', 'hero', 'day']); // 늘 맨 위 전체 폭 (격자 밖)
+const FULLW = new Set(['act', 'cer', 'hero', 'day']); // 넓은 위젯: 기본은 전체 폭, 격자 안에서 다른 위젯처럼 옮길 수 있다
 const TILEP = [[1, 1], [2, 1], [2, 2]];
 const WPRE = { card: [[2, 3], [3, 4], [4, 5]], brief: [[3, 4], [4, 3], [4, 4], [5, 4]], mine: [[4, 4], [4, 6], [5, 5], [6, 5], [8, 5]], next: [[2, 2], [3, 2], [4, 2]], form: [[3, 2], [4, 2]], stats: [[2, 2], [4, 2]],
   league: [[3, 5], [4, 5], [4, 6], [4, 7]], news: [[3, 4], [3, 5], [4, 4], [4, 5], [5, 4], [8, 4]], tx: [[4, 4], [4, 5], [6, 4], [8, 4]], rel: [[3, 3], [4, 3], [4, 4]], story: [[3, 3], [4, 3], [4, 4]], life: [[3, 3], [4, 3], [4, 4]],
-  youth: [[3, 3], [4, 3], [4, 4]], follow: [[3, 3], [4, 3], [4, 4]], set: [[3, 3], [4, 3], [4, 4]] };
+  youth: [[3, 3], [4, 3], [4, 4]], follow: [[3, 3], [4, 3], [4, 4]], set: [[3, 3], [4, 3], [4, 4]],
+  act: [[4, 6], [5, 6], [6, 6], [8, 6]], cer: [[4, 2], [6, 2], [8, 2]], hero: [[4, 4], [5, 4], [6, 4], [8, 4]], day: [[4, 6], [5, 6], [6, 6], [8, 6]] };
 const WDEF4 = { // 기본 크기 [휴대폰, 태블릿, PC]
   card: [[4, 5], [3, 4], [3, 4]], brief: [[4, 4], [3, 4], [5, 4]], mine: [[4, 6], [6, 5], [5, 5]], league: [[4, 6], [3, 5], [3, 5]], news: [[4, 5], [3, 5], [5, 4]], tx: [[4, 5], [6, 4], [4, 4]],
   next: [[2, 2], [2, 2], [2, 2]], form: [[4, 2], [4, 2], [4, 2]], stats: [[2, 2], [2, 2], [2, 2]], rel: [[4, 4], [3, 3], [4, 3]], story: [[4, 4], [3, 3], [4, 3]], life: [[4, 4], [3, 3], [4, 3]],
-  youth: [[4, 4], [3, 3], [4, 3]], follow: [[4, 4], [3, 3], [4, 3]], set: [[4, 4], [3, 3], [4, 3]] };
+  youth: [[4, 4], [3, 3], [4, 3]], follow: [[4, 4], [3, 3], [4, 3]], set: [[4, 4], [3, 3], [4, 3]],
+  act: [[4, 6], [6, 6], [5, 6]], cer: [[4, 2], [6, 2], [8, 2]], hero: [[4, 4], [6, 4], [8, 4]], day: [[4, 6], [6, 6], [8, 6]] };
 const wDev = () => { const x = G.innerWidth || 1200; return x <= 700 ? 'm' : x <= 1100 ? 't' : 'd'; };
 const DI = { m: 0, t: 1, d: 2 };
 const presetsOf = (k, dev) => { const P = (SHORT.has(k) ? TILEP : WPRE[k] || TILEP).map(([w, hh]) => [Math.min(w, WG[dev].cols), hh]); const seen = new Set(); return P.filter(x => { const q = x.join('x'); if (seen.has(q)) return false; seen.add(q); return true; }); };
 const wLoad = () => { let o = null; try { o = JSON.parse(localStorage.getItem(WKEY) || 'null'); } catch (e) { }
   if (o && o.v === 1) o = { v: 2, order: ['act'].concat(o.L.filter(k => k !== 'act'), o.R), size: {}, off: o.off || {}, opt: o.opt || {} };
   if (o && (o.v === 2 || o.v === 3)) o = { v: 4, order: o.order || [], off: o.off || {}, opt: o.opt || {}, g: { m: {}, t: {}, d: {} } }; // 예전 순서·켜고 끄기·옵션은 그대로, 크기는 새 기본값
-  o = o && o.v === 4 ? o : { v: 4, order: [], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } };
+  if (o && o.v === 4) { o.v = 5; const a = o.order.indexOf('act'), c = o.order.indexOf('card'); if (a >= 0 && c > a) { o.order.splice(c, 1); o.order.splice(a, 0, 'card'); } } // v79.7: 넓은 위젯도 격자 안으로, 기본 순서는 프로필 → 진행
+  o = o && o.v === 5 ? o : { v: 5, order: [], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } };
   o.order = o.order.filter(k => WD[k]); const placed = new Set(o.order);
   for (const d of WDEF) if (!placed.has(d[0])) { o.order.push(d[0]); if (!d[3] && !(d[0] in o.off)) o.off[d[0]] = 1; }
   o.g = Object.assign({ m: {}, t: {}, d: {} }, o.g || {}); delete o.off.act; return o; };
@@ -304,7 +307,7 @@ const wSz = (k, dev) => { const P = presetsOf(k, dev), v = WS.g[dev] && WS.g[dev
   const D = WDEF4[k]; if (D) { const d0 = [Math.min(D[DI[dev]][0], WG[dev].cols), autoH(k) ? 0 : D[DI[dev]][1]]; return d0; } return [1, 1]; };
 const wSize = k => { const [gw, gh] = wSz(k, wDev()); return gh && gw * gh <= 4 && gh <= 2 ? 's' : 'm'; };
 U.wOpt = (k, o, d) => { const v = (WS.opt[k] || {})[o]; if (v != null) return v; const def = (WD[k][5] || []).find(x => x[0] === o); return def ? (def[3] != null ? def[3] : def[2][0][0]) : d; };
-U.widgetsReset = () => { WS = { v: 4, order: [], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } }; wSave(); WS = wLoad(); };
+U.widgetsReset = () => { WS = { v: 5, order: [], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } }; wSave(); WS = wLoad(); };
 // 새 위젯들
 function nextW(s) {
   const ss = s.ss; if (!ss) return null; const today = s.w.cal ? s.w.cal.d : 0, n = +U.wOpt('next', 'n');
@@ -456,11 +459,10 @@ U.wcHub = function () {
     news: () => { const nm = U.newsMini ? U.newsMini(s, +U.wOpt('news', 'n')) : null; return nm ? h('div', { class: 'prof' }, nm) : null; },
     tx: () => (s.phase === 'h1' || s.phase === 'h2') && w.cal && U.txPanel && C.txWindowAt(w.cal.d) ? h('div', { class: 'panel', style: { overflow: 'hidden' } }, U.txPanel(s, { my: s.ss.club, compact: true, sel: U.st.txSel, onSel: d => { U.st.txSel = d; U.stay(); } })) : null
   };
-  // v79.6: 모듈 격자 — 전체 폭 위젯(진행·축하·기록·하루)은 위에, 나머지는 가로×세로 모듈
+  // v79.6: 모듈 격자 (v79.7: 진행·배너도 격자 안 — 모두 끌어서 옮긴다)
   const dev = wDev(), P = WG[dev], ED = !!U.st.wgEdit;
-  for (const k of WS.order) { if (WS.off[k] || !FULLW.has(k)) continue; const x = B[k] ? safe(B[k]) : null; if (x && x.nodeType === 1) { x.dataset.box = k; hub.append(h('div', { class: 'wgfull' }, x)); } }
   const grid = h('div', { class: 'wgrid v4' + (ED ? ' edit' : ''), style: { '--cols': P.cols, '--wg': P.gap + 'px' } });
-  for (const k of WS.order) { if (WS.off[k] || FULLW.has(k)) continue; const [gw, gh] = wSz(k, dev), small = SHORT.has(k) || (gh && gh <= 2 && gw <= 2 && tileDef(s, k));
+  for (const k of WS.order) { if (WS.off[k]) continue; const [gw, gh] = wSz(k, dev), small = SHORT.has(k) || (gh && gh <= 2 && gw <= 2 && tileDef(s, k));
     if (k === 'tx' && !((s.phase === 'h1' || s.phase === 'h2') && w.cal && C.txWindowAt(w.cal.d))) { if (!ED) continue; }
     let x = small ? safe(() => tileEl(s, k)) : B[k] ? safe(B[k]) : null;
     if (!x || x.nodeType !== 1) { if (!ED) continue; x = h('div', { class: 'panel wgph' }, h('div', { class: 'ph' }, h('b', null, WD[k][1])), h('div', { class: 'mute', style: { padding: '0 16px 14px', fontSize: '12px' } }, '지금은 보여 줄 내용이 없습니다.')); }

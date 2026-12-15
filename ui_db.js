@@ -11,7 +11,7 @@ const NAV = [];
 const snap = () => { const d = db(); const ovs = U.ovSnap ? U.ovSnap() : []; const ov = ovs.length ? ovs : (U._ov || (U._ovClosed && Date.now() - U._ovClosed.t < 1500 ? U._ovClosed.fn : null));
   return { tab: U.curTab(), view: d.view, id: d.id, q: d.q, wv: st.wv ? Object.assign({}, st.wv) : null, wsv: st.wsv ? Object.assign({}, st.wsv) : null, nv: st.nv ? Object.assign({}, st.nv) : null, y: scrollY, ov }; };
 // v53: 지금 화면(열린 팝업 포함)을 기록하고 팝업을 닫은 뒤 이동 — 뒤로 가기(버튼·브라우저·휴대폰)로 그대로 돌아온다
-const navPush = (same) => { const cur = snap(); if (!same) NAV.push(cur); if (NAV.length > 40) NAV.shift(); if (U.ovCloseSoft) U.ovCloseSoft(); U._ovClosed = null; U._ov = null; if (U.histArm) U.histArm(); };
+const navPush = (same) => { U._navT = Date.now(); const cur = snap(); if (!same) NAV.push(cur); if (NAV.length > 40) NAV.shift(); if (U.ovCloseSoft) U.ovCloseSoft(); U._ovClosed = null; U._ov = null; if (U.histArm) U.histArm(); };
 U.navPush = () => navPush(false);
 const go = (view, id) => { const d = db(); navPush(U.curTab() === 'db' && d.view === view && d.id === id && !(U.ovSnap && U.ovSnap().length)); d.view = view; d.id = id; U.setTab('db'); };
 const reopen = f => {
@@ -27,6 +27,7 @@ U.navBack = () => {
   if (e.ov) setTimeout(() => reopen(e.ov), 30);
 };
 U.navDepth = () => NAV.length;
+U.navClear = () => { NAV.length = 0; };
 U.openPlayer = pid => go('player', String(pid));
 U.openClub = id => go('club', id);
 U.openNat = code => go('nat', code);
