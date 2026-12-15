@@ -313,10 +313,12 @@ function parentOf(c) {
     for (const id in w.clubs) { const x = w.clubs[id]; if (x.parent || id === 'NED_WII') continue; const m = /^(.+?) (B|II|U2[0-9]|U1[0-9]|카스티야|아틀레틱)$/.exec(x.name) || /^용 (.+)$/.exec(x.name); if (!m) continue; const p = byName.get(x.nat + '|' + m[1]); if (p && p !== id) PMAP.m[id] = p; } }
   return PMAP.m[c.id] || null;
 }
+// v79.6: 어두운 구단 로고는 다크 모드에서 흰 테두리(획)를 둘러 보이게
+let DKS = null; const DKC = c => { if (!c) return false; if (!DKS) DKS = new Set(G.TC_LOGODARK || []); const id = c.id || c.club; return DKS.has(id) || (!(C.logos && C.logos.club(id)) && DKS.has(parentOf(c))); };
 function crest(c, size = 32) {
   let lg = c && C.logos && C.logos.club(c.id || c.club);
   if (!lg && c && C.logos) { const p = parentOf(c); if (p) lg = C.logos.club(p); }
-  if (lg) return svg(`<svg width="${size}" height="${Math.round(size * 1.1)}" viewBox="0 0 40 44" aria-hidden="true"><image href="${lg}" x="0" y="2" width="40" height="40" preserveAspectRatio="xMidYMid meet"/></svg>`);
+  if (lg) return svg(`<svg${DKC(c) ? ' class="lgdk"' : ''} width="${size}" height="${Math.round(size * 1.1)}" viewBox="0 0 40 44" aria-hidden="true"><image href="${lg}" x="0" y="2" width="40" height="40" preserveAspectRatio="xMidYMid meet"/></svg>`);
   if (!c) return svg(`<svg width="${size}" height="${size}" viewBox="0 0 40 44"><path d="M20 2 37 8v14c0 11-8 17-17 20C11 39 3 33 3 22V8z" fill="#333a46"/><text x="20" y="27" font-size="11" text-anchor="middle" fill="#9aa3b2" font-family="Barlow Condensed" font-weight="700">FA</text></svg>`);
   const c1 = c.c1 || '#444', c2 = c.c2 || '#ddd';
   const tc = lum(c1) > .62 ? '#111' : '#fff';
@@ -1446,13 +1448,18 @@ function compTag(comp, name, stage) {
 U.compTag = compTag; U.COMPCLS = COMPCLS;
 // v79.5: 대회·리그 로고 (comp_pack.js) — ID('ENG1'·'C:ENG:cup')나 한글 이름('프리미어리그'·'FA컵')으로 찾는다. 없으면 null
 let CNM = null;
-const CUPNM = { 'FA컵': 'C:ENG:cup', 'EFL컵': 'C:ENG:lcup', '카라바오컵': 'C:ENG:lcup', '코파 델 레이': 'C:ESP:cup', '코파 이탈리아': 'C:ITA:cup', 'DFB 포칼': 'C:GER:cup', '쿠프 드 프랑스': 'C:FRA:cup', '일왕배': 'C:JPN:cup' };
+const CUPNM = { '카라바오컵': 'C:ENG:lcup', 'UEFA 챔피언스리그': 'K:UCL', 'UEFA 유로파리그': 'K:UEL', 'UEFA 컨퍼런스리그': 'K:UECL', 'AFC 챔피언스리그 엘리트': 'K:ACL', 'AFC 챔피언스리그': 'K:ACL', '코파 리베르타도레스': 'K:LIB', '코파 수다메리카나': 'K:SUD', 'CONCACAF 챔피언스컵': 'K:CCC',
+  'FIFA 월드컵': 'I:WC', '월드컵': 'I:WC', 'UEFA 유로': 'I:EURO', '유로': 'I:EURO', 'AFC 아시안컵': 'I:ASIA', '아시안컵': 'I:ASIA', '아프리카 네이션스컵': 'I:AFCON', 'CONCACAF 골드컵': 'I:GOLD', '골드컵': 'I:GOLD', '코파 아메리카': 'I:COPA', 'UEFA 네이션스리그': 'I:UNL', '네이션스리그': 'I:UNL' };
+const KABBR = { UCL: 'K:UCL', UEL: 'K:UEL', UECL: 'K:UECL', ACL: 'K:ACL', LIB: 'K:LIB', SUD: 'K:SUD', CCC: 'K:CCC', WC: 'I:WC', EURO: 'I:EURO', ASIA: 'I:ASIA', AFCON: 'I:AFCON', GOLD: 'I:GOLD', COPA: 'I:COPA', UNL: 'I:UNL' };
 U.compKey = x => {
   const P = G.TC_COMPLOGO; if (!P || !x) return null; x = String(x);
-  const id0 = x.replace(/^(C:[A-Z]+:l?cup):\d+$/, '$1'); if (P.id[id0]) return id0;
+  const yr = (/(20\d\d)/.exec(x) || [])[1];
+  let id0 = x.replace(/^(C:[A-Z]+:l?cup):\d+$/, '$1').replace(/^([KI]):([A-Z]+)\b.*$/, '$1:$2'); if (KABBR[id0]) id0 = KABBR[id0];
+  if (/^I:(WC|EURO)$/.test(id0) && yr && P.id[id0 + yr]) return id0 + yr;
+  if (P.id[id0]) return id0;
   for (const pre in P.pre) if (id0.startsWith(pre)) return id0;
-  if (!CNM) { CNM = Object.assign({}, CUPNM); for (const L of [].concat((G.FC27 || {}).leagues || [], (G.TC_EXT || {}).leagues || [])) if (L && L.name && L.id) CNM[L.name] = L.id; }
-  const nm = x.split(' · ')[0].trim(); if (CNM[nm]) return CNM[nm];
+  if (!CNM) { CNM = Object.assign({}, CUPNM); for (const n in C.CUPNAME || {}) CNM[C.CUPNAME[n]] = 'C:' + n + ':cup'; for (const n in C.LCUPNAME || {}) CNM[C.LCUPNAME[n]] = 'C:' + n + ':lcup'; for (const L of [].concat((G.FC27 || {}).leagues || [], (G.TC_EXT || {}).leagues || [])) if (L && L.name && L.id) CNM[L.name] = L.id; }
+  const nm = x.split(' · ')[0].replace(/\s*20\d\d(\/\d\d)?\s*/g, ' ').replace(/\s*(우승|준우승)$/, '').trim(); if (CNM[nm]) { const k = CNM[nm]; return /^I:(WC|EURO)$/.test(k) && yr && P.id[k + yr] ? k + yr : k; }
   const base = nm.replace(/\s*[A-Z]조$/, '').trim(); for (const k in CNM) if (k.replace(/\s*[A-Z]조$/, '').trim() === base) return CNM[k];
   return null;
 };

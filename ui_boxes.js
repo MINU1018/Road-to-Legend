@@ -23,6 +23,7 @@ function headOf(box) {
 const titleOf = hd => { const c = hd.cloneNode(true); c.querySelectorAll('button, .foldb, .gripb, select, input, .seg').forEach(x => x.remove()); return norm(c.textContent); };
 // ---------- 접기 ----------
 function addFold(box) {
+  if (box.closest && box.closest('.wgrid.v4')) return; // v79.6: 홈 위젯 격자는 접기 대신 크기로
   const hd = headOf(box); if (!hd || hd.dataset.fx) return;
   const t = titleOf(hd); if (!t) return;
   hd.dataset.fx = '1';

@@ -273,27 +273,38 @@ const WDEF = [ // [열쇠, 이름, 기본 크기, 기본 켜짐, 설명, 옵션,
 const WD = Object.fromEntries(WDEF.map(x => [x[0], x]));
 const SZ = [['s', '아이콘'], ['m', '보통'], ['l', '넓게'], ['f', '전체']];
 const NOTILE = new Set(['act', 'cer', 'hero', 'day', 'youth', 'set', 'follow']); // 아이콘으로 줄일 수 없는 위젯
-// v79.5: 위젯 v3 — 자유 격자 (PC 12칸·휴대폰 4칸, 줄 높이 고정). 위젯마다 [가로 칸, 세로 줄] (세로 0 = 내용에 맞춤)
-//  편집 모드: 홈에서 끌어서 옮기기 · 테두리 당겨 크기 · ✕ 숨기기 · '위젯 추가'에서 + 로 다시 넣기
-const WG = { d: { cols: 12, ru: 64, gap: 16 }, m: { cols: 4, ru: 56, gap: 12 } };
-const WDEFSZ = { act: [[12, 0], [4, 0]], cer: [[12, 0], [4, 0]], hero: [[12, 0], [4, 0]], day: [[12, 0], [4, 0]],
-  card: [[4, 6], [4, 6]], brief: [[4, 4], [4, 4]], mine: [[8, 8], [4, 9]], next: [[4, 4], [4, 4]], form: [[4, 4], [4, 4]], stats: [[4, 3], [4, 3]],
-  league: [[4, 7], [4, 7]], news: [[4, 7], [4, 7]], tx: [[8, 7], [4, 7]], rel: [[4, 6], [4, 6]], story: [[4, 5], [4, 5]], life: [[4, 5], [4, 5]],
-  youth: [[6, 6], [4, 6]], follow: [[6, 5], [4, 5]], set: [[4, 5], [4, 5]] };
-const wDev = () => (G.innerWidth || 1200) <= 700 ? 'm' : 'd';
+// v79.6: 위젯 v4 — 모듈 격자. 화면 가로 폭으로 휴대폰 4칸 · 태블릿 6칸 · PC 8칸, 한 칸은 정사각형 모듈.
+//  위젯마다 정해진 크기(가로×세로 모듈) 중에서만 고른다 — 자유롭게 늘리면 배치가 깨져서
+const WG = { m: { cols: 4, gap: 10 }, t: { cols: 6, gap: 12 }, d: { cols: 8, gap: 14 } };
+const FULLW = new Set(['act', 'cer', 'hero', 'day']); // 늘 맨 위 전체 폭 (격자 밖)
+const TILEP = [[1, 1], [2, 1], [2, 2]];
+const WPRE = { card: [[2, 3], [3, 4], [4, 5]], brief: [[3, 4], [4, 3], [4, 4], [5, 4]], mine: [[4, 4], [4, 6], [5, 5], [6, 5], [8, 5]], next: [[2, 2], [3, 2], [4, 2]], form: [[3, 2], [4, 2]], stats: [[2, 2], [4, 2]],
+  league: [[3, 5], [4, 5], [4, 6], [4, 7]], news: [[3, 4], [3, 5], [4, 4], [4, 5], [5, 4], [8, 4]], tx: [[4, 4], [4, 5], [6, 4], [8, 4]], rel: [[3, 3], [4, 3], [4, 4]], story: [[3, 3], [4, 3], [4, 4]], life: [[3, 3], [4, 3], [4, 4]],
+  youth: [[3, 3], [4, 3], [4, 4]], follow: [[3, 3], [4, 3], [4, 4]], set: [[3, 3], [4, 3], [4, 4]] };
+const WDEF4 = { // 기본 크기 [휴대폰, 태블릿, PC]
+  card: [[4, 5], [3, 4], [3, 4]], brief: [[4, 4], [3, 4], [5, 4]], mine: [[4, 6], [6, 5], [5, 5]], league: [[4, 6], [3, 5], [3, 5]], news: [[4, 5], [3, 5], [5, 4]], tx: [[4, 5], [6, 4], [4, 4]],
+  next: [[2, 2], [2, 2], [2, 2]], form: [[4, 2], [4, 2], [4, 2]], stats: [[2, 2], [2, 2], [2, 2]], rel: [[4, 4], [3, 3], [4, 3]], story: [[4, 4], [3, 3], [4, 3]], life: [[4, 4], [3, 3], [4, 3]],
+  youth: [[4, 4], [3, 3], [4, 3]], follow: [[4, 4], [3, 3], [4, 3]], set: [[4, 4], [3, 3], [4, 3]] };
+const wDev = () => { const x = G.innerWidth || 1200; return x <= 700 ? 'm' : x <= 1100 ? 't' : 'd'; };
+const DI = { m: 0, t: 1, d: 2 };
+const presetsOf = (k, dev) => { const P = (SHORT.has(k) ? TILEP : WPRE[k] || TILEP).map(([w, hh]) => [Math.min(w, WG[dev].cols), hh]); const seen = new Set(); return P.filter(x => { const q = x.join('x'); if (seen.has(q)) return false; seen.add(q); return true; }); };
 const wLoad = () => { let o = null; try { o = JSON.parse(localStorage.getItem(WKEY) || 'null'); } catch (e) { }
   if (o && o.v === 1) o = { v: 2, order: ['act'].concat(o.L.filter(k => k !== 'act'), o.R), size: {}, off: o.off || {}, opt: o.opt || {} };
-  if (o && o.v === 2) o = { v: 3, order: o.order || [], off: o.off || {}, opt: o.opt || {}, g: { d: {}, m: {} } }; // 예전 순서·켜고 끄기·옵션은 그대로, 크기는 새 기본값
-  o = o && o.v === 3 ? o : { v: 3, order: [], off: {}, opt: {}, g: { d: {}, m: {} } };
+  if (o && (o.v === 2 || o.v === 3)) o = { v: 4, order: o.order || [], off: o.off || {}, opt: o.opt || {}, g: { m: {}, t: {}, d: {} } }; // 예전 순서·켜고 끄기·옵션은 그대로, 크기는 새 기본값
+  o = o && o.v === 4 ? o : { v: 4, order: [], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } };
   o.order = o.order.filter(k => WD[k]); const placed = new Set(o.order);
   for (const d of WDEF) if (!placed.has(d[0])) { o.order.push(d[0]); if (!d[3] && !(d[0] in o.off)) o.off[d[0]] = 1; }
-  o.g = Object.assign({ d: {}, m: {} }, o.g || {}); delete o.off.act; return o; };
+  o.g = Object.assign({ m: {}, t: {}, d: {} }, o.g || {}); delete o.off.act; return o; };
 let WS = wLoad();
 const wSave = () => { try { localStorage.setItem(WKEY, JSON.stringify(WS)); } catch (e) { } };
-const wSz = (k, dev) => { const v = WS.g[dev][k]; if (v) return v; const D = WDEFSZ[k]; if (D) return D[dev === 'm' ? 1 : 0].slice(); return dev === 'm' ? [2, 2] : [2, 2]; }; // 바로가기 타일 기본 2×2
-const wSize = k => { const [gw, gh] = wSz(k, wDev()); return gh && gh <= 2 && gw <= (wDev() === 'm' ? 2 : 3) ? 's' : 'm'; };
+// 세로 0 = '맞춤': 내용 높이를 모듈 단위로 올림 (가로는 고른 칸 수 그대로) — 빈칸·잘림 없이
+const autoH = k => !SHORT.has(k) && !!WPRE[k];
+const wSz = (k, dev) => { const P = presetsOf(k, dev), v = WS.g[dev] && WS.g[dev][k];
+  if (v && (P.some(x => x[0] === v[0] && x[1] === v[1]) || (v[1] === 0 && autoH(k) && P.some(x => x[0] === v[0])))) return v.slice();
+  const D = WDEF4[k]; if (D) { const d0 = [Math.min(D[DI[dev]][0], WG[dev].cols), autoH(k) ? 0 : D[DI[dev]][1]]; return d0; } return [1, 1]; };
+const wSize = k => { const [gw, gh] = wSz(k, wDev()); return gh && gw * gh <= 4 && gh <= 2 ? 's' : 'm'; };
 U.wOpt = (k, o, d) => { const v = (WS.opt[k] || {})[o]; if (v != null) return v; const def = (WD[k][5] || []).find(x => x[0] === o); return def ? (def[3] != null ? def[3] : def[2][0][0]) : d; };
-U.widgetsReset = () => { WS = { v: 3, order: [], off: {}, opt: {}, g: { d: {}, m: {} } }; wSave(); WS = wLoad(); };
+U.widgetsReset = () => { WS = { v: 4, order: [], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } }; wSave(); WS = wLoad(); };
 // 새 위젯들
 function nextW(s) {
   const ss = s.ss; if (!ss) return null; const today = s.w.cal ? s.w.cal.d : 0, n = +U.wOpt('next', 'n');
@@ -381,58 +392,51 @@ U.widgetOpts = function (k) {
     const draw = () => { body.replaceChildren(...op.map(([ok, ol, vals]) => h('div', { class: 'wgsoi' }, h('span', { class: 'mute' }, ol), segOfW(U.wOpt(k, ok), vals, vv => { (WS.opt[k] = WS.opt[k] || {})[ok] = vv; wSave(); draw(); })))); };
     draw(); return [h('div', { class: 'head' }, h('h2', null, `${WD[k][1]} 옵션`)), body, h('div', { style: { padding: '0 18px 16px', textAlign: 'right' } }, h('button', { class: 'btn sm', onclick: () => close() }, '완료'))]; }, { clickClose: true }).then(() => U.stay ? U.stay() : U.render());
 };
-// 편집 모드: 끌어서 옮기기(마우스·터치) + 테두리 8방향으로 크기
+// 크기 고르기: 그 위젯이 쓸 수 있는 모듈 크기만
+U.widgetSize = function (k) {
+  const dev = wDev(), P = presetsOf(k, dev), cur = wSz(k, dev), cols = WG[dev].cols;
+  const W = [...new Set(P.map(x => x[0]))];
+  overlay(close => { const btn = (w, hh) => h('button', { class: 'wgszb' + (w === cur[0] && hh === cur[1] ? ' on' : ''), onclick: () => { WS.g[dev][k] = [w, hh]; wSave(); close(); } },
+      h('span', { class: 'wgszg' + (hh ? '' : ' auto'), style: { '--c': cols, '--w': w, '--h': hh || 3 } }, h('i')), h('b', null, hh ? `${w} × ${hh}` : `${w} × 맞춤`));
+    return [h('div', { class: 'head' }, h('h2', null, `${WD[k][1]} 크기`), h('div', { class: 'mute', style: { fontSize: '12.5px' } }, `${({ m: '휴대폰', t: '태블릿', d: 'PC' })[dev]} · 가로 ${cols}칸 기준 (가로 × 세로). '맞춤'은 세로를 내용 길이에 맞춰 모듈 단위로 정합니다.`)),
+      autoH(k) ? h('div', { class: 'body' }, h('div', { class: 'wgszt mute' }, '세로 맞춤'), h('div', { class: 'wgsizes' }, ...W.map(w => btn(w, 0)))) : null,
+      h('div', { class: 'body' }, autoH(k) ? h('div', { class: 'wgszt mute' }, '고정 크기') : null, h('div', { class: 'wgsizes' }, ...P.map(([w, hh]) => btn(w, hh))))]; }, { clickClose: true }).then(() => U.stay ? U.stay() : U.render());
+};
+// 편집 모드: 위젯을 끌어서 옮기기 (마우스는 바로, 터치는 길게 눌러서). 화면 끝에서는 자동 스크롤
 function wgEditable(grid, dev) {
-  const P = WG[dev];
-  const geo = () => { const r = grid.getBoundingClientRect(); return { cw: (r.width - P.gap * (P.cols - 1)) / P.cols, rh: P.ru }; };
   let D = null;
-  const save = () => { WS.order = [...grid.children].map(x => x.dataset.k).filter(Boolean).concat(WS.order.filter(k => WS.off[k])); wSave(); };
-  const kill = ev => { if (D && D.on && ev.cancelable) ev.preventDefault(); };
-  grid.addEventListener('touchmove', kill, { passive: false });
-  const start = (ev, it, mode) => {
-    if (ev.button > 0) return; const r = it.getBoundingClientRect();
-    D = { it, mode, x0: ev.clientX, y0: ev.clientY, r, id: ev.pointerId, on: false, touch: ev.pointerType !== 'mouse', w0: +it.style.getPropertyValue('--w'), h0: +it.style.getPropertyValue('--h') || Math.max(1, Math.round((r.height + P.gap) / (P.ru + P.gap))) };
-    if (mode !== 'move') { D.on = true; it.classList.add('wgrs'); ev.preventDefault(); }
-    else if (D.touch) D.tm = setTimeout(() => begin(), 260);
-  };
-  // 끌면서 화면 위·아래 끝에 가까이 가면 자동으로 스크롤
-  const auto = () => { if (!D || !D.on || D.mode !== 'move') return; const y = D.ly, H = G.innerHeight; let v = 0; if (y > H - 80) v = Math.min(22, (y - (H - 80)) / 3 + 4); else if (y < 110) v = -Math.min(22, (110 - y) / 3 + 4); if (v) { G.scrollBy(0, v); place(D.lx, D.ly); } D.raf = requestAnimationFrame(auto); };
+  const save = () => { WS.order = [...grid.children].map(x => x.dataset.k).filter(Boolean); for (const k of WS.order.slice()) { } const rest = WS.order.concat(); for (const k of Object.keys(WD)) if (!rest.includes(k)) WS.order.push(k); wSave(); };
+  grid.addEventListener('touchmove', ev => { if (D && D.on && ev.cancelable) ev.preventDefault(); }, { passive: false });
   const place = (cx, cy) => { const el = document.elementFromPoint(cx, cy), t = el && el.closest ? el.closest('.wgi') : null;
     if (t && t !== D.it && t.parentNode === grid) { const q = t.getBoundingClientRect(), after = cy > q.top + q.height * .65 || (cy > q.top + q.height * .35 && cx > q.left + q.width / 2); grid.insertBefore(D.it, after ? t.nextSibling : t); } };
-  const begin = () => { if (!D) return; D.on = true; D.lx = D.x0; D.ly = D.y0; D.raf = requestAnimationFrame(auto); const it = D.it, r = it.getBoundingClientRect(); const gh = it.cloneNode(true); gh.classList.add('wgghost'); Object.assign(gh.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: 9999, pointerEvents: 'none' }); document.body.append(gh); D.gh = gh; D.dx = D.x0 - r.left; D.dy = D.y0 - r.top; it.classList.add('wgsrc'); if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) { /* */ } };
+  const auto = () => { if (!D || !D.on) return; const y = D.ly, H = G.innerHeight; let v = 0; if (y > H - 80) v = Math.min(22, (y - (H - 80)) / 3 + 4); else if (y < 110) v = -Math.min(22, (110 - y) / 3 + 4); if (v) { G.scrollBy(0, v); place(D.lx, D.ly); } D.raf = requestAnimationFrame(auto); };
+  const begin = () => { if (!D) return; D.on = true; D.lx = D.x0; D.ly = D.y0; const it = D.it, r = it.getBoundingClientRect(); const gh = it.cloneNode(true); gh.classList.add('wgghost'); Object.assign(gh.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', zIndex: 9999, pointerEvents: 'none', margin: 0 }); document.body.append(gh); D.gh = gh; D.dx = D.x0 - r.left; D.dy = D.y0 - r.top; it.classList.add('wgsrc'); D.raf = requestAnimationFrame(auto); if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) { /* */ } };
   const move = ev => { if (!D || ev.pointerId !== D.id) return; const dx = ev.clientX - D.x0, dy = ev.clientY - D.y0;
-    if (D.mode === 'move') {
-      if (!D.on) { if (D.touch) { if (Math.hypot(dx, dy) > 10) { clearTimeout(D.tm); D = null; } return; } if (Math.hypot(dx, dy) > 6) begin(); else return; }
-      D.gh.style.left = (ev.clientX - D.dx) + 'px'; D.gh.style.top = (ev.clientY - D.dy) + 'px'; D.lx = ev.clientX; D.ly = ev.clientY;
-      place(ev.clientX, ev.clientY);
-      return; }
-    const g = geo(), m = D.mode; let nw = D.w0, nh = D.h0;
-    if (/e/.test(m)) nw = D.w0 + dx / (g.cw + P.gap); if (/w/.test(m)) nw = D.w0 - dx / (g.cw + P.gap);
-    if (/s/.test(m)) nh = D.h0 + dy / (g.rh + P.gap); if (/n/.test(m)) nh = D.h0 - dy / (g.rh + P.gap);
-    nw = Math.max(1, Math.min(P.cols, Math.round(nw))); nh = Math.max(1, Math.min(24, Math.round(nh)));
-    D.it.style.setProperty('--w', nw); D.it.style.setProperty('--h', nh); D.it.classList.remove('ah'); D.nw = nw; D.nh = nh;
-    const lb = D.it.querySelector('.wgsz'); if (lb) lb.textContent = `${nw} × ${nh}`; };
-  const end = ev => { if (!D || ev.pointerId !== D.id) return; const d0 = D; D = null; clearTimeout(d0.tm); if (d0.raf) cancelAnimationFrame(d0.raf);
-    if (d0.gh) d0.gh.remove(); d0.it.classList.remove('wgsrc', 'wgrs');
-    if (!d0.on) return;
-    if (d0.mode === 'move') save(); else if (d0.nw) { WS.g[dev][d0.it.dataset.k] = [d0.nw, d0.nh]; wSave(); }
-    U.stay(); };
+    if (!D.on) { if (D.touch) { if (Math.hypot(dx, dy) > 10) { clearTimeout(D.tm); D = null; } return; } if (Math.hypot(dx, dy) > 5) begin(); else return; }
+    D.gh.style.left = (ev.clientX - D.dx) + 'px'; D.gh.style.top = (ev.clientY - D.dy) + 'px'; D.lx = ev.clientX; D.ly = ev.clientY; place(ev.clientX, ev.clientY); };
+  const end = ev => { if (!D || ev.pointerId !== D.id) return; const d0 = D; D = null; clearTimeout(d0.tm); if (d0.raf) cancelAnimationFrame(d0.raf); if (d0.gh) d0.gh.remove(); d0.it.classList.remove('wgsrc'); if (!d0.on) return; save(); U.stay(); };
   if (!G.__wgEv) { G.__wgEv = 1; G.addEventListener('pointermove', ev => G.__wgMove && G.__wgMove(ev)); G.addEventListener('pointerup', ev => G.__wgEnd && G.__wgEnd(ev)); G.addEventListener('pointercancel', ev => G.__wgEnd && G.__wgEnd(ev)); }
   G.__wgMove = move; G.__wgEnd = end;
   for (const it of grid.children) { const k = it.dataset.k; if (!k) continue;
-    const ov = h('div', { class: 'wgov', title: '끌어서 옮기기' });
-    ov.addEventListener('pointerdown', ev => start(ev, it, 'move'));
-    ov.addEventListener('contextmenu', ev => ev.preventDefault());
-    const hs = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map(m => { const x = h('div', { class: 'wgh wgh-' + m }); x.addEventListener('pointerdown', ev => { ev.stopPropagation(); start(ev, it, m); }); return x; });
-    const [cw, ch] = wSz(k, dev);
-    const ctl = h('div', { class: 'wgctl' }, h('span', { class: 'wgsz' }, `${cw} × ${ch || '자동'}`), WD[k][5] ? h('button', { class: 'wgcb', title: '옵션', onclick: ev => { ev.stopPropagation(); U.widgetOpts(k); } }, '⚙') : null,
-      !WD[k][6] ? h('button', { class: 'wgcb', title: '홈에서 빼기', onclick: ev => { ev.stopPropagation(); WS.off[k] = 1; wSave(); U.stay(); } }, '✕') : null);
-    it.append(ov, ...hs, ctl); }
+    // 위젯 전체를 잡는다 (안쪽 내용은 편집 중 눌리지 않게 막혀 있다)
+    it.addEventListener('pointerdown', ev => { if (ev.button > 0 || ev.target.closest('.wgctl')) return; D = { it, x0: ev.clientX, y0: ev.clientY, id: ev.pointerId, on: false, touch: ev.pointerType !== 'mouse' }; if (!D.touch) ev.preventDefault(); else D.tm = setTimeout(begin, 260); });
+    it.addEventListener('dragstart', ev => ev.preventDefault());
+    it.addEventListener('contextmenu', ev => { if (ev.pointerType !== 'mouse') ev.preventDefault(); });
+    const [cw, ch] = wSz(k, dev), multi = presetsOf(k, dev).length > 1 || autoH(k);
+    it.append(h('div', { class: 'wgov' }), h('div', { class: 'wgctl' }, h('button', { class: 'wgsz' + (multi ? '' : ' fix'), title: multi ? '크기 바꾸기' : '크기 고정', disabled: multi ? null : true, onclick: ev => { ev.stopPropagation(); U.widgetSize(k); } }, `${cw} × ${ch || '맞춤'}${multi ? ' ▾' : ''}`),
+      WD[k][5] ? h('button', { class: 'wgcb', title: '옵션', onclick: ev => { ev.stopPropagation(); U.widgetOpts(k); } }, '⚙') : null,
+      !WD[k][6] ? h('button', { class: 'wgcb', title: '홈에서 빼기', onclick: ev => { ev.stopPropagation(); WS.off[k] = 1; wSave(); U.stay(); } }, '✕') : null)); }
 }
-// 내용 높이에 맞추는 위젯(세로 0): 줄 수를 내용 높이로
-function wgAuto(grid, dev) { if (typeof ResizeObserver === 'undefined') return; const P = WG[dev];
-  const ro = new ResizeObserver(es => { if (!grid.isConnected) { ro.disconnect(); return; } for (const e of es) { const it = e.target.parentNode; if (!it || !it.classList.contains('ah')) continue; const hh = e.target.getBoundingClientRect().height; it.style.setProperty('--h', Math.max(1, Math.ceil((hh + P.gap) / (P.ru + P.gap)))); } });
-  for (const it of grid.children) if (it.classList.contains('ah') && it.firstChild) ro.observe(it.firstChild); }
+// 모듈 한 칸 = 정사각형: 격자 폭에서 칸 폭을 구해 줄 높이로 쓴다. 넘치는 내용은 안쪽 스크롤 없이 아래를 흐리게
+function wgFit(grid, dev) { const P = WG[dev];
+  const fit = () => { if (!grid.isConnected) return; const W = grid.getBoundingClientRect().width; if (!W) return; const ru = (W - P.gap * (P.cols - 1)) / P.cols, r2 = (ru - P.gap) / 2; grid.style.setProperty('--ru', r2.toFixed(2) + 'px'); // 줄 하나 = 모듈 반 칸 (두 줄 + 간격 = 정사각 한 칸)
+    for (const it of grid.children) { if (!it.classList.contains('hauto')) continue; const c = it.firstChild; if (!c) continue; it.classList.add('meas'); const hh = c.getBoundingClientRect().height; it.classList.remove('meas');
+      it.style.setProperty('--hr', Math.max(2, Math.ceil((hh + P.gap) / (r2 + P.gap) - .04))); }
+    requestAnimationFrame(() => { for (const it of grid.children) { const c = it.firstChild; if (c) it.classList.toggle('ovf', !it.classList.contains('hauto') && c.scrollHeight > c.clientHeight + 6); } }); };
+  if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { if (!grid.isConnected) { ro.disconnect(); return; } fit(); }); ro.observe(grid); }
+  requestAnimationFrame(fit); setTimeout(fit, 400); setTimeout(fit, 1500);
+  if (!G.__wgDevEv) { G.__wgDevEv = 1; let last = wDev(); G.addEventListener('resize', () => { const d = wDev(); if (d !== last) { last = d; if (U.st.tab === 'career' && U.stay) U.stay(); } }); }
+}
 U.wcHub = function () {
   const s = S(), w = s.w, today = w.cal ? w.cal.d : 0;
   const sv = U.st.wcv = U.st.wcv || {};
@@ -452,19 +456,21 @@ U.wcHub = function () {
     news: () => { const nm = U.newsMini ? U.newsMini(s, +U.wOpt('news', 'n')) : null; return nm ? h('div', { class: 'prof' }, nm) : null; },
     tx: () => (s.phase === 'h1' || s.phase === 'h2') && w.cal && U.txPanel && C.txWindowAt(w.cal.d) ? h('div', { class: 'panel', style: { overflow: 'hidden' } }, U.txPanel(s, { my: s.ss.club, compact: true, sel: U.st.txSel, onSel: d => { U.st.txSel = d; U.stay(); } })) : null
   };
-  // v79.5: 자유 격자 — 위젯마다 가로 칸(--w)·세로 줄(--h). 작은 크기면 바로가기 타일로
+  // v79.6: 모듈 격자 — 전체 폭 위젯(진행·축하·기록·하루)은 위에, 나머지는 가로×세로 모듈
   const dev = wDev(), P = WG[dev], ED = !!U.st.wgEdit;
-  const grid = h('div', { class: 'wgrid v3' + (ED ? ' edit' : ''), style: { '--cols': P.cols, '--ru': P.ru + 'px', '--wg': P.gap + 'px' } });
-  for (const k of WS.order) { if (WS.off[k]) continue; const [gw, gh] = wSz(k, dev), small = SHORT.has(k) || (gh && gh <= 2 && tileDef(s, k));
+  for (const k of WS.order) { if (WS.off[k] || !FULLW.has(k)) continue; const x = B[k] ? safe(B[k]) : null; if (x && x.nodeType === 1) { x.dataset.box = k; hub.append(h('div', { class: 'wgfull' }, x)); } }
+  const grid = h('div', { class: 'wgrid v4' + (ED ? ' edit' : ''), style: { '--cols': P.cols, '--wg': P.gap + 'px' } });
+  for (const k of WS.order) { if (WS.off[k] || FULLW.has(k)) continue; const [gw, gh] = wSz(k, dev), small = SHORT.has(k) || (gh && gh <= 2 && gw <= 2 && tileDef(s, k));
     if (k === 'tx' && !((s.phase === 'h1' || s.phase === 'h2') && w.cal && C.txWindowAt(w.cal.d))) { if (!ED) continue; }
     let x = small ? safe(() => tileEl(s, k)) : B[k] ? safe(B[k]) : null;
     if (!x || x.nodeType !== 1) { if (!ED) continue; x = h('div', { class: 'panel wgph' }, h('div', { class: 'ph' }, h('b', null, WD[k][1])), h('div', { class: 'mute', style: { padding: '0 16px 14px', fontSize: '12px' } }, '지금은 보여 줄 내용이 없습니다.')); }
     x.dataset.box = k;
-    grid.append(h('div', { class: 'wgi' + (gh ? '' : ' ah') + (small ? ' tile' : ''), 'data-k': k, style: { '--w': Math.min(gw, P.cols), '--h': gh || 4 } }, x)); }
-  wgAuto(grid, dev);
+    grid.append(h('div', { class: 'wgi' + (small ? ' tile' : '') + (gw === 1 && gh === 1 ? ' t11' : '') + (gh ? '' : ' hauto'), 'data-k': k, style: { '--w': gw, '--hr': (gh || 4) * 2 } }, x)); }
+  for (const f of grid.querySelectorAll('.folded')) f.classList.remove('folded'); // 접기는 격자에서 쓰지 않는다 (크기로 조절)
+  wgFit(grid, dev);
   if (ED) { wgEditable(grid, dev);
-    hub.append(h('div', { class: 'wgbar edit' }, h('span', { class: 'mute' }, dev === 'm' ? '길게 눌러 끌면 옮기고, 테두리를 당기면 크기가 바뀝니다.' : '끌어서 옮기고, 테두리·모서리를 당겨 크기를 바꿉니다.'),
-      h('button', { class: 'btn sm', onclick: () => U.widgetAdd() }, '+ 위젯 추가'), h('button', { class: 'btn ghost sm', onclick: () => { WS.g[dev] = {}; wSave(); U.stay(); } }, '크기 처음대로'), h('button', { class: 'btn sm lvgo', onclick: () => { U.st.wgEdit = false; U.stay(); } }, '완료')));
+    hub.append(h('div', { class: 'wgbar edit' }, h('span', { class: 'mute' }, `${({ m: '휴대폰 4칸', t: '태블릿 6칸', d: 'PC 8칸' })[dev]} · ${dev === 'd' ? '끌어서 옮기고' : '길게 눌러 끌면 옮기고'}, 크기 단추로 정해진 칸 수 중에서 고릅니다 (세로 '맞춤'은 내용 길이에 맞춤).`),
+      h('button', { class: 'btn sm', onclick: () => U.widgetAdd() }, '+ 위젯 추가'), h('button', { class: 'btn ghost sm', onclick: () => { WS.g[dev] = {}; wSave(); U.stay(); } }, '크기 기본값'), h('button', { class: 'btn sm lvgo', onclick: () => { U.st.wgEdit = false; U.stay(); } }, '완료')));
   } else hub.append(h('div', { class: 'wgbar' }, h('button', { class: 'btn ghost sm wggear', title: '위젯 편집', 'aria-label': '위젯 편집', onclick: () => { U.st.wgEdit = true; U.stay(); } }, U.svg ? U.svg('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h10"/></svg>') : '', ' 위젯 편집')));
   hub.append(grid);
   return hub;

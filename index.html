@@ -2757,14 +2757,15 @@ h3:has(> .foldb) > .foldb{right:12px!important;top:calc(50% + 7px)!important}
 
 /* v79.5 대회 로고 */
 .cico{display:inline-block;vertical-align:-2px;object-fit:contain;flex:none;margin-right:4px}
-.cico.dk{background:#f3f4f6;border-radius:4px;padding:1px}
-[data-mode="light"] .cico.dk{background:transparent;padding:0}
+/* v79.6: 어두운 로고는 바탕을 깔지 않고 흰 획(테두리)으로 — 다크 모드에서만 */
+.cico.dk,.pccomp.dk,.mcomp.dk,svg.lgdk{filter:drop-shadow(.6px 0 0 rgba(255,255,255,.95)) drop-shadow(-.6px 0 0 rgba(255,255,255,.95)) drop-shadow(0 .6px 0 rgba(255,255,255,.95)) drop-shadow(0 -.6px 0 rgba(255,255,255,.95))}
+[data-mode="light"] .cico.dk,[data-mode="light"] svg.lgdk,[data-mode="light"] .mcomp.dk{filter:none}
 .cpt .cico{margin-right:3px;vertical-align:-2px}
 
 .pcfoot .pccomp{width:26px;height:26px;object-fit:contain;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
-.pcfoot .pccomp.dk{background:#f3f4f6;border-radius:5px;padding:2px}
+
 .pccard .mcomp{position:absolute;left:50%;bottom:2.6%;transform:translateX(-50%);width:11px;height:11px;object-fit:contain;z-index:4;opacity:.95}
-.pccard .mcomp.dk{background:#f3f4f6;border-radius:2px;padding:1px}
+
 
 /* v79.5 위젯 v3: 자유 격자 (칸 × 줄), 편집 모드 */
 .wgrid.v3{display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;grid-auto-rows:var(--ru)!important;gap:var(--wg)!important;grid-auto-flow:row dense!important;align-items:stretch!important}
@@ -2798,6 +2799,34 @@ h3:has(> .foldb) > .foldb{right:12px!important;top:calc(50% + 7px)!important}
 .wgar{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 .wgar .mute{font-size:12px}
 .wgplus{width:36px;height:36px;padding:0!important;font-size:22px!important;font-weight:700;line-height:1!important;border-radius:50%!important;display:grid;place-items:center}
+
+/* v79.6 위젯 v4: 정사각형 모듈 격자 (휴대폰 4 · 태블릿 6 · PC 8칸) */
+.wgfull{margin:0 0 var(--wg,14px)}.wgfull>*{margin:0!important}
+.wgrid.v4{display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;grid-auto-rows:var(--ru,96px)!important;gap:var(--wg)!important;grid-auto-flow:row dense!important;align-items:stretch!important;margin-top:var(--wg)}
+.wgrid.v4>.wgi{grid-column:span var(--w)!important;grid-row:span var(--hr)!important;min-width:0;min-height:0;position:relative;display:flex;flex-direction:column}
+.wgrid.v4>.wgi>:not(.wgov):not(.wgctl){flex:1;min-height:0;height:100%;overflow:hidden;margin:0!important}
+.wgrid.v4>.wgi>.prof{display:flex;flex-direction:column}.wgrid.v4>.wgi>.prof>.sec{flex:1;margin:0!important;min-height:0;overflow:hidden}
+.wgrid.v4>.wgi.ovf>:not(.wgov):not(.wgctl){-webkit-mask-image:linear-gradient(#000 calc(100% - 46px),transparent);mask-image:linear-gradient(#000 calc(100% - 46px),transparent)}
+.wgrid.v4 .foldb{display:none!important}
+.wgrid.v4>.wgi.tile>*{height:100%;width:100%}
+.wgrid.v4>.wgi.t11 .wgtile{padding:8px!important;gap:4px!important;justify-content:center;align-items:center;text-align:center}
+.wgrid.v4>.wgi.t11 .wgtile small,.wgrid.v4>.wgi.t11 .wgtile .mute{display:none}
+.wgrid.v4>.wgi.t11 .wgtile b{font-size:12px;line-height:1.2}
+.wgrid.v4.edit>.wgi{outline:1.5px dashed color-mix(in srgb,var(--accent,#3b82f6) 70%,transparent);outline-offset:2px;border-radius:var(--r,14px);cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wgrid.v4.edit>.wgi>:not(.wgov):not(.wgctl){pointer-events:none}
+.wgrid.v4.edit{padding-top:14px}
+.wgrid.v4 .wgov{position:absolute;inset:0;z-index:30;border-radius:inherit;pointer-events:none}
+.wgrid.v4 .wgctl{position:absolute;top:-13px;right:10px;z-index:31;display:flex;gap:4px;align-items:center}
+.wgrid.v4 .wgsz{font:600 11.5px/1 inherit;padding:6px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--accent,#3b82f6);color:var(--fg);cursor:pointer}
+.wgrid.v4 .wgsz.fix{border-color:var(--line);color:var(--mute);cursor:default}
+.wgrid.v4>.wgi.meas>:not(.wgov):not(.wgctl){flex:none!important;height:auto!important}.wgrid.v4>.wgi.meas>.prof>.sec{flex:none!important}
+.wgszt{font-size:12px;margin:0 0 8px}.wgszg.auto i{background:repeating-linear-gradient(180deg,var(--accent,#3b82f6) 0 60%,transparent 60% 100%)}
+.wgrid.v4>.wgi.tile .wgctl{right:50%;transform:translateX(50%);gap:3px}.wgrid.v4>.wgi.tile .wgsz{padding:4px 7px;font-size:10.5px}.wgrid.v4>.wgi.tile .wgcb{width:22px;height:22px;font-size:11px}
+.wgsizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.wgszb{display:grid;gap:8px;justify-items:center;padding:12px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--fg);cursor:pointer}
+.wgszb.on{border-color:var(--accent,#3b82f6);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#3b82f6) 35%,transparent)}
+.wgszg{display:grid;grid-template-columns:repeat(var(--c),8px);grid-auto-rows:8px;gap:2px;width:max-content}
+.wgszg i{grid-column:span var(--w);grid-row:span var(--h);background:var(--accent,#3b82f6);border-radius:2px;opacity:.85}
 </style>
 
 <div id="app"></div>
