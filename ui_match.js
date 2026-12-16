@@ -476,7 +476,11 @@ U.showMatch = function (o) {
         else if (x.k === 'ht') put(x, h('div', { class: 'fmsep' }, `하프타임 ${(() => { const c = [0, 0]; for (const e of d.ev) if ('gpo'.includes(e.k) && e.m <= 45 && !e.et) c[e.s]++; return c.join(' - '); })()}`));
         else if (x.k === 'ft') put(x, h('div', { class: 'fmsep ft' }, `경기 종료 ${o.ga} - ${o.gb}${so ? ` (승부차기 ${so.sc[0]} - ${so.sc[1]})` : isET ? ' (연장)' : ''}`));
         else if (x.k === 'sep') { if (!only || x.pso) put(x, h('div', { class: 'fmsep ' + (x.cls || '') }, x.t)); }
-        else if (x.k === 'pk') { const el = h('div', { class: 'fmc fmtk plain sm fmpk' }, h('div', { class: 'fmtm' }, `PK ${Math.floor(x.j / 2) + 1}`), crestOf(x.s), h('b', null, pname(x.id, close)), h('span', { class: x.ok ? 'ok' : 'no' }, x.ok ? '성공' : '실축'), h('span', { class: 'pkr' }, `${x.sc[0]} - ${x.sc[1]}`)); el.dataset.ps = x.sc.join('-'); put(x, el); }
+        else if (x.k === 'pk') { // v79.9: 키커 이름 + 양 팀 차기 원(성공 파랑 · 실축 빨강 · 남은 차기 빈 원)
+          const done = so.k.slice(0, x.j + 1), nK = Math.max(5, Math.ceil(so.k.length / 2));
+          const rowOf = sd => { const ks = done.filter(q => q.s === sd), all = so.k.filter(q => q.s === sd).length; return h('div', { class: 'pkbrow' }, crestOf(sd), h('span', { class: 'pkbn' }, tn(sd)), h('span', { class: 'pkbc' }, ...Array.from({ length: Math.max(nK, all) }, (_, i) => h('i', { class: i < ks.length ? (ks[i].ok ? 'ok' : 'no') : '' }))), h('b', null, String(x.sc[sd]))); };
+          const el = h('div', { class: 'fmc fmtk plain fmpk2' }, h('div', { class: 'fmpkh' }, h('div', { class: 'fmtm' }, `승부차기 ${x.j + 1}번째`), crestOf(x.s), h('b', null, pname(x.id, close)), h('span', { class: 'pkres ' + (x.ok ? 'ok' : 'no') }, x.ok ? '성공' : '실축')), h('div', { class: 'pkboard' }, rowOf(0), rowOf(1)));
+          el.dataset.ps = x.sc.join('-'); put(x, el); }
         else if (x.k === 'goal') { const e = x.e, z = x.z, og = e.k === 'o';
           put(x, h('div', { class: 'fmc fmtk goal' }, head(x, og ? '자책골' : '골!', true),
             h('div', { class: 'fmscl' }, crestOf(0), h('b', null, `${x.sc[0]} - ${x.sc[1]}`), crestOf(1), U.goalReplay && hasLn ? h('button', { class: 'rpbtn', title: '골 장면 다시보기', onclick: ev => { ev.stopPropagation(); replay(e); } }, '▶') : null),
@@ -668,7 +672,7 @@ U.showMatch = function (o) {
       const same = rows.filter(r => r[0] === c.stage);
       const line = r => { const A = idOf(r[1]), Bb = idOf(r[2]), pw = r[7] != null ? idOf(r[7]) : null, hi = [o.a, o.b].includes(A) && [o.a, o.b].includes(Bb);
         return h('div', { class: 'kor' + (hi ? ' hi' : '') + (r[5] || r[6] ? ' click' : ''), onclick: r[5] || r[6] ? () => { const dd = MD.decode(st, r); U.showMatch({ title: `${o.title.split(' · ')[0]} · ${r[0]}`, a: A, b: Bb, ga: r[3], gb: r[4], pw, d: dd, nat: o.nat, key: (o.key || '') + '|' + r[1] + '|' + r[2] + '|' + r[0], ctx: Object.assign({}, c, { stage: r[0], date: r[8] }) }); } : null },
-          h('span', { class: 'r' + (r[3] > r[4] || pw === A ? ' w' : '') }, pw === A ? U.pkB() : null, nm(A)), h('b', null, `${r[3]} - ${r[4]}`, r[9] ? U.etB() : null), h('span', { class: r[4] > r[3] || pw === Bb ? 'w' : '' }, nm(Bb), pw === Bb ? U.pkB() : null)); };
+          h('span', { class: 'r' + (r[3] > r[4] || pw === A ? ' w' : '') }, nm(A), pw === A ? U.pkB() : null), U.scB(`${r[3]} - ${r[4]}`, r[9]), h('span', { class: r[4] > r[3] || pw === Bb ? 'w' : '' }, nm(Bb), pw === Bb ? U.pkB() : null)); };
       B.append(h('div', { class: 'msec' }, h('h4', null, `${c.stage} 대진`), h('div', { class: 'kos' }, ...same.map(line))));
       const stages = []; for (const r of rows) if (!stages.includes(r[0])) stages.push(r[0]);
       const path = id => rows.filter(r => idOf(r[1]) === id || idOf(r[2]) === id);
@@ -723,7 +727,7 @@ U.showMatch = function (o) {
         !list.length ? h('div', { class: 'mute', style: { fontSize: '13px', padding: '8px 0' } }, '조건에 맞는 맞대결 기록이 없습니다.') : null,
         ...list.map(m => { const nmA = m.nat ? C.natName(m.a) : (w.clubs[m.a] || {}).short || (w.clubs[m.a] || {}).name || m.a, nmB = m.nat ? C.natName(m.b) : (w.clubs[m.b] || {}).short || (w.clubs[m.b] || {}).name || m.b, cr = id => m.nat ? U.natCrest(id, 22) : crest(w.clubs[id] || null, 22);
           return h('div', { class: 'fmh2r' + (m.open && !m.self ? ' click' : '') + (m.self ? ' self' : ''), onclick: m.open && !m.self ? () => m.open() : null }, h('div', { class: 'fmh2d' }, h('span', null, m.dt != null ? C.fmtDateY(m.dt) : m.lb), h('span', { class: 'fmtag' }, m.comp)),
-            h('div', { class: 'fmh2m' }, h('span', { class: 'a' }, nmA), cr(m.a), h('b', null, `${m.ga} - ${m.gb}`, m.pw ? U.pkB() : null, m.et ? U.etB() : null), cr(m.b), h('span', null, nmB))); })));
+            h('div', { class: 'fmh2m' }, h('span', { class: 'a' }, nmA, m.pw && m.pw === m.a ? U.pkB() : null), cr(m.a), U.scB(`${m.ga} - ${m.gb}`, m.et), cr(m.b), h('span', null, nmB, m.pw && m.pw === m.b ? U.pkB() : null))); })));
       // 이번 시즌 현재까지 (리그 경기)
       if (ctx && ctx.lg && ctx.L) {
         const rows = MD.leagueRows(w, ctx.L), me = rows.find(r => r.i === ctx.i), upto = me ? rows.filter(r => me.d != null && r.d != null ? r.d < me.d || (r.d === me.d && r.r <= me.r) : r.r <= me.r) : rows;

@@ -110,6 +110,7 @@ function decideRenew(s, it) {
   resolve(s, it, 'no', `재계약 요청을 거절했다 · ${r ? r.why : '지금은 논의할 때가 아니다'}`);
 }
 function decideMove(s, it, loan) {
+  if (!loan && C.TX && C.TX.talkQ) C.TX.talkQ(s, 'leaveTalk', {}); // v79.9: 떠나겠다고 하면 감독이 면담을 청한다
   const x = situation(s), c = clubOf(s), lowRole = ['backup', 'reserve'].includes(x.role), key = x.role === 'key';
   const p = clamp((lowRole ? .78 : key ? .2 : .45) + (x.me < (c.str || 70) - 3 ? .15 : 0) - (s.car.contract - s.w.year >= 3 ? .1 : 0) + .08 * HB(s), .08, .92);
   if (R() < p) { if (loan) s.flags.loanReq = 1; else s.flags.transferReq = 1; return resolve(s, it, 'ok', loan ? '임대를 허락했다 · 다음 이적시장에서 임대 제안을 받는다' : '이적 요청을 받아들였다 · 다음 이적시장에서 제안을 받는다'); }

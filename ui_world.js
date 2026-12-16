@@ -48,12 +48,15 @@ function liveArch() {
   for (const id in w.cal.lg) { const L = C.liveLeague(s, id); if (L && (L.ri > 0 || true)) A.lg[id] = L; }
   for (const k in w.cal.cup) { const st = w.cal.cup[k]; (st.kind === 'cup' ? A.cup : A.lcup)[st.nat] = { n: st.n, k: st.kind, r: st.res.map(rd => ({ n: rd.n, m: rd.m.map(m => m.slice(0, 5)) })), w: null, ru: null, N: st.N, sl: st.label, live: 1, next: st.rounds[st.ri] ? [st.rounds[st.ri].n, st.dates[st.ri]] : null }; }
   for (const k in w.cal.cont) { const cs = w.cal.cont[k]; A.cont[cs.k] = { n: cs.name, w: cs.winner, sl: cs.label, live: 1, ph: cs.phaseN ? C.sortTable(cs.table).slice(0, 36).map(r => [r.id, r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts]) : null, r: (cs.ties || []).map((ts, i) => ({ n: (cs.rounds[i] || [])[2] || '', t: (ts || []).map(t => [t[0], t[1], t.win || null, t.sc ? t.sc[0] : null, t.sc ? t.sc[1] : null, t.pen ? 1 : 0]) })), next: cs.dates[cs.di] != null ? cs.dates[cs.di] : null }; }
+  // v79.9: 이번 시즌에 이미 끝난 컵(예: 2~3월에 끝난 리그컵)도 '진행 중' 시즌에 함께 — 예전엔 끝나는 순간 목록에서 사라져 보였다
+  const cur = (w.arch || {})[C.wLabel(w.year)];
+  if (cur && !Object.keys(cur.lg || {}).length) for (const k of ['cup', 'lcup', 'cont']) for (const n in cur[k] || {}) if (!A[k][n]) A[k][n] = cur[k][n];
   _live = { w, key, A, st: null };
   return A;
 }
 function liveSt() { liveArch(); if (!_live.st) _live.st = C.liveStore(S()); return _live.st; }
 const archOf = (w, lb) => lb === LIVE ? liveArch() : (w.arch || {})[lb];
-const seasons = w => (w.cal ? [LIVE] : []).concat(Object.keys(w.arch || {}).sort().reverse());
+const seasons = w => (w.cal ? [LIVE] : []).concat(Object.keys(w.arch || {}).filter(lb => !(w.cal && lb === C.wLabel(w.year) && !Object.keys(w.arch[lb].lg || {}).length)).sort().reverse());
 const seasonName = (lb, sl) => lb === LIVE ? `${sl || ''} 진행 중`.trim() : (sl && sl !== lb ? `${sl} (${lb})` : lb);
 function userClubOf(s, label) { if (label === LIVE) return s.ss ? s.ss.club : null; const r = s.hist.find(x => x.label === label); return r ? r.club : null; }
 U.liveArch = liveArch; U.liveSt = liveSt;
@@ -263,10 +266,11 @@ function fixturesSec(s, root, lg, label, live) {
 }
 // 경기 한 줄 (구단 이름은 링크가 아니라 줄 전체가 경기 상세 버튼)
 function teamTag(w, id, nat, right) { const c = nat ? null : w.clubs[id]; return h('span', { class: nat || c ? 'cc lnk' : 'cc', onclick: nat || c ? ev => { ev.stopPropagation(); if (nat) U.openNat(id); else U.openClub(id); } : null }, ...(right ? [] : [nat ? U.natCrest(id, 18) : crest(c || null, 18)]), h('span', null, nat ? C.natName(id) : c ? c.name : '해체된 구단'), ...(right ? [nat ? U.natCrest(id, 18) : crest(c || null, 18)] : [])); }
-function fxRow(w, a, b, ga, gb, tag, res, mine, onclick, nat) {
+function fxRow(w, a, b, ga, gb, tag, res, mine, onclick, nat, pw, et) {
+  // v79.9: 승부차기 승리는 이긴 팀 이름 오른쪽 노란 P, '연장'은 점수 아래 (점수판이 밀리지 않게)
   return h('button', { class: 'fx' + (mine ? ' me' : ''), onclick },
     h('span', { class: 'mute fr' }, tag || ''),
-    h('span', { class: 'fh' }, teamTag(w, a, nat, true)), h('b', { class: 'fs' }, `${ga} - ${gb}`), h('span', { class: 'fa' }, teamTag(w, b, nat, false)),
+    h('span', { class: 'fh' }, teamTag(w, a, nat, true), pw && pw === a ? U.pkB() : null), U.scB(`${ga} - ${gb}`, et, 'fs'), h('span', { class: 'fa' }, teamTag(w, b, nat, false), pw && pw === b ? U.pkB() : null),
     h('span', { class: res ? 'res ' + res : '' }, res ? ({ W: '승', D: '무', L: '패' })[res] : ''));
 }
 // 경기 통계(점유율·슈팅) 계산용 팀 수준: 그 시즌 승점 페이스 (시즌이 지나도 값이 바뀌지 않도록)
@@ -403,7 +407,7 @@ function subTabs(key, list) {
 function bracket(nameOf, rounds, finalWinner, onMatch) {
   return h('div', { class: 'bracket' }, ...rounds.map(r => h('div', { class: 'bcol' }, h('div', { class: 'lbl' }, r.n), h('div', { class: 'bms' }, ...r.m.map(m => {
     const win = m[4] || (m[2] > m[3] ? m[0] : m[2] < m[3] ? m[1] : null);
-    const row = (id, g, other) => h('div', { class: 'bt' + (win === id ? ' w' : '') }, nameOf(id), h('b', null, g), m[4] && m[4] === id ? U.pkB() : null);
+    const row = (id, g, other) => h('div', { class: 'bt' + (win === id ? ' w' : '') }, h('span', { class: 'btn0' }, nameOf(id), m[4] && m[4] === id ? U.pkB() : null), h('b', null, g));
     return h('div', { class: 'bm' + (onMatch ? ' click' : ''), title: onMatch ? '경기 상세 보기' : null, onclick: onMatch ? () => onMatch(r, m) : null }, row(m[0], m[2]), row(m[1], m[3]));
   })))), finalWinner ? h('div', { class: 'bcol champ' }, h('div', { class: 'lbl' }, '우승'), h('div', { class: 'bms' }, h('div', { class: 'bm gold' }, h('div', { class: 'bt w' }, nameOf(finalWinner))))) : null);
 }
@@ -448,7 +452,7 @@ function cupView(s, root) {
     // 내 구단의 컵 여정
     if (myId && cup.r.some(r => r.m.some(m => m[0] === myId || m[1] === myId))) {
       const ms = []; cup.r.forEach(r => r.m.forEach(m => { if (m[0] === myId || m[1] === myId) ms.push([r, m]); }));
-      root.append(h('div', { class: 'sec' }, h('h3', null, '내 구단 경기'), h('div', { class: 'in fxlist' }, ...ms.map(([r, m]) => fxRow(w, m[0], m[1], m[2], m[3], r.n, resOf({ a: m[0], b: m[1], ga: m[2], gb: m[3] }, myId) === 'D' ? (m[4] === myId ? 'W' : 'L') : resOf({ a: m[0], b: m[1], ga: m[2], gb: m[3] }, myId), true, on ? () => on(r, m) : null)))));
+      root.append(h('div', { class: 'sec' }, h('h3', null, '내 구단 경기'), h('div', { class: 'in fxlist' }, ...ms.map(([r, m]) => fxRow(w, m[0], m[1], m[2], m[3], r.n, resOf({ a: m[0], b: m[1], ga: m[2], gb: m[3] }, myId) === 'D' ? (m[4] === myId ? 'W' : 'L') : resOf({ a: m[0], b: m[1], ga: m[2], gb: m[3] }, myId), true, on ? () => on(r, m) : null, undefined, m[4], !!(m[4] || m[6]))))));
     }
   } else if (v.csub === 'fx') {
     const key = v.cnat + cup.k + v.cseason; if (v.cfxK !== key) { v.cfxK = key; v.cfxR = Math.max(0, cup.r.length - 1); v.cfxT = ''; }
@@ -458,9 +462,9 @@ function cupView(s, root) {
       h('div', { class: 'seg', style: { flex: '0 0 auto' } }, h('button', { class: !v.cfxT ? 'on' : '', onclick: () => { v.cfxT = ''; rerender(); } }, '라운드별'), h('button', { class: v.cfxT ? 'on' : '', onclick: () => { v.cfxT = v.cfxT || (teams.includes(myId) ? myId : cup.w); rerender(); } }, '팀별')),
       !v.cfxT ? sel(v.cfxR, cup.r.map((r, i) => [i, `${r.n} (${r.m.length}경기)`]), x => { v.cfxR = +x; rerender(); }) : sel(v.cfxT, teams.map(id => [id, clubName(w, id)]), x => { v.cfxT = x; rerender(); }, true)));
     const items = []; cup.r.forEach((r, ri) => r.m.forEach(m => { if (v.cfxT ? (m[0] === v.cfxT || m[1] === v.cfxT) : ri === v.cfxR) items.push([r, m]); }));
-    const tag = (r, m) => v.cfxT ? r.n : (m[4] ? `P ${clubName(w, m[4])} 승` : '');
+    const tag = (r, m) => v.cfxT ? r.n : '';
     root.append(h('div', { class: 'sec' }, h('h3', null, v.cfxT ? `${clubName(w, v.cfxT)} (${items.length}경기)` : `${cup.r[v.cfxR].n} · ${items.length}경기`, h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' ' + mxNote(v.cseason))),
-      h('div', { class: 'in fxlist' }, ...items.map(([r, m]) => fxRow(w, m[0], m[1], m[2], m[3], tag(r, m) + (v.cfxT && m[4] ? ` · P ${clubName(w, m[4])} 승` : ''), v.cfxT ? (m[2] === m[3] ? (m[4] === v.cfxT ? 'W' : 'L') : resOf({ a: m[0], b: m[1], ga: m[2], gb: m[3] }, v.cfxT)) : '', m[0] === myId || m[1] === myId, on ? () => on(r, m) : null)))));
+      h('div', { class: 'in fxlist' }, ...items.map(([r, m]) => fxRow(w, m[0], m[1], m[2], m[3], tag(r, m), v.cfxT ? (m[2] === m[3] ? (m[4] === v.cfxT ? 'W' : 'L') : resOf({ a: m[0], b: m[1], ga: m[2], gb: m[3] }, v.cfxT)) : '', m[0] === myId || m[1] === myId, on ? () => on(r, m) : null, undefined, m[4], !!(m[4] || m[6]))))));
   } else compRecSec(s, root, v.cseason, x => x.CUP[v.cnat + ':' + cup.k], false, 'cup|' + v.cseason + '|' + v.cnat + cup.k);
   const hist = (w.hist.cup[v.cnat] || []).slice(-12).reverse();
   if (hist.length) root.append(h('div', { class: 'sec' }, h('h3', null, `${C.CUPNAME[v.cnat] || ''} 역대 우승`), h('div', { class: 'in' }, h('table', { class: 'ltable lc' }, h('tbody', null, ...hist.map(x => h('tr', null, h('td', null, x.y), h('td', null, clubCell(w, x.c)))))))));

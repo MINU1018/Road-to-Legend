@@ -417,6 +417,8 @@ U.fmtMin = (m, et) => et ? `${m}'` : m > 90 ? `90+${m - 90}'` : `${m}'`;
 // v55 승부차기 승자 'P' 표시 · 연장 표시
 U.pkB = () => h('sup', { class: 'pkb', title: '승부차기 승' }, 'P');
 U.etB = () => h('small', { class: 'etb', title: '연장전' }, '연장');
+// v79.9: 점수 칸 — '연장'은 점수 아래에 붙여 가운데 정렬을 지킨다
+U.scB = (txt, et, cls) => h('b', { class: 'scbx' + (cls ? ' ' + cls : '') }, h('span', null, txt), et ? h('small', { class: 'etb2', title: '연장전' }, '연장') : null);
 const IC = {
   feud: 'M4 5h11v8H8l-4 3zM20 10h-3v5h-5v2l4 3 0-3h4z', pill: 'M7 17 17 7a4 4 0 0 1 6 6L13 23a4 4 0 0 1-6-6zM12 12l6 6', coach: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 22c1-5 4-7 8-7s7 2 8 7M17 3l3 3', mentor: 'M9 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM3 21c0-4 3-6 6-6s6 2 6 6M17 7a2.5 2.5 0 1 1 0 5M17 15c2.5 0 4 2 4 5',
   tactic: 'M3 4h18v16H3zM7 8l3 3M10 8l-3 3M15 14a2 2 0 1 0 0 .1M9 16c2-3 4-4 6-4', sun: 'M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2', party: 'M4 20l5-14 9 9zM14 4l1-2M18 8l3-1M17 4l2-2', phone: 'M7 2h10v20H7zM11 18h2',

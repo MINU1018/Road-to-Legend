@@ -370,10 +370,16 @@ function build(o) {
     // 당한 파울 = 상대 반칙, 돌파 허용 = 상대 드리블 성공
     for (let s = 0; s < 2; s++) { const of = PL[1 - s].reduce((a, p) => a + (p.st.foul || 0), 0); share(s, 'fouled', of); share(s, 'past', tot[1 - s].drbW); }
     // 패스 성공·긴 패스·크로스 성공 (선수별 정확도)
-    const ACC = { GK: -.13, CB: .05, FB: -.01, DM: .045, CM: .03, AM: -.03, W: -.07, ST: -.11 };
+    // v79.9: 실제 리그 포지션별 평균(센터백 87~92% · 수미/중미 85~90% · 풀백 80~85% · 공미 77~83% · 윙어 73~80% · 공격수 70~78% · 골키퍼 70~85%)에
+    //        팀 전력·점유율, 감독 성향(점유율·직선적·역습, 상대 압박), 선수 패스 능력·경기력을 더한다
+    const STY = [0, 1].map(sd => { try { const w = C._w || (globalThis.TCUI && TCUI.S && (TCUI.S() || {}).w), id = sd ? o.b : o.a; if (!w || o.nat || !C.mgrOf || !w.clubs[id]) return null; const M = C.mgrOf(w, id); return M ? C.mgrStyle(M, w.clubs[id].nat) : null; } catch (e) { return null; } });
+    const ACC0 = { CB: .895, DM: .875, CM: .865, FB: .825, AM: .80, W: .765, ST: .74 };
     for (let s = 0; s < 2; s++) for (const p of PL[s]) {
       if (p.st.pass < p.st.lng) p.st.pass = p.st.lng;
-      const a = clamp(tot[s].acc + (ACC[p.role] || 0) + (p.rt - 6.6) * .025 + (p.A.pass - 72) * .002 + g() * .03, .4, .98);
+      const M = STY[s] || {}, Mo = STY[1 - s] || {}, bld = M.build || '';
+      const gk0 = bld === '점유율' ? .86 : bld === '직선적' ? .69 : bld === '역습' ? .73 : .785;
+      const sty = (bld === '점유율' ? .015 : bld === '직선적' ? -.03 : bld === '역습' ? -.02 : 0) + ((bld === '측면 공략' && (p.role === 'W' || p.role === 'FB')) ? -.01 : 0) - ((Mo.press || 55) - 55) * .0005;
+      const a = clamp((p.role === 'GK' ? gk0 : (ACC0[p.role] || .82)) + (tot[s].acc - .785) * .55 + sty + (p.rt - 6.6) * .014 + (p.role === 'GK' ? ((p.A.longPass || p.A.pass || 60) - 60) * .001 : (p.A.pass - 72) * .0016) + g() * (p.role === 'GK' ? .03 : .022), .58, .97);
       p.st.passA = Math.min(p.st.pass, Math.round(p.st.pass * a));
       p.st.lngA = Math.min(p.st.lng, Math.round(p.st.lng * clamp(.48 + (p.A.longPass - 70) * .006 + g() * .1, .1, .9)));
       p.st.crsA = Math.min(p.st.crs, Math.round(p.st.crs * clamp(.26 + (p.A.cross - 70) * .005 + g() * .1, 0, .7)));
@@ -391,7 +397,16 @@ function build(o) {
       const walkS = clamp((p.role === 'GK' ? .52 : .25) + g() * .025, .15, .6), runS = clamp((p.role === 'GK' ? .08 : .25) + (p.A.stam - 72) * .001 + g() * .02, .05, .35);
       p.st.km = km; p.st.walk = km * walkS; p.st.run = km * runS; p.st.spr = km * sprS; p.st.jog = Math.max(0, km - p.st.walk - p.st.run - p.st.spr);
       p.st.sprN = Math.max(0, Math.round(p.st.spr * 1000 / U(17, 25)));
-      p.st.top = Math.round(clamp(24.6 + (p.role === 'GK' ? -1.8 : 0) + p.A.pace * .083 + (p.A.accel - 75) * .01 + g() * .55 - (p.min < 25 ? .6 : 0), 22, 36.5) * 10) / 10;
+      // v79.9: 경기 최고 속도 — 골키퍼 22~25(스위퍼·높은 라인이면 더), 필드 28.5~35. 좁은 공간의 중앙 미드는 낮고,
+      //        긴 활주로가 있는 풀백·윙어·침투형 공격수는 높다. 우리 라인이 높으면 센터백이, 상대 라인이 높거나 역습 팀이면 공격수·윙어가 더 빨리 달린다
+      { const M = STY[s] || {}, Mo = STY[1 - s] || {}, line = M.line || 50, oLine = Mo.line || 50, ctr = M.build === '역습' || M.build === '직선적';
+        let v;
+        if (p.role === 'GK') v = 22.6 + (line - 50) * .035 + ((C.mgrPref && M.n && M.build === '점유율') ? .6 : 0) + (p.A.pace - 50) * .03 + g() * .7;
+        else { const RB = { CB: -1.0, FB: .35, DM: -1.45, CM: -1.2, AM: -.45, W: .55, ST: -.6 }[p.role] || 0;
+          v = 27.3 + p.A.pace * .072 + (p.A.accel - 75) * .012 + RB + g() * .6
+            + (p.role === 'CB' ? (line - 50) * .025 : 0) + ((p.role === 'W' || p.role === 'ST') ? (oLine - 50) * .02 + (ctr ? .45 : 0) : 0) + (p.role === 'FB' && M.build === '측면 공략' ? .3 : 0)
+            - (p.min < 25 ? .9 : p.min < 60 ? .3 : 0); }
+        p.st.top = Math.round(clamp(v, p.role === 'GK' ? 20.5 : 26.8, p.role === 'GK' ? 28.5 : 36.4) * 10) / 10; }
     }
   }
   // 내 세부 기록을 경기 기록 값으로 (차이는 같은 팀 동료가 흡수해 팀 합계 유지)

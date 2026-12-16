@@ -66,9 +66,13 @@ function summary(X, r) {
   let sa = 0, sb = 0, trailed = [false, false], decider = null;
   for (const e of goals) { if (e.s === 0) sa++; else sb++; if (sa < sb) trailed[0] = true; if (sb < sa) trailed[1] = true; if (W >= 0 && decider == null && (W === 0 ? sa : sb) === (W === 0 ? gb : ga) + 1 && e.s === W) decider = e; }
   const L = [];
-  if (W < 0) {
+  // v79.9: 승점은 리그·리그 페이즈·조별리그에만 — 토너먼트 무승부는 연장·승부차기 결과로 말한다
+  const cx = o.ctx || {}, pts = !!(cx.lg || cx.L) || /리그 페이즈|조별|그룹|Group|League phase/i.test(String(cx.stage || '') + ' ' + String(o.title || ''));
+  if (W < 0 && o.pw != null) { const pw = o.pw === o.a ? 0 : 1; L.push(`${o.et || d.et ? '연장까지 ' : ''}${ga}-${gb}로 승부를 가리지 못했고, 승부차기 끝에 ${josa(tn(pw), '이', '가')} 다음 단계로 올라갔다.`);
+    const hi = xg[0] - xg[1] >= .6 ? 0 : xg[1] - xg[0] >= .6 ? 1 : -1; if (hi >= 0 && hi !== pw) L.push(`${josa(tn(hi), '은', '는')} 기대 득점 ${f1(xg[hi])}로 더 많은 기회를 만들고도 탈락했다.`); }
+  else if (W < 0) {
     const hi = xg[0] - xg[1] >= .6 ? 0 : xg[1] - xg[0] >= .6 ? 1 : -1;
-    if (hi >= 0) L.push(`${josa(tn(hi), '이', '가')} 기대 득점 ${f1(xg[hi])}로 더 많은 기회를 만들었지만 마무리가 부족해 승점 1에 그쳤다.`);
+    if (hi >= 0) L.push(`${josa(tn(hi), '이', '가')} 기대 득점 ${f1(xg[hi])}로 더 많은 기회를 만들었지만 마무리가 부족해 ${pts ? '승점 1에 그쳤다' : '비기는 데 그쳤다'}.`);
     else if (ga + gb === 0) L.push(pickR(r, ['양 팀 모두 결정적인 장면을 많이 만들지 못한 채 득점 없이 비겼다.', '단단한 수비 싸움 끝에 0-0.']));
     else L.push(pickR(r, ['지표도 결과도 팽팽했다. 공평한 무승부.', `주고받는 흐름 속에 ${ga}-${gb} 무승부로 끝났다.`]));
   } else {

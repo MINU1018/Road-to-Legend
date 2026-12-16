@@ -473,7 +473,20 @@ const benched = S => { const s = S.wc.sel.slice(-4); return s.length >= 4 && s.f
 const mv = S => (rel(S).mgr || {}).v || 0;
 // 확률은 숨은 관계 값에서 나온다 (같은 선택도 상황에 따라 결과가 다르다)
 const pr = (base, x) => clamp(base + x, .08, .92);
+const recAvg = S => { const r = S.ss && S.ss.recent ? S.ss.recent.slice(-6) : []; return r.length ? r.reduce((a, b) => a + b, 0) / r.length : null; };
 const WEV = {
+  // v79.9: 감독 면담 — 매각 대상 통보 (구단이 나를 팔려고 할 때)
+  saleList: { w: 0, build: (S, m, q) => { const why = (q && q.why) || '지금 구상에서 자리가 마땅치 않다', a = recAvg(S), perf = a == null ? 0 : (a - WC.expR(S)) * .6;
+    return { title: '감독실 호출 — 매각 대상', desc: `${mgrName(S)} 감독: "구단이 너를 이번 이적시장 매각 명단에 올렸다. ${why}. 나갈 팀을 찾아보는 게 서로에게 좋겠다."`, icon: 'brief', opts: [
+    { label: '받아들인다', desc: '새 팀을 찾겠다', out: [O(1, '구단이 이적을 돕기로 했다', 0, { transferReq: 1 }, '이번 이적시장 동안 직접 제의 횟수 제한이 없고, 나에게 관심 있는 구단의 문의가 늘어납니다. 구단은 적당한 제의면 받아들입니다.', { sale: 'acc', mgr: .04 })] },
+    { label: '증명할 기회를 달라고 한다', desc: '"잘할 수 있다"', out: [O(pr(.3, perf + mv(S) * .3), '"몇 경기 더 지켜보겠다"', 1, {}, '감독이 당분간 기회를 주기로 했습니다. 매각 명단에서 잠시 빠집니다.', { sale: 'off', chance: 2, rb: .4, mgr: .03 }), O(1, '"그래도 내 구상에는 없다. 알아서 찾아라"', -1, {}, '매각 명단은 그대로입니다. 남아도 출전 기회는 적을 것입니다.', { sale: 'listed', mgr: -.04 })] },
+    { label: '떠나지 않겠다', desc: '여기서 버틴다', out: [O(1, '감독과 사이가 틀어졌다', -1, { morale: -4 }, '매각 명단에 남고 출전 기회가 더 줄어듭니다. 감독 신뢰가 크게 떨어졌습니다. 구단은 적당한 제의가 오면 받아들입니다.', { sale: 'ref', mgr: -.18, rb: -.8 })] }] }; } },
+  // v79.9: 감독 면담 — 내가 떠나려 할 때 (이적 요청서·이적 요청)
+  leaveTalk: { w: 0, build: (S, m, q) => { const role = (S.ss && S.ss.role) || 'rotation', core = ['key', 'starter'].includes(role), v = mv(S);
+    return { title: '감독이 면담을 요청했다', desc: `${mgrName(S)} 감독: "${q && q.to ? q.to + ' 이적을 원한다고' : '떠나고 싶다고'} 들었다. 왜 떠나려는 거지?"`, icon: 'brief', opts: [
+    { label: '출전 시간이 필요하다', desc: core ? '더 많이 뛰고 싶다' : '여기서는 기회가 없다', out: [O(pr(core ? .55 : .35, v * .4), '"기회를 주겠다. 남아 달라"', 1, {}, '감독이 선발 기회를 약속했습니다. 이적 요청은 그대로지만 구단은 쉽게 보내지 않으려 합니다.', { chance: 3, rb: .8, mgr: .03, leave: 'hard' }), O(pr(.55, core ? -.2 : .15), '"그렇다면 막지 않겠다"', 0, { transferReq: 1 }, '구단이 적당한 제의를 받아들이기 쉬워졌습니다.', { leave: 'ease', mgr: -.03 }), O(1, '"내 선택에 불만이 있다는 건가?"', -1, {}, '감독과 사이가 어색해졌습니다.', { mgr: -.12 })] },
+    { label: '더 큰 무대에서 뛰고 싶다', desc: '도전하고 싶다', out: [O(pr(core ? .4 : .6, (S.p.rep - 50) * .004), '"네 야망은 이해한다"', 0, { transferReq: 1 }, '좋은 제의가 오면 보내 주기로 했습니다.', { leave: 'ease', mgr: -.02 }), O(1, core ? '"넌 우리 핵심이다. 쉽게 보내지 않는다"' : '"그만한 제의가 오면 생각해 보자"', core ? -1 : 0, {}, core ? '구단의 요구 이적료가 높아집니다.' : null, core ? { leave: 'hard', mgr: -.08 } : { mgr: -.03 })] },
+    { label: '마음을 바꾸겠다', desc: '남는다', out: [O(1, '감독이 안도했다', 1, {}, '이적 요청을 거뒀습니다. 이번 이적시장의 이적 의사 표시가 사라집니다.', { leave: 'stay', mgr: .06, fans: .03 })] }] }; } },
   newMgr: { w: 0, build: S => { const M = rel(S).mgr || {}, Mx = (S.w.mgr || {})[S.car.club] || {}; return { title: `새 감독 ${M.n} 부임`, desc: `${clubName(S)}에 새 감독이 왔습니다${M.past ? ` (전임 ${M.past})` : ''}. ${Mx.build ? `${Mx.build} 축구에 ${Mx.def ? C.jo(Mx.def, '을', '를') : '자기 방식을'} 쓰는 감독입니다. ` : ''}첫 면담 자리에서 어떤 모습을 보일까요?`, icon: 'whistle', opts: [
     { label: '적극적으로 어필한다', desc: '내가 팀에 왜 필요한지 말한다', out: [O(pr(.5, M.fit * .35), '감독이 흥미를 보였다', 1, {}, '감독이 당신의 의욕을 마음에 들어 합니다.', { mgr: .18, lean: { amb: .4 } }), O(1, '부담스러워하는 눈치', -1, {}, '감독은 말보다 훈련장을 보겠다고 합니다.', { mgr: -.08 })] },
     { label: '훈련장에서 보여 준다', desc: '말없이 증명한다', out: [O(pr(.6, M.fit * .3), '묵묵한 태도가 눈에 띄었다', 1, {}, null, { mgr: .1, lean: { quiet: .3, pro: .3 } }), O(1, '아직 존재감이 없다', 0, {}, null, { mgr: 0 })] },
@@ -527,6 +540,7 @@ const WEV = {
     { label: '경기로 대답한다', desc: '말을 아낀다', out: [O(1, '감독이 차분함을 칭찬했다', 1, {}, null, { mgr: .06, lean: { pro: .3 } })] }] }; } }
 };
 WC.WEV = WEV;
+WC.build = (S, id, q) => buildWC(S, id, null, q);
 function buildWC(S, id, m, q) {
   const E = WEV[id]; if (!E) return null;
   let b; try { b = E.build(S, m, q); } catch (e) { console.error(e); return null; }
@@ -554,6 +568,10 @@ function applyWC(S, b, x) {
   if (x.mates) for (const m of rel(S).mates) if (m.c === S.car.club) m.v = clamp(m.v + x.mates, -1, 1);
   if (x.lean) for (const k in x.lean) lean(S, k, x.lean[k]);
   if (x.ask && C.WCL) C.WCL.setAsk(S, x.ask);
+  // v79.9: 매각 대상·이적 면담 결과
+  if (x.sale) { const W = S.wc, tw = C.txWindowAt ? C.txWindowAt(S.w.cal ? S.w.cal.d : 0) : null, k = (W.sale && W.sale.k) || (tw ? tw.lbl : 'y' + S.w.year); W.sale = Object.assign(W.sale || {}, { k, st: x.sale }); if (x.sale === 'off') W.sale.off = S.w.cal ? S.w.cal.d : 0; }
+  if (x.leave) { const tw = C.txWindowAt ? C.txWindowAt(S.w.cal ? S.w.cal.d : 0) : null; S.wc.leave = { k: tw ? tw.lbl : 'y' + S.w.year, st: x.leave };
+    if (x.leave === 'stay') { S.flags.transferReq = 0; const X = C.TX && C.TX.st ? C.TX.st(S) : null; if (X) for (const o of X.deals) if (o.cs && o.cs.req && !o.done && !o.dead) { o.cs.req = 0; } } }
   if (C.WCS) C.WCS.applyX(S, b, x);
   traitCheck(S);
 }

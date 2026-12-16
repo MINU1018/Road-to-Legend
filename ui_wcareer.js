@@ -882,6 +882,7 @@ U.wcAnnot = function (m) {
 U.wcOnDay = async function (d, stop) {
   if (U.clubReqDay) { try { U.clubReqDay(d); } catch (e) { console.error(e); } }
   if (U.txDay) { try { U.txDay(d); } catch (e) { console.error(e); } }
+  { const s0 = S(); const Q = s0 && s0.wc && s0.wc.dq; if (Q && Q.length && WC().build) { const q = Q.shift(); const b = WC().build(s0, q.id, q); if (b) pend.ev.push(b); } } // v79.9: 감독 면담
   if (U.inboxAsk && U.inboxNew(S()).some(x => !x.shown)) { let r = null; try { r = await U.inboxAsk(); } catch (e) { console.error(e); } if (r === 'stop') stop(); }
   if (S().ss) for (const m of S().ss.matches) if (m.d === d && m.played && !m.evm) { try { U.wcAnnot(m); } catch (e) { console.error(e); } }
   if (pend.watch) { const m = pend.watch; pend.watch = null; let r = null; try { r = await U.wcLive(m); } catch (e) { console.error(e); } if (r === 'stop') stop(); }
@@ -1027,7 +1028,7 @@ U.openMatchScene = function (o, x) {
   const clock = U.fmtMin ? U.fmtMin(x.m, x.et) : x.m + "'";
   U.scenePopup({ teams: CX.RT, key: o.key || '', nameOf: id => C.MD && C.MD.nameOf ? C.MD.nameOf(id, s) : String(id), title: '장면 다시보기', sub: `${CX.tnm(0)} vs ${CX.tnm(1)} · ${clock}`, ev: Object.assign(ev, { score: CX.score(x.m - .01, o.d && o.d.ev), clock }) });
 };
-const SPD = [[1, '×1'], [2, '×2'], [4, '×4'], [8, '×8']];
+const SPD = [[.5, '×0.5'], [1, '×1'], [2, '×2'], [4, '×4'], [8, '×8']];
 U.wcLive = async function (m) { const s = S(); const o = findMatch(s, m); if (!o || !o.d) return null; return U.liveMatch(o, m); };
 // v68: 어떤 경기든 중계로 — m(내 경기 기록)이 없으면 내 선수 칸 없이 (관전 모드·남의 경기)
 U.liveMatch = async function (o, m) {
