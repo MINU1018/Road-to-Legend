@@ -94,12 +94,35 @@ function buildWorld() {
       if (c === P) { P.sq.splice(P.sq.indexOf(e), 1); T.sq.push(e); touched.add(P); touched.add(T); }
       e[7] = from; e[6] = Math.max(1, e[6] || 1); w.loanN++; }
   }
+  // v80: 2025/26 겨울·2026 여름 이적시장 반영 (data_mv26.js)
+  try { mv26(w, touched, mkE, refDay); } catch (er) { console.error(er); }
   for (const c of touched) c.str = xiStrength(c.sq);
   // 지난 시즌 순위 대용: 전력순
   for (const id in w.lg) { const l = w.lg[id]; w.last[id] = l.clubs.slice().sort((a, b) => w.clubs[b].str - w.clubs[a].str); }
   return w;
 }
 C.buildWorld = buildWorld;
+// v80: 최신 이적 반영 — 게임 안 선수는 행선지로 옮기고(임대면 원소속 표시), 게임에 없던 선수는 행선지 구단이 있을 때 새로 만든다
+function mv26(w, touched, mkE, refDay) {
+  if (!F.MV26 && !F.NEW26) return;
+  const byFc = new Map(); F.P.forEach((p, i) => { if (!byFc.has(p[0])) byFc.set(p[0], i); });
+  const loc = new Map(); for (const id in w.clubs) for (const e of w.clubs[id].sq || []) if (typeof e[0] === 'number') loc.set(e[0], [e, w.clubs[id]]); for (const e of w.fa || []) if (typeof e[0] === 'number') loc.set(e[0], [e, null]);
+  const out = (e, c) => { if (c) { const k = c.sq.indexOf(e); if (k >= 0) c.sq.splice(k, 1); c.wb = (c.wb || 0) - (e[8] || 0); if (!c.lite) touched.add(c); } else { const k = w.fa.indexOf(e); if (k >= 0) w.fa.splice(k, 1); } };
+  const slim = (T, pos) => { if (!T.lite) return; const k = T.sq.findIndex(q => typeof q[0] !== 'number' && q[1] === pos) ; const k2 = k >= 0 ? k : T.sq.findIndex(q => typeof q[0] !== 'number'); if (k2 >= 0 && T.sq.length > 18) { T.wb = (T.wb || 0) - (T.sq[k2][8] || 0); T.sq.splice(k2, 1); } };
+  const into = (e, T, par, kind) => { slim(T, e[1]); e[7] = par && par !== T.id && w.clubs[par] ? par : 0; e[6] = kind === 'l' ? Math.max(1, e[6] || 1) : kind === 'f' ? 2 : ctFor(e[3]); e[8] = 0; ensureE(e, T); T.sq.push(e); T.wb = (T.wb || 0) + (e[8] || 0); if (!T.lite) touched.add(T); };
+  w.mv26 = { mv: 0, nw: 0 };
+  for (const [fc, to, k, par] of F.MV26 || []) { const i = byFc.get(fc); if (i == null) continue; const L = loc.get(i); if (!L) continue; const [e, c] = L, T = to ? w.clubs[to] : null;
+    if (k === 'x' || k === 'o') { out(e, c); loc.delete(i); w.mv26.mv++; continue; }
+    if (k === 'fa') { if (c) { out(e, c); e[6] = 0; e[7] = 0; e[8] = 0; e[19] = c.id; w.fa.push(e); loc.set(i, [e, null]); w.mv26.mv++; } continue; }
+    if (!T || !T.sq || T.parent) continue;
+    if (c === T) { e[7] = k === 'l' && par && par !== T.id && w.clubs[par] ? par : 0; continue; }
+    out(e, c); into(e, T, k === 'l' ? par : 0, k); loc.set(i, [e, T]); w.mv26.mv++; }
+  // 게임에 없던 선수 (행은 data_mv26.js가 F.P 끝에 붙여 둠)
+  for (const [i, cid, par] of F.NEW26 || []) { const T = w.clubs[cid]; if (!T || !T.sq || T.parent) continue; const p = F.P[i], e = ensureE(mkE(i), T), age = e[3];
+    if (age <= 23) e[4] = Math.round(clamp(Math.max(p[11] + 1, valueOvr(p[12]) + Math.max(0, 23 - age) * 1.2) + N(0, 1.5), p[11], 92));
+    into(e, T, par, par ? 'l' : 't'); w.mv26.nw++; }
+}
+C.mv26 = mv26;
 function pName(w, e) { return typeof e[0] === 'number' ? F.P[e[0]][1] : String(e[0]).split('#')[0]; }
 // 생성 선수 고유 ID (동명이인 구분)
 let UID = 0;

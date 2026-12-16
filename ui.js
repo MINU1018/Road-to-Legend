@@ -477,6 +477,7 @@ function render() {
   requestAnimationFrame(() => { app.style.minHeight = ''; });
   if (scr !== 'game' && scr !== 'settings') setAtmo(null);
   if (U.flushAch) U.flushAch();
+  bottomNav();
   navSave(); tidy(app);
 }
 // v67: 긴 설명은 한 줄로 — 누르면 펼친다 (설정 '긴 설명 줄이기')
@@ -494,17 +495,19 @@ function tidy(root) {
 }
 // v65: 새로고침해도 보던 화면으로 — 화면·탭·화면별 선택 상태·스크롤 위치를 이 기기에 적어 둔다
 const NAVK = 'rtl_nav'; let navT = 0;
+// v80: 진행 중에만 쓰는 값(진행 화면 노드·진행 중 표시)은 적지 않는다 — 진행 중 새로고침하면 '[object Object]'만 남고 진행 단추가 사라지던 문제
+const NAVSKIP = new Set(['simming', 'simNodes', 'stepWake']);
 function navSave() { clearTimeout(navT); navT = setTimeout(() => { try {
   if (!S || S.viewOnly || !['game', 'settings'].includes(scr)) { if (S && scr === 'home') localStorage.removeItem(NAVK); return; }
   const o = { scr, tab, y: Math.round(scrollY), st: {}, sid: S.p && S.p.name + '|' + (S.mode || '') };
-  for (const k in st) { if (k === 'viewIdx') continue; try { const t = JSON.stringify(st[k]); if (t && t.length < 40000) o.st[k] = st[k]; } catch (e) { } }
+  for (const k in st) { if (k === 'viewIdx' || NAVSKIP.has(k)) continue; try { const t = JSON.stringify(st[k]); if (t && t.length < 40000) o.st[k] = st[k]; } catch (e) { } }
   localStorage.setItem(NAVK, JSON.stringify(o)); } catch (e) { } }, 250); }
 addEventListener('scroll', () => { if (scr === 'game' || scr === 'settings') navSave(); }, { passive: true });
 function navRestore() { try {
   const n = JSON.parse(localStorage.getItem(NAVK) || 'null'); if (!n || !S || S.phase === 'endSeason') return;
   if (n.sid !== (S.p && S.p.name + '|' + (S.mode || ''))) return; // 다른 커리어를 불러왔으면 처음 화면부터
   if (n.scr === 'game' && !(U.pages && U.pages[n.tab]) && !['career', 'wsim'].includes(n.tab)) return;
-  Object.assign(st, n.st || {}); scr = n.scr === 'settings' ? 'settings' : 'game'; if (scr === 'settings') prevScr = 'game'; tab = n.tab || tab;
+  const ns = n.st || {}; for (const k of NAVSKIP) delete ns[k]; Object.assign(st, ns); scr = n.scr === 'settings' ? 'settings' : 'game'; if (scr === 'settings') prevScr = 'game'; tab = n.tab || tab;
   if (n.y) U._keepY = { y: n.y, t: Date.now() + 1500 };
 } catch (e) { } }
 U.render = render;
@@ -776,6 +779,25 @@ function closeNav() {
   if (ent) { const i = OVS.indexOf(ent); if (i >= 0) OVS.splice(i, 1); }
 }
 U.openNav = openNav; U.closeNav = closeNav;
+// v80: 모바일 하단 내비게이션 — 자주 가는 화면 4개 + '더보기'(전체 메뉴 서랍). 좁은 화면(왼쪽 메뉴가 숨는 폭)에서만 보인다
+function bottomNav() {
+  document.querySelectorAll('body > .bnav').forEach(x => x.remove());
+  const inG = S && !S.viewOnly && (scr === 'game' || (scr === 'settings' && (S.mode === 'world' || (S.car && S.car.club))));
+  document.body.classList.toggle('hasbn', !!inG);
+  if (!inG) return;
+  const world = S.mode === 'world';
+  const items = world ? [['wsim', '홈', 'home'], ['news', '뉴스', 'news'], ['sched', '일정', 'cal'], ['table', '대회', 'cup']]
+    : S.wc ? [['career', '홈', 'home'], ['profile', '내 선수', 'user'], ['txc', '이적센터', 'swap'], ['mx', '내 경기', 'play']]
+    : [['career', '홈', 'home'], ['profile', '프로필', 'user'], ['mx', '내 경기', 'play'], ['table', '대회', 'cup']];
+  const need = !world && needsAction() && tab !== 'career';
+  const cur = scr === 'game' ? tab : null, inMain = items.some(x => x[0] === cur);
+  const go = k => { if (busy && !st.simming) return; closeNav(); if (scr !== 'game') { scr = 'game'; tab = k; render(); scrollTo(0, 0); return; } if (k === tab) { scrollTo({ top: 0, behavior: 'smooth' }); return; } U.setTab(k); };
+  const nav = h('nav', { class: 'bnav', 'aria-label': '하단 메뉴' },
+    ...items.map(([k, l, ic]) => h('button', { class: 'bni' + (cur === k ? ' on' : ''), 'aria-current': cur === k ? 'page' : null, onclick: () => go(k) }, h('span', { class: 'bnic' }, ico(ic, 21), k === 'career' && need ? h('i', { class: 'bndot' }) : null), h('span', { class: 'bnl' }, l))),
+    h('button', { class: 'bni' + (!inMain ? ' on' : ''), onclick: () => openNav() }, h('span', { class: 'bnic' }, ico('menu', 21)), h('span', { class: 'bnl' }, '더보기')));
+  document.body.append(nav);
+}
+U.bottomNav = bottomNav;
 function sideNav(drawer) {
   const groups = navGroups(), need = S && S.mode !== 'world' && needsAction();
   return h('nav', { class: 'side' + (drawer ? ' drawer' : '') },
@@ -1342,7 +1364,8 @@ function milestones(today, end) {
 function simBlock() {
   const ss = S.ss, half = ss.half, w = S.w;
   // 경기 진행 중 다른 탭에 다녀와도 진행 화면을 그대로 이어서 보여 준다
-  if (st.simming && st.simNodes) return st.simNodes;
+  if (st.simming && st.simNodes && busy && st.simNodes.every(x => x && x.nodeType)) return st.simNodes;
+  if (st.simming && !busy) { st.simming = false; st.simNodes = null; }
   const out = [];
   const c = club(ss.club), lg = C.leagueOf(S);
   const today = w.cal.d, end = C.halfEnd(S);

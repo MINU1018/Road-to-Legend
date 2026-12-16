@@ -11,7 +11,8 @@ const NAV = [];
 const snap = () => { const d = db(); const ovs = U.ovSnap ? U.ovSnap() : []; const ov = ovs.length ? ovs : (U._ov || (U._ovClosed && Date.now() - U._ovClosed.t < 1500 ? U._ovClosed.fn : null));
   return { tab: U.curTab(), view: d.view, id: d.id, q: d.q, wv: st.wv ? Object.assign({}, st.wv) : null, wsv: st.wsv ? Object.assign({}, st.wsv) : null, nv: st.nv ? Object.assign({}, st.nv) : null, y: scrollY, ov }; };
 // v53: 지금 화면(열린 팝업 포함)을 기록하고 팝업을 닫은 뒤 이동 — 뒤로 가기(버튼·브라우저·휴대폰)로 그대로 돌아온다
-const navPush = (same) => { U._navT = Date.now(); const cur = snap(); if (!same) NAV.push(cur); if (NAV.length > 40) NAV.shift(); if (U.ovCloseSoft) U.ovCloseSoft(); U._ovClosed = null; U._ov = null; if (U.histArm) U.histArm(); };
+// v80: 실시간 중계 팝업이 떠 있을 때 다른 화면으로 가면 중계를 접어 둔다(일시정지 + '중계로 돌아가기') — 팝업 뒤에서 화면만 바뀌어 먹통처럼 보이던 문제
+const navPush = (same) => { if (U._liveFold) { try { U._liveFold(); } catch (e) { console.error(e); } } U._navT = Date.now(); const cur = snap(); if (!same) NAV.push(cur); if (NAV.length > 40) NAV.shift(); if (U.ovCloseSoft) U.ovCloseSoft(); U._ovClosed = null; U._ov = null; if (U.histArm) U.histArm(); };
 U.navPush = () => navPush(false);
 const go = (view, id) => { const d = db(); navPush(U.curTab() === 'db' && d.view === view && d.id === id && !(U.ovSnap && U.ovSnap().length)); d.view = view; d.id = id; U.setTab('db'); };
 const reopen = f => {
@@ -35,6 +36,15 @@ U.openNat = code => go('nat', code);
 const stay = () => U.stay();
 const back = () => U.navBack();
 const POSORD = { GK: 0, CB: 1, LB: 2, RB: 2, CDM: 3, CM: 4, CAM: 5, LM: 6, RM: 6, LW: 7, RW: 7, ST: 8 };
+// v80: 표 정렬 — 이름·포지션·나이는 오름차순, 나머지는 내림차순. 같은 열을 다시 누르면 반대로. 값이 없는 행은 늘 맨 아래
+const ASC = { n: 1, pos: 1, age: 1, nat: 1, ct: 1 };
+const rowCmp = (k, rev) => (a, b) => {
+  const va = k === 'pos' ? POSORD[a.pos] : a[k], vb = k === 'pos' ? POSORD[b.pos] : b[k];
+  const na = va == null || va === '', nb = vb == null || vb === ''; if (na || nb) return na - nb;
+  let r = typeof va === 'string' || typeof vb === 'string' ? String(va).localeCompare(String(vb), 'ko') : ASC[k] ? va - vb : vb - va;
+  if (!r && k !== 'n') r = String(a.n || '').localeCompare(String(b.n || ''), 'ko');
+  return rev ? -r : r; };
+const sortTh = (d, key, k, l) => h('th', { class: 'lnk' + (d[key] === k ? ' on' : ''), title: '누르면 정렬 · 한 번 더 누르면 반대로', onclick: () => { if (d[key] === k) d[key + 'R'] = !d[key + 'R']; else { d[key] = k; d[key + 'R'] = false; } stay(); } }, l, d[key] === k ? h('small', { class: 'sortar' }, (!!ASC[k]) !== !!d[key + 'R'] ? ' ▲' : ' ▼') : null);
 const seasonLbl = y => `${y}/${String(y + 1).slice(2)}`;
 
 // 현재 소속 찾기
@@ -212,6 +222,8 @@ function playerSeasons(w, P, live) {
     const club = nt ? null : (sn.items.find(it => it.cat === 'league') || {}).club || null; const ci = compInfo(w, key, wl, club);
     sn.items.push({ key, cat: ci.cat, name: ci.name, club, apps: +apps, g: +g, a: +a, rt: +rt / 100, min: min == null || min === '' ? null : +min, cs: +cs || 0, mom: +mom || 0, nat: nt ? P.nat : null }); }
   const out = Object.values(by).sort((a, b) => a.y - b.y);
+  // v80: 나이·OVR이 비어 있는 시즌(시즌 도중 은퇴 등)은 직전 시즌 기록에서 이어 채운다
+  { let pv = null; for (const sn of out) { if (sn.age != null && sn.age > 0) pv = sn; else if (pv) { sn.age = pv.age + (sn.y - pv.y); if (sn.ovr == null || !(sn.ovr > 0)) sn.ovr = pv.ovr; } } }
   // v79.5: 리그 기록이 없는 시즌(컵·대륙 대회만 뛴 시즌)은 구단이 비어 이름·로고 없이 보이던 문제 — 가장 가까운 시즌의 리그 구단으로 채운다
   { const lgY = out.map(sn => [sn.y, (sn.items.find(it => it.cat === 'league' && it.club) || {}).club]).filter(x => x[1]);
     for (const sn of out) for (const it of sn.items) if (!it.club && it.cat !== 'nt' && lgY.length) { let best = null; for (const [y, cid] of lgY) if (!best || Math.abs(y - sn.y) < Math.abs(best[0] - sn.y) || (Math.abs(y - sn.y) === Math.abs(best[0] - sn.y) && y < sn.y)) best = [y, cid]; it.club = best[1]; it.clubGuess = 1; } }
@@ -680,11 +692,11 @@ function clubSeason(s, root, id) {
   const me = (s.hist || []).find(r => r.label === d.cs && r.club === id);
   if (me) rows.push({ pid: 'ME', n: s.p.name + ' (나)', pos: me.pos, age: me.age, apps: me.total.apps, g: me.total.goals, a: me.total.assists, rt: me.rating || 0, lgApps: (me.agg && me.agg.league ? me.agg.league.st.apps : 0) });
   if (!d.csSort) d.csSort = 'apps';
-  rows.sort((a, b) => (b[d.csSort] || 0) - (a[d.csSort] || 0));
-  const th = (k, l) => h('th', { class: 'lnk' + (d.csSort === k ? ' on' : ''), onclick: () => { d.csSort = k; stay(); } }, l);
+  rows.sort(rowCmp(d.csSort, d.csSortR));
+  const th = (k, l) => sortTh(d, 'csSort', k, l);
   const tg = rows.reduce((a, r) => a + r.g, 0);
   root.append(h('div', { class: 'sec' }, h('h3', null, `선수 기록 ${rows.length}명`, h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` 전 대회 합계 · 팀 득점 중 선수 득점 ${tg} (자책골 제외) · 열 제목을 누르면 정렬`)),
-    rows.length ? h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc' }, h('thead', null, h('tr', null, h('th', null, '선수'), h('th', null, '포지션'), h('th', null, '나이'), th('apps', '경기'), th('lgApps', '리그'), th('g', '골'), th('a', '도움'), th('mom', '★ MOM'), th('rt', '평점'))),
+    rows.length ? h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc' }, h('thead', null, h('tr', null, th('n', '선수'), th('pos', '포지션'), th('age', '나이'), th('apps', '경기'), th('lgApps', '리그'), th('g', '골'), th('a', '도움'), th('mom', '★ MOM'), th('rt', '평점'))),
       h('tbody', null, ...rows.map(r => h('tr', { class: r.pid === 'ME' ? 'me' : '' }, h('td', null, r.pid === 'ME' ? h('span', { class: 'lnk', onclick: () => U.setTab('records') }, r.n) : nameLink(r.n, r.pid, r.loan ? 'loanin' : ''), r.loan ? h('span', { class: 'mute', style: { fontSize: '11px' } }, ' (임대)') : null), h('td', null, h('span', { class: 'tpos' }, r.pos)), h('td', null, r.age != null ? r.age : ''), h('td', null, r.apps), h('td', null, r.lgApps), h('td', null, h('b', null, r.g)), h('td', null, r.a), h('td', null, r.mom ? h('span', { class: 'momn' }, '★ ' + r.mom) : h('span', { class: 'mute' }, '-')), h('td', null, r.rt ? U.rt2(r.rt) : '-')))))) : h('div', { class: 'empty' }, '선수 기록이 없습니다 (명단 없는 하부 구단).')));
   // 그 시즌 이적시장 (시즌 시작 전 여름)
   root.append(windowSec(s, id, d.cs));
@@ -785,10 +797,10 @@ function clubSeasonTab(s, root, id, d) {
   { const c0 = w.clubs[id]; const ch = c0 && c0.lg && U.chClubSeason ? U.chClubSeason(s, id, 'live', c0.lg) : null; if (ch) root.append(ch); }
   const rows = clubLiveRecords(s, root, id);
   if (!d.csSort) d.csSort = 'apps';
-  rows.sort((a, b) => (b[d.csSort] || 0) - (a[d.csSort] || 0));
-  const th = (k, l) => h('th', { class: 'lnk' + (d.csSort === k ? ' on' : ''), onclick: () => { d.csSort = k; stay(); } }, l);
+  rows.sort(rowCmp(d.csSort, d.csSortR));
+  const th = (k, l) => sortTh(d, 'csSort', k, l);
   root.append(h('div', { class: 'sec' }, h('h3', null, `선수 기록 ${rows.length}명`, h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 이 구단 소속으로 뛴 리그·컵·대륙 대회 경기 (국가대표 제외) · 열 제목을 누르면 정렬')),
-    rows.length ? h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc' }, h('thead', null, h('tr', null, h('th', null, '선수'), h('th', null, '포지션'), h('th', null, '나이'), th('apps', '경기'), th('lg', '리그'), th('min', '출전시간'), th('g', '골'), th('a', '도움'), th('mom', '★ MOM'), th('rt', '평점'))),
+    rows.length ? h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc' }, h('thead', null, h('tr', null, th('n', '선수'), th('pos', '포지션'), th('age', '나이'), th('apps', '경기'), th('lg', '리그'), th('min', '출전시간'), th('g', '골'), th('a', '도움'), th('mom', '★ MOM'), th('rt', '평점'))),
       h('tbody', null, ...rows.map(r => h('tr', { class: r.pid === 'ME' ? 'me' : '' }, h('td', null, r.pid === 'ME' ? h('span', { class: 'lnk', onclick: () => U.setTab('records') }, r.n) : nameLink(r.n, r.pid)), h('td', null, h('span', { class: 'tpos' }, r.pos)), h('td', null, r.age != null ? r.age : ''), h('td', null, r.apps), h('td', null, r.lg), h('td', { class: 'mute' }, `${r.min.toLocaleString()}'`), h('td', null, h('b', null, r.g)), h('td', null, r.a), h('td', null, r.mom ? h('span', { class: 'momn' }, '★ ' + r.mom) : h('span', { class: 'mute' }, '-')), h('td', null, r.rt ? r.rt.toFixed(2) : '-')))))) : h('div', { class: 'in empty' }, '아직 기록이 없습니다.')));
 }
 function clubOverview(s, root, id) {
@@ -958,7 +970,10 @@ function clubSquad(s, root, id, d) {
   const unit = C.wageUnit();
   const bill = !c.lite && c.sq ? c.sq.reduce((a, e) => a + (e[7] ? 0 : (e[8] || 0)), 0) + (meHere && s.car.wage ? s.car.wage : 0) : 0;
   if (!d.sqs) d.sqs = 'pos';
-  const sortF = { pos: (a, b) => (POSORD[a.pos] - POSORD[b.pos]) || b.ovr - a.ovr, ovr: (a, b) => b.ovr - a.ovr, age: (a, b) => a.age - b.age, ct: (a, b) => ((ent[a.id] || [])[6] || 0) - ((ent[b.id] || [])[6] || 0), wage: (a, b) => ((ent[b.id] || [])[8] || 0) - ((ent[a.id] || [])[8] || 0) }[d.sqs];
+  // v80: 나이는 화면에 보이는 '지금 나이'(생일 기준)로 정렬 — 저장된 시즌 나이로 정렬해 순서가 어긋나던 문제
+  for (const x of sq) { x._age = x.age != null ? U.ageNow(w, x.id, x.age) : null; const e = ent[x.id]; x._ct = e ? (e[6] || 0) : null; x._wg = e ? (e[8] || 0) : null; x._nat = x.nat ? C.natName(x.nat) : null; }
+  const SQK = { age: '_age', ct: '_ct', wage: '_wg', nat: '_nat' };
+  const sortF = d.sqs === 'pos' ? (a, b) => ((POSORD[a.pos] - POSORD[b.pos]) || b.ovr - a.ovr) * (d.sqsR ? -1 : 1) : (a, b) => { const k = SQK[d.sqs] || d.sqs; const A = Object.assign({}, a, { [d.sqs]: a[k] }), B = Object.assign({}, b, { [d.sqs]: b[k] }); return rowCmp(d.sqs, d.sqsR)(A, B); };
   sq.sort(sortF);
   // 1군과 유스(U19) 분리: 19세 이하이면서 1군 주전·로테이션이 아닌 선수는 유스로 (2군 구단은 나누지 않는다)
   const isY = x => { if (c.parent || c.lite) return false; const e = ent[x.id]; return x.age != null && x.age <= 19 && !(e && rl && rl.has(e) && rl.get(e) <= 1) && !(e && e[7] && e[7] !== id); };
@@ -966,9 +981,9 @@ function clubSquad(s, root, id, d) {
   const REG = C.mkt && c.lg === 'ENG1' ? C.mkt.reg(w, c) : null;
   const rowF = x => { const e = ent[x.id], lin = e && e[7] && e[7] !== id && w.clubs[e[7]], lout = e && e[7] === id; return h('tr', null, h('td', null, h('span', { class: 'tpos' }, x.pos)), h('td', null, nameLink(x.n, x.id, lin ? 'loanin' : lout ? 'loanout' : ''), REG && REG.out.has(String(x.id)) ? h('span', { class: 'loantag', title: 'EPL 25인 명단 제외 — 리그 출전 불가' }, '명단 제외') : null, e && e[14] && e[14] > (w.cal ? w.cal.d : 0) ? h('span', { class: 'injb', title: `부상 · ${C.fmtDateY(e[14])} 복귀 예정` }, `부상 ~${C.fmtDate ? C.fmtDate(e[14]) : ''}`) : null, (w.susp || {})[x.id] ? h('span', { class: 'injb sus', title: '출전 정지 (남은 경기)' }, `출전 정지 ${Object.values(w.susp[x.id]).reduce((a, b) => Math.max(a, b), 0)}경기`) : null, e && e[7] && w.clubs[e[7]] ? h('span', { class: 'mute', style: { fontSize: '11px' } }, e[7] === id ? ' (임대 이적 예정)' : ` (${w.clubs[e[7]].name}에서 임대)`) : null), h('td', null, x.age != null ? U.ageNow(w, x.id, x.age) : ''), h('td', null, x.nat ? flag(x.nat, 18) : ''), h('td', null, Math.round(x.ovr)),
           h('td', { class: 'mute', style: { fontSize: '12px' } }, e && rl && rl.has(e) ? RL[rl.get(e)] : ''), h('td', { class: 'mute', style: { fontSize: '12px' } }, e ? ctTxt(e) : ''), h('td', null, e && e[8] ? C.fmtWage(e[8], true) : '')); };
-  const th = (k, l) => k ? h('th', { class: 'lnk' + (d.sqs === k ? ' on' : ''), onclick: () => { d.sqs = k; stay(); } }, l) : h('th', null, l);
+  const th = (k, l) => k ? sortTh(d, 'sqs', k, l) : h('th', null, l);
   root.append(h('div', { class: 'sec' }, h('h3', null, sqY.length ? `1군 ${sqA.length + (meHere ? 1 : 0)}명 · 유스 ${sqY.length}명` : `스쿼드 ${sq.length + (meHere ? 1 : 0)}명`, h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, c.lite ? ' 하부 리그 구단은 대략적인 명단입니다' : ` ${unit} 총액 ${C.fmtWage(bill)} · 열 제목을 누르면 정렬`)),
-    h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc', style: { minWidth: '640px' } }, h('thead', null, h('tr', null, th('pos', '포지션'), th(null, '이름'), th('age', '나이'), th(null, '국적'), th('ovr', 'OVR'), th(null, '역할'), th('ct', '계약'), th('wage', unit))),
+    h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc', style: { minWidth: '640px' } }, h('thead', null, h('tr', null, th('pos', '포지션'), th('n', '이름'), th('age', '나이'), th('nat', '국적'), th('ovr', 'OVR'), th(null, '역할'), th('ct', '계약'), th('wage', unit))),
       h('tbody', null, ...(meHere ? [h('tr', { class: 'me' }, h('td', null, s.p.pos), h('td', null, h('span', { class: 'lnk', onclick: () => U.openMe() }, `${s.p.name} (나)`)), h('td', null, s.p.age), h('td', null, flag(s.p.nat, 18)), h('td', null, C.ovrOf(s.p)), h('td'), h('td', { class: 'mute', style: { fontSize: '12px' } }, s.car.status === 'loan' ? '임대' : s.car.contract ? `${s.car.contract + 1}.6` : ''), h('td', null, s.car.wage ? C.fmtWage(s.car.wage, true) : ''))] : []),
         ...sqA.map(rowF),
         ...(sqY.length ? [h('tr', { class: 'grp' }, h('td', { colspan: 8 }, `유스 (U19) ${sqY.length}명`, h('span', { class: 'mute', style: { fontWeight: 400 } }, ' 1군 명단 밖에서 뛰는 아카데미 선수')))].concat(sqY.map(rowF)) : []),

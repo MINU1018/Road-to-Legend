@@ -31,7 +31,7 @@ function cix(w, id) { w.cix = w.cix || []; if (!w._cm) { w._cm = {}; w.cix.forEa
 C.cix = cix;
 C.cidOf = (w, v) => typeof v === 'number' ? (w.cix || [])[v] : v;
 // 선수 시즌 기록 풀기: [시즌-2000, 구단, 경기, 골, 도움, 평점×100, OVR, 나이]
-C.psHist = P => !P ? [] : Array.isArray(P.h) ? P.h : String(P.h || '').split(';').filter(Boolean).map(x => x.split(',').map((v, i) => i === 1 && isNaN(+v) ? v : +v));
+C.psHist = P => !P ? [] : Array.isArray(P.h) ? P.h : String(P.h || '').split(';').filter(Boolean).map(x => x.split(',').map((v, i) => i === 1 && isNaN(+v) ? v : (i === 6 || i === 7) && v === '' ? null : +v)); // v80: 빈 나이·OVR은 0이 아니라 '없음'
 const GW = { ST: 1, W: .5, AM: .42, CM: .17, DM: .07, FB: .06, CB: .09, GK: 0 };
 const AW = { ST: .42, W: .7, AM: .8, CM: .45, DM: .2, FB: .34, CB: .07, GK: .01 };
 function distribute(n, ws) {

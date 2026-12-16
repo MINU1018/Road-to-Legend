@@ -1,0 +1,1326 @@
+Alan Lescano: ARG_ARJ → XBRA_VASCODAGAMA
+Ezequiel Forclaz: ARG_AAE → XURU_CERRO (임대, 원소속 ARG_TIG)
+Bruno Sepúlveda: ARG_BAN → ARG_PLA
+Mauricio Benítez: ARG_BOC → BEL_ANT (임대, 원소속 ARG_BOC)
+Álvaro Montero: ARG_BOC → ARG_VEL
+Exequiel Zeballos: ARG_BOC → ITA_MZA
+Gonzalo Gelini: ARG_BOC → URU_PEN (임대, 원소속 ARG_BOC)
+Juan Barinaga: ARG_BOC → ARG_RAC (임대, 원소속 ARG_BOC)
+Kevin Zenón: ARG_BOC → MEX_ATS
+Bruno Barticciotto: ARG_TAL → ARG_HUR (임대, 원소속 ARG_TAL)
+Alejandro Martínez: ARG_HUR → URU_NAC (임대, 원소속 ARG_TAL)
+David Martínez: ARG_DYJ → DEN_FCM
+Maximiliano Gutiérrez: ARG_IND → XRUS_DYNAMOMOSCOW
+Kevin Lomónaco: ARG_IND → ESP_ELC
+Dylan Aquino: ARG_LAN → BEL_USG
+Lautaro Giannetti: ARG_NOB → XTUR_ANTALYASPOR
+Santiago Solari: ARG_RAC → ARG_NOB (임대, 원소속 ARG_RAC)
+Matías Galarza: ARG_RIV → USA_MIA (임대, 원소속 ARG_RIV)
+Fabricio Bustos: ARG_RIV → XBRA_CORITIBA
+Germán Pezzella: ARG_RIV → URU_PEN
+Giuliano Galoppo: ARG_RIV → USA_ATL (임대, 원소속 ARG_RIV)
+Joaquín Freitas: ARG_RIV → XBRA_FLAMENGO
+Fabricio Oviedo: ARG_ROS → XARG_GODOYCRUZ (임대, 원소속 ARG_ROS)
+Lautaro Montenegro: ARG_SLO → 게임 밖 (Al-Wahda FC)
+Matías Reali: ARG_SLO → ARG_IRV (임대, 원소속 ARG_SLO)
+Orlando Gill: ARG_SLO → FRA_LIL
+Agustín Álvarez: ARG_TAL → PER_CRI (임대, 원소속 URU_MCT)
+Ronaldo Martínez: ARG_TAL → ARG_VEL (임대, 원소속 ARG_TAL)
+Tobías Rubio: ARG_RAC → ARG_UNI (임대, 원소속 ARG_RAC)
+Diego Díaz: ESP_RAC → ESP_AND (임대, 원소속 ESP_RAC)
+Maizon Rodríguez: ARG_UNI → XRUS_KRASNODAR
+Jerónimo Domina: ESP_CAD → ARG_TIG (임대, 원소속 ESP_CAD)
+Matías García: ARG_RIE → XARG_SANMARTINTUCUM
+Marcos Rojo: ARG_RAC → XGRE_PLATANIAS
+Diego Mastrángelo: ARG_GLP → XARG_TRISTANSUAREZ
+Ivo Mammini: ARG_GLP → SCO_RAN
+Jorge de Asís: ARG_GLP → ESP_LEV (임대, 원소속 ARG_GLP)
+Manuel Romero: ARG_INS → PAR_OLI
+Matías Kranevitter: ARG_RAC → XTUR_FATIHKARAGUMRU
+Matías Pérez: PAR_CER → XCHI_LASERENA (임대, 원소속 ITA_LEC)
+Gastón Martirena: ARG_RAC → URU_NAC (임대, 원소속 ARG_RAC)
+Gino Infantino: ARG_ARJ → ITA_FIO
+Jonathan Galván: ARG_INS → ARG_ARJ
+Juan Manuel Cabrera: ARG_SAR → ARG_ARJ
+Leonardo Heredia: ARG_PLA → ARG_ARJ
+Lucas Cháves: GRE_PAO → ARG_ARJ
+Matías Lugo: ECU_BSC → ARG_ARJ
+Thiago Santamaría: ARG_SAR → ARG_ARJ
+Yair González: URU_BRV → ARG_ARJ
+Juan Cardozo: ARG_CCO → ARG_ARJ
+Manuel Brondo: ARG_TUC → ARG_ARJ
+Agustín Lastra: ARG_AAE → ARG_BOC
+Gabriel Alanís: ARG_AAE → ARG_HUR
+Mateo Bajamich: ARG_AAE → ARG_TUC
+Nicolás Talpone: ARG_AAE → XURU_COLONFC
+Raúl Alberto Lozano: ARG_AAE → XARG_QUILMES
+Siro Rosané: ARG_AAE → ARG_BAR
+Alan Sosa: ARG_ALD → ARG_GLP
+Tiago Serrago: ARG_TIG → ARG_RIV
+David Zalazar: ARG_BAN → ARG_TAL
+Rodrigo Auzmendi: ARG_SLO → MEX_QRO
+Tomás Nasif: ARG_PLA → ARG_RIV
+Gonzalo Maroni: ARG_BAR → ARG_BOC
+Juan Espínola: ARG_BAR → ARG_NOB
+Norberto Briasco: ARG_BAR → ARG_BOC
+Nicolás Demartini: ARG_BAR → XARG_TEMPERLEY
+Julián Ceballos: ARG_GME → ARG_BOC
+Santiago Dalmasso: ARG_PLA → ARG_BOC
+Valentino Simoni: ARG_GME → ARG_BOC
+Ignacio Miramón: ARG_GLP → FRA_LIL
+Lucas Blondel: ARG_HUR → ARG_BOC
+Mateo Mendía: ARG_PLA → ARG_BOC
+Alejandro Maciel: ARG_CCO → PAR_OLI
+Lucas González: ARG_CCO → ARG_DYJ
+Marco Iacobellis: ARG_CCO → XARG_ALLBOYS
+Michael Santos: ARG_CCO → ARG_VEL
+Tiago Cravero: ARG_CCO → ARG_BEL
+Jordy Caicedo: ARG_HUR → MEX_ATS
+Óscar Cortés: ARG_HUR → SCO_RAN
+Matías Tissera: ARG_INS → BUL_LUD
+Nicolás Goitea: ARG_NOB → XARG_VILLAMITRE
+Rodrigo Cabral: CHI_AUD → ARG_HUR
+Walter Núñez: ARG_NOB → URU_MCT
+Giovani Chiaverano: CHI_AUD → ARG_NOB
+Fausto Vera: ARG_RIV → XBRA_ATLETICOMINEIR
+Conan Ledesma: ARG_ROS → ARG_RIV
+Alexis Soto: ARG_ROS → ARG_DYJ
+Gastón Ávila: ARG_ROS → NED_AJA
+Kevin Silva: URU_MCT → ARG_ROS
+Juan Manuel Elordi: ARG_IRV → ARG_RAC
+Maximiliano Lovera: COL_SFE → ARG_ROS
+Tomás O'Connor: ARG_GME → ARG_ROS
+Gonzalo Abrego: ARG_SLO → XARG_GODOYCRUZ
+Gastón Arturia: ARG_SAR → ARG_UNI
+Junior Marabel: ARG_SAR → ARG_UNI
+Lucas Suárez: ARG_SAR → ARG_TAL
+Diego Valoyes: ARG_TAL → MEX_JUA
+Franco Moyano: ARG_INS → ARG_TAL
+Juan Sforza: ARG_TAL → XBRA_VASCODAGAMA
+Luis Miguel Angulo: URU_PEN → ARG_TAL
+Luis Sequeira: ARG_IRV → ARG_TAL
+Miguel Navarro: USA_COL → ARG_TAL
+Nahuel Bustos: COL_SFE → ARG_TAL
+Lucas Robertone: ARG_VEL → ESP_ALM
+Patricio Pernicone: URU_JUV → ARG_VEL
+Agustín Lagos: ARG_PLA → ARG_VEL
+Leonel Roldán: URU_JUV → ARG_VEL
+Maher Carrizo: NED_AJA → DEN_FCK (임대, 원소속 NED_AJA)
+Alessandro Riep: ARG_IRV → CHI_AUD
+Emmanuel Gómez Riga: ARG_IRV → XARG_ALVARADO
+Ramiro Macagno: ARG_IRV → XGRE_LEVADIAKOS
+Rodrigo Atencio: ARG_IRV → XBRA_SPORTRECIFE
+Nicolás Retamar: ARG_PLA → XARG_FERROCARRILOES
+Santiago Muñóz: MEX_ASL → MEX_SAN
+Ulises Sánchez: ARG_GME → ARG_BEL
+Héctor Bobadilla: ARG_PLA → PAR_CER
+Juan Carlos Gauto: ARG_PLA → SUI_BAS
+Martín Barrios: ARG_PLA → ARG_RAC
+Santiago Quirós: ARG_PLA → ARG_RAC
+Blas Armoa: ARG_GME → ARG_TIG
+Héctor Fértoli: PER_UNI → ARG_RAC
+Iván López: ARG_RIE → MEX_TOL
+Nicolás Watson: ARG_RIE → ARG_INS
+Franco Fagúndez: COL_SFE → MEX_SAN
+Tomás Palacios: ARG_EST → ITA_INT
+Agustín Auzmendi: ARG_GLP → XARG_GODOYCRUZ
+Facundo Altamira: ARG_DYJ → XARG_GODOYCRUZ
+Tomás Ortíz: ARG_GME → ARG_DYJ
+Ezequiel Cannavó: ARG_RAC → ARG_DYJ
+Lucas Ferreira: URU_PEN → ARG_DYJ
+Matías Miranda: ECU_MCR → ARG_DYJ
+Luciano Paredes: ARG_GME → XARG_DEPORTIVOMAIPU
+Valentín Carboni: ARG_RAC → ITA_INT
+Richard Sánchez: PAR_OLI → ARG_RAC
+Adam Taggart: AUS_PER → 게임 밖 (Hanoi FC)
+Adama Traoré: TUR_GEN → XKSA_ALULA (임대, 원소속 TUR_GEN)
+Apostolos Stamatelopoulos: SCO_MOT → AUS_MAC
+Arion Sulemani: AUS_PER → 게임 밖 (Oakleigh Cannons)
+Bryce Duke: USA_SD → AUS_WEL
+Jacob Farrell: ENG_PMH → AUS_SYD
+Lachie Charles: AUS_MCY → 게임 밖 (Oakleigh Cannons (loan))
+Mitch Glasson: AUS_SYD → XPOR_ADMARCO09
+Sander Erik Kartum: SCO_HEA → NOR_AAL
+Zac De Jesus: AUS_SYD → ENG_WOL
+Dylan Leonard: GER_S04 → GER_AAC (임대, 원소속 GER_S04)
+Alieu Conateh: SUI_GCZ → AUT_SCA (임대, 원소속 SUI_GCZ)
+Moritz Wels: AUT_AUS → AUT_WSG (임대, 원소속 AUT_AUS)
+Michael Sollbauer: AUT_RIE → AUT_GAK
+Daniel Elfadli: GER_HSV → AUT_LASK (임대, 원소속 GER_HSV)
+Saša Kalajdžić: ENG_WOL → AUT_LASK (임대, 원소속 ENG_WOL)
+Elias Havel: ITA_GEN → AUT_HAR (임대, 원소속 AUT_LASK)
+Andrija Radulović: AUT_RAP → AUT_HAR (임대, 원소속 AUT_RAP)
+Moritz Oswald: AUT_RAP → AUT_WSG (임대, 원소속 AUT_RAP)
+Romeo Amane: AUT_RAP → BEL_AND
+Tobias Gulliksen: AUT_RAP → TUR_KOC (임대, 원소속 AUT_RAP)
+Jesper Lindstrøm: ITA_NAP → AUT_RBS (임대, 원소속 ITA_NAP)
+Hendry Blank: AUT_RBS → GER_SGF (임대, 원소속 AUT_RBS)
+Maurits Kjaergaard: AUT_RBS → FRA_LIL
+Kingstone Mutandwa: ITA_CAG → SUI_SER (임대, 원소속 ITA_CAG)
+Jeyland Mitchell: FRA_RCS → AUT_LASK (임대, 원소속 NED_FEY)
+Joshua Quarshie: ENG_SOU → AUT_STU (임대, 원소속 ENG_SOU)
+Oumar Diakité: FRA_REI → AUT_STU (임대, 원소속 FRA_REI)
+Valmir Matoshi: SUI_THU → AUT_STU
+Amady Camara: AUT_STU → DEN_RAN (임대, 원소속 AUT_STU)
+Maurice Malone: AUT_STU → USA_MIN
+Ademola Ola-Adebomi: AUT_WSG → BEL_CER
+Dominik Fitz: USA_MIN → AUT_WAC (임대, 원소속 USA_MIN)
+Luca Pazourek: AUT_HAR → AUT_AUS
+Furkan Dursun: SUI_THU → AUT_RAP
+Tim Drexler: AUT_RBS → GER_TSG
+Petar Ratkov: ITA_LAZ → ESP_LEV (임대, 원소속 ITA_LAZ)
+Elias Scherf: AUT_ALT → AUT_HAR
+Julius Beck: SWE_ELF → AUT_STU
+Konstantin Schopp: AUT_HAR → GER_M05
+Arthur: GER_B04 → GER_SVW (임대, 원소속 GER_B04)
+Vicko Ševelj: SCO_DUU → 게임 밖 (Neftçi)
+Diego Rosa: CYP_APO → AZE_QAR (임대, 원소속 CYP_APO)
+Reda Khadra: FRA_REI → AZE_QAR (임대, 원소속 FRA_REI)
+Taofeek Ismaheel: POL_GOR → AZE_QAR (임대, 원소속 POL_GOR)
+Abdellah Zoubir: AZE_QAR → XKSA_ALOROBAH
+Dani Bolt: AZE_QAR → 게임 밖 (Johor Darul Ta'zim)
+Andrey Santos: ENG_MUN → XCHI_DEPORTESIBERIA (임대, 원소속 SUI_BAS)
+Renan Santana: POR_FAM → 게임 밖 (Sumgayit)
+Andrew Omobamidele: FRA_RCS → BEL_AND (임대, 원소속 FRA_RCS)
+Ilias Koutsoupias: ITA_FRO → BEL_AND (임대, 원소속 ITA_FRO)
+Thelo Aasgaard: SCO_RAN → BEL_AND (임대, 원소속 SCO_RAN)
+Cedric Hatenboer: BEL_AND → NED_SPA (임대, 원소속 BEL_AND)
+César Huerta: BEL_AND → MEX_PUM
+Luis Vázquez: ENG_BIR → ESP_GET (임대, 원소속 BEL_AND)
+Majeed Ashimeru: BEL_AND → BEL_RAL (임대, 원소속 BEL_AND)
+Moussa N'Diaye: BEL_AND → GER_SVW (임대, 원소속 BEL_AND)
+Nathan-Dylan Saliba: BEL_AND → ESP_VIL
+Arthur Vermeeren: GER_RBL → BEL_ANT (임대, 원소속 GER_RBL)
+Bahmed Deuff: FRA_FCN → BEL_ANT (임대, 원소속 FRA_FCN)
+Álvaro Cortés: ESP_BAR → BEL_ANT
+Andreas Verstraeten: BEL_ANT → XNED_VVVVENLO (임대, 원소속 BEL_ANT)
+Anthony Valencia: BEL_ANT → XBRA_FLAMENGO
+Gabriel Jesus David: BEL_ANT → XAUT_STPOLTEN (임대, 원소속 BEL_ANT)
+Isaac Babadi: NED_PSV → NED_SPA (임대, 원소속 NED_PSV)
+Jules Ahoka: BEL_ANT → ENG_SUN
+Arno Verschueren: NED_TWE → BEL_WAA
+Cheick Oumar Konaté: FRA_CLE → BEL_WAA (임대, 원소속 FRA_CLE)
+Stephane Keller: KSA_ITT → BEL_WAA (임대, 원소속 KSA_ITT)
+Victor Olatunji: USA_RSL → BEL_WAA (임대, 원소속 USA_RSL)
+Luke Le Roux: ENG_PMH → BEL_CER
+Yann Lienard: FRA_ASM → BEL_CER (임대, 원소속 FRA_ASM)
+Christiaan Ravych: BEL_CER → BEL_GNK
+Heriberto Jurado: BEL_CER → MEX_PUE (임대, 원소속 BEL_CER)
+Ibrahima Diaby: BEL_CER → KSA_AHL
+Lawrence Agyekum: BEL_CER → TUR_ERZ (임대, 원소속 BEL_CER)
+Maxime Delanghe: BEL_CER → NED_WII (임대, 원소속 BEL_CER)
+Parfait Guiagon: BEL_CHA → KSA_TAA
+Gustaf Nilsson: BEL_CLB → GER_BSC (임대, 원소속 BEL_CLB)
+Benjamin Tahirović: DEN_BIF → BEL_GNK (임대, 원소속 DEN_BIF)
+Tobe Leysen: BEL_OHL → BEL_GNK
+Jarne Steuckers: BEL_GNK → GER_BOC (임대, 원소속 BEL_GNK)
+Robin Mirisola: BEL_GNK → BEL_OHL (임대, 원소속 BEL_GNK)
+Zakaria El Ouahdi: BEL_GNK → GER_HSV
+László Bénes: BEL_GNT → XTUR_KAYSERISPOR (임대, 원소속 GER_FCU)
+Michel Ange Balikwisha: SCO_CEL → BEL_GNT (임대, 원소속 SCO_CEL)
+Atsuki Ito: BEL_GNT → ENG_BOL
+Daisuke Yokota: SCO_RAN → GER_H96 (임대, 원소속 BEL_GNT)
+Hong Hyun Seok: GER_M05 → DEN_FCM (임대, 원소속 GER_M05)
+Hugo Gambor: BEL_GNT → FRA_TRO (임대, 원소속 BEL_GNT)
+Axel Drouhin: FRA_ANN → BEL_KOR
+Jamie Roche: SUI_LAU → BEL_KOR
+Bryan Adinany: BEL_KOR → XHUN_DEBRECEN (임대, 원소속 BEL_KOR)
+Samuel Gueulette: BEL_RAL → ROU_UTA
+Elijah Odede: FRA_TRO → BEL_LOM (임대, 원소속 FRA_TRO)
+Sam de Grand: NED_AZ → BEL_LOM (임대, 원소속 NED_AZ)
+Tristan Gooijer: NED_AJA → BEL_LOM
+Filip Krastev: BEL_LOM → NED_PEC (임대, 원소속 BEL_LOM)
+Théo Mununga: BEL_LOM → 게임 밖 (Knokke)
+Zalán Vancsa: BEL_LOM → SWE_SIR
+Marco Decherf: FRA_DUN → BEL_KVM
+Moncef Zekri: BEL_KVM → POR_SCP
+Alessandro Fontanarosa: ITA_AVE → BEL_OHL (임대, 원소속 ITA_AVE)
+Nathanaël Mbuku: GER_FCA → BEL_STV (임대, 원소속 GER_FCA)
+Andi Zeqiri: POL_WID → BEL_STL (임대, 원소속 POL_WID)
+Boško Šutalo: BEL_STL → POL_CRA (임대, 원소속 BEL_STL)
+René Mitongo: TUR_TS → POR_EAM (임대, 원소속 TUR_TS)
+Thomas Henry: BEL_STL → XITA_REGGIANA
+Timothé Nkada: BEL_STL → FRA_TRO (임대, 원소속 BEL_STL)
+Denzel De Roeve: NOR_BRA → BEL_USG
+Marc Giger: BEL_USG → XHUN_GYOR (임대, 원소속 BEL_USG)
+Ousseynou Niang: BEL_USG → BEL_ZWA
+Botond Balogh: ITA_PAR → BEL_WES
+Pape Diong: FRA_RCS → BEL_WES (임대, 원소속 FRA_RCS)
+Afonso Patrão: BEL_WES → 게임 밖 (Pafos FC)
+Clinton Nsiala: SCO_RAN → 게임 밖 (Sharjah FC)
+Karol Borys: BEL_WES → POL_SLA (임대, 원소속 BEL_WES)
+Ibrahim Diabate: SWE_GAIS → TUR_ERZ (임대, 원소속 SWE_GAIS)
+Kadir Seven: BEL_ZWA → 게임 밖 (Vanspor)
+Kevin Angulo: COL_AME → 게임 밖 (Club NXT)
+Yoram Zague: FRA_PSG → 게임 밖 (Pafos)
+Enzo Faty: FRA_TFC → BEL_CHA (임대, 원소속 FRA_TFC)
+Martin Wasinski: GER_S04 → XNED_ALMERECITYFC (임대, 원소속 GER_S04)
+Édouard Soumah-Abbad: FRA_FCM → XFRA_PARIS13ATLETIC (임대, 원소속 FRA_FCM)
+Allan Tchaptchet: FRA_GRE → XBEL_VIRTON
+Brad-Hamilton Mantsounga: FRA_NIC → XBEL_VIRTON (임대, 원소속 FRA_NIC)
+Yasin Özcan: TUR_BJK → ENG_AVL
+Lion Lauberbach: ITA_VEN → BEL_KVM
+Jovan Mijatović: GER_EBS → USA_NYC
+Loïc Mbe Soh: BEL_STV → CZE_SPA
+Bernard Nguene: BEL_STL → FRA_NIC
+John Montaño: COL_DIM → BEL_LOM
+Dylan Borrero: COL_AME → XBRA_CHAPECOENSE
+Arthur Chaves: GER_TSG → BRA_BOT (임대, 원소속 GER_TSG)
+Raul: BRA_BOT → XPOR_AVSFUTEBOLSAD
+Ythallo: BRA_BOT → POR_SCL
+Isaac: ITA_VER → POR_SCB (임대, 원소속 ITA_VER)
+Gabriel Pereira: DEN_FCK → XBRA_VASCODAGAMA (임대, 원소속 DEN_FCK)
+Matheus França: ENG_CRY → POR_ALV (임대, 원소속 ENG_CRY)
+João Pedro: KOR_GWA → XPOR_PAREDES (임대, 원소속 XPOR_CHAVES)
+João Costa: POR_SCL → POR_EST (임대, 원소속 POR_SCL)
+Vitinho: POR_SCL → XBRA_SANTACATARINA
+Santiago Ramos Mingo: BRA_BAH → MEX_AME
+Philippe Coutinho: FA → XBRA_SANTOS
+Rodinei: GRE_OLY → XBRA_SANTOS
+Niclas Eliasson: GRE_AEK → XBRA_INTERNACIONAL (임대, 원소속 GRE_AEK)
+Clayton: GRE_OLY → XRUS_FAKEL (임대, 원소속 XBRA_INTERNACIONAL)
+Rafael Santos: USA_STL → XVIE_BACNINH
+Júnior Santos: BRA_BOT → XBRA_ATLETICOMINEIR
+Rwan Cruz: BUL_LUD → BRA_BOT
+Jeffinho: CHN_LIA → BRA_BOT
+Hayen Palacios: COL_DIM → XBRA_ATHLETICOPARAN
+Mateo Gamarra: PAR_OLI → XBRA_ATHLETICOPARAN
+Élan Ricardo: TUR_BJK → XHUN_GYOR (임대, 원소속 TUR_BJK)
+Everaldo: BRA_BAH → XBRA_FLUMINENSE
+Cristian Olivera: BRA_BAH → XBRA_ALEGRENSE
+Rubén Lezcano: PAR_OLI → XBRA_FLUMINENSE
+Santiago Moreno: USA_DAL → XBRA_FLUMINENSE
+Alexander Aravena: USA_POR → XBRA_GREMIO
+Guilherme: USA_HOU → XPOR_LUSITANIA
+Souza: ENG_TOT → POR_FCP (임대, 원소속 ENG_TOT)
+Micael: USA_MIA → XBRA_PALMEIRAS
+Raphael Veiga: MEX_AME → XBRA_PALMEIRAS
+Ricardo Mathias: KSA_AHL → KSA_SHB (임대, 원소속 KSA_AHL)
+Barry Cotter: IRL_DER → 게임 밖 (CSKA Sofia)
+Dani Martín: ESP_LEV → ESP_VLL (임대, 원소속 ESP_LEV)
+Charles Yaw Appiah: CYP_APO → 게임 밖 (Dunav Ruse)
+Rildo: POR_SCL → XBRA_AVAI (임대, 원소속 POR_SCL)
+Amir Hadžiahmetović: TUR_BJK → ENG_HUL (임대, 원소속 TUR_BJK)
+Ivo Grbić: ENG_SHU → XTUR_FATIHKARAGUMRU (임대, 원소속 ENG_SHU)
+Idan Nachmias: BUL_LUD → 게임 밖 (Hapoel Beer Sheva)
+Ivan Yordanov: BUL_LUD → 게임 밖 (Lokomotiv Sofia)
+Olivier Verdon: BUL_LUD → 게임 밖 (Maccabi Netanya)
+Sergio Padt: BUL_LUD → NED_UTR
+José Neto: POR_SLB → XSWE_VARNAMO (임대, 원소속 POR_SLB)
+Angel Gomes: FRA_OM → XSWE_VARNAMO
+Martin Georgiev: GRE_AEK → 게임 밖 (Hebar)
+Daniel Piña: CHI_AUD → MEX_JUA
+Matías Alvarado: CHI_COQ → 게임 밖 (Provincial Osorno)
+Sergio Núñez: ECU_BSC → XCHI_HUACHIPATO (임대, 원소속 ECU_BSC)
+Jorge Peña: CHI_OHI → XCHI_UNIONLACALERA
+Enzo Roco: CHI_PAL → XTUR_FATIHKARAGUMRU
+Jorge Ortíz: IND_MUM → IND_GOA
+Martín Gómez: CHI_UCA → XARG_REALPILAR
+Joaquín González: ESP_CAD → ESP_CEU (임대, 원소속 ESP_CAD)
+Sebastián Vegas: MEX_LEO → MEX_MTY
+Rodrigo Contreras: COL_MIL → XCHI_DEPORTESANTOFA
+Sebastián Rodríguez: MEX_MTY → USA_HOU
+Pablo Rodríguez: CHI_COQ → XCHI_UNIONSANFELIPE
+Pavle Vagić: CHN_LIA → SWE_BP
+Saulo Mineiro: CHN_SHS → XBRA_CEARA
+Alexandru Cîmpanu: CHN_CHO → ROU_BOT
+Jean Claude: CHN_SHP → XJPN_YOKOHAMAFMARIN
+Prince Ampem: CHN_SHP → TUR_EYU
+James Rodríguez: FA → COL_NAC
+Simón García: COL_NAC → POR_RAV
+Luis Mina: COL_AME → XPOR_VIZELA
+Jhon Navia: COL_JUN → XBRA_BARRA
+Cristian Arango: COL_NAC → USA_SJ
+Emilio Aristizábal: USA_TOR → COL_NAC
+Nicolás Rodríguez: COL_NAC → USA_ORL
+Camilo Cándido: URU_NAC → MEX_CAZ
+Kilian Toscano: COL_SFE → COL_NAC
+Yeison Guzmán: COL_AME → XBRA_FORTALEZA
+Luis Sandoval: COL_TOL → COL_DIM
+John Montaño: COL_DIM → BEL_LOM
+Julián Angulo: COL_MIL → COL_DIM
+Luis Ángel Palacios: COL_SFE → XPOR_CALDAS
+Mateo Puerta: COL_SFE → COL_DIM
+Dominik Kotarski: DEN_FCK → CRO_DZG (임대, 원소속 DEN_FCK)
+Iker Almena: KSA_QAD → CRO_DZG (임대, 원소속 KSA_QAD)
+Luka Ivanušec: NED_FEY → CRO_DZG (임대, 원소속 NED_FEY)
+Dominik Livaković: TUR_FB → ESP_BAR (임대, 원소속 TUR_FB)
+Carlos Martín: ESP_ATM → CRO_HAJ (임대, 원소속 ESP_ATM)
+Khalil Fayad: FRA_MHS → CRO_HAJ
+Niko Sigur: CRO_HAJ → FRA_TFC
+Rokas Pukštas: CRO_HAJ → ENG_MID
+Samuel Akere: POL_WID → POL_WPL (임대, 원소속 POL_WID)
+Mauro Perković: POL_CRA → CRO_DZG
+Cheikh Mbacke Diop: NOR_BRA → NOR_AAL (임대, 원소속 NOR_BRA)
+Alberto Paleari: ITA_TOR → GRE_AEK
+Evagoras Antoniou: ROU_ARG → 게임 밖 (AEL Limassol)
+Anastasios Bakasetas: GRE_PAO → CYP_APO
+Antonín Barák: ITA_FIO → CYP_APO
+Charles Yaw Appiah: CYP_APO → 게임 밖 (Dunav Ruse)
+Nikolas Koutsakos: CYP_APO → NOR_STA
+Pedro Ataíde: CYP_APO → 게임 밖 (Selangor FC II)
+Kelechi Nwakali: ENG_BAR → CYP_OMO
+Florin Tănase: ROU_FCSB → CYP_OMO
+Luuk Brouwers: NED_HEE → CYP_OMO
+Thomas Kaminski: ENG_CHA → CYP_OMO (임대, 원소속 ENG_CHA)
+Ioannis Kousoulos: CYP_OMO → XGRE_KIFISIA
+Nikolas Panagiotou: CYP_OMO → NED_UTR
+Jónatas Noro: POR_SCB → 게임 밖 (Pafos FC)
+Dani Silva: DEN_FCM → POL_WID (임대, 원소속 DEN_FCM)
+Filip Helander: SWE_HAC → CYP_OMO
+Jure Balkovec: CYP_OMO → XTUR_FATIHKARAGUMRU
+Albert Labik: CZE_SLA → XCZE_ARTISBRNO (임대, 원소속 CZE_SLA)
+Dominik Sarapata: DEN_FCK → XCZE_ARTISBRNO (임대, 원소속 DEN_FCK)
+Sebastian Bohac: CZE_PLZ → XCZE_ARTISBRNO
+Youssoupha Sanyang: CZE_SLA → XCZE_ARTISBRNO (임대, 원소속 CZE_SLA)
+Rhodri Smith: SUI_YB → XCZE_BANIK (임대, 원소속 SUI_YB)
+Matěj Valenta: CZE_PLZ → XCZE_HRADECKRALOVE
+Tomáš Čvančara: GER_BMG → XTUR_ANTALYASPOR (임대, 원소속 GER_BMG)
+Denis Halinsky: CZE_SLA → XCZE_PARDUBICE (임대, 원소속 CZE_SLA)
+Dávid Krčík: CZE_PLZ → XCZE_PARDUBICE
+Léo Borges: POL_POG → CZE_SLA
+David Douděra: CZE_SLA → USA_CIN
+Jindřich Staněk: CZE_SLA → KSA_HAZ (임대, 원소속 CZE_SLA)
+Sahmkou Camara: CZE_SLA → 게임 밖 (ŠK Slovan Bratislava)
+Ki-Jana Hoever: ENG_WOL → CZE_SPA (임대, 원소속 ENG_WOL)
+Indrit Tuci: CZE_SPA → XTUR_KAYSERISPOR (임대, 원소속 CZE_SPA)
+Veljko Birmančević: CZE_SPA → HUN_FTC (임대, 원소속 CZE_SPA)
+Adam Gabriel: DEN_FCM → CZE_PLZ
+Denis Vavro: GER_WOB → CZE_PLZ
+Andres Dumitrescu: ROU_PET → CZE_SLA
+David Jurásek: CZE_SLA → TUR_BJK (임대, 원소속 POR_SLB)
+Conrad Wallem: USA_STL → CZE_SLA
+Mathijs Tielemans: NED_EXC → DEN_BIF
+Frode Aronsson: SWE_ELF → XDEN_ESBJERG
+James Ampofo: NOR_STA → XDEN_ESBJERG (임대, 원소속 XNOR_STROMSGODSET)
+Richmond Gyamfi: DEN_AGF → XNOR_EGERSUNDSIK (임대, 원소속 DEN_AGF)
+Asbjørn Bøndergaard: DEN_LYN → XDEN_FREDERICIA
+Bork Bang-Kittilsen: SWE_MJA → XDEN_FREDERICIA
+Alasana Manneh: SCO_HIB → XDEN_KOLDINGIF
+Mathias Jensen: DEN_BIF → XDEN_VEJLEBOLDKLUB
+Tobias Lauritsen: ITA_SAM → SWE_KAL
+Malthe Henriksen: DEN_LYN → XNOR_SANDNESULF (임대, 원소속 DEN_LYN)
+Callum McCowatt: DEN_SIF → DEN_AGF
+Daníel Leó Grétarsson: DEN_SON → DEN_AGF
+Jonas Jensen-Abbew: DEN_AGF → NED_ADO
+Casper Winther: DEN_LYN → DEN_BIF
+Mayckel Lahdo: NED_AZ → SWE_MFF (임대, 원소속 NED_AZ)
+Rasmus Lauritsen: DEN_BIF → XGRE_IRAKLISTHESSAL
+Sean Klaiber: DEN_BIF → GER_BOC
+Jordan Larsson: DEN_FCK → KSA_ETT
+Liam West: DEN_FCK → NOR_FRE
+Youssoufa Moukoko: DEN_FCK → TUR_COR (임대, 원소속 DEN_FCK)
+Jakob Bonde: DEN_OB → DEN_HOR
+Kristian Kirkegaard: DEN_HOR → DEN_SIF
+Sebastian Hausner: DEN_HOR → SWE_AIK (임대, 원소속 DEN_HOR)
+Sanders Ngabo: SWE_HAC → DEN_LYN (임대, 원소속 SWE_HAC)
+Zidan Sertdemir: GER_PRM → DEN_LYN
+Aksel Lund Jørgensen: DEN_LYN → XNOR_SANDNESULF (임대, 원소속 DEN_LYN)
+Malik Abubakari: DEN_LYN → XPOR_TORREENSE
+Mathias Kaarsbo: DEN_LYN → XNOR_HODD (임대, 원소속 DEN_LYN)
+Mileta Rajović: POL_LEG → DEN_FCM (임대, 원소속 POL_LEG)
+Edward Chilufya: DEN_FCM → 게임 밖 (Hapoel Jerusalem)
+Liam Selin: DEN_FCM → XSWE_VARNAMO (임대, 원소속 DEN_FCM)
+Valdemar Byskov: DEN_FCM → NED_AZ
+Victor Nelsson: TUR_GS → ITA_VER (임대, 원소속 TUR_GS)
+Levy Néné: DEN_FCN → SUI_LAU (임대, 원소속 DEN_FCN)
+Fredrik Ulvestad: POL_POG → DEN_OB
+Julian Pauli: GER_KOE → DEN_OB (임대, 원소속 GER_KOE)
+Mikkel Rakneberg: GER_BOC → DEN_OB (임대, 원소속 GER_BOC)
+Nikolai Hopland: NED_HEE → DEN_RAN
+Simon Stüker: DEN_SIF → DEN_RAN
+Amin Al-Hamawi: DEN_RAN → XSWE_HELSINGBORG (임대, 원소속 DEN_RAN)
+Max Albæk: DEN_RAN → XDEN_VSKAARHUS (임대, 원소속 DEN_RAN)
+Alexander Simmelhack: DEN_SIF → SWE_IFK
+Younes Bakiz: DEN_SIF → 게임 밖 (Raja CA)
+Osaze De Rosario: USA_SEA → DEN_SON (임대, 원소속 USA_SEA)
+Lasso Coulibaly: FRA_AUX → DEN_VFF (임대, 원소속 FRA_AUX)
+Roald Mitchell: USA_NYR → DEN_VFF (임대, 원소속 USA_NYR)
+Ruben Alte: NOR_VIK → DEN_VFF (임대, 원소속 NOR_VIK)
+Bilal Brahimi: DEN_VFF → FRA_PAU (임대, 원소속 DEN_VFF)
+Osman Addo: DEN_VFF → XSWE_HELSINGBORG (임대, 원소속 DEN_VFF)
+Srđan Kuzmić: DEN_VFF → FRA_FCL
+Andreas Hermansen: SWE_GAIS → DEN_HOR
+Rocco Ascone: SWE_HBK → DEN_FCN
+Anssi Suhonen: DEN_OB → GER_HSV
+Leonel Montano: FIN_HJK → DEN_SIF
+Ivan Djantou: NOR_AAL → DEN_SON
+Mads Agger: POL_POG → SWE_HAC (임대, 원소속 POL_POG)
+Ali Al Hamadi: ENG_IPS → ENG_SHW (임대, 원소속 ENG_IPS)
+Charlie Binns: ENG_BRR → XENG_MALVERNTOWN (임대, 원소속 ENG_BRR)
+Hwang Hee Chan: ENG_WOL → GER_S04 (임대, 원소속 ENG_WOL)
+Milan Smit: GER_D98 → ENG_STK (임대, 원소속 NED_GAE)
+Ra'ees Bangura-Williams: ENG_MIL → ENG_CAM (임대, 원소속 ENG_MIL)
+Abdoulaye Kanté: ENG_MID → KSA_ETT
+Ainsley Maitland-Niles: FRA_OL → ENG_EVE
+Antwoine Hackford: ENG_WIM → ENG_SWI
+Ayyoub Bouaddi: FRA_LIL → ENG_MCI
+Ben Chilwell: FRA_RCS → ENG_CRY
+Ben Hamed Touré: FRA_ANN → ENG_BAR
+Beto: ENG_EVE → ITA_FIO
+Bradley Barcola: FRA_PSG → ENG_LIV
+Brayann Pereira: NED_NEC → ENG_WBA
+Brooke Norton-Cuffy: ITA_GEN → ENG_HUL
+Callum O'Hare: ENG_SHU → ENG_WRE
+Carlos Baleba: ENG_BHA → ENG_MUN
+Caylan Vickers: ENG_BHA → ENG_BUT
+Christos Mouzakitis: GRE_OLY → ENG_HUL
+Cody Drameh: ENG_HUL → ITA_GEN
+Corey O'Keeffe: ENG_BAR → ENG_BRA
+Costinha: ENG_BHA → XPOR_CHAVES
+Dan Scarr: ENG_WRE → ENG_SAL
+Daniel Muñoz: ENG_CRY → ENG_NFO
+Daniel Oyegoke: ITA_VER → ENG_LIN
+David Affengruber: ESP_ELC → ENG_FUL
+David Datro Fofana: ENG_CHE → XTUR_FATIHKARAGUMRU (임대, 원소속 ENG_CHE)
+David Ozoh: ENG_CRY → ENG_DER
+Dylan Levitt: ENG_LEY → SCO_MOT
+Edvin Austbø: NOR_VIK → ENG_WHU
+El Hadji Malick Diouf: ENG_WHU → ENG_BRE
+Eli King: ENG_CAR → ENG_GIL
+Emil Riis: ENG_BRC → ENG_LEI
+Emiliano Martínez: ENG_AVL → ENG_CHE
+Enzo Fernández: ENG_CHE → ENG_MCI
+Ethan Pinnock: ENG_BRE → ENG_COV
+Exequiel Palacios: GER_B04 → ENG_IPS
+Femi Azeez: ENG_MIL → ENG_BHA
+Filip Marschall: ENG_STE → ENG_MIL
+Fábio Vieira: ENG_ARS → GER_HSV (임대, 원소속 ENG_ARS)
+Gabriel Jesus: ENG_ARS → ESP_BAR
+Gavin Bazunu: ENG_SOU → ENG_BOL
+George Saville: ENG_LUT → ENG_BRO
+Glenn Middleton: ENG_DON → ENG_ROC
+Ibrahim Mbaye: FRA_PSG → ENG_AVL
+Igor Julio: ENG_BHA → ENG_BUR
+Iliman Ndiaye: ENG_EVE → ENG_MCI
+Ilyas Ansah: GER_FCU → ENG_HUL
+Imrân Louza: ENG_WAT → GRE_PAO
+Issa Kaboré: ENG_MCI → ENG_WRE
+Iyad Mohamed: POR_CPI → ENG_PMH
+Jack McGlynn: USA_HOU → ENG_STK
+Jack Thomson: SCO_KIL → ENG_SWI
+James Ward-Prowse: ENG_WHU → ENG_SOU
+Jaouen Hadjam: SUI_YB → ENG_BHA
+Jayden Nelson: USA_AUS → ENG_BOL
+Jayden Wareham: ENG_EXE → ENG_WYC
+Jodi Jones: ENG_NTC → ENG_BRO
+Joe Whitworth: ENG_CRY → ENG_WIG
+Joe Worrall: ENG_BUR → ENG_WRE
+Josh Austerfield: ENG_SAL → ENG_ROT
+Josh Earl: ENG_BAR → ENG_BPL
+João Virgínia: POR_SCP → ENG_WOL
+Juan Riquelme Angulo: ECU_IDV → ENG_SUN
+Junior Nkeng: ENG_WIM → ENG_CHA
+Kacper Łopata: ENG_BAR → XPOL_LECHIA
+Kareem Tunde: ESP_LEV → ENG_WBA
+Kayne van Oevelen: ENG_IPS → ESP_VAL (임대, 원소속 ENG_IPS)
+Keven Schlotterbeck: GER_FCA → ENG_SOU
+Krystian Bielik: ENG_WBA → ENG_CAR
+Kylian Kouassi: ENG_BPL → ENG_COL
+Liam Delap: ENG_CHE → ENG_NFO
+Luca Bombino: USA_SD → ENG_STK
+Malick Fofana: FRA_OL → ENG_SUN
+Mamadou Jobe: ENG_CAM → ENG_STO
+Manuel Ángel: ESP_RMA → ENG_FUL
+Marc Guiu: ENG_CHE → GER_RBL
+Matias Fernandez-Pardo: FRA_LIL → ENG_NEW
+Mikkel Ladefoged: SWE_VSK → ENG_LIN
+Milutin Osmajić: ENG_PNE → ITA_GEN
+Mohamed-Ali Cho: FRA_NIC → ENG_HUL
+Nathan Patterson: ENG_EVE → ITA_TOR
+Nico González: ENG_MCI → ENG_NEW
+Nicolas Jackson: ENG_CHE → ENG_AVL
+Nobel Mendy: ENG_HUL → ESP_RAY (임대, 원소속 ESP_BET)
+Ollie Watkins: ENG_AVL → KSA_HIL
+Quinten Timber: FRA_OM → ENG_CRY
+Rosaire Longelo: ENG_SAL → ENG_NTC
+Sidiki Chérif: ENG_COV → TUR_FB (임대, 원소속 FRA_ANG)
+Stanley Mills: ENG_OXF → ENG_PNE
+Stefan Bajcetic: ENG_LIV → ESP_CEB
+Stephen Eustáquio: POR_FCP → ENG_SWA
+Taylor Harwood-Bellis: ENG_SOU → ENG_AVL
+Tim Iroegbunam: ENG_EVE → ENG_HUL
+Toby Collyer: ENG_MUN → ENG_WBA
+Tosin Adarabioyo: ENG_CHE → ENG_TOT
+Tyrese Shade: ENG_BUT → ENG_PMH
+Will Dennis: ENG_BOU → ENG_MKD
+Zian Flemming: ENG_BUR → ENG_IPS
+Andrew Moran: ENG_PNE → ENG_BHA
+Claudio Echeverri: ENG_MCI → POR_SLB (임대, 원소속 ENG_MCI)
+Jesurun Rak-Sakyi: ENG_CRY → TUR_RIZ (임대, 원소속 ENG_CRY)
+Johnny Kenny: SCO_CEL → ENG_PNE
+Jota Silva: GRE_OLY → TUR_BJK (임대, 원소속 ENG_NFO)
+Juan Larios: ENG_SOU → ESP_ELD (임대, 원소속 ENG_SOU)
+Kenzo Goudmijn: ENG_DER → SUI_GCZ (임대, 원소속 ENG_DER)
+Lasse Nordås: ENG_LUT → POL_CRA (임대, 원소속 ENG_LUT)
+Miloš Luković: FRA_RCS → GER_FCK (임대, 원소속 FRA_RCS)
+Nils Zätterström: ENG_SHU → POL_RAK (임대, 원소속 ENG_SHU)
+Romain Faivre: FRA_AUX → ENG_BOU
+Ruben Roosken: ENG_OXF → ENG_HUD
+Saba Goglichidze: ITA_UDI → ITA_MZA (임대, 원소속 ITA_UDI)
+Simon Adingra: ENG_SUN → NED_AJA (임대, 원소속 ENG_SUN)
+Adil Aouchiche: GER_S04 → ENG_SUN
+Mees Rijks: ENG_BRR → NOR_VIF
+Tammy Abraham: ENG_AVL → TUR_BJK (임대, 원소속 ITA_ROM)
+Miska Ylitolva: FIN_HJK → SWE_KAL (임대, 원소속 FIN_HJK)
+Julius Eskesen: SCO_DUU → XFIN_KUPS (임대, 원소속 SCO_DUU)
+Jacques Ekomié: FRA_ANG → ENG_WRE
+Mamadou Diop: FRA_AUX → NOR_HAM (임대, 원소속 FRA_AUX)
+Pierre Ekwah: FRA_ASSE → FRA_AUX (임대, 원소속 FRA_ASSE)
+Francisco Sierralta: FRA_AUX → POL_PIA (임대, 원소속 FRA_AUX)
+Josué Casimir: FRA_AUX → XRUS_DYNAMOMOSCOW (임대, 원소속 FRA_AUX)
+Djylian N'Guessan: FRA_ASSE → FRA_BRS (임대, 원소속 FRA_ASSE)
+Giovani Versini: FRA_PAU → FRA_BRS
+Joseph Nonge: FRA_BRS → TUR_KOC
+Noah Edjouma: FRA_LIL → FRA_BRS (임대, 원소속 FRA_LIL)
+Axel Camblan: FRA_BRS → POR_EST (임대, 원소속 FRA_BRS)
+Hamidou Makalou: FRA_BRS → XFRA_BASTIA (임대, 원소속 FRA_BRS)
+Romain Del Castillo: FRA_BRS → ESP_OSA
+Ahmed Touba: GRE_PAO → FRA_HAC (임대, 원소속 GRE_PAO)
+Arnaud Bodart: FRA_LIL → FRA_HAC
+Rayan Fofana: FRA_RCL → FRA_HAC (임대, 원소속 FRA_RCL)
+Fodé Doucouré: FRA_HAC → FRA_FCN
+Mokrane Bentoumi: FRA_HAC → XNED_RODAJCKERKRADE (임대, 원소속 FRA_HAC)
+Mory Diaw: FRA_HAC → KSA_SHB
+Paul Argney: FRA_HAC → XFRA_DINANLEHONFC (임대, 원소속 FRA_HAC)
+Yanis Zouaoui: FRA_HAC → FRA_MHS
+Habib Diallo: FRA_FCM → FRA_LMF
+Milan Robin: FRA_LMF → POR_EST
+Junior Kadile: SUI_SER → FRA_RCL (임대, 원소속 SUI_SER)
+Facundo Medina: GER_B04 → FRA_OM (임대, 원소속 FRA_RCL)
+Ayase Ueda: NED_FEY → FRA_LIL
+Félix Correia: FRA_LIL → ESP_SEV (임대, 원소속 FRA_LIL)
+Mohamed Bayo: FRA_LIL → TUR_GAZ (임대, 원소속 FRA_LIL)
+Ibrahima Baldé: FRA_ROD → FRA_FCL (임대, 원소속 FRA_ROD)
+Isak Jensen: NED_AZ → FRA_FCL (임대, 원소속 NED_AZ)
+Nosa Edward Obaretin: ITA_NAP → FRA_FCL (임대, 원소속 ITA_NAP)
+Enzo Genton: FRA_FCL → XFRA_AMIENS (임대, 원소속 FRA_FCL)
+Jérémy Hatchi: FRA_FCL → FRA_MHS (임대, 원소속 FRA_FCL)
+Keito Nakamura: FRA_REI → FRA_OL
+Duje Ćaleta-Car: FRA_OL → ITA_SAS (임대, 원소속 FRA_OL)
+Mathys De Carvalho: FRA_OL → KSA_DIR
+Leonardo Balerdi: FRA_OM → ITA_ROM (임대, 원소속 FRA_OM)
+Thilo Kehrer: FRA_ASM → NED_AJA (임대, 원소속 FRA_ASM)
+Alidu Seidu: FRA_REN → FRA_NIC (임대, 원소속 FRA_REN)
+Mohamed Amoura: GER_WOB → FRA_NIC (임대, 원소속 GER_WOB)
+Juma Bah: ENG_MCI → GER_FCA (임대, 원소속 ENG_MCI)
+Kojo Peprah Oppong: FRA_NIC → TUR_FB
+Victor Orakpo: FRA_NIC → TUR_GEN (임대, 원소속 FRA_NIC)
+Tuomas Ollila: FRA_PFC → FRA_GUI
+Boulaye Dia: ITA_LAZ → FRA_REN (임대, 원소속 ITA_LAZ)
+Seko Fofana: FRA_REN → POR_FCP (임대, 원소속 FRA_REN)
+Conrad Harder: GER_RBL → FRA_RCS (임대, 원소속 GER_RBL)
+Oso: ESP_SEV → FRA_RCS
+Abakar Sylla: FRA_RCS → TUR_GAZ (임대, 원소속 FRA_RCS)
+Guéla Doué: FRA_RCS → GER_B04
+Mathis Amougou: FRA_RCS → FRA_TFC (임대, 원소속 FRA_RCS)
+Casper Tengstedt: NED_FEY → FRA_TFC
+Mathis Saka: FRA_TFC → FRA_ROD (임대, 원소속 FRA_TFC)
+Mário Sauer: FRA_TFC → GER_FCK (임대, 원소속 FRA_TFC)
+Yann Gboho: FRA_TFC → ENG_COV
+Ylies Aradj: FRA_TFC → XFRA_AUBAGNE (임대, 원소속 FRA_TFC)
+Jérémy Le Douaron: ITA_PAL → FRA_TRO (임대, 원소속 ITA_PAL)
+Amar Fatah: FRA_TRO → ITA_LEC (임대, 원소속 FRA_TRO)
+Nolan Ferro: FRA_ANN → 게임 밖 (Javor Matis)
+Mathieu Mion: FRA_GRE → FRA_BOU
+Azamat Uriev: FRA_BOU → XFRA_FCSRHAGUENAU (임대, 원소속 FRA_BOU)
+Florian Bianchini: ENG_SWA → FRA_CLE (임대, 원소속 ENG_SWA)
+Rominigue Kouamé: ESP_CAD → FRA_CLE
+Marco Essimi: POR_ALV → FRA_ROD
+Thomas Robinet: FRA_DUN → FRA_FCN
+Owen Kouassi: ITA_LEC → FRA_GRE (임대, 원소속 ITA_LEC)
+Efe Sarıkaya: FRA_GRE → TUR_GAZ (임대, 원소속 FRA_GRE)
+Evans Maurin: FRA_GRE → POR_CPI
+Loris Mouyokolo: FRA_GRE → XRUS_BALTIKA
+Mamady Bangré: FRA_GRE → 게임 밖 (Sumgayit)
+Yadaly Diaby: FRA_GRE → USA_VAN
+Brandon Bokangu: FRA_NAN → FRA_GUI
+Ibrahima Diakité: FRA_GUI → XFRA_AUBAGNE (임대, 원소속 FRA_GUI)
+Yohan Demoncy: FRA_REI → FRA_SOC (임대, 원소속 FRA_REI)
+Aymeric Faurand-Tournaire: FRA_LAV → XVIE_HANOI (임대, 원소속 FRA_LAV)
+Malik Sellouki: FRA_LAV → POR_RAV
+Noa Mupemba: FRA_LAV → SUI_GCZ (임대, 원소속 FRA_LAV)
+Yassine Benhattab: FRA_FCN → FRA_MHS (임대, 원소속 FRA_FCN)
+Enzo Tchato: FRA_MHS → ITA_FRO
+Junior Ndiaye: FRA_MHS → XFRA_VALENCIENNES (임대, 원소속 FRA_MHS)
+Yanis Issoufou: FRA_MHS → ENG_MIL
+Pape Meïssa Ba: POL_WID → FRA_NAN (임대, 원소속 POL_WID)
+Amin Cherni: TUR_GOZ → FRA_FCN (임대, 원소속 TUR_GOZ)
+Hugo Lamy: FRA_FCN → XFRA_VENDEEFCLAROCH (임대, 원소속 FRA_FCN)
+Mohamed Kaba: ITA_LEC → POR_GIL
+Mostafa Mohamed: FRA_FCN → TUR_KON
+Soumaïla Sylla: FRA_REI → XFRA_NIMESOLYMPIQUE (임대, 원소속 FRA_REI)
+Kélian Nsona: POR_CPI → FRA_ROD
+Clément Jolibois: FRA_ROD → XGRE_KIFISIA
+Samy Benchamma: FRA_ROD → 게임 밖 (JS Kabylie)
+Aïmen Moueffek: FRA_ASSE → ESP_CAD (임대, 원소속 FRA_ASSE)
+Ebenezer Annan: FRA_ASSE → ROU_RAP (임대, 원소속 FRA_ASSE)
+Lucas Stassin: FRA_ASSE → ESP_SEV (임대, 원소속 FRA_ASSE)
+Mickaël Nadé: FRA_ASSE → XRUS_RODINAMOSCOW (임대, 원소속 FRA_ASSE)
+Saël Kumbedi: GER_WOB → FRA_OL
+Ismaël Koné: ITA_SAS → FRA_OM
+Leo Østigård: ITA_GEN → FRA_REN
+Warmed Omari: GER_HSV → FRA_REN
+Saïd Hamulić: POL_WPL → FRA_TFC
+Ayoub Jabbari: USA_CIN → FRA_GRE
+Jackson Porozo: MEX_TIJ → FRA_TRO
+Alessandro Vogt: GER_TSG → GER_FCH (임대, 원소속 GER_TSG)
+Arijon Ibrahimović: GER_FCB → GER_FCA (임대, 원소속 GER_FCB)
+Marvin Pieringer: GER_FCH → GER_SCP
+Erik Wekesser: GER_FCK → GER_F95
+Felipe Chávez: GER_FCB → GER_FCM (임대, 원소속 GER_FCB)
+William Bøving: GER_M05 → GER_FCN (임대, 원소속 GER_M05)
+Eryk Grzywacz: GER_WOB → GER_KSV (임대, 원소속 GER_WOB)
+Justin von der Hitz: GER_FCN → GER_AAC (임대, 원소속 GER_FCN)
+David Min: NED_UTR → GER_DSC (임대, 원소속 NED_UTR)
+Leon Jensen: GER_BSC → GER_DSC
+Roberts Uldriķis: GER_DSC → NED_HEE
+Kennedy Okpala: GER_SCP → GER_SGD (임대, 원소속 GER_SCP)
+Patrice Čović: GER_SVW → GER_SGD (임대, 원소속 GER_SVW)
+Jason Ceka: GER_SVE → NED_CAM (임대, 원소속 GER_SVE)
+Jonas Oehmichen: GER_SGD → GER_AAC (임대, 원소속 GER_SGD)
+Isidoros Koutsidis: GRE_OLY → GER_EBS
+Johan Arath Gómez: GER_EBS → USA_CHI
+Louis Breunig: GER_EBS → GER_FWK (임대, 원소속 GER_EBS)
+Yusuf Wardak: GER_FCE → GER_HAV (임대, 원소속 GER_FCE)
+Ted Tattermusch: GER_FCE → XGER_VSGALTGLIENICK
+Tolcay Ciğerci: GER_FCE → XGER_VSGALTGLIENICK
+Youssoupha Niang: GER_KOE → GER_STP (임대, 원소속 GER_KOE)
+Faton Ademi: GER_AAC → GER_SGF
+Loris Giandomenico: SUI_GCZ → GER_SGF (임대, 원소속 SUI_GCZ)
+Leander Popp: GER_SGF → XGER_SSVULM1846 (임대, 원소속 GER_SGF)
+Noah König: GER_SGF → GER_VRL (임대, 원소속 GER_SGF)
+Pelle Boevink: GER_SGF → NED_GRO
+Emir Sahiti: GER_HSV → GER_H96 (임대, 원소속 GER_HSV)
+Karl Steinmann: GER_SCF → GER_H96 (임대, 원소속 GER_SCF)
+Gustav Christensen: GER_BSC → NOR_KBK (임대, 원소속 GER_BSC)
+Marcus Müller: GER_KSV → GER_WWI (임대, 원소속 GER_KSV)
+Marko Ivezić: GER_KSV → SCO_HIB
+Niclas Dühring: GER_KSC → XGER_SVDROCHTERSENA (임대, 원소속 GER_KSC)
+Charlie Patiño: ESP_DEP → GER_BOC (임대, 원소속 ESP_DEP)
+Ibrahim Sissoko: GER_BOC → XTUR_MUGLASPOR
+Elias Bakatukanda: GER_KOE → GER_OSN (임대, 원소속 GER_KOE)
+Jonathan Germán Gómez: GRE_PAOK → GER_OSN (임대, 원소속 GRE_PAOK)
+Leon Flach: POL_JAG → GER_OSN (임대, 원소속 POL_JAG)
+Lukas Bornschein: GER_OSN → GER_F95 (임대, 원소속 GER_OSN)
+David Kopacz: GER_OSN → GER_HRO
+Jakub Kamiński: POR_SLB → GER_KOE (임대, 원소속 GER_WOB)
+Jeanuël Belocian: GER_B04 → ESP_RAC (임대, 원소속 GER_B04)
+Kamil Grabara: GER_WOB → ITA_JUV (임대, 원소속 GER_WOB)
+Moritz Jenz: GER_WOB → SUI_YB
+Borna Sosa: ENG_CRY → GER_KOE (임대, 원소속 ENG_CRY)
+Mikey Moore: ENG_TOT → GER_KOE (임대, 원소속 ENG_TOT)
+Moussa Diaby: KSA_ITT → GER_B04
+Axel Tape: GER_B04 → ESP_LEV (임대, 원소속 GER_B04)
+Ernest Poku: GER_B04 → TUR_BJK (임대, 원소속 GER_B04)
+Bryan Zaragoza: GER_FCB → ESP_ESP (임대, 원소속 GER_FCB)
+Nicolas Kühn: ITA_COM → GER_BMG (임대, 원소속 ITA_COM)
+Otávio: KSA_QAD → 게임 밖 (Al-Rayyan SC)
+Hrvoje Smolčić: TUR_COR → TUR_KOC (임대, 원소속 TUR_COR)
+Kristijan Jakić: GER_FCA → GRE_PAOK (임대, 원소속 GER_FCA)
+Thomas Kastanaras: GER_FCA → GER_FWK
+David Møller Wolfe: ENG_WOL → GER_HSV (임대, 원소속 ENG_WOL)
+Jean-Luc Dompé: GER_HSV → TUR_KON
+Rayan Philippe: GER_HSV → GER_SCP (임대, 원소속 GER_HSV)
+Andreas Hanche-Olsen: GER_M05 → USA_CHI
+Christopher Nkunku: ITA_MIL → GER_RBL (임대, 원소속 ITA_MIL)
+Neil El Aynaoui: ITA_ROM → GER_RBL (임대, 원소속 ITA_ROM)
+Ayodele Thomas: GER_RBL → NED_NEC
+El Chadaille Bitshiabu: GER_RBL → TUR_GS (임대, 원소속 GER_RBL)
+Joyeux Masanka Bungi: GER_RBL → GER_VFB2 (임대, 원소속 GER_RBL)
+Suleman Sani: GER_RBL → KSA_QAD
+Nick Bätzner: GER_SCP → GER_RWE
+Filimon Gerezgiher: GER_SVE → GER_F95 (임대, 원소속 GER_SVE)
+Christian Gomis: GER_S04 → ESP_TEN (임대, 원소속 GER_S04)
+Attila Szalai: POL_POG → TUR_KAS (임대, 원소속 GER_TSG)
+Dennis Geiger: GER_TSG → NED_NEC (임대, 원소속 GER_TSG)
+Felix Uduokhai: TUR_BJK → GER_FCU
+Kastriot Imeri: SUI_YB → GER_FCU (임대, 원소속 SUI_YB)
+Tim Blaszczak: GER_FCU → XGER_FSVLUCKENWALDE (임대, 원소속 GER_FCU)
+Badredine Bouanani: GER_VFB → SCO_RAN (임대, 원소속 GER_VFB)
+Lazar Jovanović: GER_VFB → ITA_UDI (임대, 원소속 GER_VFB)
+Youri Regeer: NED_AJA → GER_SVW (임대, 원소속 NED_AJA)
+Julián Malatini: GER_SVW → USA_CIN (임대, 원소속 GER_SVW)
+Samuel Mbangula: GER_SVW → ITA_BOL (임대, 원소속 GER_SVW)
+Artem Stepanov: NED_UTR → GER_B04
+Aaron Opoku: GER_EBS → XTUR_KAYSERISPOR
+Edin Džeko: GER_S04 → ITA_FIO
+Jakob Sachse: GER_VIK → GER_S04
+Colin Kleine-Bekel: SUI_STG → GER_BOC
+Uchenna Ogundu: GER_FCA → TUR_ALA
+Yannik Keitel: GER_FCA → GER_VFB
+Naby Keïta: HUN_FTC → GER_SVW
+Carles Pérez: ESP_CEL → ESP_GIR (임대, 원소속 ESP_CEL)
+Gabriel Misehouy: ESP_GIR → XNED_NACBREDA (임대, 원소속 ESP_GIR)
+Zinedin Smajlović: GRE_OLY → XGRE_OLYMPIAKOSKIMI
+Mehdi Taremi: GRE_OLY → 게임 밖 (Al-Wasl SC)
+Alexander Jeremejeff: GRE_PAOK → XIDN_PERSIJAJAKARTA
+Javi Hernández: ESP_LEG → XJPN_CEREZOOSAKA (임대, 원소속 ESP_LEG)
+Monchu: MEX_JUA → XGRE_ARISTHESSALONI
+Gustavo Mancha: POR_RAV → GRE_OLY
+Jeyson Chura: BOL_BLO → XGRE_PANETOLIKOS
+Efraim Bödő: ROU_CSI → XHUN_GYOR
+Márk Csinger: NED_GRO → XHUN_GYOR (임대, 원소속 NED_GRO)
+Aleksandar Ćirković: HUN_FTC → POL_JAG (임대, 원소속 HUN_FTC)
+Edgar Sevikyan: HUN_FTC → ESP_CEU (임대, 원소속 HUN_FTC)
+Elton Acolatse: HUN_FTC → KSA_HAZ
+Gavriel Kanichowsky: HUN_FTC → GER_HSV
+Júlio Romão: HUN_FTC → XRUS_AKHMAT
+Alberto Marí: ESP_VAL → XHUN_HONVED (임대, 원소속 ESP_VAL)
+Pablo García: ESP_BET → ESP_RAC
+Daniel: USA_DAL → XBRA_ATLETICOGOIANI
+João Victor: KOR_DAE → XJPN_JUBILOIWATA (임대, 원소속 KOR_DAE)
+Damian Rasak: POL_GKS → XHUN_UJPEST
+Ankit Mukherjee: IND_CHE → COL_AME
+Devansh Dabas: IND_CHE → 게임 밖 (Malappuram FC)
+Farukh Choudhary: IND_CHE → IND_MUM
+Jiteshwor Singh: IND_CHE → IND_KAS
+Anuj Kumar: IND_ODI → 게임 밖 (Churchill Brothers FC)
+Daniel Lalhlimpuia: IND_GOA → 게임 밖 (Malappuram FC)
+Hrithik Tiwari: IND_GOA → IND_ODI
+Ishan Pandita: IND_GOA → 게임 밖 (Samaleswari SC)
+Mohammed Yasir: IND_GOA → IND_KER
+Ashangbam Singh Singh: IND_ODI → IND_KAS
+Hitesh Sharma: IND_ODI → IND_KAS
+Nishchal Chandan: IND_PUN → IND_KAS
+Jayesh Rane: IND_KAS → 게임 밖 (Samaleswari SC)
+Nishu Kumar: IND_KAS → 게임 밖 (Sreenidi Deccan FC)
+Sergio Llamas: IND_KAS → IND_MUM
+Amrinder Singh: IND_ODI → IND_KER
+Ramhlunchhunga Ramhlunchhunga: IND_HYD → IND_KER
+Kévin Yoke: IND_KER → 게임 밖 (Al-Hamriyah Club)
+Nihal Sudeesh: IND_KER → IND_ODI
+Renthlei Lalthanmawia: IND_KER → 게임 밖 (Samaleswari SC)
+Rowllin Borges: IND_KER → 게임 밖 (Dempo SC)
+Sachin Suresh: IND_KER → IND_ODI
+Salahudheen Koyambravan: IND_KER → 게임 밖 (Real Kashmir FC)
+Carlos Delgado: IND_ODI → IND_MUM
+Jorge Pereyra Díaz: IND_MUM → 게임 밖 (Samaleswari SC)
+Bekey Oram: IND_NEU → 게임 밖 (Samaleswari SC)
+Tankadhar Bag: IND_ODI → 게임 밖 (Samaleswari SC)
+Abdul-Halik Hudu: IND_HYD → 게임 밖 (Mudhar Club)
+Amankwah Forson: ENG_NOR → 게임 밖 (Hapoel Beer Sheva)
+Diego Arroyo: UKR_SHA → 게임 밖 (Hapoel Petah Tikva)
+Alexandru Pop: ROU_DIN → 게임 밖 (Hapoel Ironi Kiryat Shmona)
+Djordje Jovanović: SUI_BAS → 게임 밖 (FK Cukaricki)
+Gabriel Simion: ROU_UCL → 게임 밖 (Maccabi Netanya)
+Aaron Ciammaglichella: ITA_TOR → XITA_PROVERCELLI (임대, 원소속 ITA_TOR)
+Adrian Šemper: ITA_PIS → KSA_FAT
+Agustín Albarracín: ITA_CAG → ESP_ALB (임대, 원소속 ITA_CAG)
+Alan Matturro: ITA_GEN → UKR_SHA
+Albert Guðmundsson: ITA_FIO → ITA_LAZ (임대, 원소속 ITA_FIO)
+Alessandro Capello: ITA_ARE → XITA_LECCO (임대, 원소속 ITA_ARE)
+Alessandro Gabrielloni: ITA_COM → ITA_PAL (임대, 원소속 ITA_COM)
+Alessandro Pio Riccio: ITA_SAM → POL_POG
+Alessio Romagnoli: ITA_LAZ → 게임 밖 (Al-Sadd SC)
+Ali Bina Dembélé: ITA_TOR → ITA_LEC (임대, 원소속 ITA_TOR)
+Alieu Njie: ITA_TOR → ITA_FIO
+Alvin Obinna Okoro: ITA_VEN → ITA_SUD (임대, 원소속 ITA_VEN)
+Anass Salah-Eddine: ITA_ROM → GRE_PAO (임대, 원소속 ITA_ROM)
+Andrea Pinamonti: ITA_SAS → ITA_LAZ
+Antoine Makoumbou: TUR_SAM → ITA_SAM (임대, 원소속 TUR_SAM)
+Antonino La Gumina: ITA_SAM → XITA_SALERNITANA
+Bartosz Mrozek: POL_LPO → ITA_UDI
+Cristian Andreoni: ITA_JST → XITA_CROTONE
+Cyril Ngonge: ITA_NAP → ITA_MZA (임대, 원소속 ITA_NAP)
+Daniel Bragança: POR_SCP → ITA_TOR (임대, 원소속 POR_SCP)
+Daniel Bîrligea: ROU_FCSB → ITA_FRO (임대, 원소속 ROU_FCSB)
+Daniele Casiraghi: ITA_SUD → XITA_RAVENNA (임대, 원소속 ITA_SUD)
+Davis Mensah: ITA_MAN → XITA_CITTADELLA
+Diego Carlos: TUR_FB → ITA_PAR (임대, 원소속 TUR_FB)
+Edoardo Iannoni: ITA_SAS → ITA_VER (임대, 원소속 ITA_SAS)
+Eman Košpo: ITA_FIO → ITA_MAN (임대, 원소속 ITA_FIO)
+Emanuele Torrasi: ITA_JST → 게임 밖 (Caaniaa)
+Emil Audero: ITA_COM → ESP_RAY (임대, 원소속 ITA_COM)
+Emil Bohinen: ITA_VEN → ITA_CES (임대, 원소속 ITA_VEN)
+Enrico Piovanello: ITA_JST → XITA_CASERTANA (임대, 원소속 ITA_JST)
+Ervin Bashi: ITA_CTZ → XITA_CROTONE (임대, 원소속 ITA_CTZ)
+Fabio Miretti: ITA_JUV → TUR_BJK (임대, 원소속 ITA_JUV)
+Fabrizio Caligara: ITA_SAS → XITA_CATANIA
+Federico Brancolini: ITA_EMP → XITA_NOVARA
+Filippo Delli Carri: ITA_MZA → ITA_SAM (임대, 원소속 ITA_MZA)
+Filippo Grosso: ITA_FRO → XITA_CROTONE (임대, 원소속 ITA_FRO)
+Filippo Liberati: ITA_CRR → XITA_DESENZANO (임대, 원소속 ITA_CRR)
+Filippo Missori: ITA_SAS → ITA_AVE (임대, 원소속 ITA_SAS)
+Filippo Pittarello: ITA_CTZ → ITA_PIS
+Flavio Bianchi: ITA_EMP → XITA_BARI
+Flavio Russo: ITA_SAS → XITA_CATANIA (임대, 원소속 ITA_SAS)
+Francesco Folino: ITA_CRE → ITA_MOD (임대, 원소속 ITA_CRE)
+Gabriele Artistico: ITA_LAZ → ITA_PAD
+Gabriele Zappa: ITA_CAG → ITA_VER (임대, 원소속 ITA_CAG)
+Gady-Pierre Beyuku: ITA_MOD → ENG_BLB
+Gennaro Borrelli: ITA_CAG → TUR_RIZ (임대, 원소속 ITA_CAG)
+Gianluca Saro: ITA_CRE → XITA_FOGGIA
+Giovanni Fabbian: ITA_FIO → ITA_PAR (임대, 원소속 ITA_FIO)
+Giovanni Volpe: ITA_CTZ → XITA_AUDACECERIGNOL
+Gonçalo Esteves: ITA_CTZ → ITA_CRR (임대, 원소속 ITA_CTZ)
+Ibrahim Sulemana: ITA_ATA → ITA_SAS (임대, 원소속 ITA_ATA)
+Ignace Van der Brempt: ITA_COM → ITA_SAS (임대, 원소속 ITA_COM)
+Ioan Vermeșan: ITA_VER → POL_WID (임대, 원소속 ITA_VER)
+Ivan Ilić: ITA_TOR → ITA_LEC (임대, 원소속 ITA_TOR)
+Iván Azón: ITA_COM → ESP_GET (임대, 원소속 ITA_COM)
+Jacopo Bacci: ITA_PAD → XITA_SORRENTO
+Jacopo Manconi: ITA_BEN → XITA_CASERTANA
+Jacopo Martini: ITA_SUD → ITA_CRR
+Jan Ziółkowski: ITA_ROM → ITA_MZA (임대, 원소속 ITA_ROM)
+Jens-Lys Cajuste: ITA_NAP → ESP_MAG (임대, 원소속 ITA_NAP)
+Jesper Karlsson: ITA_BOL → SUI_SER (임대, 원소속 ITA_BOL)
+Jonathan David: ITA_JUV → ESP_ATM (임대, 원소속 ITA_JUV)
+Jonathan Rowe: ITA_BOL → ITA_ATA (임대, 원소속 ITA_BOL)
+Joël Almada Monteiro: SUI_YB → ITA_LEC
+Jérémy Oyono: ITA_FRO → XITA_SPEZIA (임대, 원소속 ITA_FRO)
+Kevin Barcella: ITA_FRO → XITA_CROTONE (임대, 원소속 ITA_FRO)
+Kevin Miranda: ITA_SAS → XITA_AUDACECERIGNOL (임대, 원소속 ITA_SAS)
+Kevin Zeroli: ITA_MIL → ITA_SUD (임대, 원소속 ITA_MIL)
+Kristjan Asllani: ITA_INT → 게임 밖 (Al-Jazira Club)
+Lorenzo Sgarbi: ITA_NAP → XITA_SAMBENEDETTESE (임대, 원소속 ITA_NAP)
+Luka Topalovič: ITA_INT → ITA_CRR (임대, 원소속 ITA_INT)
+M'Bala Nzola: ITA_FIO → ITA_CAG
+Malthe Højholt: ITA_PIS → POL_GOR
+Marco Dalla Vecchia: ITA_TOR → ITA_CES (임대, 원소속 ITA_TOR)
+Marco Imperiale: ITA_CRR → ITA_CTZ
+Marco Olivieri: ITA_CES → ITA_ARE (임대, 원소속 ITA_CES)
+Marcus Pedersen: ITA_TOR → GRE_OLY
+Marko Farji: ITA_VEN → NED_HEE
+Marten de Roon: ITA_ATA → ITA_ROM
+Mateusz Wieteska: POL_WIE → TUR_KOC (임대, 원소속 ITA_CAG)
+Matteo Brunori: ITA_PAL → ITA_ASC (임대, 원소속 ITA_PAL)
+Matteo Casarotto: ITA_ENT → XITA_LECCO (임대, 원소속 ITA_ENT)
+Matteo Prati: ITA_CAG → ESP_RAC (임대, 원소속 ITA_CAG)
+Matthias Braunöder: ITA_COM → ITA_CRR
+Mattia Mannini: ITA_ROM → ITA_BEN (임대, 원소속 ITA_ROM)
+Mattia Perin: ITA_JUV → ITA_PAL
+Michael Folorunsho: ITA_NAP → ITA_MZA (임대, 원소속 ITA_NAP)
+Michele Cavion: ITA_VIC → XITA_REGGIANA
+Moise Kean: ITA_FIO → ITA_COM (임대, 원소속 ITA_FIO)
+Niccolò Corrado: ITA_FRO → ITA_EMP (임대, 원소속 ITA_FRO)
+Nicholas Bonfanti: ITA_PIS → ITA_CRR (임대, 원소속 ITA_PIS)
+Nicolas Galazzi: ITA_MZA → ITA_PAD (임대, 원소속 ITA_MZA)
+Nicolò Cavuoti: ITA_CAG → XITA_CATANIA (임대, 원소속 ITA_CAG)
+Noel Törnqvist: ITA_COM → ITA_MZA (임대, 원소속 ITA_COM)
+Nosa Edward Obaretin: ITA_NAP → FRA_FCL (임대, 원소속 ITA_NAP)
+Oliver Sørensen: ITA_PAR → SCO_CEL (임대, 원소속 ITA_PAR)
+Pasquale Mazzocchi: ITA_NAP → ITA_VEN (임대, 원소속 ITA_NAP)
+Patric: ITA_LAZ → 게임 밖 (Al-Ittifaq)
+Patrick Amoako Nuamah: ITA_SAS → ESP_SAB (임대, 원소속 ITA_SAS)
+Pedro Gonçalves: POR_SCP → ITA_FIO (임대, 원소속 POR_SCP)
+Pedro Mendes: ITA_MOD → TUR_GEN
+Peter Amoran: ITA_PAR → SWE_VSK (임대, 원소속 ITA_PAR)
+Rachid Kouda: ITA_PAR → ITA_MAN (임대, 원소속 ITA_PAR)
+Rafael Leão: ITA_MIL → TUR_GS
+Rafik Belghali: ITA_VER → ITA_TOR
+Riccardo Ciervo: ITA_SAS → ITA_CAG (임대, 원소속 ITA_SAS)
+Roberto Insigne: ITA_AVE → XITA_CATANIA
+Rolando Mandragora: ITA_FIO → ITA_TOR
+Rufai Mohammed: SWE_ELF → ITA_VEN (임대, 원소속 SWE_ELF)
+Rui Modesto: ITA_UDI → USA_VAN
+Samuele Massolo: ITA_VIC → ITA_SAM
+Samuele Ricci: ITA_MIL → ITA_COM (임대, 원소속 ITA_MIL)
+Santiago Giménez: ITA_MIL → POR_FCP (임대, 원소속 ITA_MIL)
+Sayha Seha: ITA_CTZ → XITA_PERUGIA (임대, 원소속 ITA_CTZ)
+Sebastiano Esposito: ITA_CAG → ITA_SAS (임대, 원소속 ITA_CAG)
+Semuel Pizzignacco: ITA_MZA → ITA_CRR (임대, 원소속 ITA_MZA)
+Sergio Kalaj: ITA_FRO → XITA_SPEZIA
+Simone Ghidotti: ITA_SAM → ITA_PAR
+Simone Pieraccini: ITA_CES → XITA_SALERNITANA (임대, 원소속 ITA_CES)
+Tino Anjorin: ITA_TOR → TUR_GOZ (임대, 원소속 ITA_TOR)
+Tommaso Bordoni: ITA_PAD → XITA_LECCO (임대, 원소속 ITA_PAD)
+Toni Fernández: ESP_BAR → ITA_VEN (임대, 원소속 ESP_BAR)
+Vincenzo Fiorillo: ITA_CRR → XITA_PESCARA (임대, 원소속 ITA_CRR)
+Walid Cheddira: ITA_NAP → ITA_AVE
+Willy Kambwala: ESP_VIL → ITA_COM (임대, 원소속 ESP_VIL)
+Yanis Massolin: ITA_INT → ITA_CAG (임대, 원소속 ITA_INT)
+Youssouf Fofana: ITA_MIL → ESP_SEV (임대, 원소속 ITA_MIL)
+Abdullah Laidani: ITA_MOD → XSUI_WIL
+Alessandro Arena: ITA_ARE → ITA_PIS
+Alessandro Di Pardo: ITA_SAM → ITA_CAG
+Andrea Meroni: ITA_MAN → XITA_BARI
+Armando Izzo: ITA_AVE → ITA_MZA
+Eivind Helland: ITA_BOL → NOR_BRA
+Elayis Tavşan: TUR_SAM → ITA_VER
+Francesco Bardi: ITA_MAN → ITA_PAL
+Giovanni Giunti: ITA_PAD → XITA_PERUGIA
+Giuseppe Ambrosino: ITA_MOD → ITA_NAP
+Hans Nicolussi Caviglia: ITA_PAR → ITA_VEN
+Jonas Rouhi: ITA_CRR → ITA_JUV
+Manuel Cicconi: ITA_SAM → ITA_CRR
+Marco Brescianini: ITA_FIO → ITA_ATA
+Marco Sala: ITA_AVE → ITA_COM
+Patrick Cutrone: ITA_MZA → ITA_COM
+Przemysław Wiśniewski: POL_WID → XITA_SPEZIA
+Salvatore Esposito: ITA_SAM → XITA_SPEZIA
+Senan Mullen: IRL_BOH → ITA_TOR
+Tommaso Baldanzi: ITA_GEN → ITA_ROM
+Kusini Yengi: SCO_ABE → XJPN_SANFRECCEHIROS (임대, 원소속 SCO_ABE)
+Kanya Fujimoto: ENG_BIR → XJPN_TOKYOVERDY (임대, 원소속 ENG_BIR)
+Carlos Eduardo: POR_GIL → 게임 밖 (Sabah FK)
+Abdelrahman Boudah: SWE_VSK → XJPN_ALBIREXNIIGATA
+Jordi Sánchez: POL_WIS → POL_POG
+Kento Nishiya: KOR_POH → XJPN_SAGANTOSU
+Árpád Tordai: ROU_UTA → ROU_CFR
+Carlos Álvarez: ESP_LEV → MEX_AME
+Santiago Bueno: ENG_WOL → MEX_AME (임대, 원소속 ENG_WOL)
+Esteban Lozano: MEX_AME → MEX_SAN (임대, 원소속 MEX_AME)
+Patricio Salas: MEX_AME → POR_FAM (임대, 원소속 MEX_AME)
+Santiago Naveda: MEX_AME → XMEX_VENADOSFC
+Axl Padilla: MEX_ATE → XMEX_JAIBABRAVA
+Maximiliano García: MEX_ATE → XMEX_ATLETICOLAPAZ
+Elías Montiel: MEX_PAC → MEX_ATS
+Diego González: MEX_SAN → XESP_ZARAGOZA
+Alan Mozo: MEX_PAC → MEX_CAZ (임대, 원소속 MEX_GDL)
+Sebastián Santos: MEX_LEO → MEX_PAC (임대, 원소속 MEX_LEO)
+Ricardo Monreal: MEX_NEC → MEX_TIG
+Emiliano Gómez: MEX_PUE → MEX_TIG
+Facundo Agustín Cáseres: POR_GIL → MEX_SAN
+Aarón Mejía: MEX_TIJ → MEX_AME
+Anderson Duarte: MEX_ASL → MEX_TOL
+Brian Gutiérrez: MEX_GDL → USA_NYR
+Cade Cowell: USA_NYR → MEX_GDL
+Daniel Ríos: USA_MTL → MEX_GDL
+Ettson Ayón: MEX_JUA → MEX_LEO
+Abraham Villegas: MEX_LEO → XMEX_TAPATIO
+Tony Leone: MEX_PUM → MEX_MTY
+Francisco Méndez: MEX_NEC → XMEX_TAPATIO
+Julián Carranza: MEX_NEC → NED_FEY
+Ignacio Maestro Puch: MEX_PUE → ARG_IND
+Robert Morales: MEX_PUM → MEX_TOL
+Daniel Parra: MEX_QRO → XMEX_ATLETICOMORELI
+Ezequiel Bullaude: MEX_SAN → NED_FEY
+Eugenio Pizzuto: MEX_ATE → MEX_TIG
+Matěj Šín: NED_AZ → NED_ADO (임대, 원소속 NED_AZ)
+Bryan Fiabema: POL_LPO → NOR_FRE (임대, 원소속 POL_LPO)
+Billy van Duijl: NED_AZ → NED_CAM (임대, 원소속 NED_AZ)
+Ibrahim Sadiq: NED_AZ → USA_COL
+Maxim Dekker: NED_AZ → NED_WII
+Sem van Duijn: NED_AZ → NED_UTR (임대, 원소속 NED_AZ)
+Sofyan Amrabat: TUR_FB → ESP_BET (임대, 원소속 TUR_FB)
+Eric da Silva Moreira: ENG_NFO → NED_EXC (임대, 원소속 ENG_NFO)
+Reiss Nelson: ENG_ARS → NED_FEY (임대, 원소속 ENG_ARS)
+Jordan Lotomba: NED_FEY → SCO_CEL
+Neraysho Kasanwirjo: NED_FEY → NOR_BRA (임대, 원소속 NED_FEY)
+Noam Emeran: NED_GRO → XSUI_FCSTADELAUSANN (임대, 원소속 NED_GRO)
+Mees Hilgers: NED_TWE → NED_HEE
+Sami Ouaissa: NED_NEC → NED_PSV
+Vito van Crooij: NED_NEC → NED_WII (임대, 원소속 NED_NEC)
+Sydney van Hooijdonk: POR_EAM → NED_PEC (임대, 원소속 POR_EAM)
+Ayoni Santos: NED_SPA → NED_PSV
+Mikkel Bro Hansen: NOR_BOD → NED_PSV
+Sam Lammers: NED_TWE → NED_PSV
+Couhaib Driouech: NED_PSV → ESP_CEL
+Joël van den Berg: NED_PSV → SCO_CEL
+Michael Brouwer: NED_UTR → NED_SPA
+Nökkvi Þórisson: NED_SPA → NED_TEL (임대, 원소속 NED_SPA)
+Younes Jaber El Meftahi: NED_SPA → XNED_VOLENDAM (임대, 원소속 NED_SPA)
+Ar'jany Martha: ENG_ROT → NED_TEL (임대, 원소속 ENG_ROT)
+Soufiane Hetli: NED_TEL → 게임 밖 (Wydad)
+Michał Rosiak: POL_SLA → NED_TWE
+Guilherme Peixoto: NED_TWE → XNED_RODAJCKERKRADE (임대, 원소속 NED_TWE)
+Mathias Kjølø: NED_TWE → NOR_RBK
+Taylor Booth: NED_TWE → USA_RSL (임대, 원소속 NED_TWE)
+Souffian El Karouani: KSA_QAD → POR_SLB (임대, 원소속 KSA_QAD)
+Zidane Iqbal: NED_UTR → SCO_DUU
+Chido Obi: ENG_MUN → NED_WII (임대, 원소속 ENG_MUN)
+Tonny Vilhena: GRE_PAO → NED_WII
+Lasse Abildgaard: NED_WII → XNED_FCEINDHOVEN (임대, 원소속 NED_WII)
+Raúl Moro: ESP_OSA → ESP_CEL
+Zach Booth: USA_RSL → NED_EXC
+Kristian Lien: SWE_DIF → NED_GRO
+Lars Olden Larsen: NOR_TIL → NED_NEC
+Gerald Alders: NED_TEL → NED_AJA
+Kolbeinn Finnsson: NOR_VIF → NED_UTR
+Benjamin Pauwels: ESP_LEG → POR_CPI (임대, 원소속 ESP_LEG)
+August Ljungberg: SWE_SIR → XSWE_VARNAMO (임대, 원소속 SWE_SIR)
+Kees Sims: SWE_GAIS → NOR_BRA (임대, 원소속 SWE_GAIS)
+Momodou Lion Njie: NOR_KFUM → XNOR_MOSS (임대, 원소속 NOR_KFUM)
+Moussa Njie: NOR_KFUM → XNOR_MOSS (임대, 원소속 NOR_KFUM)
+Noah Alexandersson: NOR_HAM → XNOR_MOSS (임대, 원소속 NOR_HAM)
+Tim Erlandsson: SWE_ELF → XNOR_ODD (임대, 원소속 SWE_ELF)
+Harald Woxen: NOR_LSK → XNOR_SOGNDALFOTBALL (임대, 원소속 NOR_LSK)
+Lukas Gausdal: NOR_STA → XNOR_SOGNDALFOTBALL (임대, 원소속 NOR_STA)
+Mathias Svenningsen-Grønn: NOR_SAR → NOR_STA (임대, 원소속 NOR_SAR)
+Igor Gosik: NOR_MOL → XNOR_STROMSGODSET (임대, 원소속 NOR_MOL)
+Kristian Lonebu: NOR_AAL → NOR_MOL
+Daniel Bassi: NOR_BOD → NOR_LSK
+Leo Cornic: NOR_TIL → NOR_BRA
+Jasper Silva Torkildsen: NOR_STA → NOR_FRE
+Oskar Øhlenschlæger: NOR_FRE → TUR_SAM
+Mohamed Ofkir: NOR_VIF → NOR_HAM
+Ola Nikolai Rye: NOR_HAM → 게임 밖 (Ullern)
+Ola Visted: NOR_VIK → NOR_KFUM (임대, 원소속 NOR_VIK)
+Promise Meliga: NOR_VIF → NOR_KFUM (임대, 원소속 NOR_VIF)
+Sander Kilen: NOR_KBK → NOR_MOL
+Filip Ottosson: SWE_IFK → NOR_LSK (임대, 원소속 SWE_IFK)
+Magnus Sjøeng: NOR_VIF → NOR_STA (임대, 원소속 NOR_VIF)
+Vegard Erlien: ESP_VLL → NOR_TIL
+Erik Botheim: SWE_MFF → NOR_VIK
+Henrik Bjørdal: NOR_VIF → NOR_VIK
+Dennis Gjengaar: USA_NYR → NOR_VIF
+Elias Hagen: NOR_AAL → NOR_VIF
+Ola Brynhildsen: NOR_BOD → DEN_FCM
+Anders Trondsen: NOR_HAM → SWE_IFK
+Henry Sletsjøe: SWE_GAIS → NOR_RBK
+Camil Jebara: NOR_LSK → SWE_ELF
+Albert Posiadała: NOR_MOL → TUR_SAM (임대, 원소속 NOR_MOL)
+Jalal Abdullai: NOR_MOL → SWE_ELF
+Odin Thiago Holm: NOR_VIF → SCO_CEL
+Filip Rejczyk: POL_GKS → XPOL_WARTA
+Michał Synoś: POL_GOR → XPOL_BRUKBETTERMALI (임대, 원소속 POL_GOR)
+Zeidane Inoussa: ENG_SWA → POL_GOR (임대, 원소속 ENG_SWA)
+Michał Rakoczy: POL_GOR → XPOL_PODBESKIDZIE (임대, 원소속 POL_GOR)
+Roberto Massimo: POL_GOR → GER_WWI (임대, 원소속 POL_GOR)
+Hampus Finndell: SWE_DIF → POL_JAG
+Álex Pozo: ESP_ALM → NED_ADO (임대, 원소속 ESP_ALM)
+Michael Ameyaw: POL_RAK → POL_KOR
+Ondřej Lingr: USA_HOU → POL_KOR
+Mateusz Łęgowski: POL_MOT → TUR_EYU
+Franciszek Lewandowski: POL_MOT → 게임 밖 (Mławianka Mława)
+Darko Churlinov: POL_POG → TUR_KOC
+Jérémy Blasco: POL_RAD → XESP_UDIBIZA (임대, 원소속 POL_RAD)
+Darian Males: SUI_YB → POL_WID
+Ángel Baena: POL_WID → ESP_SAB
+Mateusz Kochalski: AZE_QAR → POL_WIE
+Ervin Omić: POL_WIS → ROU_CFR (임대, 원소속 POL_WIS)
+Matchoi Djaló: POR_NAC → POL_WPL (임대, 원소속 TUR_IBFK)
+Wiktor Bogacz: POL_CRA → USA_NYR
+Goh Young Jun: KOR_GAN → POL_GOR
+Xavi Grande: ESP_LEV → XPOR_ACADEMICADECOI (임대, 원소속 ESP_LEV)
+Rudi Almeida: POR_FAM → XPOR_AMARANTE (임대, 원소속 POR_FAM)
+Simão Silva: POR_VIS → XPOR_AMARANTE (임대, 원소속 POR_VIS)
+DeAndre Kerr: USA_TOR → XPOR_AVSFUTEBOLSAD
+Diogo Brasido: POR_EST → XPOR_AVSFUTEBOLSAD
+Rafael Lobato: POR_RAV → XPOR_AVSFUTEBOLSAD (임대, 원소속 POR_RAV)
+Eric Puerto: ESP_DEP → XPOR_PENAFIEL (임대, 원소속 ESP_DEP)
+Joshua Wynder: POR_SLB → USA_NE (임대, 원소속 POR_SLB)
+Diogo Calila: POR_SCL → 게임 밖 (MAS Fès)
+Sidney Lima: POR_SCL → 게임 밖 (FK Partizan Belgrade)
+Pedro Teixeira: POR_MAR → XPOR_CAMACHA (임대, 원소속 POR_MAR)
+Raúl Blanco: POR_CPI → XESP_RACINGCLUBFERR
+Korede Osundina: POR_CPI → XTUR_MUGLASPOR (임대, 원소속 POR_CPI)
+Dawda Camara: ESP_GIR → POR_ALV (임대, 원소속 ESP_GIR)
+Stéphane Diarra: POR_ALV → XPOR_SANTAREM (임대, 원소속 POR_ALV)
+Leo Shahar: ENG_NEW → POR_ARO (임대, 원소속 ENG_NEW)
+Deniz Gül: POR_FCP → TUR_GS
+Jandro Orellana: POR_EST → ESP_CAD
+Ricardo Esgaio: POR_GIL → XTUR_FATIHKARAGUMRU
+Sebastian Clemmensen: SWE_IFK → POR_RAV
+Leonardo Lelo: POR_SCB → ESP_ALM (임대, 원소속 POR_SCB)
+Jhon Durán: POR_SLB → TUR_FB (임대, 원소속 POR_SLB)
+Bruma: POR_SLB → XGRE_ARISTHESSALONI
+Richard Ríos: POR_SLB → KSA_ITT (임대, 원소속 POR_SLB)
+Toni Borevković: TUR_SAM → POR_VSC (임대, 원소속 TUR_SAM)
+André Almeida: ESP_VAL → ESP_RAC (임대, 원소속 ESP_VAL)
+Guilherme Romão: POR_SCL → XBRA_ATLETICOGOIANI
+Riad Šuta: ROU_BOT → XCZE_ARSENALCESKALI
+Cristian Ignat: ROU_RAP → ROU_CFR (임대, 원소속 ROU_RAP)
+Aly Abeid: ROU_CFR → 게임 밖 (JS Kabylie)
+Meriton Korenica: ROU_CFR → ROU_FCSB
+Jozef Dolný: ROU_CSI → XFRA_GALLIACLUBOLYM
+Eduard Gabriel Cotea: ROU_ARG → 게임 밖 (Unirea Dej)
+Denis Drăguș: TUR_TS → TUR_EYU (임대, 원소속 TUR_TS)
+Ionuț Cojocaru: ROU_FAR → 게임 밖 (Sliema Wanderers)
+Rafael Munteanu: ROU_FAR → 게임 밖 (CSM Vaslui)
+João Lameira: ROU_OTE → ROU_UCR
+Omar El Sawy: ROU_RAP → ROU_UTA (임대, 원소속 ROU_RAP)
+Marius Ștefănescu: ROU_UCL → TUR_KON
+Ibuchi Chukwu: ROU_UCL → 게임 밖 (Gloria Bistrița)
+Anzor Mekvabishvili: ROU_UCR → USA_CHI
+Daniel Toma: ROU_VOL → 게임 밖 (SCM Râmnicu Vâlcea)
+Darius Ghindovean: ROU_VOL → XROU_CONCORDIA (임대, 원소속 ROU_VOL)
+Florin Haită: ROU_VOL → XFRA_GALLIACLUBOLYM (임대, 원소속 ROU_VOL)
+Rodrigo Becão: TUR_FB → XRUS_RODINAMOSCOW (임대, 원소속 TUR_FB)
+Mateo Borrell: KSA_ITT → KSA_ABH (임대, 원소속 KSA_ITT)
+Hussain Al Sibyani: KSA_SHB → KSA_DIR (임대, 원소속 KSA_SHB)
+Muteb Sharahili: KSA_DIR → 게임 밖 (Al-Qalah Club)
+Faisal Al Mutairi: KSA_DIR → XKSA_ALNAJMA
+Hussain Al Zarie: KSA_DIR → KSA_FAI (임대, 원소속 KSA_DIR)
+Omar Colley: KSA_DIR → KSA_FAY
+Saleh Al Rahmani: KSA_DIR → KSA_KHA (임대, 원소속 KSA_DIR)
+Riyadh Sharahili: KSA_NEO → KSA_ETT (임대, 원소속 KSA_NEO)
+Sultan Harun: KSA_QAD → KSA_ETT (임대, 원소속 KSA_QAD)
+Talal Haji: KSA_ITT → KSA_ETT (임대, 원소속 KSA_ITT)
+Awad Dahal: KSA_ETT → KSA_RIY
+Fares Al Ghamdi: KSA_ETT → KSA_TAA
+Georginio Wijnaldum: FA → KSA_ITT
+Fawaz Rabie: KSA_FAI → 게임 밖 (Al-Anwar Club)
+Mishal Haddad: KSA_FAI → XKSA_ALJANDAL (임대, 원소속 KSA_FAI)
+Raphael Silva: KSA_FAI → UAE_AIN
+Ali Al Hassan: KSA_NAS → KSA_FAT
+Ahmed Gabal: KSA_FAT → 게임 밖 (Nogoom FC)
+Fawaz Al Hamad: KSA_FAT → 게임 밖 (Al-Jeel Club)
+Hussain Qasim: KSA_FAT → KSA_RIY (임대, 원소속 KSA_FAT)
+Turki Al Jaadi: KSA_TAA → KSA_FAY (임대, 원소속 KSA_TAA)
+Silvère Ganvoula: KSA_FAY → 게임 밖 (Wydad Casablanca)
+Youssouf Oumarou: KSA_HAZ → 게임 밖 (Stade Tunisien)
+Ali Al Bulayhi: KSA_HIL → KSA_SHB
+Bryant Ortega: KSA_ITT → 게임 밖 (Muharraq SC)
+Fahad Al Rashidi: KSA_TAA → KSA_KHA (임대, 원소속 KSA_TAA)
+Mohammed Al Abdullah: KSA_KHA → 게임 밖 (Al-Rawdah SC)
+Abdulmalik Al Jaber: KSA_NAS → KSA_QAD (임대, 원소속 KSA_NAS)
+Ali Badra Diabaté: TUR_SAM → KSA_QAD
+Ibrahim Mahnashi: KSA_QAD → KSA_TAA
+Abdulrahman Al Shammari: KSA_RIY → XKSA_ALJANDAL
+Mohammed Suhluli: KSA_RIY → XKSA_ALNAJMA
+Majed Abdullah: KSA_SHB → XKSA_ALWEHDA (임대, 원소속 KSA_SHB)
+Ahmed Bahusayn: KSA_TAA → 게임 밖 (Al-Anwar Club)
+Moustapha Sémbène: KSA_TAA → XSWE_SYRIANSKAFC
+Mohammed Al Dawsari: KSA_NEO → XKSA_ALRAED (임대, 원소속 KSA_NEO)
+Yvan Neyou: ESP_GET → XGRE_VOLOS (임대, 원소속 ESP_GET)
+Blaž Kramer: TUR_KON → 게임 밖 (Celje)
+Alex Williams: ENG_WBA → SCO_HIB (임대, 원소속 ENG_WBA)
+Calvin Ramsay: ENG_LIV → SCO_STM (임대, 원소속 ENG_LIV)
+Christopher Cupps: USA_CHI → XSCO_MORTON (임대, 원소속 USA_CHI)
+Ethan Schilte-Brown: SCO_KIL → 게임 밖 (Glentoran)
+Jack Baird: SCO_STJ → XSCO_RAITH
+Joe Wright: ENG_BRA → SCO_DUN
+Josh Campbell: SCO_HIB → SCO_STJ (임대, 원소속 SCO_HIB)
+Kevin Kelsy: USA_POR → SCO_RAN
+Kim Min Su: ESP_GIR → SCO_RAN (임대, 원소속 ESP_GIR)
+Landon Emenalo: ENG_CHE → SCO_CEL (임대, 원소속 ENG_CHE)
+Leart Kabashi: SUI_GCZ → SCO_HEA
+Lyall Cameron: SCO_RAN → SCO_DUU (임대, 원소속 SCO_RAN)
+MJ Kamson-Kamara: SCO_HEA → SCO_KIL (임대, 원소속 SCO_HEA)
+Matai Akinmboni: ENG_BOU → SCO_DUN (임대, 원소속 ENG_BOU)
+Nikolas Agrafiotis: GER_WWI → SCO_STM
+Olly Whyte: SCO_MOT → XSCO_AYR (임대, 원소속 SCO_MOT)
+Owen Eames: ENG_DER → SCO_FAL (임대, 원소속 ENG_DER)
+Reo Hatate: SCO_CEL → ENG_BUR
+Sam Johnstone: ENG_WOL → SCO_CEL (임대, 원소속 ENG_WOL)
+Shumaira Mheuka: ENG_CHE → SCO_CEL (임대, 원소속 ENG_CHE)
+Warren O'Hora: SCO_HIB → ENG_LEI
+Tunmise Sobowale: IRL_SHA → SCO_STM
+Miloš Pantović: GRE_PAO → 게임 밖 (FK Zeleznicar Pancevo)
+Kenan Bilalović: SCO_ABE → 게임 밖 (MŠK Žilina)
+Žan Žužek: TUR_GEN → 게임 밖 (Celje)
+Bruno Mota: KOR_JEO → KOR_ANY
+Juan Ibiza: KOR_INC → THA_BUR
+Adama Boiro: ESP_ATH → ENG_WHU (임대, 원소속 ESP_ATH)
+Unai Vencedor: ESP_ATH → ESP_BUR (임대, 원소속 ESP_ATH)
+Iker Luque: ESP_ATM → ESP_RAC
+Javi Boñar: ESP_ATM → ESP_GIR
+José María Giménez: ESP_ATM → ESP_DEP (임대, 원소속 ESP_ATM)
+Rayane Belaid: ESP_ATM → ESP_RAY
+Thomas Lemar: ESP_ATM → ESP_ELC (임대, 원소속 ESP_ATM)
+Guille Fernández: ESP_BAR → ESP_MLL
+Héctor Fort: ESP_BAR → ESP_RSO (임대, 원소속 ESP_BAR)
+Marc Casadó: ESP_BAR → ESP_DEP (임대, 원소속 ESP_BAR)
+Gonzalo Petit: ESP_BET → ESP_CAD (임대, 원소속 ESP_BET)
+Teun Gijselhart: ESP_DEP → UAE_AIN (임대, 원소속 ESP_DEP)
+Rubén Sánchez: ESP_ESP → ESP_ELC
+Adrià Pedrosa: ESP_SEV → ESP_RAY (임대, 원소속 ESP_SEV)
+Javi Muñoz: ESP_GET → ESP_ALM
+Álex Sancris: ESP_GET → ESP_LEG (임대, 원소속 ESP_GET)
+Martín Wilhelm Krug: ESP_LEV → XESP_JUVENTUDTORREM (임대, 원소속 ESP_LEV)
+Tay Abed: ESP_LEV → ESP_VLL (임대, 원소속 ESP_LEV)
+Gustavo Puerta: ESP_RAC → GRE_OLY
+Sergio Martínez: ESP_RAC → ESP_RMA
+Etienne Eto'o: ESP_RAY → XESP_RACINGCLUBFERR (임대, 원소속 ESP_RAY)
+Mikel Goti: ESP_RSO → ESP_OVI (임대, 원소속 ESP_RSO)
+Batista Mendy: TUR_TS → ESP_SEV (임대, 원소속 TUR_TS)
+Arnau Martínez: ESP_GIR → ESP_VAL
+Nélson Monte: ESP_ALM → ESP_COR (임대, 원소속 ESP_ALM)
+Douglas Aurélio: ESP_CAS → XESP_HUESCA (임대, 원소속 ESP_CAS)
+Marc-Olivier Doué: ESP_CAS → ESP_CAD
+Iker Recio: ESP_CAD → ESP_ELD
+Hugo García: ESP_EIB → ESP_VLL (임대, 원소속 ESP_EIB)
+Roberto López: ESP_LEG → ESP_ELD
+Mateu Morey: ESP_MLL → ESP_GIR
+Antal Yaakobishvili: ESP_GIR → 게임 밖 (Atlético Madrileño)
+Azzedine Ounahi: ESP_GIR → GRE_PAO
+Papa Dame Ba: ESP_GIR → XESP_LOGRONES (임대, 원소속 ESP_GIR)
+Oscar Naasei: ESP_GRA → ESP_RMA
+Dinko Horkaš: ESP_LPA → 게임 밖 (Al-Wasl SC)
+Clément Michelin: ESP_VLL → SUI_BAS
+Marcos André: ESP_VLL → XKSA_ALNAJMA (임대, 원소속 ESP_VLL)
+Nicholas Markanich: USA_HOU → ESP_CAS
+Antoñito Cordero: ESP_CAD → ENG_NEW
+Noel Milleskog: SWE_SIR → SWE_DEG (임대, 원소속 SWE_SIR)
+Alexander Berisson: SWE_DEG → 게임 밖 (Karlslund)
+Erik Lindell: SWE_DEG → XSWE_HELSINGBORG
+Olle Leonardsson: SWE_DEG → XSWE_IFKSTOCKHOLM (임대, 원소속 SWE_DEG)
+Ziyad Salifu: SWE_DEG → 게임 밖 (Rosengård)
+Charlie Rosenqvist: SWE_KAL → SWE_DIF
+Nino Žugelj: SWE_DIF → SWE_IFK (임대, 원소속 SWE_DIF)
+Frederik Ihler: SWE_ELF → XNED_VOLENDAM (임대, 원소속 SWE_ELF)
+Sam Larsson: SWE_IFK → XTUR_FATIHKARAGUMRU
+Jesper Löfgren: SUI_LUZ → SWE_KAL (임대, 원소속 SUI_LUZ)
+Zakarias Råvik: SWE_KAL → XSWE_VARNAMO (임대, 원소속 SWE_KAL)
+Stian Gregersen: USA_ATL → SWE_MFF
+Villy Strindlund Larsen: SWE_SIR → 게임 밖 (Stocksund)
+Musab Abdi Mohamud: SWE_VSK → 게임 밖 (Enköping)
+Noah Christoffersson: SWE_ORG → SUI_THU
+Kazper Karlsson: SWE_DEG → SWE_AIK
+William Hofvander: SWE_ORG → SWE_AIK
+Rami Kaib: SWE_HBK → SWE_ELF
+Viktor Andersson: SWE_IFK → XSWE_VARNAMO
+Jonathan Karlsson: SWE_VSK → SWE_HAM
+Charles Sagoe Jr: SWE_KAL → ENG_ARS
+Joakim Persson: SWE_SIR → XSWE_HELSINGBORG
+Michael Parker: SWE_ORG → ENG_WBA
+Albian Ajeti: SUI_BAS → SUI_LUG (임대, 원소속 SUI_BAS)
+Djordje Jovanović: SUI_BAS → 게임 밖 (Čukarički)
+Kevin Mouanga: SUI_LAU → TUR_KAS
+Fotis Pseftis: SUI_LUG → XTUR_ANTALYASPOR (임대, 원소속 SUI_LUG)
+Ronaldo Dantas Fernandes: SUI_LUZ → XSUI_FCSTADELAUSANN (임대, 원소속 SUI_LUZ)
+Florian Ayé: SUI_SER → TUR_KOC
+Olivier Mambwa: SUI_YB → SUI_THU (임대, 원소속 SUI_YB)
+Juan José Perea: SUI_FCZ → XGRE_ATROMITOS
+Nelson Palacio: USA_TOR → USA_RSL
+Juan Carlos Gauto: ARG_PLA → SUI_BAS
+Abdülkadir Ömür: ENG_HUL → XTUR_ANTALYASPOR (임대, 원소속 ENG_HUL)
+Ali Al Musrati: TUR_BJK → ITA_VER (임대, 원소속 TUR_BJK)
+Amine Harit: FRA_OM → TUR_IBFK (임대, 원소속 FRA_OM)
+Batuhan Çelik: TUR_IBFK → XTUR_UMRANIYESPOR (임대, 원소속 TUR_IBFK)
+Berkay Özcan: TUR_IBFK → XTUR_FATIHKARAGUMRU (임대, 원소속 TUR_IBFK)
+Can Keleş: TUR_BJK → TUR_KOC (임대, 원소속 TUR_BJK)
+Cengiz Ünder: TUR_FB → TUR_BJK (임대, 원소속 TUR_FB)
+Dal Varešanović: TUR_RIZ → TUR_GEN (임대, 원소속 TUR_RIZ)
+Deniz Dilmen: TUR_IBFK → XTUR_PENDIKSPOR (임대, 원소속 TUR_IBFK)
+Edson Álvarez: ENG_WHU → TUR_FB (임대, 원소속 ENG_WHU)
+Emre Demir: TUR_FB → XTUR_SAKARYASPOR (임대, 원소속 TUR_FB)
+Eyüp Aydın: TUR_GS → TUR_SAM (임대, 원소속 TUR_GS)
+Jankat Yılmaz: TUR_GS → TUR_EYU (임대, 원소속 TUR_GS)
+Jean Onana: TUR_BJK → ITA_GEN (임대, 원소속 TUR_BJK)
+John Lundstram: TUR_TS → ENG_HUL (임대, 원소속 TUR_TS)
+Kevin Csoboth: SUI_STG → TUR_GEN (임대, 원소속 SUI_STG)
+Mirza Cihan: TUR_GAZ → XTUR_SAKARYASPOR (임대, 원소속 TUR_GAZ)
+Oleksandr Syrota: UKR_DYN → TUR_KOC (임대, 원소속 UKR_DYN)
+Semih Kılıçsoy: TUR_BJK → ITA_CAG (임대, 원소속 TUR_BJK)
+Steve Mounié: GER_FCA → TUR_ALA (임대, 원소속 GER_FCA)
+Zafer Görgen: TUR_RIZ → TUR_GAZ (임대, 원소속 TUR_RIZ)
+Junior Olaitan: TUR_BJK → TUR_GOZ
+Kerem Demirbay: TUR_KAS → TUR_EYU
+Arif Boşluk: TUR_KON → TUR_TS
+Juan Cruz De Los Santos: URU_NAC → 게임 밖 (Al-Jazira Club)
+Adam Gnezda Čerin: GRE_PAO → 게임 밖 (Al-Wahda FC)
+Benjamín Kuscevic: USA_TOR → XBRA_FORTALEZA
+Caden Clark: USA_DCU → USA_SEA
+Cody Baker: USA_NE → USA_SEA
+Colin Guske: USA_RSL → USA_ORL
+Dante Sealy: USA_COL → USA_MTL
+Dániel Gazdag: USA_CLB → USA_NE
+Fabian Mrozek: USA_CIN → ENG_LIV
+Frankie Amaya: USA_MTL → MEX_TOL
+Fricio Caicedo: USA_MIA → XSWE_IFKMORAFK
+Hirving Lozano: USA_LAG → USA_SD
+Ivan Losenko: USA_MTL → UKR_SHA
+Joel Waterman: USA_CHI → USA_POR
+Lewis Morgan: USA_SD → USA_TOR
+Marcos Zambrano: USA_NE → USA_RSL
+Matt Miazga: USA_CIN → USA_NYC
+Matt Turner: USA_NE → FRA_OL
+Morgan Whittaker: ENG_MID → USA_COL
+Nariman Akhundzada: TUR_ERZ → USA_CLB
+Nikola Petković: USA_SEA → USA_CLT
+Owen Wolff: USA_AUS → USA_SKC
+Pablo Ruiz: USA_RSL → USA_LAG
+Paul Walters: IRL_BOH → USA_CIN
+Rafael Navarro: USA_COL → USA_STL
+Ronald Hernández: USA_ATL → USA_POR
+Stian Gregersen: USA_ATL → SWE_MFF
+Woobens Pacius: USA_NSH → XFRA_ROUEN
+Zach Zengue: USA_STL → USA_CLB
+Ángel Torres: UKR_DYN → TUR_EYU
+Kevin Rodríguez: URU_PEN → URU_BRV (임대, 원소속 URU_PEN)
+Alexander González: URU_BRV → XURU_MIRAMARMISIONE
+Andrés Romero: URU_BRV → 게임 밖 (Monagas SC)
+Facundo Álvez: URU_PEN → XURU_CERROLARGO

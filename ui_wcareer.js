@@ -1097,10 +1097,11 @@ U.liveMatch = async function (o, m) {
     // v79.5: 처음엔 멈춘 채 '다음'으로 한 장면씩, 배속을 누르면 그 속도로 자동 진행
     // v79.8: 경기 기록 팝업과 같은 화면(점수·득점자·탭) — 티커·라인업·통계·상대 전적을 경기 중에도 보고, 끝나면 그대로 경기 기록이 된다
     let t = TK.length ? TK[0].t : T0, spd = spdBox.speed || 2, playing = false, done = false, timer = null, kk = 0, stick = true, meOpen = !!U.st.lvMeOpen, tab = 'tick', psTxt = '';
-    const shut = r => { clearTimeout(timer); if (pill) { pill.remove(); pill = null; } close(r); };
-    let pill = null;
-    const restore = () => { if (!pill) return; pill.remove(); pill = null; const ovEl = feed.closest('.ov'); if (ovEl) ovEl.style.display = ''; if (U.ovHide) U.ovHide(feed, false); };
-    const peek = go => { if (playing) { playing = false; clearTimeout(timer); ctl(); } const ovEl = (feed.isConnected ? feed : ctlBox).closest('.ov'); if (ovEl && !pill) { ovEl.style.display = 'none'; if (U.ovHide) U.ovHide(ctlBox, true, restore); pill = h('button', { class: 'lvpill', onclick: restore }, '◀ 중계로 돌아가기', h('small', null, ' 일시정지됨')); document.body.append(pill); } try { go(); } catch (e) { console.error(e); } };
+    const shut = r => { clearTimeout(timer); if (pill) { pill.remove(); pill = null; } if (U._liveFold === lp) U._liveFold = null; close(r); };
+    let pill = null, hidOv = null; // v80: 접을 때 잡아 둔 팝업 — 다른 탭(통계·라인업)에선 feed가 문서에서 떨어져 있어 closest()로 못 찾던 문제
+    const restore = () => { if (!pill) return; pill.remove(); pill = null; const ovEl = hidOv || ctlBox.closest('.ov') || feed.closest('.ov'); hidOv = null; if (ovEl) ovEl.style.display = ''; if (U.ovHide) U.ovHide(ctlBox, false); };
+    const peek = go => { if (playing) { playing = false; clearTimeout(timer); ctl(); } const ovEl = ctlBox.closest('.ov') || feed.closest('.ov'); if (ovEl && !pill) { hidOv = ovEl; ovEl.style.display = 'none'; if (U.ovHide) U.ovHide(ctlBox, true, restore); pill = h('button', { class: 'lvpill', onclick: restore }, '◀ 중계로 돌아가기', h('small', null, ' 일시정지됨')); document.body.append(pill); } inPeek = true; try { go(); } catch (e) { console.error(e); } inPeek = false; };
+    let inPeek = false; const lp = () => { if (inPeek || pill || !ctlBox.isConnected || !ctlBox.closest('.ov')) return; peek(() => {}); }; U._liveFold = lp;
     const pLink = (id, txt) => { if (id == null || id === '') return txt; if (id === 'ME') return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => { U.openMe(); }); } }, txt); if (String(id)[0] === '~') return txt; return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => U.openPlayer(id)); } }, txt); };
     const tLink = (sd, txt) => { const id = sd ? o.b : o.a; return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => o.nat ? U.openNat(id) : U.openClub(id)); } }, txt); };
     const shut0 = shut;

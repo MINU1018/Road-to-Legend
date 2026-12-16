@@ -286,7 +286,10 @@ function lgFinalize(S, LS) {
     if (!e && !w.ps[pid]) continue;
     const Pp = w.ps[pid] = w.ps[pid] || { n: C.pName(w, e), nat: e[5], pos: e[1], h: '', c0: [f[1].id, e[7] || ''] };
     if (Array.isArray(Pp.h)) Pp.h = Pp.h.map(z => z.join(',')).join(';') + (Pp.h.length ? ';' : '');
-    Pp.h += [yOff, x[0], x[1], x[4], x[5], x[1] ? Math.round(x[8] / x[1] * 10) : 0, e ? e[2] : '', e ? e[3] : '', 0, x[3], x[9], x[10] || 0].join(',') + ';';
+    // v80: 시즌 도중 은퇴해 명단에서 빠진 선수는 나이·OVR을 직전 기록에서 이어 적는다 (빈칸이 0세·OVR 0으로 보이던 문제)
+    let o0 = e ? e[2] : '', a0 = e ? e[3] : '';
+    if (!e) { const H = C.psHist ? C.psHist(Pp) : []; for (let i = H.length - 1; i >= 0; i--) if (H[i][7] > 0 && H[i][6] > 0) { o0 = H[i][6]; a0 = H[i][7] + Math.max(0, yOff - H[i][0]); break; } }
+    Pp.h += [yOff, x[0], x[1], x[4], x[5], x[1] ? Math.round(x[8] / x[1] * 10) : 0, o0, a0, 0, x[3], x[9], x[10] || 0].join(',') + ';';
     if (e && f[1].lg !== LS.id) addApps(e, yOff, x[1], x[8]);
     C.psDirty = true; C.psGen = (C.psGen || 0) + 1;
   }

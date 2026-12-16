@@ -2849,6 +2849,26 @@ h3:has(> .foldb) > .foldb{right:12px!important;top:calc(50% + 7px)!important}
 .fmpk2 .fmpkh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fmpk2 .pkres{margin-left:auto;font-weight:800;font-size:13px}.fmpk2 .pkres.ok{color:#2f7de1}.fmpk2 .pkres.no{color:#d64545}
 .pkboard{display:grid;gap:6px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--panel2)}.pkbrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto 22px;align-items:center;gap:8px;font-size:12.5px}.pkbn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pkbrow>b{text-align:right;font-size:15px}
 .pkbc{display:flex;gap:5px}.pkbc i{width:14px;height:14px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--mute) 70%,transparent);display:inline-block}.pkbc i.ok{background:#2f7de1;border-color:#2f7de1;box-shadow:0 0 6px rgba(47,125,225,.55)}.pkbc i.no{background:#d64545;border-color:#d64545;box-shadow:0 0 6px rgba(214,69,69,.5)}
+
+/* v80: 모바일 하단 내비게이션 */
+.bnav{display:none}
+@media (max-width:980px){
+.bnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--bg);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:0 max(4px,env(safe-area-inset-left,0px)) env(safe-area-inset-bottom,0px) max(4px,env(safe-area-inset-right,0px))}
+.bni{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:6px 2px 5px;background:none;border:0;color:var(--mute);font:inherit;font-size:11px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative}
+.bni .bnic{position:relative;display:grid;place-items:center;width:44px;height:26px;border-radius:999px;transition:background .15s}
+.bni.on{color:var(--fg)}
+.bni.on .bnic{background:color-mix(in srgb,var(--gold) 22%,transparent);color:var(--gold)}
+.bni:active .bnic{background:var(--panel2)}
+.bnl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.bndot{position:absolute;top:1px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px var(--bg)}
+body.hasbn{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+body.hasbn .runbar{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+body.hasbn .lvpill{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+body.hasbn .toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+body.hasbn .achbox{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+body.navlock .bnav{z-index:62}
+body.hasbn > .side.drawer{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="lgw" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="1" result="d"/><feFlood flood-color="#fff" flood-opacity=".95"/><feComposite in2="d" operator="in" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>
@@ -2857,6 +2877,7 @@ h3:has(> .foldb) > .foldb{right:12px!important;top:calc(50% + 7px)!important}
 <script src="data_fc27.js"></script><script src="data_fa.js"></script><script src="data_s2526.js"></script>
 <script src="data_yth.js"></script>
 <script src="data_loans.js"></script>
+<script src="data_mv26.js"></script>
 <script src="data_mgr.js"></script>
 <script src="data_rank.js"></script>
 <script src="data_crank.js"></script>
