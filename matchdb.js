@@ -262,6 +262,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     if (flowOn && W0.clubs[sd.key]) { cx.kind = kind; cx.prev = MD.prevXI(W0, sd.key); cx.mo = id => MD.moOf(W0, id); const yy = W0.year; cx.pref = id => MD.prefOf(sd.key, id, yy); { const M = C.mgrOf ? C.mgrOf(W0, sd.key) : null, hs = String(M ? (M.id || M.n || '') : sd.key); let hv = 0; for (let i = 0; i < hs.length; i++) hv = (hv * 31 + hs.charCodeAt(i)) % 997; cx.react = .6 + (hv % 81) / 100; } }
     return lineup(sd.sq, null, cup, cx, formOf(sd)); });
   const avg = Ls.map(L => L.xi.length ? L.xi.reduce((a, x) => a + x.ovr, 0) / L.xi.length : 60);
+  const INJ = []; // v79.8: 경기 중 부상 [분, 편, 선수] — 티커·기록에 남기고 실제 부상으로 반영
   for (let s = 0; s < 2; s++) {
     const me = u && u.side === s && u.rec && u.rec.played ? u.rec : null;
     const L = Ls[s];
@@ -322,7 +323,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     let rq = R() * pw.reduce((a, b) => a + b, 0), want = 1; for (; want < 5; want++) { rq -= pw[want - 1]; if (rq <= 0) break; }
     // 골키퍼 교체는 부상(가끔)일 때만: 벤치 키퍼가 주전 키퍼 자리로
     const gkB = bench.find(x => GRP[x.pos] === 'G'), gkX = P[s].find(x => GRP[x.pos] === 'G' && x.id !== 'ME');
-    if (gkB && gkX && R() < .012) { const m0 = Math.round(clamp(N(52, 22), 8, 88)); gkX.off = m0; gkX.inj = 1; P[s].push({ id: gkB.id, pos: gkX.pos, bp: gkB.pos, sl: gkX.sl, ovr: gkB.ovr, on: m0, off: 90, start: 0, g: 0, a: 0, y: 0, r: 0 }); }
+    if (gkB && gkX && R() < .012) { const m0 = Math.round(clamp(N(52, 22), 8, 88)); gkX.off = m0; gkX.inj = 1; INJ.push([m0, s, gkX.id]); P[s].push({ id: gkB.id, pos: gkX.pos, bp: gkB.pos, sl: gkX.sl, ovr: gkB.ovr, on: m0, off: 90, start: 0, g: 0, a: 0, y: 0, r: 0 }); }
     const fb = bench.filter(x => (GRP[x.pos] !== 'G' || x.id === 'ME') && !P[s].some(p => p.id === x.id)); // 필드 교체 후보 (내 선수는 포지션 무관)
     const used0 = P[s].filter(x => !x.start).length;
     const nSub = Math.min(fb.length, 5 - cameo.length - used0, me && !me.start ? Math.max(1, want - cameo.length) : Math.max(0, want - cameo.length - used0));
@@ -334,11 +335,11 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     const subs = fb.slice().sort((a, b) => subW(b) - subW(a)).slice(0, Math.max(0, nSub)).concat(cameo);
     // 교체 묶음(웨이브): 첫 교체 55~70분(가끔 하프타임), 다음은 70~80분, 마지막은 막판. 유망주 카메오는 마지막 묶음
     const PAT = { 1: [[1]], 2: [[1, 1], [2]], 3: [[1, 1, 1], [2, 1], [1, 2]], 4: [[2, 1, 1], [1, 2, 1], [2, 2], [1, 1, 2]], 5: [[2, 2, 1], [1, 2, 2], [2, 1, 2], [3, 1, 1], [2, 3], [1, 1, 3]] };
-    const subMin = [];
+    const subMin = []; let injM0 = 0;
     { const k = subs.filter(x => x.id !== 'ME').length;
       if (k) { const pats = PAT[Math.min(5, k)], pat = pats[(R() * pats.length) | 0];
         let t = R() < .09 ? 46 : Math.round(clamp(N(61, 7), 50, 74));
-        const inj = R() < .07 ? Math.round(clamp(N(30, 9), 8, 44)) : 0; // 부상 교체 (전반)
+        const inj = R() < .05 ? Math.round(clamp(N(30, 9), 8, 44)) : 0; injM0 = inj; // 부상 교체 (전반)
         let first = true;
         for (let wv = 0; wv < pat.length; wv++) {
           for (let q = 0; q < pat[wv]; q++) subMin.push(first && inj ? inj : t), first = false;
@@ -346,6 +347,18 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
         }
         while (subMin.length < k) subMin.push(Math.round(clamp(N(84, 4), 75, 90)));
         subMin.sort((a, b) => a - b); } }
+    // v79.8: 부상 교체 — 다친 선수를 먼저 정하고, 같은 역할(없으면 같은 계열) 벤치 선수가 그 자리에 들어간다
+    if (injM0 && subMin.length && subMin[0] === injM0) {
+      const injM = subMin[0], cand = P[s].filter(x => x.start && x.off === 90 && GRP[x.pos] !== 'G' && x.id !== 'ME' && injM > 5);
+      const o = cand.length ? cand[Math.floor(R() * cand.length)] : null;
+      const pool = subs.filter(x => x.id !== 'ME' && !cameo.includes(x)), rest = fb.filter(x => x.id !== 'ME' && !subs.includes(x));
+      const rep = o && (pool.find(x => C.ROLE[x.pos] === C.ROLE[o.pos]) || rest.find(x => C.ROLE[x.pos] === C.ROLE[o.pos]) || pool.find(x => GRP[x.pos] === GRP[o.pos]) || rest.find(x => GRP[x.pos] === GRP[o.pos]) || pool[0]);
+      if (o && rep) {
+        if (subs.includes(rep)) subs.splice(subs.indexOf(rep), 1); else if (subs.filter(x => x.id !== 'ME').length) { const k = subs.map(x => x.id !== 'ME' && !cameo.includes(x)).lastIndexOf(true); if (k >= 0) subs.splice(k, 1); }
+        subMin.shift(); o.off = injM; o.inj = 1; INJ.push([injM, s, o.id]);
+        const o0 = Math.round(C.posEff ? C.posEff(rep, o.pos) : rep.ovr); P[s].push({ id: rep.id, pos: o.pos, bp: rep.pos, sl: o.sl, ovr: Math.round(o0 + moA(rep.id)), ovr0: o0, on: injM, off: 90, start: 0, g: 0, a: 0, y: 0, r: 0 });
+      }
+    }
     let si = 0;
     for (const sb of subs) {
       const gkIn = GRP[sb.pos] === 'G', outs = P[s].filter(x => x.start && x.off === 90 && (gkIn ? GRP[x.pos] === 'G' : GRP[x.pos] !== 'G') && x.id !== 'ME');
@@ -362,6 +375,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
       o.off = minute;
       { const o0 = sb.id === 'ME' ? sb.ovr : Math.round(C.posEff ? C.posEff(sb, o.pos) : sb.ovr); P[s].push({ id: sb.id, pos: o.pos, bp: sb.pos, sl: o.sl, ovr: sb.id === 'ME' ? o0 : Math.round(o0 + moA(sb.id)), ovr0: o0, on: minute, off: 90, start: 0, g: 0, a: 0, y: 0, r: 0 }); }
     }
+    if (me && me.injury) { const mp = P[s].find(x => x.id === 'ME'); if (mp) INJ.push([Math.min(90, mp.off < 90 ? mp.off : 90), s, 'ME']); }
     if (me && !me.start && me.st && me.st.red) { const mp = P[s].find(x => x.id === 'ME'); if (mp) mp.off = Math.min(90, mp.on + (me.min || 1)); }
     if (me && me.start && me.min < 90 && me.st && me.st.red) { const mp = P[s].find(x => x.id === 'ME'); mp.off = me.min; } // 퇴장: 교체 없이 10명
     else if (me && me.start && me.min < 90) { const mp = P[s].find(x => x.id === 'ME'); mp.off = me.min; const gkMe = GRP[mp.pos] === 'G', b2 = bench.filter(b => !P[s].some(x => x.id === b.id) && (GRP[b.pos] === 'G') === gkMe)[0]; if (b2) P[s].push({ id: b2.id, pos: mp.pos, bp: b2.pos, sl: mp.sl, ovr: b2.ovr, on: me.min, off: 90, start: 0, g: 0, a: 0, y: 0, r: 0 }); }
@@ -421,6 +435,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
       else if (!pen && R() < .7) asst = pickW(onAt(s, m).filter(x => x !== scorer && x.id !== 'ME'), x => aw(x.pos) * Math.exp((x.ovr - top) * .08));
       if (asst) asst.a++;
       ev.push([pen ? 'p' : 'g', m, s, scorer.id, asst ? asst.id : null]);
+      if (pen) { const fo = pickW(onAt(1 - s, m).filter(x => x.id !== 'ME' && !x.r), x => ({ CB: 4, FB: 3, DM: 2.5, GK: 1.2, CM: 1 }[C.ROLE[x.pos]] || .4)); if (fo) { fo.pkf = (fo.pkf || 0) + 1; ev.push(['k', m, 1 - s, fo.id, null]); } } // v79.8: 페널티킥을 내준 반칙 (실점 빌미)
     }
     // 카드
     const meCard = me ? [me.st.yellow || 0, me.st.red || 0] : [0, 0];
@@ -438,12 +453,17 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     for (let s = 0; s < 2; s++) { let k = ET[s] || 0; if (!k) continue;
       const gl = ev.filter(e => e[2] === s && 'gpo'.includes(e[0]) && e[3] !== 'ME').sort((a, b) => b[1] - a[1]).slice(0, k);
       const mins = gl.map(() => 91 + Math.floor(R() * 30)).sort((a, b) => a - b);
-      gl.sort((a, b) => a[1] - b[1]).forEach((e, i) => { e[1] = mins[i]; e.et = 1;
+      gl.sort((a, b) => a[1] - b[1]).forEach((e, i) => { if (e[0] === 'p') { const kf = ev.find(x => x[0] === 'k' && x[1] === e[1] && x[2] === 1 - s && !x.et); if (kf) { kf[1] = mins[i]; kf.et = 1; } } e[1] = mins[i]; e.et = 1;
         const sd = e[0] === 'o' ? 1 - s : s, on = P[sd].filter(x => x.off >= 120 && x.id !== 'ME');
         if (!on.some(x => x.id === e[3]) && on.length) { const old = P[sd].find(x => x.id === e[3]); const nw = e[0] === 'o' ? pickW(on.filter(x => ['CB', 'FB', 'GK', 'DM'].includes(C.ROLE[x.pos])), () => 1) || on[0] : pickW(on.filter(x => C.ROLE[x.pos] !== 'GK'), x => ({ ST: 5, W: 3, AM: 3, CM: 1.5 }[C.ROLE[x.pos]] || .6)) || on[0]; if (e[0] !== 'o') { if (old) old.g = Math.max(0, old.g - 1); nw.g++; } e[3] = nw.id; }
         if (e[4] != null) { const on2 = P[s].filter(x => x.off >= 120 && x.id !== e[3] && x.id !== 'ME'); if (!on2.some(x => x.id === e[4])) { const oa = P[s].find(x => x.id === e[4]); if (oa) oa.a = Math.max(0, oa.a - 1); const na = on2.length ? on2[Math.floor(R() * on2.length)] : null; if (na) na.a++; e[4] = na ? na.id : null; } } });
     }
   }
+  for (const [m, sd, id] of INJ) ev.push(['i', m, sd, id, null]);
+  // v79.8: 실제 부상 반영 — 구단 선수 명단에 복귀 날짜를 적는다 (세계 달력 부상과 같은 기간 분포)
+  if (W0 && CX && CX.d != null) for (const [, sd, id] of INJ) { if (id === 'ME') continue; const c = W0.clubs[sides[sd].key], e = c && c.sq && c.sq.find(q => String(q[0]) === String(id)); if (!e || e[14]) continue;
+    const u0 = R(), days = u0 < .7 ? 3 + Math.floor(R() * 12) : u0 < .95 ? 15 + Math.floor(R() * 26) : 41 + Math.floor(R() * 80); // 경기 중 부상은 대부분 짧다 e[14] = CX.d + days; e[17] = days; if (C.injType) e[23] = C.injType(days, R());
+    if (C.wn && C.wn.injury && e[2] >= 82) try { C.wn.injury(CX.S || null, e, c, days, CX.d); } catch (er) { /* 뉴스는 선택 */ } }
   ev.sort((a, b) => a[1] - b[1]);
   // 평점 (경기 결과·골·도움·실점·카드 반영). 내 선수는 실제 경기 평점 사용
   // 평점 기준은 이 경기에 나온 두 팀 선발 평균 OVR (리그 수준에 맞춘 상대 평가: 하부 리그도 평균 평점이 1부와 비슷)
@@ -463,7 +483,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
       const concP = cn * ({ GK: .13, CB: .085, FB: .07, DM: .04, CM: .02 }[role] || 0);
       const nz = N(0, .3); x.nz = nz;
       // 평점 기준은 흐름을 뺀 실력(ovr0): 흐름은 골·도움 같은 결과로만 평점에 드러난다
-      let r = 6.6 + (ROLEB[role] || 0) + ((x.ovr0 != null ? x.ovr0 : x.ovr) - ref) * .033 + res * .22 * (x.start ? 1 : Math.max(.35, f)) + x.g * .55 + x.a * .35 + csB - concP - x.y * .15 - x.r * 1.2 + nz;
+      let r = 6.6 + (ROLEB[role] || 0) + ((x.ovr0 != null ? x.ovr0 : x.ovr) - ref) * .033 + res * .22 * (x.start ? 1 : Math.max(.35, f)) + x.g * .55 + x.a * .35 + csB - concP - x.y * .15 - x.r * 1.2 - (x.pkf || 0) * .35 + nz;
       // 짧게 뛴 교체 선수: 실수(카드)가 없으면 6점대 초중반에 모인다
       if (!x.start) { r = 6.5 + (r - 6.5) * (.45 + .25 * f); if (!x.y && !x.r && !cn) r = Math.max(r, 6.1); }
       x.rt = Math.round(clamp(r, 4.5, 10) * 10) / 10;

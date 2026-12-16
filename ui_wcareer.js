@@ -1040,7 +1040,7 @@ U.liveMatch = async function (o, m) {
   // 타임라인
   const T = [];
   for (const e of d.ev || []) {
-    if ('gpo'.includes(e.k)) T.push({ m: e.m, s: e.s, et: e.et, k: 'goal', e, pid: e.p, aid: e.a, pre: e.k === 'o' ? '자책골 · ' : '', suf: e.k === 'p' ? ' (PK)' : '', t: e.k === 'o' ? `자책골 · ${nameOf(e.p)}` : `${nameOf(e.p)}${e.k === 'p' ? ' (PK)' : ''}`, sub: e.a ? `도움 ${nameOf(e.a)}` : '', me: e.p === 'ME' || e.a === 'ME' });
+    if ('gpo'.includes(e.k)) T.push({ m: e.et ? 100 + e.m - 90 : e.m, s: e.s, et: e.et, k: 'goal', e, pid: e.p, aid: e.a, pre: e.k === 'o' ? '자책골 · ' : '', suf: e.k === 'p' ? ' (PK)' : '', t: e.k === 'o' ? `자책골 · ${nameOf(e.p)}` : `${nameOf(e.p)}${e.k === 'p' ? ' (PK)' : ''}`, sub: e.a ? `도움 ${nameOf(e.a)}` : '', me: e.p === 'ME' || e.a === 'ME' });
     else if (e.k === 'y') T.push({ m: e.m, s: e.s, k: 'y', e, pid: e.p, t: nameOf(e.p), sub: '경고', me: e.p === 'ME' });
     else if (e.k === 'r' || e.k === '2') T.push({ m: e.m, s: e.s, k: 'r', e, pid: e.p, t: nameOf(e.p), sub: e.k === '2' ? '경고 누적 퇴장' : '퇴장', me: e.p === 'ME' });
   }
@@ -1090,65 +1090,88 @@ U.liveMatch = async function (o, m) {
   try { const Bx = U.showMatch(Object.assign({}, o, { _embed: 1, _v: null, _re: null })); TK = [...Bx.querySelectorAll('.fmtl > *')].map((el, i) => ({ t: +el.dataset.t || 0, el, i })); } catch (e) { console.error(e); }
   TK.sort((a, b) => a.t - b.t || a.i - b.i);
   const T0 = Math.min(-1, ...TK.map(x => x.t)) - .6;
+  const pens = TK.filter(x => x.el.dataset.ps).length;
+  const endT = Math.max(ETM ? 131 : 93, ...T.map(x => x.m + 1), ...TK.map(x => x.t + .5));
   return overlay(close => {
     // v79.5: 처음엔 멈춘 채 '다음'으로 한 장면씩, 배속을 누르면 그 속도로 자동 진행
-    let t = TK.length ? TK[0].t : T0, spd = spdBox.speed || 2, playing = false, done = false, timer = null, kk = 0, stick = true, meOpen = !!U.st.lvMeOpen;
+    // v79.8: 경기 기록 팝업과 같은 화면(점수·득점자·탭) — 티커·라인업·통계·상대 전적을 경기 중에도 보고, 끝나면 그대로 경기 기록이 된다
+    let t = TK.length ? TK[0].t : T0, spd = spdBox.speed || 2, playing = false, done = false, timer = null, kk = 0, stick = true, meOpen = !!U.st.lvMeOpen, tab = 'tick', psTxt = '';
     const shut = r => { clearTimeout(timer); if (pill) { pill.remove(); pill = null; } close(r); };
-    const openScene = x => { if (playing) { playing = false; clearTimeout(timer); ctl(); } U.scenePopup({ teams: RT, nameOf, key: o.key || '', title: '장면 다시보기', sub: `${tnm(0)} vs ${tnm(1)} · ${U.fmtMin ? U.fmtMin(x.m, x.et) : x.m + "'"}`, ev: Object.assign({}, x.kev, { score: score(x.m - .01), clock: U.fmtMin ? U.fmtMin(x.m, x.et) : x.m + "'" }) }); };
-    // v52: 중계 안의 이름·팀 링크 → 중계를 잠시 접고(일시정지) 그 화면으로. 아래 '중계로 돌아가기'로 다시 펼친다
     let pill = null;
     const restore = () => { if (!pill) return; pill.remove(); pill = null; const ovEl = feed.closest('.ov'); if (ovEl) ovEl.style.display = ''; if (U.ovHide) U.ovHide(feed, false); };
-    const peek = go => { if (playing) { playing = false; clearTimeout(timer); ctl(); } const ovEl = feed.closest('.ov'); if (ovEl && !pill) { ovEl.style.display = 'none'; if (U.ovHide) U.ovHide(feed, true, restore); pill = h('button', { class: 'lvpill', onclick: restore }, '◀ 중계로 돌아가기', h('small', null, ' 일시정지됨')); document.body.append(pill); } try { go(); } catch (e) { console.error(e); } };
+    const peek = go => { if (playing) { playing = false; clearTimeout(timer); ctl(); } const ovEl = (feed.isConnected ? feed : ctlBox).closest('.ov'); if (ovEl && !pill) { ovEl.style.display = 'none'; if (U.ovHide) U.ovHide(ctlBox, true, restore); pill = h('button', { class: 'lvpill', onclick: restore }, '◀ 중계로 돌아가기', h('small', null, ' 일시정지됨')); document.body.append(pill); } try { go(); } catch (e) { console.error(e); } };
     const pLink = (id, txt) => { if (id == null || id === '') return txt; if (id === 'ME') return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => { U.openMe(); }); } }, txt); if (String(id)[0] === '~') return txt; return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => U.openPlayer(id)); } }, txt); };
     const tLink = (sd, txt) => { const id = sd ? o.b : o.a; return h('span', { class: 'lnk', onclick: ev => { ev.stopPropagation(); peek(() => o.nat ? U.openNat(id) : U.openClub(id)); } }, txt); };
     const shut0 = shut;
     close.x = () => { if (pill) { restore(); return; } shut0('go'); }; // X·Esc·뒤로 = '나가기' (진행은 계속). 접혀 있으면 다시 펼치기
-    const clock = h('div', { class: 'lvclock' }), sc = h('div', { class: 'lvscore' }), prog = h('div', { class: 'lvprog' }, h('i'));
+    const clock = h('div', { class: 'lvclock' }), sc = h('div', { class: 'lvscore' }), psEl = h('div', { class: 'mute lvps', style: { fontSize: '12px' } }), prog = h('div', { class: 'lvprog' }, h('i')), scr = h('div', { class: 'fmscr lvscr' });
     const feed = h('div', { class: 'lvfeed tkfeed fmtl', onscroll: () => { if (feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 60) stick = true; }, onwheel: () => { requestAnimationFrame(() => { stick = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 60; }); }, ontouchmove: () => { stick = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 60; } }), stats = h('div', { class: 'lvstats' }), me = h('div', { class: 'lvme' });
-    const head = h('div', { class: 'head lvhead' }, h('div', { class: 'lbl' }, o.title || ''),
-      h('div', { class: 'lvrow' }, h('div', { class: 'lvt' }, tmark(0, 36), h('b', null, tLink(0, o.nat ? C.natName(o.a) : (cA || {}).name || ''))), h('div', { class: 'lvmid' }, sc, clock), h('div', { class: 'lvt r' }, h('b', null, tLink(1, o.nat ? C.natName(o.b) : (cB || {}).name || '')), tmark(1, 36))), prog);
-    const shown = new Set();
-    const ICON = { goal: '⚽', y: '🟨', r: '🟥', sub: '↔', chance: '◎' };
+    const nm0 = o.nat ? C.natName(o.a) : (cA || {}).name || '', nm1 = o.nat ? C.natName(o.b) : (cB || {}).name || '';
+    const head = h('div', { class: 'head mhead lvhead' }, h('div', { class: 'lbl' }, U.compIco ? U.compIco((o.ctx && (o.ctx.lg || o.ctx.ck)) || o.title || '', 16) : null, (o.title || '').replace(/\s*live\b/i, '')),
+      h('div', { class: 'mscore' }, h('div', { class: 'mt' }, h('span', { class: 'cc' }, tmark(0, 34), h('b', null, tLink(0, nm0)))), h('div', { class: 'ms lvmid' }, sc, clock, psEl), h('div', { class: 'mt r' }, h('span', { class: 'cc' }, tmark(1, 34), h('b', null, tLink(1, nm1))))),
+      scr, prog);
+    const tabsEl = h('div', { class: 'mtabs' }), pane = h('div', { class: 'lvpane' });
+    const VARS = ms && ms.vars ? ms.vars : [];
+    const tpv = x => x.et ? 100 + (x.m - 90) : x.m;
+    const shortN = n => { const p0 = String(n || '').split(' '); return p0.length > 1 ? p0[p0.length - 1] : n; };
+    const paintScr = () => { const by = sd => { const L = []; for (const x of T) if (x.k === 'goal' && x.s === sd && x.m <= t) L.push([x.m, h('div', null, shortN(nameOf(x.e.p)) + ' ' + (U.fmtMin ? U.fmtMin(x.e.m, x.e.et) : x.e.m + "'") + (x.e.k === 'p' ? ' (PK)' : x.e.k === 'o' ? ' (자책골)' : ''))]);
+        for (const v of VARS) if (v.s === sd && tpv(v) <= t) L.push([tpv(v), h('div', { class: 'vcx', title: '골 취소 · ' + (v.why || 'VAR') }, h('span', { class: 'fmbx' }), shortN(nameOf(v.p)) + ' ' + (U.fmtMin ? U.fmtMin(v.m) : v.m + "'"))]); return L.sort((a, b) => a[0] - b[0]).map(x => x[1]); };
+      const a0 = by(0), b0 = by(1); scr.replaceChildren(...(a0.length || b0.length ? [h('div', { class: 'l' }, ...a0), h('span', { class: 'fmscri' }, '⚽'), h('div', { class: 'r' }, ...b0)] : [])); scr.style.display = a0.length || b0.length ? '' : 'none'; };
+    const liveO = kind => { const ev = (d.ev || []).filter(e => tpv(e) <= t), ln = d.ln ? d.ln.map(L => L.filter(x => x.start || x.on <= t).map(x => Object.assign({}, x, { rt: 0, off: x.off <= t ? x.off : (ETM ? 120 : 90) }))) : null, bn = d.bn ? d.bn.map((B, sd) => B.concat((d.ln && d.ln[sd] || []).filter(x => !x.start && x.on > t).map(x => x.id))) : null; const [a, b] = score(t);
+      return Object.assign({}, o, { d: Object.assign({}, d, { ev, ln, bn }), ga: a, gb: b, pw: null, _embed: kind, _live: 1, _v: null, _re: null }); };
+    const drawPane = () => { tabsEl.replaceChildren(...[['tick', '티커'], d.ln ? ['lineup', '라인업'] : null, ['stats', '통계'], ['h2h', '상대 전적']].filter(Boolean).map(([k, l]) => h('button', { class: tab === k ? 'on' : '', onclick: () => { tab = k; drawPane(); } }, l)));
+      if (tab === 'tick') pane.replaceChildren(me, feed);
+      else if (tab === 'stats') pane.replaceChildren(stats);
+      else { let el = null; try { el = U.showMatch(liveO(tab)); } catch (e) { console.error(e); } pane.replaceChildren(el || h('div', { class: 'mute' }, '불러오지 못했습니다.')); }
+      if (tab === 'tick' && stick) requestAnimationFrame(() => { feed.scrollTop = feed.scrollHeight; }); };
+    const clk = () => done ? (pens ? '승부차기 끝' : ETM ? '연장 끝' : '경기 끝') : t < 0 ? '경기 전' : t <= 45 ? `${Math.floor(t)}'` : t < 46 ? '하프타임' : t <= 90 ? `${Math.floor(t)}'` : t < 100 ? `90+${Math.max(1, Math.floor(t - 90))}'` : t <= 130 ? (t >= 115 && t < 116 ? '연장 하프타임' : `연장 ${Math.floor(t - 10)}'`) : '승부차기';
     const paint = () => {
       const [a, b] = score(t);
-      sc.textContent = `${a} - ${b}`;
-      clock.textContent = done ? (ETM ? '연장 종료' : '경기 종료') : t < 0 ? '경기 전' : t <= 45 ? `${Math.floor(t)}'` : t < 46 ? '하프타임' : t <= 90 ? `${Math.floor(t)}'` : ETM ? `연장 ${Math.floor(t)}'` : `90+${Math.floor(t - 90)}'`;
-      prog.firstChild.style.width = Math.max(0, Math.min(100, t / end * 100)) + '%';
-      { let add = 0; while (kk < TK.length && (done || TK[kk].t <= t)) { const el = TK[kk++].el; el.classList.add('tkin'); feed.append(el); add++; }
-        if (add && stick) requestAnimationFrame(() => { feed.scrollTo({ top: feed.scrollHeight, behavior: done || spd > 2 || !playing ? 'auto' : 'smooth' }); }); }
-      const A = stat(Math.max(0, t), 0), B = stat(Math.max(0, t), 1);
+      sc.textContent = `${a} - ${b}`; clock.textContent = clk(); psEl.textContent = psTxt ? `승부차기 ${psTxt.replace('-', ' - ')}` : '';
+      prog.firstChild.style.width = Math.max(0, Math.min(100, t / endT * 100)) + '%';
+      // v79.8: 한 번에 한 장면씩 (끝났을 때만 남은 장면을 한꺼번에)
+      { let add = 0; while (kk < TK.length && (done || (TK[kk].t <= t && add < 1))) { const el = TK[kk++].el; el.classList.add('tkin'); if (el.dataset.ps) psTxt = el.dataset.ps; feed.append(el); add++; }
+        if (add && stick && tab === 'tick') requestAnimationFrame(() => { feed.scrollTo({ top: feed.scrollHeight, behavior: done || spd > 2 || !playing ? 'auto' : 'smooth' }); });
+        if (add && tab === 'lineup') drawPane(); if (add && !done) bodyEl.scrollTop = 0; }
+      if (psTxt) psEl.textContent = `승부차기 ${psTxt.replace('-', ' - ')}`;
+      paintScr();
+      const A = stat(Math.max(0, Math.min(t, 120)), 0), B = stat(Math.max(0, Math.min(t, 120)), 1);
       const row = (l, va, vb, fmt) => { const tot = (va + vb) || 1; return h('div', { class: 'lvst' }, h('span', { class: 'v' }, fmt ? fmt(va) : va), h('div', { class: 'lb' }, h('span', { class: 'lbl' }, l), h('div', { class: 'bars' }, h('i', { style: { width: (va / tot * 100) + '%', background: col[0] } }), h('i', { style: { width: (vb / tot * 100) + '%', background: col[1] } }))), h('span', { class: 'v' }, fmt ? fmt(vb) : vb)); };
       stats.replaceChildren(row('점유율', A.pos, B.pos, v => v + '%'), row('슈팅', A.sh, B.sh), row('유효 슈팅', A.sot, B.sot), row('기대 득점 (xG)', +A.xg.toFixed(2), +B.xg.toFixed(2), v => v.toFixed(2)), row('코너킥', A.corn, B.corn), row('파울', A.foul, B.foul));
-      const r = rAt(t);
+      const r = rAt(Math.min(t, off0 || t));
       const on = meIn && t >= on0 && t <= off0;
-      // 상태: 벤치에 있는 동안은 투입 여부를 미리 알리지 않는다
       if (!mine) { me.style.display = 'none'; } else {
-      const stTxt = !meIn ? (meBench ? (done ? '벤치 · 미출전' : '벤치 대기') : (m.why || '명단 제외')) : t < on0 ? '벤치 대기' : on ? (meIn.start ? '선발 출전 중' : `${on0}분 교체 투입 · 출전 중`) : `${meIn.start ? '선발' : on0 + '분 투입'} · ${Math.min(off0, 90)}분까지`;
+      // v79.8: 선발이면 킥오프 전에도 '선발 출전 중' (벤치 대기는 교체 명단일 때만)
+      const stTxt = !meIn ? (meBench ? (done ? '벤치 · 미출전' : '벤치 대기') : (m.why || '명단 제외')) : meIn.start && t < on0 ? '선발 출전 중' : t < on0 ? '벤치 대기' : on ? (meIn.start ? '선발 출전 중' : `${on0}분 교체 투입 · 출전 중`) : `${meIn.start ? '선발' : on0 + '분 투입'} · ${Math.min(off0, 90)}분까지`;
       me.classList.toggle('open', meOpen); me.replaceChildren(h('div', { class: 'lvmeh', role: 'button', title: meOpen ? '접기' : '눌러서 상세 기록 보기', onclick: () => { meOpen = U.st.lvMeOpen = !meOpen; paint(); } }, ...[h('span', { class: 'lbl' }, '내 선수'), U.avatar ? U.avatar(24, { only: true }) : null, h('b', null, pLink('ME', s.p.name)), h('span', { class: 'mute' }, stTxt), r ? (U.rt1 ? U.rt1(Math.round(r * 10) / 10) : h('b', null, r.toFixed(1))) : null, h('span', { class: 'lvmechev' }, meOpen ? '▴' : '▾')].filter(Boolean)), ...[meOpen ? myLine(t) : null].filter(Boolean)); }
     };
+    // 경기가 끝나면 이 팝업이 그대로 경기 기록 화면이 된다
+    const bodyEl = h('div', { class: 'body lvbody' }, tabsEl, pane);
+    let headEl = head;
+    const toRecord = () => { try { const R0 = U.showMatch(Object.assign({}, o, { _embed: 'full', _close: () => shut('go'), _v: null, _re: null })); if (Array.isArray(R0) && R0.length === 2) { headEl.replaceWith(R0[0]); headEl = R0[0]; bodyEl.replaceChildren(R0[1]); bodyEl.classList.add('lvrec'); } } catch (e) { console.error(e); } };
+    const finish = () => { clearTimeout(timer); t = endT; done = true; playing = false; paint(); ctl(); toRecord(); };
     const step = () => {
       if (!playing || done) return;
-      const nt = Math.min(end, t + .5);
-      t = nt;
-      if (t >= end) { done = true; playing = false; }
-      paint(); if (done) ctl(); // v77: 버튼 줄은 상태가 바뀔 때만 다시 그린다 — 진행 중 0.1~0.3초마다 다시 그려 터치가 사라진 버튼에 떨어지던 문제
-      if (!done) timer = setTimeout(step, t < 0 ? 560 / spd : t > 45 && t < 46 ? 900 / spd : 260 / spd);
+      const due = kk < TK.length && TK[kk].t <= t;
+      if (!due) t = Math.min(endT, t + .5);
+      if (t >= endT && kk >= TK.length) { finish(); return; }
+      paint();
+      timer = setTimeout(step, due ? 700 / spd : t < 0 ? 560 / spd : t > 45 && t < 46 ? 900 / spd : 260 / spd);
     };
     const ctlBox = h('div', { class: 'lvctl' });
     const ctl = () => {
       ctlBox.replaceChildren(...[
         done ? null : h('button', { class: 'btn ghost sm lvpp', onclick: () => { playing = !playing; clearTimeout(timer); if (playing) step(); ctl(); } }, playing ? '일시정지' : '재생'),
-        done ? null : h('button', { class: 'btn ghost sm lvnx', title: '다음 장면 하나만 보기 (일시정지)', onclick: () => { playing = false; clearTimeout(timer); if (kk < TK.length) t = Math.max(t, TK[kk].t); else t = end; if (t >= end) { t = end; done = true; } paint(); ctl(); } }, '다음 ›'),
+        done ? null : h('button', { class: 'btn ghost sm lvnx', title: '다음 장면 하나만 보기 (일시정지)', onclick: () => { playing = false; clearTimeout(timer); if (kk < TK.length) { t = Math.max(t, TK[kk].t); paint(); ctl(); } else finish(); } }, '다음 ›'),
         done ? null : seg(SPD.map(([k, l]) => [k, l]), playing ? spd : null, k => { spd = k; spdBox.speed = k; clearTimeout(timer); playing = true; step(); ctl(); }),
-        done ? null : h('button', { class: 'btn ghost sm', onclick: () => { clearTimeout(timer); t = end; done = true; playing = false; paint(); ctl(); } }, '결과로'),
-        h('button', { class: 'btn ghost sm', onclick: () => U.showMatch(o) }, '경기 기록'),
+        done ? null : h('button', { class: 'btn ghost sm', onclick: () => finish() }, '결과로'),
         h('span', { style: { flex: 1 } }),
         mine ? h('button', { class: 'btn ghost sm', onclick: () => shut('stop') }, '진행 멈추기') : null,
         h('button', { class: 'btn sm lvgo', onclick: () => shut('go') }, !mine ? '닫기' : done ? '계속' : '나가기')].filter(Boolean));
     };
-    paint(); ctl();
-    return [head, h('div', { class: 'body lvbody' }, me, h('div', { class: 'lvgrid' }, feed, stats), ctlBox)];
-  }, { cls: 'wclive', keep: true, theme: U.compTheme ? U.compTheme(o.title, m.compName || (m.comp === 'nt' ? 'A매치' : m.comp === 'cup' ? '컵' : m.comp === 'lcup' ? '리그컵' : '')) : null });
+    paint(); drawPane(); ctl();
+    return [head, bodyEl, ctlBox];
+  }, { cls: 'wclive mpop', keep: true, theme: U.compTheme ? U.compTheme(o.title, m.compName || (m.comp === 'nt' ? 'A매치' : m.comp === 'cup' ? '컵' : m.comp === 'lcup' ? '리그컵' : '')) : null });
 };
 const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
 })(window);

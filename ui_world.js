@@ -431,13 +431,13 @@ function cupView(s, root) {
   const st = stOf(v.cseason), myId = userClubOf(s, v.cseason);
   const cups = [A.cup[v.cnat], A.lcup[v.cnat]].filter(Boolean);
   if (!cups.some(c => c.k === v.ckind)) v.ckind = cups[0].k;
-  if (cups.length > 1) root.append(h('div', { class: 'seg lsub' }, ...cups.map(c => h('button', { class: v.ckind === c.k ? 'on' : '', onclick: () => { v.ckind = c.k; rerender(); } }, c.n))));
+  if (cups.length > 1) root.append(h('div', { class: 'seg lsub' }, ...cups.map(c => h('button', { class: v.ckind === c.k ? 'on' : '', onclick: () => { v.ckind = c.k; rerender(); } }, U.compIco ? U.compIco('C:' + v.cnat + ':' + c.k, 16) : null, c.n))));
   const cup = cups.find(c => c.k === v.ckind);
   root.append(subTabs('csub', [['br', '대진'], ['fx', '라운드별 결과'], ['rec', '개인 기록·팀 통계'], ['arec', '역대 기록']]));
   if (v.csub === 'arec') { U.cupRecords(s, root, v.cnat, cup.k); return; }
   const list = st && st.CUP[v.cnat + ':' + cup.k];
   const on = list ? (r, m) => { const row = findRow(list, r.n, m[0], m[1]); if (row) showRow(st, row, `${cup.n} ${v.cseason} · ${r.n}`, false, 'CUP', v.cnat + ':' + cup.k); } : null;
-  const head = h('h3', null, h('span', { class: 'cc' }, U.trophy ? U.trophy(cup.k === 'cup' ? 'cup' : 'lcup', 18, '#f2c14e') : null, `${cup.n} ${cup.sl || v.cseason}`), cup.live ? h('span', { class: 'chip good' }, cup.next ? `진행 중 · 다음 ${cup.next[0]} ${C.fmtDateY(cup.next[1])}` : '진행 중') : h('span', { class: 'chip gold' }, '우승 ', w.clubs[cup.w] ? w.clubs[cup.w].name : ''));
+  const head = h('h3', null, h('span', { class: 'cc' }, (U.compIco && U.compIco('C:' + v.cnat + ':' + cup.k, 20)) || (U.trophy ? U.trophy(cup.k === 'cup' ? 'cup' : 'lcup', 18, '#f2c14e') : null), `${cup.n} ${cup.sl || v.cseason}`), cup.live ? h('span', { class: 'chip good' }, cup.next ? `진행 중 · 다음 ${cup.next[0]} ${C.fmtDateY(cup.next[1])}` : '진행 중') : h('span', { class: 'chip gold' }, '우승 ', w.clubs[cup.w] ? w.clubs[cup.w].name : ''));
   const meta = `${cup.N ? cup.N + '팀 참가 · ' : ''}${cup.r.length}라운드 (${cup.r.map(r => r.n).join(' → ')})`;
   if (cup.live && w.cal) { const lst = Object.values(w.cal.cup).find(x => x.nat === v.cnat && x.kind === cup.k); const drs = lst ? (lst.draws || []).filter(dr => dr.d == null || dr.d <= w.cal.d).slice().reverse() : [];
     if (drs.length) root.append(h('div', { class: 'drday' }, h('span', { class: 'lbl' }, '조추첨'), ...drs.slice(0, 6).map((dr, i) => h('button', { class: 'btn sm' + (i ? ' ghost' : ' gold'), onclick: () => U.openDraw({ k: 'C', key: lst.k, ri: dr.ri }) }, `${dr.n} 추첨`)))); }
@@ -473,7 +473,7 @@ function contView(s, root) {
   if (!v.ck) { const mine = s.ss && s.ss.cont; v.ck = mine || 'UCL'; }
   const ss_ = seasons(w).filter(lb => archOf(w, lb) && archOf(w, lb).cont[v.ck]);
   if (!v.ckseason || !ss_.includes(v.ckseason)) v.ckseason = ss_[0];
-  root.append(h('div', { class: 'wfilter' }, sel(v.ck, keys.map(k => [k, C.COMPS[k].name]), x => { v.ck = x; v.ckseason = null; rerender(); }, true), ss_.length ? sel(v.ckseason, ss_.map(x => [x, seasonName(x, archOf(w, x).cont[v.ck].sl)]), x => { v.ckseason = x; rerender(); }) : null, U.followBtn ? U.followBtn('comp', v.ck) : null));
+  root.append(h('div', { class: 'wfilter' }, U.compIco ? U.compIco('K:' + v.ck, 30) : null, sel(v.ck, keys.map(k => [k, C.COMPS[k].name]), x => { v.ck = x; v.ckseason = null; rerender(); }, true), ss_.length ? sel(v.ckseason, ss_.map(x => [x, seasonName(x, archOf(w, x).cont[v.ck].sl)]), x => { v.ckseason = x; rerender(); }) : null, U.followBtn ? U.followBtn('comp', v.ck) : null));
   if (!v.ckseason) { root.append(h('div', { class: 'sec' }, h('div', { class: 'empty' }, '이 대회는 아직 열리지 않았습니다. (유럽·아시아 대회는 8월, 남미·북중미 대회는 1월에 참가팀이 정해집니다)'))); return; }
   if (archOf(w, v.ckseason).cont[v.ck].live && !archOf(w, v.ckseason).cont[v.ck].w) { const nx = archOf(w, v.ckseason).cont[v.ck].next; root.append(h('div', { class: 'mute', style: { fontSize: '12px', padding: '0 4px' } }, `진행 중${nx != null ? ` · 다음 경기일 ${C.fmtDateY(nx)}` : ''}`)); }
   const K = archOf(w, v.ckseason).cont[v.ck];
@@ -534,8 +534,8 @@ function intlView(s, root) {
   // 대회 고르기: 메이저 대회 · 네이션스리그 · 일정을 하나씩 본다 (팔로우는 고른 대회 제목 옆)
   const PICK = [['WC', 'FIFA 월드컵'], ['EURO', 'UEFA 유로'], ['COPA', '코파 아메리카'], ['ASIA', 'AFC 아시안컵'], ['AFCON', '아프리카 네이션스컵'], ['GOLD', 'CONCACAF 골드컵'], ['UNL', 'UEFA 네이션스리그'], ['sched', 'A매치 일정']];
   if (!PICK.some(x => x[0] === v.ipick)) v.ipick = 'WC';
-  root.append(h('div', { class: 'cpick' }, ...PICK.map(([k, l]) => h('button', { class: 'cpk' + (v.ipick === k ? ' on' : ''), onclick: () => { v.ipick = k; v.ik = k; v.iy = null; rerender(); } }, U.trophy ? U.trophy(k === 'sched' ? 'ball' : 'nt', 16, v.ipick === k ? '#f2c14e' : '#8b94a3') : null, h('span', null, l)))));
-  const fhead = (t, k, sub) => h('div', { class: 'chead' }, h('div', null, h('h2', null, t), sub ? h('div', { class: 'mute', style: { fontSize: '12.5px' } }, sub) : null), U.followBtn ? U.followBtn('comp', k, true) : null);
+  root.append(h('div', { class: 'cpick' }, ...PICK.map(([k, l]) => h('button', { class: 'cpk' + (v.ipick === k ? ' on' : ''), onclick: () => { v.ipick = k; v.ik = k; v.iy = null; rerender(); } }, (k !== 'sched' && U.compIco && U.compIco('I:' + k, 18)) || (U.trophy ? U.trophy(k === 'sched' ? 'ball' : 'nt', 16, v.ipick === k ? '#f2c14e' : '#8b94a3') : null), h('span', null, l)))));
+  const fhead = (t, k, sub) => h('div', { class: 'chead' }, h('div', null, h('h2', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, U.compIco ? U.compIco('I:' + k + (v.iy && /^(WC|EURO)$/.test(k) ? v.iy : ''), 30) : null, t), sub ? h('div', { class: 'mute', style: { fontSize: '12.5px' } }, sub) : null), U.followBtn ? U.followBtn('comp', k, true) : null);
   if (v.ipick === 'sched') { root.append(fhead('A매치 일정', 'AM', 'FIFA A매치 기간 · 예선 · 친선전 · 메이저 대회 일정')); root.append(intlSchedule(s)); return; }
   if (v.ipick === 'UNL') { root.append(fhead('UEFA 네이션스리그', 'UNL', '리그 A~D · 승강 · 파이널스')); unlSec(s, root); return; }
   // 진행 중인 국제 대회 (세계 달력)
@@ -641,8 +641,8 @@ U.pages.table = function () {
   const QK = [];
   const myLg = C.leagueOf(s); if (myLg) QK.push({ t: '내 리그', ic: (U.compIco && U.compIco(myLg.id, 16)) || flag(myLg.nation, 14), on: v.mode === 'league' && v.lg === myLg.id, go: () => { v.mode = 'league'; v.nat = myLg.nation; v.lg = myLg.id; v.season = null; } });
   for (const n of ['ENG', 'ESP', 'ITA', 'GER', 'FRA', 'KOR']) { const l = lg1(n); if (l && (!myLg || l.id !== myLg.id)) QK.push({ t: l.name, ic: (U.compIco && U.compIco(l.id, 16)) || flag(n, 14), on: v.mode === 'league' && v.lg === l.id, go: () => { v.mode = 'league'; v.nat = n; v.lg = l.id; v.season = null; } }); }
-  for (const k of ['UCL', 'UEL', 'UECL']) if (C.COMPS[k]) QK.push({ t: C.COMPS[k].name.replace('UEFA ', ''), ic: U.trophy ? U.trophy('cont', 14) : null, on: v.mode === 'cont' && v.ck === k, go: () => { v.mode = 'cont'; v.ck = k; v.ckseason = null; } });
-  QK.push({ t: '월드컵', ic: U.trophy ? U.trophy('nt', 14) : null, on: v.mode === 'intl' && v.ipick === 'WC', go: () => { v.mode = 'intl'; v.ipick = 'WC'; v.iy = null; } });
+  for (const k of ['UCL', 'UEL', 'UECL']) if (C.COMPS[k]) QK.push({ t: C.COMPS[k].name.replace('UEFA ', ''), ic: (U.compIco && U.compIco('K:' + k, 16)) || (U.trophy ? U.trophy('cont', 14) : null), on: v.mode === 'cont' && v.ck === k, go: () => { v.mode = 'cont'; v.ck = k; v.ckseason = null; } });
+  QK.push({ t: '월드컵', ic: (U.compIco && U.compIco('I:WC', 16)) || (U.trophy ? U.trophy('nt', 14) : null), on: v.mode === 'intl' && v.ipick === 'WC', go: () => { v.mode = 'intl'; v.ipick = 'WC'; v.iy = null; } });
   root.append(h('div', { class: 'cquick' }, ...QK.map(q => h('button', { class: 'cqk' + (q.on ? ' on' : ''), onclick: () => { q.go(); rerender(); } }, q.ic, h('span', null, q.t)))));
   root.append(h('div', { class: 'ctabs' }, ...modes.map(([k, l]) => h('button', { class: v.mode === k ? 'on' : '', onclick: () => { v.mode = k; rerender(); } }, U.trophy ? U.trophy({ league: 'league', cup: 'cup', cont: 'cont', intl: 'nt' }[k], 18, v.mode === k ? '#f2c14e' : '#7d8796') : null, h('span', null, l)))));
   try {

@@ -53,11 +53,16 @@ function curOf(s) {
 }
 const curTxt = (s, k, cur) => { if (k === 'years') return cur.years != null ? `${cur.years}년 남음` : '-'; if (k === 'start' || k === 'loyal' || k === 'agent') return '-'; const v = cur[k]; return v == null ? '-' : vtxt(s, k, v); };
 const patCol = p => `hsl(${Math.round(120 * p / 100)} 70% 45%)`;
+// v79.8: 자물쇠 — 0 열림(얼마든지 협상) · 1 노랑(제한적 협상) · 2 빨강(협상 불가)
+const LKT = ['열린 자물쇠 — 얼마든지 다른 조건으로 협상 가능', '노란 자물쇠 — 제한적으로만 협상', '빨간 자물쇠 — 협상 불가'];
+const lockIc = lv => { const col = ['var(--mute)', '#e0a100', '#d64545'][lv || 0], sp = document.createElement('span'); sp.className = 'nglk l' + (lv || 0); sp.title = LKT[lv || 0];
+  sp.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="${lv ? 'M4.5 7V5a3.5 3.5 0 0 1 7 0v2' : 'M4.5 7V5a3.5 3.5 0 0 1 6.6-1.6'}" fill="none" stroke="${col}" stroke-width="1.7" stroke-linecap="round"/><rect x="2.8" y="7" width="10.4" height="7.4" rx="1.8" fill="${lv ? col : 'none'}" stroke="${col}" stroke-width="1.5"/></svg>`; return sp; };
 U.txNeg = function (o, after) {
   const s = S(), c = s.w.clubs[o.club]; if (!c || !TX() || !NEG()) return;
   const ng = TX().negInit(s, o), cur = curOf(s);
   const locked = o.negRes === 'deal';
-  let t = cp(locked ? Object.assign(TX().defTerms(s, o), o.terms) : ng.mine || ng.base);
+  let t = cp(locked ? Object.assign(TX().defTerms(s, o), o.terms) : ng.mine || ng.base), lk = cp(locked ? ((o.lk && o.lk.me) || {}) : ng.myLk || {});
+  const clk = locked ? ((o.lk && o.lk.club) || {}) : ng.clk || {};
   return U.overlay(close => {
     const body = h('div', { class: 'body ngbody' }), res = h('div', { class: 'txres' });
     const clubT = locked ? Object.assign(TX().defTerms(s, o), o.terms) : ng.club || ng.base, ch = new Set(locked ? [] : ng.ch || []);
@@ -89,8 +94,9 @@ U.txNeg = function (o, after) {
       const grp = NEG().groupsFor(o).map(([gl, L]) => { const R2 = L.filter(it => NEG().usable(s, o, it[0])); if (!R2.length) return null;
         return h('div', { class: 'nggrp' }, h('div', { class: 'ngh' }, h('b', null, gl), h('span', { class: 'mute' }, '현재 계약'), h('span', { class: 'mute' }, locked ? '합의' : ng.club ? '구단 수정안' : '구단 제안'), h('span', { class: 'mute' }, locked ? '' : '내 요구')),
           ...R2.map(it => { const [k, lbl, kind] = it, red = ch.has(k);
-            const el = h('div', { class: 'ngrow' + (red ? ' red' : '') }, h('span', { class: 'ngl', title: (NEG().TIP || {})[k] || null }, lbl, (NEG().TIP || {})[k] ? h('small', { class: 'mute ngtip' }, NEG().TIP[k]) : null), h('span', { class: 'ngc mute' }, curTxt(s, k, cur)),
-              h('span', { class: 'ngk' }, vtxt(s, k, clubT[k]), red && ng.mine ? h('small', null, `요구 ${vtxt(s, k, ng.mine[k])}`) : null), h('span', { class: 'ngm' }, locked ? null : input(k, kind, it)));
+            const lkB = locked || o.type === 'loan' ? (lk[k] ? lockIc(lk[k]) : null) : h('button', { class: 'nglkb', title: LKT[lk[k] || 0] + ' (눌러서 바꾸기)', onclick: () => { lk[k] = ((lk[k] || 0) + 1) % 3; if (!lk[k]) delete lk[k]; draw(); } }, lockIc(lk[k] || 0));
+            const el = h('div', { class: 'ngrow' + (red ? ' red' : '') + (lk[k] ? ' lk' + lk[k] : '') }, h('span', { class: 'ngl', title: (NEG().TIP || {})[k] || null }, lbl, (NEG().TIP || {})[k] ? h('small', { class: 'mute ngtip' }, NEG().TIP[k]) : null), h('span', { class: 'ngc mute' }, curTxt(s, k, cur)),
+              h('span', { class: 'ngk' }, h('span', null, clk[k] ? lockIc(clk[k]) : null, vtxt(s, k, clubT[k])), red && ng.mine ? h('small', null, `요구 ${vtxt(s, k, ng.mine[k])}`) : null), h('span', { class: 'ngm' }, lkB, locked ? null : input(k, kind, it)));
             rows[k] = el; return el; })); }).filter(Boolean);
       const pat = Math.max(0, ng.pat);
       U.rc(body,
@@ -98,6 +104,9 @@ U.txNeg = function (o, after) {
           : h('div', { class: 'ngpat' }, h('span', { class: 'mute' }, '구단 인내심'), h('div', { class: 'ngbar' }, h('i', { style: { width: pat + '%', background: patCol(pat) } })), ng.club ? h('span', { class: 'chip bad' }, '수정안 도착') : h('span', { class: 'mute', style: { fontSize: '12px' } }, '구단 기본 협상안')),
         !locked && ng.club ? h('div', { class: 'mute ngnote' }, '빨간 줄은 구단이 내 요구에서 바꾼 항목입니다. 그대로 받아들이거나, 내 요구를 고쳐 다시 제시할 수 있습니다.') : null,
         o.type === 'loan' ? loanInfo() : null,
+        !locked && o.type !== 'loan' ? (() => { const sc = NEG().lkScore ? NEG().lkScore(lk) : 0, bd = NEG().lkBudget ? NEG().lkBudget(s, o) : 2, ck = Object.keys(clk);
+          return h('div', { class: 'nglkbar' }, h('span', null, lockIc(0), ' 열림 '), h('span', null, lockIc(1), ' 제한적 '), h('span', null, lockIc(2), ' 협상 불가'),
+            h('span', { class: 'mute' }, ` · 내 자물쇠 무게 ${sc} / 허용 ${bd}${sc > bd ? ' — 너무 많이 걸면 구단이 불편해합니다' : ''}`), ck.length ? h('div', { class: 'mute', style: { fontSize: '12px', width: '100%' } }, `구단이 건 자물쇠: ${ck.map(k => (NEG().LBL[k] || [k, k])[1] + (clk[k] === 2 ? ' (협상 불가)' : ' (제한적)')).join(' · ')} — 대신 다른 조건으로 보상했습니다.`) : null); })() : null,
         ...grp,
         !locked ? h('p', { class: 'mute', style: { margin: 0, fontSize: '12px', lineHeight: 1.5 } }, '구단은 재정 상황·같은 포지션 선수층·나를 원하는 정도·남은 인내심을 함께 따집니다. 고정 주급보다 출전·득점 수당 같은 성과급을 덜 부담스러워하고, 낮은 바이아웃·셀온·연간 인상·최고 주급자 대우는 크게 꺼립니다. 구단 측 연장 옵션과 강등 시 삭감은 구단에 유리한 조건입니다.') : null,
         res,
@@ -109,7 +118,7 @@ U.txNeg = function (o, after) {
       mark();
     };
     const send = () => {
-      const r = TX().ask2(s, o, cp(t)); U.save();
+      const r = TX().ask2(s, o, cp(t), cp(lk)); U.save();
       if (r.no) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '제시할 수 없는 조건'), h('span', { class: 'mute' }, r.why))); return; }
       if (r.ok) { toast(`${c.name}와 개인 조건에 합의했습니다. 이제 조건을 바꿀 수 없습니다.`, 3200); close(); after && after(); return; }
       if (r.gone) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '협상 결렬'), h('span', { class: 'mute' }, r.why))); setTimeout(() => { close(); after && after(); }, 1500); return; }

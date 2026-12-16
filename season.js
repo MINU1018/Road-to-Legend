@@ -902,13 +902,24 @@ function finishSeason(S) {
   if (ss.CWon) tro({ t: ss.cupName, k: 'cup', club: cname, y: ss.label }, 1, appsIn(m => m.comp === 'cup'));
   if (ss.LCWon) tro({ t: ss.lcupName, k: 'lcup', club: cname, y: ss.label }, 1, appsIn(m => m.comp === 'lcup'));
   if (ss.contWon && ss.cont) tro({ t: C.COMPS[ss.cont].name, k: 'cont', club: cname, y: ss.label }, 1, appsIn(m => m.comp === 'cont'));
-  if (ss.tourn && ss.tourn.won) tro({ t: ss.tourn.name, k: 'nt', club: C.natName(p.nat), y: String(ss.tourn.y) }, 1, appsIn(m => m.comp === 'nt' && m.compName === ss.tourn.name));
+  for (const t of ss.ntTro || []) trophies.push(t); // v79.8: 대회 종료 때 이미 확정한 국가대표 우승
+  if (ss.tourn && ss.tourn.won && !trophies.some(x => x.k === 'nt' && x.t === ss.tourn.name)) tro({ t: ss.tourn.name, k: 'nt', club: C.natName(p.nat), y: String(ss.tourn.y) }, 1, appsIn(m => m.comp === 'nt' && m.compName === ss.tourn.name));
   ss.trophyMiss = miss;
   ss.trophies = trophies;
   ss.promo = ss.promo ? { [ss.club]: ss.promo } : null;
   return ss;
 }
 C.finishSeason = finishSeason;
+// v79.8: 국가대표 대회 우승 기록 — 시즌 중이면 이번 시즌에, 시즌이 끝난 뒤(여름 대회)면 방금 끝난 시즌 기록에 붙인다
+C.ntTrophy = function (S, t) {
+  const same = x => x && x.k === 'nt' && x.t === t.t && Math.abs((parseInt(x.y) || 0) - (parseInt(t.y) || 0)) <= 1;
+  if ((S.trophies || []).some(same) || (S.ss && (S.ss.trophies || []).some(same))) return false;
+  const ss = S.ss;
+  if (ss && ss.on) { (ss.ntTro = ss.ntTro || []).push(t); (ss.trophies = ss.trophies || []).push(t); }
+  else { const r = S.hist && S.hist[S.hist.length - 1]; if (r) { (r.trophies = r.trophies || []).push(t); r.tourn = { name: t.t, stage: '우승', won: true }; } (S.trophies = S.trophies || []).push(t); }
+  if (C.news) try { C.news(S, `${t.club}, ${t.t} 우승`, 'trophy', true); } catch (e) { console.error(e); }
+  return true;
+};
 // 팀 내 평점 순위: 동료들의 시즌 평점은 능력치·팀 성적으로 추정 (시즌 동안 고정된 시드)
 function teamRank(S, ssArg) {
   const ss = ssArg || S.ss, w = S.w, c = w.clubs[ss.club];

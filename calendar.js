@@ -876,6 +876,8 @@ function intlFinalize(S, T) {
       ss.tourn = inField ? { name: T.n, y: T.y, k: T.k, stage: T.w === p.nat ? '우승' : (T.uStage || '조별리그 탈락'), won: T.w === p.nat, matches: mine } : { name: T.n, y: T.y, k: T.k, stage: '본선 진출 실패', won: false, matches: [] };
     }
   }
+  // v79.8: 우승 경력은 대회가 끝나는 순간 바로 남긴다 — 예전엔 시즌이 끝난 뒤(6~7월) 열린 대회는 다음 시즌 집계에서 빠져 우승이 사라졌다
+  if (S.mode !== 'world' && ss && T.w === p.nat && C.ntTrophy) { const pl = (ss.tmatches || []).filter(m => m.compName === T.n && m.played).length; if (pl) C.ntTrophy(S, { t: T.n, k: 'nt', club: C.natName(p.nat), y: String(T.y) }); }
   for (const yy in w.intl) if (+yy < T.y - 12) w.intl[yy] = w.intl[yy].map(t => ({ k: t.k, n: t.n, y: t.y, w: t.w, ru: t.ru, ko: t.ko.slice(-1), g: [], slim: 1 }));
   delete w.cal.intl[T.key]; delete w.cal.h[T.key]; C._hd.add(T.key); w.cal.dirty = 1;
 }

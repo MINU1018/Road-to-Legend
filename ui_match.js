@@ -5,9 +5,10 @@ const C = G.TC, U = G.TCUI, MD = C.MD;
 const { h, crest } = U;
 const S = () => U.S();
 
-const KIND = { g: '골', p: '페널티킥 골', o: '자책골', y: '경고', r: '퇴장', 2: '경고 누적 퇴장' };
-const ICON = { g: '⚽', p: '⚽', o: '⚽', y: '▮', r: '▮', 2: '▮' };
+const KIND = { g: '골', p: '페널티킥 골', o: '자책골', y: '경고', r: '퇴장', 2: '경고 누적 퇴장', k: '페널티킥 허용 (반칙)', i: '부상' };
+const ICON = { g: '⚽', p: '⚽', o: '⚽', y: '▮', r: '▮', 2: '▮', k: '!', i: '✚' };
 const nameOf = id => MD.nameOf(id, S());
+const josaN = (w, a, b) => a == null ? w : C.jo ? C.jo(w, a, b) : w + a;
 // 도움 아이콘: 축구화
 const NS = 'http://www.w3.org/2000/svg';
 U.bootIcon = (size = 14) => { const sv = document.createElementNS(NS, 'svg'); sv.setAttribute('viewBox', '0 0 24 24'); sv.setAttribute('width', size); sv.setAttribute('height', size); sv.setAttribute('class', 'boot'); sv.setAttribute('aria-label', '도움');
@@ -68,6 +69,8 @@ function posLookup(s) {
   };
 }
 U.posLookup = (s) => posLookup(s);
+let EMAP = null, EMAPk = '';
+function entMap(w) { const k = (w.cal ? w.cal.d : 0) + '|' + w.year; if (EMAP && EMAPk === k) return EMAP; EMAP = new Map(); for (const id in w.clubs) { const c = w.clubs[id]; if (c.sq) for (const e of c.sq) EMAP.set(String(e[0]), e); } for (const e of w.fa || []) EMAP.set(String(e[0]), e); EMAPk = k; return EMAP; }
 const LAT = pos => !pos ? 1 : pos[0] === 'L' ? 0 : pos[0] === 'R' ? 2 : 1;
 const ROLE = pos => (C.ROLE && C.ROLE[pos]) || 'CM';
 // 포메이션: 선발 11명 → 줄(수비·미드·공격형 미드·최전방)과 표기 (예: 4-2-3-1)
@@ -256,7 +259,8 @@ U.showMatch = function (o) {
       h('div', { class: 'mscore' }, h('div', { class: 'mt' }, teamHead(w, o.a, o.nat, 34, close)), h('div', { class: 'ms' }, `${o.ga} - ${o.gb}`, (o.et || (o.d && o.d.et)) ? h('div', { class: 'mute', style: { fontSize: '12px' } }, '연장전 끝') : null, o.pw ? h('div', { class: 'mute', style: { fontSize: '12px' } }, U.pkB(), ` 승부차기 ${o.nat ? C.natName(o.pw) : (w.clubs[o.pw] || {}).name || ''} 승`) : null, !o.nat && C.derbyOf && C.derbyOf(o.a, o.b) ? h('div', { class: 'mderby' }, C.derbyOf(o.a, o.b)) : null, !o.nat && C.attend && w.clubs[o.a] ? h('div', { class: 'mute', style: { fontSize: '11.5px' } }, `관중 ${C.attend(w, o.a, o.b, C.MD.attKey(o.a, o.b, o.ga, o.gb, ((o.d && o.d.ev) || []).filter(e => 'gpo'.includes(e.k)).map(e => e.m)), /결승/.test(o.title || '')).toLocaleString()}명`) : null), h('div', { class: 'mt r' }, teamHead(w, o.b, o.nat, 34, close))),
       h('button', { class: 'btn ghost sm mclose', onclick: () => close() }, '닫기'));
     // v77: 점수 아래 득점자 (FotMob식: 팀 쪽에 맞춰 이름 · 분)
-    { const by = sd => { const m = new Map(); for (const e of d.ev) if ('gpo'.includes(e.k) && e.s === sd) { const k = e.p + (e.k === 'o' ? '|o' : ''); const L = m.get(k) || []; L.push(U.fmtMin(e.m, e.et) + (e.k === 'p' ? ' (PK)' : '')); m.set(k, L); } return [...m].map(([k, L]) => h('div', null, shortName(nameOf(k.split('|')[0])) + ' ' + L.join(', ') + (k.endsWith('|o') ? ' (자책골)' : ''))); };
+    { const by = sd => { const m = new Map(); for (const e of d.ev) if ('gpo'.includes(e.k) && e.s === sd) { const k = e.p + (e.k === 'o' ? '|o' : ''); const L = m.get(k) || []; L.push(U.fmtMin(e.m, e.et) + (e.k === 'p' ? ' (PK)' : '')); m.set(k, L); } const out = [...m].map(([k, L]) => h('div', null, shortName(nameOf(k.split('|')[0])) + ' ' + L.join(', ') + (k.endsWith('|o') ? ' (자책골)' : '')));
+        if (hasLn) for (const x of getMs().vars || []) if (x.s === sd) out.push(h('div', { class: 'vcx', title: '골 취소 · ' + (x.why || 'VAR') }, h('span', { class: 'fmbx' }), shortName(nameOf(x.p)) + ' ' + U.fmtMin(x.m) + ' (취소)')); return out; }; // v79.8: 취소된 골도 점수 아래에 (공 × 표시)
       const a0 = by(0), b0 = by(1); if (a0.length || b0.length) head.append(h('div', { class: 'fmscr' }, h('div', { class: 'l' }, ...a0), h('span', { class: 'fmscri' }, '⚽'), h('div', { class: 'r' }, ...b0))); }
     const ctx = o.ctx || null;
     const stLbl = !ctx ? null : ctx.lg ? '순위' : ctx.grp === 'CONT' && /리그 페이즈/.test(ctx.stage || '') ? '순위' : ctx.grp === 'INTL' && /조별/.test(ctx.stage || '') ? '조 순위' : '대진·현황';
@@ -287,6 +291,12 @@ U.showMatch = function (o) {
     // 행 클릭 (이름은 선수 정보로, 나머지 칸은 경기 기록으로)
     const rowClick = id => e => { if (e.target.closest('.lnk,.meName')) return; openPl(id); };
     const evOf = id => d.ev.filter(e => e.p === id || e.a === id);
+    // v79.8: 페널티킥을 내준 반칙 — 기록된 반칙(k)이 있으면 그 선수, 예전 경기는 그 시각 상대 수비 쪽 선수를 경기 키로 고정해 고른다
+    const pkFoul = e => { if (!e || e.k !== 'p') return null; const k = d.ev.find(x => x.k === 'k' && x.m === e.m && x.s === 1 - e.s && !!x.et === !!e.et); if (k) return k.p;
+      const L = hasLn ? (d.ln[1 - e.s] || []).filter(x => x.on <= e.m && (x.off >= e.m) && x.id !== 'ME') : []; if (!L.length) return null;
+      const r = C.seeded('pkf|' + key + '|' + e.m + '|' + e.s), wt = x => ({ CB: 4, FB: 3, DM: 2.5, GK: 1.2, CM: 1 }[ROLE(x.sp || posOf(x.id))] || .4); let t = L.reduce((a, x) => a + wt(x), 0) * r();
+      for (const x of L) { t -= wt(x); if (t <= 0) return x.id; } return L[0].id; };
+    U._pkFoul = pkFoul;
     const icons = id => h('span', { class: 'mic' }, ...evOf(id).map(e => { const ast = e.a === id && e.p !== id; return h('span', { class: 'mi k' + (ast ? 'a' : e.k), title: ast ? '도움' : KIND[e.k] }, ast ? U.bootIcon(14) : ICON[e.k]); }));
 
     // 골 장면 다시보기 (ui_replay.js): e가 없으면 이 경기의 모든 골을 차례로
@@ -345,16 +355,18 @@ U.showMatch = function (o) {
     function lineupTab(B) {
       const M = getMs(), FM = U.fm, lm = v.lm || 'rt';
       const teamC = sd => col[sd];
-      const valOf = (id, sd) => { const cid = sd ? o.b : o.a, c = w.clubs[cid]; if (o.nat || !c || !c.sq || !U.valueNow) return null; const e = c.sq.find(q => String(q[0]) === id); try { return e ? U.valueNow(s, id, e, c) : null; } catch (er) { return null; } };
+      const valOf = (id, sd) => { if (id === 'ME') return s.value || null; const cid = sd ? o.b : o.a, c = w.clubs[cid]; if (o.nat || !c || !c.sq || !U.valueNow) return null; const e = c.sq.find(q => String(q[0]) === id); try { return e ? U.valueNow(s, id, e, c) : null; } catch (er) { return null; } };
       const evIcons = (p, sd) => { const ev = evOf(p.id), out = [], g = ev.filter(e => e.p === p.id && 'gp'.includes(e.k)).length, og = ev.filter(e => e.p === p.id && e.k === 'o').length, a = ev.filter(e => e.a === p.id && e.p !== p.id).length;
         if (g) out.push(FM.ic('g', g, `골 ${g}`)); if (og) out.push(FM.ic('o', og, '자책골')); if (a) out.push(FM.ic('a', a, `도움 ${a}`));
         const y = ev.find(e => e.p === p.id && e.k === 'y'), r = ev.find(e => e.p === p.id && 'r2'.includes(e.k)); if (r) out.push(FM.ic(r.k === '2' ? '2' : 'r')); else if (y) out.push(FM.ic('y'));
-        if (p.start && p.off < 90 && !(p.st && p.st.r) && !r) out.push(FM.ic('out')); if (!p.start) out.push(FM.ic('in'));
+        if (ev.some(e => e.p === p.id && e.k === 'i')) out.push(FM.ic('inj', 1, '부상')); if (p.start && p.off < 90 && !(p.st && p.st.r) && !r) out.push(FM.ic('out')); if (!p.start) out.push(FM.ic('in'));
         return out; };
-      const metric = (p, sd) => { const t = p.st || {}; if (lm === 'km') return f1(t.km || 0) + 'km'; if (lm === 'top') return f1(t.top || 0) + 'km/h'; if (lm === 'age') { const a = playerInfo(p.id).age; return a ? a + '세' : '-'; } if (lm === 'val') { const x = valOf(p.id, sd); return x ? C.fmtEUR(x) : '-'; } return null; };
+      const metric = (p, sd) => { const t = p.st || {}; const pc = (a, b) => b ? `${a}/${b}` : '-';
+        if (lm === 'kp') return String(t.kp || 0); if (lm === 'bigc') return String(t.bigC || 0); if (lm === 'sh') return t.sh ? `${t.sh} (${t.sot || 0})` : '0'; if (lm === 'xg') return f2(t.xg || 0); if (lm === 'pass') return t.pass ? `${Math.round((t.passA || 0) / t.pass * 100)}%` : '-'; if (lm === 'drb') return pc(t.drb || 0, t.drbT || 0); if (lm === 'def') return String(t.def || 0); if (lm === 'duel') return pc(t.duelW || 0, t.duelA || t.duel || 0);
+        if (lm === 'km') return f1(t.km || 0) + 'km'; if (lm === 'top') return f1(t.top || 0) + 'km/h'; if (lm === 'age') { const a = playerInfo(p.id).age; return a ? a + '세' : '-'; } if (lm === 'val') { const x = valOf(p.id, sd); return x ? C.fmtEUR(x) : '-'; } return null; };
       const node = (p, x, y, sd) => { const inf = playerInfo(p.id), me = p.id === 'ME';
         return h('div', { class: 'fmlp' + (p.id === mom ? ' mom' : ''), style: { left: x + '%', top: y + '%' }, onclick: e => { if (e.target.closest('.lnk')) return; openPl(p.id); } },
-          FM.av({ name: nameOf(p.id), lab: p.pos, col: teamC(sd), size: 36, nat: o.nat ? null : inf.nat, rt: p.rt, ev: evIcons(p, sd), me }),
+          FM.av({ name: nameOf(p.id), lab: p.pos, ovr: inf.ovr, col: teamC(sd), size: 38, nat: o.nat ? null : inf.nat, rt: o._live ? null : p.rt, ev: evIcons(p, sd), me }),
           h('div', { class: 'fmln' }, p.id === mom ? h('span', { class: 'fmmom' }, '★') : null, shortName(nameOf(p.id)) + (me ? ' (나)' : '')),
           metric(p, sd) ? h('div', { class: 'fmlm' }, metric(p, sd)) : null,
           !p.start ? h('div', { class: 'fmlm' }, `${p.on}' 투입`) : null);
@@ -372,8 +384,8 @@ U.showMatch = function (o) {
         return { el, label: R.fk || R.F.label };
       };
       const H0 = half(0), H1 = half(1);
-      const thead = sd => h('div', { class: 'fmthd' }, FM.rt(teamAvg(sd)), crestOf(sd), h('b', null, tname(sd)), h('span', { class: 'fmfm' }, (sd ? H1 : H0).label || ''));
-      const chips = h('div', { class: 'fmchips' }, ...[['rt', '평점'], ['km', '이동 거리'], ['top', '최고 속도'], o.nat ? null : ['val', '이적 가치'], ['age', '나이']].filter(Boolean).map(([k, l]) => h('button', { class: lm === k ? 'on' : '', onclick: () => { v.lm = k; render(); } }, l)));
+      const thead = sd => h('div', { class: 'fmthd' }, o._live ? null : FM.rt(teamAvg(sd)), crestOf(sd), h('b', null, tname(sd)), h('span', { class: 'fmfm' }, (sd ? H1 : H0).label || ''));
+      const chips = h('div', { class: 'fmchips' }, ...[['rt', '평점'], ['kp', '기회 창출'], ['bigc', '큰 기회 창출'], ['sh', '슈팅 (유효)'], ['xg', 'xG'], ['pass', '패스 성공률'], ['drb', '드리블'], ['def', '수비 활동'], ['km', '이동 거리'], ['top', '최고 속도'], o.nat ? null : ['val', '이적 가치'], ['age', '나이']].filter(Boolean).map(([k, l]) => h('button', { class: lm === k ? 'on' : '', onclick: () => { v.lm = k; render(); } }, l)));
       B.append(h('div', { class: 'fmlu' }, chips, thead(0), H0.el, H1.el, thead(1)));
       // 감독
       const mgrAt = sd => { const id = sd ? o.b : o.a; if (o.nat) { const M0 = C.ntMgrOf ? C.ntMgrOf(w, id) : null; return M0 ? M0.n || M0.name : null; }
@@ -384,7 +396,7 @@ U.showMatch = function (o) {
       // 벤치: 투입된 선수(평점·투입 시간) → 미출전
       const benchCol = sd => { const pr = subPairs(M.PL[sd]), used = M.PL[sd].filter(p => !p.start).sort((a, b) => a.on - b.on), un = (d.bn && d.bn[sd]) || [];
         return h('div', { class: 'fmbc' }, ...used.map(p => { const outP = pr.get(p), inf = playerInfo(p.id);
-          return h('div', { class: 'fmp click', onclick: () => openPl(p.id) }, FM.av({ name: nameOf(p.id), lab: p.pos, col: col[sd], size: 38, nat: o.nat ? null : inf.nat, rt: p.rt, ev: evIcons(p, sd), me: p.id === 'ME' }), h('b', null, shortName(nameOf(p.id))), h('small', null, `${p.on}' 투입` + (outP ? ` · ${shortName(nameOf(outP.id))} 아웃` : ''))); }),
+          return h('div', { class: 'fmp click', onclick: () => openPl(p.id) }, FM.av({ name: nameOf(p.id), lab: p.pos, ovr: inf.ovr, col: col[sd], size: 38, nat: o.nat ? null : inf.nat, rt: o._live ? null : p.rt, ev: evIcons(p, sd), me: p.id === 'ME' }), h('b', null, shortName(nameOf(p.id))), h('small', null, `${p.on}' 투입` + (outP ? ` · ${shortName(nameOf(outP.id))} 아웃` : ''))); }),
           ...un.map(id => h('div', { class: 'fmp dim' }, FM.av({ name: nameOf(id), lab: posOf(id) || '', col: col[sd], size: 38 }), h('b', null, pname(id, close)), h('small', null, FM.roleName(posOf(id))))),
           !used.length && !un.length ? h('div', { class: 'mute', style: { fontSize: '12px', textAlign: 'center' } }, '기록 없음') : null); };
       B.append(FM.card('벤치', h('div', { class: 'fm2 at' }, benchCol(0), benchCol(1))));
@@ -411,16 +423,19 @@ U.showMatch = function (o) {
       const cnt = [0, 0], K = key + '|';
       const evs = d.ev.slice().sort((a, b) => ((a.et ? 1000 : 0) + a.m) - ((b.et ? 1000 : 0) + b.m));
       for (const e of evs) {
-        if ('gpo'.includes(e.k)) { cnt[e.s]++; it.push({ k: 'goal', m: e.m, et: e.et, s: e.s, e, sc: cnt.slice(), z: shotOf(e) }); if (e.a && e.k !== 'o') it.push({ k: 'ast', m: e.m, et: e.et, s: e.s, e, ord: emb || v.tkOrd === 'asc' ? .1 : -.1 }); }
+        // v79.8: 같은 분의 장면은 반칙(PK 선언) → 골 → 도움 순서로 붙여 두고, 다른 장면은 그 뒤에
+        if ('gpo'.includes(e.k)) { cnt[e.s]++; if (e.k === 'p') { const f = pkFoul(e); if (f) it.push({ k: 'pkf', m: e.m, et: e.et, s: 1 - e.s, e, f, ord: emb || v.tkOrd === 'asc' ? -.05 : .05 }); }
+          it.push({ k: 'goal', m: e.m, et: e.et, s: e.s, e, sc: cnt.slice(), z: shotOf(e), ord: 0 }); if (e.a && e.k !== 'o') it.push({ k: 'ast', m: e.m, et: e.et, s: e.s, e, ord: emb || v.tkOrd === 'asc' ? .1 : -.1 }); }
         else if (e.k === 'y') it.push({ k: 'y', m: e.m, et: e.et, s: e.s, e });
         else if ('r2'.includes(e.k)) it.push({ k: 'r', m: e.m, et: e.et, s: e.s, e });
+        else if (e.k === 'i') it.push({ k: 'inj', m: e.m, et: e.et, s: e.s, e, ord: .15 });
       }
       if (hasLn) {
         for (const sd of [0, 1]) for (const [pin, pout] of subPairs(d.ln[sd])) it.push({ k: 'sub', m: pin.on, s: sd, pin: pin.id, pout: pout.id });
         for (const z of shots) if (z.res !== '골') it.push({ k: (z.big || z.xg >= .22 || z.res === '골대' || (z.res === '선방' && (z.xgot || 0) >= .3)) ? 'shot' : 'shot2', m: z.m, s: z.s, z });
         for (const x of M.vars || []) it.push({ k: 'var', m: x.m, s: x.s, x });
       }
-      const end = Math.max(90, ...it.map(x => x.m)), half = it.some(x => x.m > 45);
+      const isET = !!(d.et || o.et), end = isET ? 120 : Math.max(90, ...it.filter(x => !x.et).map(x => x.m)), half = it.some(x => x.m > 45);
       // 가상 기자 코멘트: 경기 전(상대 전적·순위) · 하프타임(xG·점유) · 경기 뒤(최우수 선수)
       const qs = [];
       { const h2 = U._h2h && U._h2h[[o.a, o.b].sort().join('|') + (o.nat ? '|n' : '')], prev = h2 && h2.filter(m => !m.self)[0];
@@ -431,11 +446,20 @@ U.showMatch = function (o) {
       for (const q of qs) it.push({ k: 'quote', m: q.m, ord: q.ord, t: q.t, who: FM.reporter(K + q.m) });
       // v79.4: 경기 흐름 해설 (코너킥·반칙·점유·시간대) + 경기 전 소개
       if (U.tkExtra) try { U.tkExtra(it, { o, d, M, K, tn, nm, end, half, mdate, emb, w, s: S() }); } catch (e) { console.error(e); }
-      it.push({ k: 'ko', m: 0, ord: -1 }); if (half) it.push({ k: 'ht', m: 45, ord: .5 }); it.push({ k: 'ft', m: end, ord: 5 });
+      // v79.8: 연장 전·후반과 승부차기를 실제 순서대로
+      const so = o.pw && hasLn ? shootout(M, o.pw === o.a ? 0 : 1, o.key || '') : null;
+      for (const x of it) { if (x.ord == null && !['ko', 'ht', 'ft'].includes(x.k)) x.ord = .2; if (isET && ((x.k === 'intro' && x.h === '경기 요약') || (x.k === 'quote' && x.ord === 6))) { x.et = 1; x.m = 120; } }
+      it.push({ k: 'ko', m: 0, ord: -1 }); if (half) it.push({ k: 'ht', m: 45, ord: .5 });
+      if (isET) { const sc90 = [0, 0], sc105 = [0, 0]; for (const e of d.ev) if ('gpo'.includes(e.k)) { if (!e.et) sc90[e.s]++; if (!e.et || e.m <= 105) sc105[e.s]++; }
+        it.push({ k: 'sep', m: 99, ord: .9, cls: 'et', t: `정규 시간 종료 ${sc90.join(' - ')} · 연장전으로` }, { k: 'sep', m: 91, et: 1, ord: -.9, cls: 'et', t: '연장 전반 시작' }, { k: 'sep', m: 105, et: 1, ord: .9, cls: 'et', t: `연장 전반 종료 ${sc105.join(' - ')}` }, { k: 'sep', m: 106, et: 1, ord: -.9, cls: 'et', t: '연장 후반 시작' }); }
+      if (so) { it.push({ k: 'sep', m: 120, et: 1, ord: 5.5, cls: 'et', t: `연장 종료 ${o.ga} - ${o.gb} · 승부차기` }); const c2 = [0, 0];
+        so.k.forEach((x, j) => { if (x.ok) c2[x.s]++; it.push({ k: 'pk', m: 120, et: 1, ord: 5.6 + j * .01, s: x.s, id: x.id, ok: x.ok, sc: c2.slice(), j }); });
+        it.push({ k: 'sep', m: 120, et: 1, ord: 5.85, cls: 'et', t: `승부차기 ${so.sc[0]} - ${so.sc[1]} · ${josaN(tn(o.pw === o.a ? 0 : 1))} 승리`, pso: so.k.length }); }
+      it.push({ k: 'ft', m: end, et: isET ? 1 : 0, ord: so ? 5.9 : 5, pso: so ? so.k.length : 0 });
       const keyOf = x => (x.et ? 1000 : 0) + x.m + (x.ord != null ? x.ord * .01 : 0);
       it.sort((a, b) => keyOf(a) - keyOf(b)); if (!emb && v.tkOrd !== 'asc') it.reverse();
       const only = !emb && v.tkF === 'key';
-      const plRow = (id, sd, ev) => { const inf = playerInfo(id); return h('div', { class: 'fmpr', onclick: e => { if (e.target.closest('.lnk')) return; if (hasLn) openPl(id); } }, crestOf(sd), h('b', null, pname(id, close)), FM.av({ name: nameOf(id), lab: posOf(id) || '', col: col[sd], size: 40, nat: o.nat ? null : inf.nat, ev: ev ? [ev] : [], me: id === 'ME' })); };
+      const plRow = (id, sd, ev) => { const inf = playerInfo(id); return h('div', { class: 'fmpr', onclick: e => { if (e.target.closest('.lnk')) return; if (hasLn) openPl(id); } }, crestOf(sd), h('b', null, pname(id, close)), FM.av({ name: nameOf(id), lab: posOf(id) || '', ovr: inf.ovr, col: col[sd], size: 40, nat: o.nat ? null : inf.nat, ev: ev ? [ev] : [], me: id === 'ME' })); };
       const mpill = x => h('span', { class: 'fmmin' }, x.k === 'ft' || x.k === 'ht' || x.k === 'ko' ? '' : U.fmtMin(x.m, x.et));
       const head = (x, t, big) => h('div', { class: 'fmth' + (big ? ' big' : '') }, mpill(x), h('span', null, t));
       const sitTxt = z => !z ? '' : z.sit === '페널티킥' ? '페널티킥' : z.fk ? '직접 프리킥' : z.sit === '코너킥' ? '코너킥' : z.sit === '세트피스' ? '세트피스' : z.sit === '역습' ? '역습' : '오픈 플레이';
@@ -444,11 +468,15 @@ U.showMatch = function (o) {
         return `${FM.pick(K + e.m, ['골!', '들어갔다!', '골망이 흔들린다!'])} ${tn(x.s)}의 ${s0 === 1 && s1 === 0 ? '선제골' : `${s0}번째 골`}이다. ${e.a ? nm(e.a) + '의 패스를 받은 ' : ''}${nm(e.p)}이(가) ${how}. ${tn(x.s)}이(가) ${lead}.`; };
       const out = [];
       // v79.4: 장면마다 팀 색 (왼쪽 띠·옅은 바탕) + 실시간 티커용 시각
-      const put = (x, el) => { if (!el) return; el.dataset.t = String(x.k === 'intro' ? x.t0 : ((x.et && x.m < 90 ? 90 : 0) + x.m + (x.ord != null ? x.ord * .01 : 0))); if (x.s != null && !['ko', 'ht', 'ft', 'quote'].includes(x.k)) { el.classList.add('tks', 'tks' + x.s); el.style.setProperty('--tc', col[x.s]); } out.push(el); };
+      // 실시간 중계 시각: 정규 0~97, 연장 100~130(연장 m분 = 100+(m-90)), 승부차기 131~ (한 번에 한 장면씩 올라가도록 같은 시각은 조금씩 뒤로)
+      const tb = x => x.k === 'intro' && x.h !== '경기 요약' ? x.t0 : x.k === 'pk' ? 131 + x.j * .6 : x.pso ? 131 + x.pso * .6 + (x.k === 'ft' ? .3 : 0) : (x.et ? 100 + (x.m - 90) : x.m) + (x.ord != null ? x.ord * .01 : 0);
+      const put = (x, el) => { if (!el) return; el.dataset.t = String(tb(x)); if (x.s != null && !['ko', 'ht', 'ft', 'quote'].includes(x.k)) { el.classList.add('tks', 'tks' + x.s); el.style.setProperty('--tc', col[x.s]); } out.push(el); };
       for (const x of it) {
         if (x.k === 'ko') { if (!only) put(x, h('div', { class: 'fmsep' }, '킥오프')); }
         else if (x.k === 'ht') put(x, h('div', { class: 'fmsep' }, `하프타임 ${(() => { const c = [0, 0]; for (const e of d.ev) if ('gpo'.includes(e.k) && e.m <= 45 && !e.et) c[e.s]++; return c.join(' - '); })()}`));
-        else if (x.k === 'ft') put(x, h('div', { class: 'fmsep ft' }, `경기 종료 ${o.ga} - ${o.gb}`));
+        else if (x.k === 'ft') put(x, h('div', { class: 'fmsep ft' }, `경기 종료 ${o.ga} - ${o.gb}${so ? ` (승부차기 ${so.sc[0]} - ${so.sc[1]})` : isET ? ' (연장)' : ''}`));
+        else if (x.k === 'sep') { if (!only || x.pso) put(x, h('div', { class: 'fmsep ' + (x.cls || '') }, x.t)); }
+        else if (x.k === 'pk') { const el = h('div', { class: 'fmc fmtk plain sm fmpk' }, h('div', { class: 'fmtm' }, `PK ${Math.floor(x.j / 2) + 1}`), crestOf(x.s), h('b', null, pname(x.id, close)), h('span', { class: x.ok ? 'ok' : 'no' }, x.ok ? '성공' : '실축'), h('span', { class: 'pkr' }, `${x.sc[0]} - ${x.sc[1]}`)); el.dataset.ps = x.sc.join('-'); put(x, el); }
         else if (x.k === 'goal') { const e = x.e, z = x.z, og = e.k === 'o';
           put(x, h('div', { class: 'fmc fmtk goal' }, head(x, og ? '자책골' : '골!', true),
             h('div', { class: 'fmscl' }, crestOf(0), h('b', null, `${x.sc[0]} - ${x.sc[1]}`), crestOf(1), U.goalReplay && hasLn ? h('button', { class: 'rpbtn', title: '골 장면 다시보기', onclick: ev => { ev.stopPropagation(); replay(e); } }, '▶') : null),
@@ -457,7 +485,10 @@ U.showMatch = function (o) {
             z && !og ? h('div', { class: 'fmshot' }, FM.shotPitch(z), h('div', { class: 'fmshr' }, h('div', { class: 'fmgmw' }, FM.goalMouth(z.gy, z.gz), h('div', { class: 'fmxg' }, h('div', null, h('b', null, f2(z.xg || 0)), h('small', null, 'xG')), z.xgot != null ? h('div', null, h('b', null, f2(z.xgot)), h('small', null, 'xGOT')) : null)),
               h('div', { class: 'fmkv' }, ...[['슛 유형', z.type || '-'], ['상황', sitTxt(z)], ['결과', '골']].map(([k2, v2]) => h('div', null, h('span', null, k2), h('b', null, v2)))))) : null)); }
         else if (only) continue;
-        else if (x.k === 'ast') put(x, h('div', { class: 'fmc fmtk' }, head(x, '어시스트', true), plRow(x.e.a, x.s, FM.ic('a')), h('p', { class: 'fmtx' }, FM.pick(K + 'a' + x.m, [`${nm(x.e.a)}의 정확한 패스가 골로 이어졌다.`, `${nm(x.e.a)}이(가) 수비 사이로 찔러 준 공이 결정적이었다.`, `${nm(x.e.a)}의 움직임과 패스 타이밍이 완벽했다.`]))));
+        else if (x.k === 'pkf') { const vic = x.e.p, f = x.f; put(x, h('div', { class: 'fmc fmtk pkf' }, head(x, '페널티킥 선언'), plRow(f, x.s, null), h('p', { class: 'fmtx' }, FM.pick(K + 'pk' + x.m, [`${nm(f)}의 반칙! 박스 안에서 ${josaN(nm(vic), '을', '를')} 넘어뜨렸다. 주심이 페널티 지점을 가리킨다.`, `${nm(f)}의 태클이 늦었다. ${nm(vic)}이(가) 쓰러지고, 페널티킥이 선언된다.`, `박스 안 접촉. ${nm(f)}의 반칙으로 ${tn(1 - x.s)}에 페널티킥이 주어진다.`])))); }
+        else if (x.k === 'inj') { const id = x.e.p, me = id === 'ME', rep = hasLn ? (d.ln[x.s] || []).find(q => !q.start && q.on === x.m) : null;
+          put(x, h('div', { class: 'fmc fmtk inj' }, head(x, `부상 · ${tn(x.s)}`), plRow(id, x.s, FM.ic('inj')), h('p', { class: 'fmtx' }, `${nm(id)}이(가) 쓰러진다. 의료진이 들어가 상태를 살핀다${rep ? ` — 더 뛸 수 없다. ${nm(rep.id)}이(가) 준비한다.` : x.m >= 90 ? ' — 끝까지 버텼지만 경기 뒤 검사가 필요하다.' : '.'}`))); }
+        else if (x.k === 'ast') put(x, h('div', { class: 'fmc fmtk ast' }, head(x, '어시스트'), plRow(x.e.a, x.s, FM.ic('a')), h('p', { class: 'fmtx' }, FM.pick(K + 'a' + x.m, [`${nm(x.e.a)}의 정확한 패스가 골로 이어졌다.`, `${nm(x.e.a)}이(가) 수비 사이로 찔러 준 공이 결정적이었다.`, `${nm(x.e.a)}의 움직임과 패스 타이밍이 완벽했다.`]))));
         else if (x.k === 'y' || x.k === 'r') { const red = x.k === 'r'; put(x, h('div', { class: 'fmc fmtk' }, head(x, red ? (x.e.k === '2' ? '경고 누적 퇴장' : '퇴장') : '경고'), plRow(x.e.p, x.s, FM.ic(red ? (x.e.k === '2' ? '2' : 'r') : 'y')), red ? h('p', { class: 'fmtx' }, `${tn(x.s)}은(는) 남은 시간을 10명으로 싸워야 한다.`) : null)); }
         else if (x.k === 'sub') put(x, h('div', { class: 'fmc fmtk' }, head(x, `교체 · ${tn(x.s)}`), h('div', { class: 'fmsub' }, h('div', null, FM.ic('in'), h('b', null, pname(x.pin, close))), h('div', null, FM.ic('out'), h('span', null, pname(x.pout, close))))));
         else if (x.k === 'var') put(x, h('div', { class: 'fmc fmtk' }, head(x, 'VAR'), h('p', { class: 'fmtx' }, `${nm(x.x.p)}의 골이 취소된다 — ${x.x.why}.`)));
@@ -469,7 +500,7 @@ U.showMatch = function (o) {
         else if (x.k === 'intro') put(x, h('div', { class: 'fmc fmintro' + (x.s != null ? '' : ' n') }, x.s != null ? h('div', { class: 'fmih' }, crestOf(x.s), h('b', null, tn(x.s)), x.tag ? h('span', { class: 'chip' }, x.tag) : null) : h('div', { class: 'fmih' }, h('b', null, x.h)), ...(x.rows || []).map(r => h('p', { class: 'fmtx' }, r))));
         else if (x.k === 'quote') put(x, FM.quote(x.who, x.t));
       }
-      if (emb) { B.append(h('div', { class: 'fmtl' }, ...out)); return; }
+      if (emb) { let pt = -1e9; for (const el of out) { let t0 = +el.dataset.t; if (!(t0 > pt)) t0 = pt + .001; el.dataset.t = String(t0); pt = t0; } B.append(h('div', { class: 'fmtl' }, ...out)); return; }
       B.append(h('div', { class: 'tkbar' }, h('div', { class: 'seg' }, ...[['all', '전체'], ['key', '골만']].map(([k, l]) => h('button', { class: (v.tkF || 'all') === k ? 'on' : '', onclick: () => { v.tkF = k; render(); } }, l))),
         h('div', { class: 'seg' }, ...[['desc', '최신순'], ['asc', '처음부터']].map(([k, l]) => h('button', { class: (v.tkOrd || 'desc') === k ? 'on' : '', onclick: () => { v.tkOrd = k; render(); } }, l)))),
         h('div', { class: 'fmtl' }, ...out),
@@ -553,7 +584,7 @@ U.showMatch = function (o) {
         h('div', { class: 'psr' }, h('span', { class: 'rt big ' + (p.rt >= 8 ? 'r8' : p.rt >= 7 ? 'r7' : p.rt >= 6 ? 'r6' : 'r5') }, (+p.rt).toFixed(1)), h('small', { class: 'mute' }, '평점'))));
       // v77: 평점 이유 — 모든 선수, 바로 보이게 (오른 이유 초록 · 깎인 이유 빨강)
       { const gs = p.s ? [o.gb, o.ga] : [o.ga, o.gb], res = Math.sign(gs[0] - gs[1]), mine = e => e.p === p.id;
-        const cards = { y: d.ev.some(e => mine(e) && e.k === 'y'), r: d.ev.some(e => mine(e) && 'r2'.includes(e.k)), og: d.ev.some(e => mine(e) && e.k === 'o'), pm: d.ev.some(e => mine(e) && e.k === 'pm') };
+        const cards = { y: d.ev.some(e => mine(e) && e.k === 'y'), r: d.ev.some(e => mine(e) && 'r2'.includes(e.k)), og: d.ev.some(e => mine(e) && e.k === 'o'), pm: d.ev.some(e => mine(e) && e.k === 'pm'), pkf: d.ev.filter(e => e.k === 'p' && pkFoul(e) === p.id).length };
         // 내 선수: 커리어 기록(실제 평점 계산 항목)이 있으면 그것으로
         let R0 = null; if (p.id === 'ME' && C.rateParts && s.ss && mdate != null) { const mm = (s.ss.matches || []).find(z => z.d === mdate && z.played && z.st && z.st.min); if (mm) R0 = C.rateParts(mm.pos || s.p.pos, mm.st, Math.sign(mm.gf - mm.ga)); }
         B.append(h('div', { class: 'fmc rwhyb' }, h('div', { class: 'fmct' }, '평점 이유'), U.rateChips(R0 || U.rateWhy(p, res, cards)))); }
@@ -566,7 +597,7 @@ U.showMatch = function (o) {
       if (!p.start) tl.push([p.on, '↑ 교체 투입']);
       if (gk) for (const x of M.shots.filter(z => z.gk === p.id)) tl.push([x.m, x.res === '골' ? '실점' : '선방', x.res === '골']);
       else for (const x of M.shots.filter(z => z.p === p.id)) tl.push([x.m, x.res === '골' ? '골' : x.res === '선방' ? '유효 슈팅' : x.res === '막힘' ? '블록된 슈팅' : x.res === '골대' ? '골대' : '빗나감', x.res === '골']);
-      for (const e of d.ev) { if (e.a === p.id && e.p !== p.id) tl.push([e.m, '도움', true]); if (e.p === p.id && 'yr2'.includes(e.k)) tl.push([e.m, KIND[e.k]]); if (e.p === p.id && e.k === 'o') tl.push([e.m, '자책골']); }
+      for (const e of d.ev) { if (e.a === p.id && e.p !== p.id) tl.push([e.m, '도움', true]); if (e.p === p.id && 'yr2'.includes(e.k)) tl.push([e.m, KIND[e.k]]); if (e.p === p.id && e.k === 'o') tl.push([e.m, '자책골']); if (e.p === p.id && e.k === 'i') tl.push([e.m, '부상']); if (e.k === 'p' && pkFoul(e) === p.id) tl.push([e.m, '페널티킥 허용 (반칙)']); }
       if (p.start && p.off < 90 && !t.r) tl.push([p.off, '↓ 교체 아웃']);
       tl.sort((a, b) => a[0] - b[0]);
       const rows = (pairs) => h('div', { class: 'pskv' }, ...pairs.filter(Boolean).map(([l, val]) => h('div', null, h('span', null, l), h('b', null, val))));
@@ -585,12 +616,14 @@ U.showMatch = function (o) {
       B.append(h('div', { class: 'msec' }, h('h4', null, '신체 능력'), rows([['최고 속도', f1(t.top) + 'km/h'], ['이동 거리', f1(t.km) + 'km'], ['걷기', `${f1(t.walk)}km (${pc(t.walk)}%)`], ['조깅', `${f1(t.jog)}km (${pc(t.jog)}%)`], ['달리기', `${f1(t.run)}km (${pc(t.run)}%)`], ['스프린트', `${Math.round(t.spr * 1000)}m (${pc(t.spr)}%)`], ['스프린트 수', t.sprN]])));
     }
     function playerInfo(id) {
-      const F = G.FC27; let nat = null, age = null;
+      const F = G.FC27; let nat = null, age = null, ovr = null;
+      if (id === 'ME' && s.p) return { nat: s.p.nat, age: s.p.age, ovr: C.ovrOf ? C.ovrOf(s.p) : null }; // v79.8: 내 선수도 나이·국적·OVR
       if (w.ps && w.ps[id]) nat = w.ps[id].nat;
-      for (const cid of [o.a, o.b]) { const c = w.clubs[cid]; if (c && c.sq) { const x = c.sq.find(q => String(q[0]) === id); if (x) { nat = nat || x[5]; age = x[3]; } } }
-      if (/^\d+$/.test(id) && F && F.P[+id]) { nat = nat || F.P[+id][5]; if (age == null) { const bd = F.P[+id][9], md = (ctx && ctx.date) || (w.cal && w.cal.d) || 0; if (bd != null && md) age = Math.floor((md - (C.dayOf ? C.dayOf(2000, 1, 1) : 0) - bd) / 365.25); } }
+      for (const cid of [o.a, o.b]) { const c = w.clubs[cid]; if (c && c.sq) { const x = c.sq.find(q => String(q[0]) === id); if (x) { nat = nat || x[5]; age = x[3]; ovr = x[2]; } } }
+      if (ovr == null) { const e = entMap(w).get(String(id)); if (e) { ovr = e[2]; nat = nat || e[5]; if (age == null) age = e[3]; } }
+      if (/^\d+$/.test(id) && F && F.P[+id]) { nat = nat || F.P[+id][5]; if (ovr == null) ovr = F.P[+id][11]; if (age == null) { const bd = F.P[+id][9], md = (ctx && ctx.date) || (w.cal && w.cal.d) || 0; if (bd != null && md) age = Math.floor((md - (C.dayOf ? C.dayOf(2000, 1, 1) : 0) - bd) / 365.25); } }
       if (o.nat && !nat) nat = null;
-      return { nat, age: age > 14 && age < 46 ? age : null };
+      return { nat, age: age > 14 && age < 46 ? age : null, ovr: ovr || null };
     }
     function highlights(M, p) {
       const all = M.PL[0].concat(M.PL[1]), out = [];
@@ -675,15 +708,18 @@ U.showMatch = function (o) {
         return;
       }
       const lgName = ctx && ctx.lg ? ((w.lg[ctx.lg] || {}).name || '') : null;
-      const list = cached.filter(m => (!v.hfL || !lgName || String(m.comp).indexOf(lgName) === 0) && (!v.hfH || m.a === o.a));
-      let wa = 0, dr = 0, wb = 0;
-      for (const m of list) { const ha = m.a === o.a, ga = ha ? m.ga : m.gb, gb = ha ? m.gb : m.ga; if (ga > gb || (ga === gb && m.pw === o.a)) wa++; else if (gb > ga || (ga === gb && m.pw === o.b)) wb++; else dr++; }
+      const list = cached.filter(m => (mdate == null || m.dt == null || m.dt <= mdate) && (!v.hfL || !lgName || String(m.comp).indexOf(lgName) === 0) && (!v.hfH || m.a === o.a)).sort((x, y) => (y.dt || 0) - (x.dt || 0)); // v79.8: 이 경기까지의 역대 전적 · 최근 경기부터
+      let wa = 0, dr = 0, wb = 0, gfA = 0, gfB = 0;
+      for (const m of list) { const ha = m.a === o.a, ga = ha ? m.ga : m.gb, gb = ha ? m.gb : m.ga; gfA += ga; gfB += gb; if (ga > gb || (ga === gb && m.pw === o.a)) wa++; else if (gb > ga || (ga === gb && m.pw === o.b)) wb++; else dr++; }
       const pill = (n, c, t) => h('div', { class: 'fmh2p' }, h('b', { style: c ? { background: c, color: U.lum(c) > .6 ? '#111' : '#fff' } : null }, n), h('small', null, t));
       const tot = Math.max(1, wa + dr + wb);
       const chip = (k, lab, ic) => h('button', { class: v[k] ? 'on' : '', onclick: () => { v[k] = !v[k]; render(); } }, ic, lab);
-      B.append(h('div', { class: 'fmc' }, h('div', { class: 'fmh2' }, pill(wa, col[0], tname(0) + ' 승'), pill(dr, '#8a8f98', '무승부'), pill(wb, col[1], tname(1) + ' 승')),
+      const seas = [...new Set(list.map(m => m.lb).filter(x => x && x !== 'live'))], frm = list.slice(0, 5).map(m => { const ha = m.a === o.a, ga = ha ? m.ga : m.gb, gb = ha ? m.gb : m.ga; return ga > gb || (ga === gb && m.pw === o.a) ? 'W' : gb > ga || (ga === gb && m.pw === o.b) ? 'L' : 'D'; });
+      B.append(h('div', { class: 'fmc' }, h('div', { class: 'fmct c' }, `역대 전적 · ${list.length}경기`), h('div', { class: 'mute', style: { fontSize: '11.5px', textAlign: 'center', margin: '-4px 0 8px' } }, `게임 안 기록 ${seas.length + (list.some(m => m.lb === 'live') ? 1 : 0)}시즌 · 득점 ${tname(0)} ${gfA} : ${gfB} ${tname(1)}`), h('div', { class: 'fmh2' }, pill(wa, col[0], tname(0) + ' 승'), pill(dr, '#8a8f98', '무승부'), pill(wb, col[1], tname(1) + ' 승')),
         h('div', { class: 'fmh2bar' }, h('i', { style: { width: wa / tot * 100 + '%', background: col[0] } }), h('i', { style: { width: dr / tot * 100 + '%', background: '#8a8f98' } }), h('i', { style: { width: wb / tot * 100 + '%', background: col[1] } })),
         h('div', { class: 'fmchips plain' }, lgName ? chip('hfL', '리그', null) : null, chip('hfH', tname(0) + ' 홈', crestOf(0))),
+        frm.length ? h('div', { class: 'fmh2f' }, h('span', { class: 'mute' }, `최근 ${frm.length}경기 (${tname(0)} 기준)`), ...frm.map(x => h('b', { class: 'fmfr ' + x }, x === 'W' ? '승' : x === 'L' ? '패' : '무'))) : null,
+        list.length ? h('div', { class: 'fmct c sub', style: { marginTop: '6px' } }, '최근 경기부터') : null,
         !list.length ? h('div', { class: 'mute', style: { fontSize: '13px', padding: '8px 0' } }, '조건에 맞는 맞대결 기록이 없습니다.') : null,
         ...list.map(m => { const nmA = m.nat ? C.natName(m.a) : (w.clubs[m.a] || {}).short || (w.clubs[m.a] || {}).name || m.a, nmB = m.nat ? C.natName(m.b) : (w.clubs[m.b] || {}).short || (w.clubs[m.b] || {}).name || m.b, cr = id => m.nat ? U.natCrest(id, 22) : crest(w.clubs[id] || null, 22);
           return h('div', { class: 'fmh2r' + (m.open && !m.self ? ' click' : '') + (m.self ? ' self' : ''), onclick: m.open && !m.self ? () => m.open() : null }, h('div', { class: 'fmh2d' }, h('span', null, m.dt != null ? C.fmtDateY(m.dt) : m.lb), h('span', { class: 'fmtag' }, m.comp)),
@@ -709,7 +745,7 @@ U.showMatch = function (o) {
     }
     async function h2hScan(A, Bb, nat) {
       const out = [];
-      const labels = ['live'].concat((w.mxKeys || []).slice().reverse()).slice(0, 16);
+      const labels = ['live'].concat((w.mxKeys || []).slice().reverse()).slice(0, 40); // v79.8: 저장된 모든 시즌 (최대 40)
       for (const lb of labels) {
         let st = null;
         try { st = lb === 'live' ? U.liveSt() : (U.mxCached(lb) || await U.getMx(lb)); } catch (e) { st = null; }
@@ -729,11 +765,13 @@ U.showMatch = function (o) {
     }
     function sameM(a, b, ga, gb, dt) { return a === o.a && b === o.b && ga === o.ga && gb === o.gb && (!ctx || ctx.date == null || dt === ctx.date); }
     // v79.4: 실시간 티커(중계 팝업)용 — 팝업 없이 티커 장면만 만들어 돌려준다
-    if (o._embed) { const Bx = h('div'); tickerTab(Bx, true); return Bx; }
+    if (o._embed === 'lineup' || o._embed === 'h2h') { const Bx = h('div', { class: 'mbody' }); try { if (o._embed === 'lineup') lineupTab(Bx); else h2hTab(Bx); } catch (e) { console.error(e); } return Bx; } // v79.8: 실시간 중계 안의 탭
+    if (o._embed && o._embed !== 'full') { const Bx = h('div'); tickerTab(Bx, true); return Bx; }
     const wrap = h('div', null, tabs, body);
     render();
     return [head, wrap];
   };
+  if (o._embed === 'full') return build(o._close || (() => {}));
   if (o._embed) return build(() => {});
   U.overlay(build, { cls: 'mpop', clickClose: true, reopen: o._re || (o._re = () => U.showMatch(o)), theme: U.compTheme ? U.compTheme(o.title, (o.ctx && (o.ctx.key || o.ctx.stage)) || (o.nat ? 'A매치' : '')) : null });
 };
@@ -767,6 +805,7 @@ U.rateWhy = function (p, res, cards) {
   if (cards && cards.y) add(dn, 2, '경고');
   if (cards && cards.og) add(dn, 8, '자책골');
   if (cards && cards.pm) add(dn, 6, 'PK 실축');
+  if (cards && cards.pkf) add(dn, 7, cards.pkf > 1 ? `실점 빌미 제공 (PK 허용 ${cards.pkf}회)` : '실점 빌미 제공 (PK 허용)');
   if (res > 0 && p.min >= 45) add(up, 1.2, '팀 승리');
   if (res < 0 && p.min >= 45) add(dn, 1.2, '팀 패배');
   if (p.min < 30 && !t.g && !t.a) add(dn, .5, `짧은 출전 (${p.min}분)`);

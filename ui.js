@@ -546,6 +546,11 @@ function repairSave(o) {
   if (o.w && C.crInit && !o.w.cr) C.crInit(o.w); // 세계 구단 랭킹 (v37)
   if (o.w && C.legSeed && !o.w.legPre) { C.legSeed(o.w); if (C.legAll && o.ds !== 'tm') C.legAll(o.w); } // 구단 레전드 (v37) · TFMKT는 실제 기록을 불러올 때마다 다시 만든다 (저장 안 함)
   // 난이도는 커리어별. 예전 저장은 당시 설정값을 새 난이도로 옮기고, 재능 한계가 없으면 성장 한계 기준으로 만든다
+  // v79.8: 여름에 끝난 국가대표 대회 우승이 기록에서 빠진 저장 — 시즌 기록의 대회 결과(우승)·이번 대회 출전 기록으로 되살린다
+  if (o.p && o.mode !== 'world' && C.ntTrophy) try {
+    for (const r of o.hist || []) if (r.tourn && r.tourn.won && !(r.trophies || []).some(x => x.k === 'nt' && x.t === r.tourn.name)) { const t = { t: r.tourn.name, k: 'nt', club: C.natName(o.p.nat), y: String((r.tourn.name.match(/\d{4}/) || [])[0] || r.y) }; (r.trophies = r.trophies || []).push(t); if (!(o.trophies || []).some(x => x.k === 'nt' && x.t === t.t)) (o.trophies = o.trophies || []).push(t); }
+    const ss = o.ss; if (ss && o.w && o.w.intl) for (const yy in o.w.intl) for (const T of o.w.intl[yy]) if (T.w === o.p.nat && (ss.tmatches || []).some(m => m.compName === T.n && m.played)) C.ntTrophy(o, { t: T.n, k: 'nt', club: C.natName(o.p.nat), y: String(T.y) });
+  } catch (e) { console.error(e); }
   if (!o.diff) o.diff = C.diffKey(C.cfg.difficulty);
   C.curDiff = o.diff;
   if (o.p && o.p.hid && !o.p.hid.cap && o.mode !== 'world') { const ov = C.ovrOf(o.p); o.p.hid.cap = Math.min(97, Math.max(o.p.hid.pot || ov, ov) + 2); }

@@ -36,10 +36,10 @@ FM.ic = (k, n, t) => {
 FM.av = function (o) {
   const sz = o.size || 48, img = o.me && U.myPhotoImg ? U.myPhotoImg() : null;
   const face = h('div', { class: 'fmav-c', style: { width: sz + 'px', height: sz + 'px', background: o.col || '#888', color: ink(o.col || '#888'), fontSize: Math.round(sz * (o.lab != null && String(o.lab).length >= 3 ? .28 : .34)) + 'px' } },
-    img && img.src ? h('img', { src: img.src, alt: '' }) : o.lab != null ? o.lab : FM.ini(o.name)); // v78: 경기 화면은 포지션 표기
+    img && img.src ? h('img', { src: img.src, alt: '' }) : o.lab != null ? (o.ovr ? h('span', { class: 'fmlab2' }, h('span', null, o.lab), h('small', { class: 'fmovr' }, String(o.ovr))) : o.lab) : FM.ini(o.name)); // v78: 경기 화면은 포지션 표기 · v79.8: 그 아래 작게 OVR
   const fl = o.nat && U.flag ? h('span', { class: 'fmfl' }, U.flag(o.nat, Math.round(sz * .32))) : null;
   return h('div', { class: 'fmav' + (o.me ? ' me' : ''), style: { width: sz + 'px', height: sz + 'px' }, onclick: o.onclick || null },
-    face, o.rt ? FM.rt(o.rt, 'on') : null, fl, o.ev && o.ev.length ? h('span', { class: 'fmev' }, ...o.ev.filter(Boolean)) : null);
+    face, o.rt ? FM.rt(o.rt, 'on') : null, fl, o.ovr && img && img.src ? h('span', { class: 'fmovb' }, String(o.ovr)) : null, o.ev && o.ev.length ? h('span', { class: 'fmev' }, ...o.ev.filter(Boolean)) : null);
 };
 FM.card = (title, ...kids) => h('div', { class: 'fmc' }, title ? h('div', { class: 'fmct' }, title) : null, ...kids.filter(x => x != null));
 FM.roleName = pos => { const r = (C.ROLE || {})[pos] || pos; return r === 'GK' ? '골키퍼' : ['CB', 'FB', 'WB'].includes(r) ? '수비수' : ['DM', 'CM', 'AM'].includes(r) ? '미드필더' : ['W', 'ST'].includes(r) ? '공격수' : (pos || ''); };

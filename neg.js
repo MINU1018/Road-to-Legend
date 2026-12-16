@@ -134,7 +134,7 @@ TX.cost = function (S, o, t) {
 };
 // ---------- 구단의 허용치 (재정·스쿼드·나를 원하는 정도·인내심) ----------
 TX.negInit = function (S, o) {
-  if (o.ng2 && o.ng2.v === 79) return o.ng2;
+  if (o.ng2 && o.ng2.v === 80) return o.ng2;
   const c = S.w.clubs[o.club] || {}, ng = C.WC.negInit(S, o), ag = C.WC.agA ? (C.WC.agA(S, 'neg') + C.WC.agA(S, 'rel')) / 2 : 0;
   const head = (ng.max / Math.max(1, ng.w0) - 1) * 100 + ((c.str || 70) >= 80 ? 0 : 3);
   const fin = clamp(((c.cash || 0) / Math.max(1, (c.rev || 1) * .25) - 1) * 4, -6, 6);
@@ -156,7 +156,17 @@ TX.negInit = function (S, o) {
   { const hot = TX.st(S).deals.filter(x => x !== o && !x.dead && !x.done && x.type !== 'loan' && x.type !== 'renew').length; lev += Math.min(4, hot) * (o.type === 'renew' ? 1.6 : .8); }
   lev = clamp(lev, -3, 12);
   const parts = { head, fin, need, want, ag: agB, lev };
-  return (o.ng2 = { v: 79, w0: ng.w0, r0: ng.r0, head, parts, P: head + 2 + fin + need + want + agB + lev, pat, pat0: pat, locks, n: 0, hist: [], base: cp(TX.defTerms(S, o)), club: null, mine: null });
+  const base = cp(TX.defTerms(S, o));
+  // v79.8: 구단이 정말 중요하게 여기는 조건만 자물쇠 (노랑 = 제한적 협상, 빨강 = 협상 불가) — 대신 다른 조건으로 보상해 준다
+  const clk = {}, rs = ROLES(), gk = S.p.pos === 'GK', dfn = ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(S.p.pos);
+  if (o.type !== 'loan') {
+    if (fin <= -2.5) { clk.wage = 2; base.rise = Math.max(base.rise || 0, S.p.age <= 26 ? 8 : 5); if (!gk) base.goal = r100((base.goal || 0) * 1.5); if (gk || dfn) base.csb = r100((base.csb || 0) * 1.5); } // 돈이 없는 구단: 주급은 못 올리는 대신 매년 인상·성과급
+    else if (need >= 2.5 && rs.indexOf(base.role) >= rs.indexOf('starter')) { clk.role = 2; clk.wage = 1; if (!gk) base.goal = r100((base.goal || 0) * 1.35); if (gk || dfn) base.csb = r100((base.csb || 0) * 1.35); base.app = r100((base.app || 0) * 1.2); } // 꼭 필요한 선수: 출전 시간은 확실히 보장, 주급은 제한적으로 · 활약하면 보너스
+    else if (fin < 0 && R() < .5) clk.wage = 1;
+    if (locks.boMin) clk.bo = 1; if (locks.capt) clk.capt = 2; if (locks.num) clk.num = 2;
+    if (S.p.age <= 22 && base.optExt && Object.keys(clk).length < 3) clk.optExt = 1;
+  }
+  return (o.ng2 = { v: 80, w0: ng.w0, r0: ng.r0, head, parts, P: head + 2 + fin + need + want + agB + lev, pat, pat0: pat, locks, clk, n: 0, hist: [], base, club: null, mine: null, myLk: {} });
 };
 // v59: 다른 구단도 나를 노리면 뺏기기 싫어서 더 허용한다
 NEG.rivals = (S, o) => TX.st(S).deals.filter(x => x !== o && !x.done && !x.dead && !x.at && x.type !== 'loan' && x.type !== 'renew' && x.cs && x.cs.st !== 'no').length;
@@ -179,8 +189,19 @@ function shave(S, o, t, k, lo, goal) {
   setv(t, k, a); return true;
 }
 // 조건 제시 → { ok } | { counter, why, ch:[바뀐 항목], keep:[받아들인 항목] } | { gone, why } | { no, why }
-TX.ask2 = function (S, o, t) {
-  const ng = TX.negInit(S, o);
+// v79.8: 출전 시간 약속의 상한 — 같은 포지션 선수층에서 내 순위로 정한다 (돈을 깎는다고 올려 주지 않는다)
+NEG.roleCap = function (S, o) {
+  const c = S.w.clubs[o.club] || {}, rs = ROLES(), B = TX.negInit(S, o).base, slot = C.SLOT[S.p.pos], n = C.SLOTN[slot] || 1, me = C.ovrOf(S.p);
+  const oth = (c.sq || []).filter(e => C.SLOT[e[1]] === slot && !(o.type === 'renew' && false)).map(e => e[2]).sort((a, b) => b - a);
+  const above = oth.filter(v => v > me + 1).length, top = oth[0] || 0;
+  const ex = above < n ? (me >= top + 3 || (above === 0 && n === 1 && me >= top)) ? 'key' : 'starter' : above < n * 2 ? 'rotation' : above < n * 3 ? 'backup' : 'reserve';
+  return rs[Math.max(rs.indexOf(B.role), rs.indexOf(ex))];
+};
+// v79.8: 자물쇠 — 내가 건 고정 조건의 무게 (빨강 2 · 노랑 1). 허용치를 넘기면 구단이 불쾌해한다
+NEG.lkBudget = (S, o) => { const ng = TX.negInit(S, o); return 2 + ((ng.parts && ng.parts.lev) >= 4 ? 1 : 0) + ((ng.parts && ng.parts.ag) >= 3 ? 1 : 0); };
+NEG.lkScore = lk => Object.values(lk || {}).reduce((a, v) => a + (v === 2 ? 2 : v === 1 ? 1 : 0), 0);
+TX.ask2 = function (S, o, t, myLk) {
+  const ng = TX.negInit(S, o); if (myLk) ng.myLk = Object.assign({}, myLk);
   if (o.negRes === 'deal') return { no: 1, why: '이미 합의한 계약입니다. 조건을 바꿀 수 없습니다.' };
   if (ng.locks.num && t.num && t.num !== ng.base.num) return { no: 1, why: '원하는 등번호는 이미 주인이 있다고 합니다.' };
   if (ng.locks.capt && t.capt) return { no: 1, why: '주장단은 이미 정해져 있다고 합니다.' };
@@ -188,18 +209,32 @@ TX.ask2 = function (S, o, t) {
   if (o.type !== 'loan' && t.wage < ng.base.wage * .5) return { no: 1, why: '주급이 너무 낮습니다.' };
   if (o.type === 'loan' && (t.lw || 0) < 100 && TX.loanParent && !TX.loanParent(S, o, t)) return { no: 1, why: `${cname(S, S.car.club)}이(가) 남은 주급(${100 - t.lw}%)까지 낼 수는 없다고 합니다. 임대 구단 부담을 올리거나 직접 주급을 낮추세요.` };
   if (ng.pat <= 0) return { gone: 1, why: '구단이 더 이상 협상하지 않습니다.' };
+  { const rs0 = ROLES(), B0 = ng.base, L0 = k => (NEG.LBL[k] || [k, k])[1];
+    if (o.type !== 'loan' && Math.abs(rs0.indexOf(t.role) - rs0.indexOf(B0.role)) > 1) return { no: 1, why: `합의된 출전 시간은 구단 제안(${C.ROLELABEL[B0.role] || B0.role})에서 한 단계까지만 바꿀 수 있습니다.` };
+    // 구단 빨간 자물쇠: 구단에 더 부담이 되는 쪽으로는 바꿀 수 없다
+    for (const k in ng.clk || {}) if (ng.clk[k] === 2 && !same(t[k], B0[k])) { const t0 = cp(t); t0[k] = cp(B0[k]); if (k === 'role' ? rs0.indexOf(t.role) > rs0.indexOf(B0.role) : NEG.rel(S, o, t) > NEG.rel(S, o, t0) + .05) return { no: 1, why: `${L0(k)}은(는) 구단이 협상 불가(빨간 자물쇠)로 못 박은 조건입니다.` }; }
+    // 내 빨간 자물쇠가 구단 빨간 자물쇠와 부딪히면 합의 불가
+    for (const k in ng.myLk || {}) if (ng.myLk[k] === 2 && (ng.clk || {})[k] === 2 && !same(t[k], B0[k])) return { no: 1, why: `${L0(k)}은(는) 양쪽 모두 협상 불가로 걸어 합의할 수 없습니다.` }; }
   ng.n++;
   const B = ng.base, prev = ng.club || B, prevMine = ng.mine;
   // 내가 이번에 고집한 항목: 구단의 직전 안과 다르게 낸 항목. 직전 내 요구와도 같다면(재차 요구) '강경'
   const focus = NEG.diff(prev, t).filter(k => k !== 'num'), firm = prevMine ? focus.filter(k => same(prevMine[k], t[k])) : [];
   if (firm.length) ng.firmN = (ng.firmN || 0) + 1; // 같은 요구를 다시 내면 구단도 조금씩 물러선다
-  const D = NEG.rel(S, o, t), P = NEG.tol(S, o) + Math.min(5, (ng.firmN || 0) * 1.6);
+  const lkOver = Math.max(0, NEG.lkScore(ng.myLk) - NEG.lkBudget(S, o)); // 자물쇠를 남발하면 허용치가 줄고 인내심이 더 깎인다
+  const D = NEG.rel(S, o, t), P = NEG.tol(S, o) + Math.min(5, (ng.firmN || 0) * 1.6) - lkOver * 2.5;
+  // 출전 시간: 상한을 넘으면 다른 조건과 상관없이 그 자리에서 구단 안으로 (돈과 맞바꾸지 않는다)
+  const capR = o.type === 'loan' ? null : NEG.roleCap(S, o), rsX = ROLES(), roleX = capR && rsX.indexOf(t.role) > rsX.indexOf(capR);
+  // 구단 노란 자물쇠: 구단 안에서 10%(단계 항목은 1단계)까지만
+  const yel = []; for (const k in ng.clk || {}) if (ng.clk[k] === 1) { const a = val(t, k), b = val(ng.base, k); if (typeof a === 'number' && typeof b === 'number' && b > 0 && a > b * 1.1 + 1) yel.push(k); }
   ng.mine = cp(t); ng.hist.push({ t: cp(t), D: Math.round(D * 10) / 10 });
-  if (D <= Math.max(1, P * .55) || R() < sig((P - D) / 1.6)) { TX.applyTerms(S, o, t); o.negRes = 'deal'; return { ok: 1, why: D <= .3 ? '구단 기본안보다 부담이 크지 않아 바로 받아들였습니다.' : '구단이 조건을 받아들였습니다.' }; }
-  ng.pat = Math.max(ng.n <= 1 ? 15 : 0, ng.pat - clamp(4 + Math.max(0, D - P) * .9 + rnd(0, 4) - firm.length * 1.5, 3, 35));
+  if (!roleX && !yel.length && (D <= Math.max(1, P * .55) || R() < sig((P - D) / 1.6))) { TX.applyTerms(S, o, t); o.negRes = 'deal'; o.lk = { me: cp(ng.myLk || {}), club: cp(ng.clk || {}) }; return { ok: 1, why: D <= .3 ? '구단 기본안보다 부담이 크지 않아 바로 받아들였습니다.' : '구단이 조건을 받아들였습니다.' }; }
+  ng.pat = Math.max(ng.n <= 1 ? 15 : 0, ng.pat - clamp(4 + Math.max(0, D - P) * .9 + rnd(0, 4) - firm.length * 1.5 + lkOver * 4, 3, 40));
   if (ng.pat <= 0) { o.withdrawn = true; o.negRes = 'gone'; o.dead = 1; o.why = '개인 협상 결렬'; TX.st(S).ban[o.club] = today(S) + Math.round(rnd(14, 28)); return { gone: 1, why: '요구가 너무 높다며 구단이 협상을 접었습니다. 한동안 이 구단과는 협상할 수 없습니다.' }; }
   // 수정안: ① 내가 고집하지 않은 항목부터 깎거나 빼고(맞바꿈) ② 그래도 넘치면 고집한 항목은 직전 안과 중간으로 ③ 마지막으로 주급
   const cnt = cp(t), goal = P - .4, rs = ROLES(), keepF = new Set(firm.length ? firm : focus.slice(0, 2));
+  if (roleX) cnt.role = capR; for (const k of yel) setv(cnt, k, r100(val(ng.base, k) * 1.1));
+  const myR = new Set(Object.keys(ng.myLk || {}).filter(k => ng.myLk[k] === 2)), myY = new Set(Object.keys(ng.myLk || {}).filter(k => ng.myLk[k] === 1));
+  for (const k of myR) keepF.add(k); for (const k of myY) keepF.add(k);
   const over = () => NEG.rel(S, o, cnt) > goal;
   for (const k of CUT) { if (!over()) break; if (keepF.has(k) || k === 'wage' || k === 'role') continue;
     if (k === 'buy') { if (cnt.buy === 2) cnt.buy = 1; continue; }
@@ -210,20 +245,24 @@ TX.ask2 = function (S, o, t) {
     if (k === 'autoApps' && cnt.autoApps) { cnt.autoApps = 0; continue; }
     if ((k === 'relF' || k === 'npF') && cnt[k]) { cnt[k] = 0; continue; } }
   // 고집한 항목은 중간에서 만나기 (강경하면 그대로 두고 다른 데서 더 깎았으니 여기선 건너뜀)
-  for (const k of focus) { if (!over()) break; if (firm.includes(k) && k !== 'wage' && k !== 'role') continue;
+  for (const k of focus) { if (!over()) break; if (myR.has(k) || (firm.includes(k) && k !== 'wage' && k !== 'role')) continue;
     if (k === 'role') { if (rs.indexOf(cnt.role) > rs.indexOf(ng.r0) + 1) cnt.role = rs[rs.indexOf(ng.r0) + 1]; continue; }
     if (k === 'years') { if (S.p.age >= 30 && cnt.years > 2) cnt.years = 2; continue; }
     const a = val(cnt, k), b = val(prev, k); if (typeof a === 'number' && a > b) { setv(cnt, k, Math.round((a + b) / 2 / 100) * 100); continue; }
     if (typeof cnt[k] === 'number' && !['years', 'num', 'optExt', 'capt'].includes(k)) continue;
     if (!same(cnt[k], prev[k]) && k !== 'num') cnt[k] = cp(prev[k]); }
   if (over() && o.type === 'loan' && cnt.lw > B.lw) shave(S, o, cnt, 'lw', B.lw, goal);
-  if (over() && cnt.wage > B.wage) { if (firm.includes('wage')) { const pw = Math.max(B.wage, prev.wage || B.wage); cnt.wage = Math.max(pw, r100((pw + t.wage) / 2)); } else shave(S, o, cnt, 'wage', B.wage, goal); }
+  // 내 노란 자물쇠: 그래도 넘치면 내 요구와 구단 안의 중간까지만 물러선다
+  for (const k of myY) { if (!over()) break; const a = val(cnt, k), b = val(prev, k); if (typeof a === 'number' && a > b && k !== 'wage') setv(cnt, k, r100((a + b) / 2)); }
+  if (over() && myR.has('wage')) { ng.pat = Math.max(0, ng.pat - 6); return { no: 1, why: `고정한 주급(빨간 자물쇠)으로는 합의할 수 없다고 합니다. 다른 조건을 낮추거나 자물쇠를 푸세요.${lkOver ? ' 조건을 너무 많이 못 박아 구단이 불편해합니다.' : ''}` }; }
+  if (over() && cnt.wage > B.wage) { if (firm.includes('wage') || myY.has('wage')) { const pw = Math.max(B.wage, prev.wage || B.wage); cnt.wage = Math.max(pw, r100((pw + t.wage) / 2)); } else shave(S, o, cnt, 'wage', B.wage, goal); }
   if (over() && S.p.age >= 30 && cnt.years > 2) cnt.years = 2;
   const ch = NEG.diff(t, cnt);
   if (!ch.length) { if (cnt.wage > B.wage) cnt.wage = Math.max(B.wage, r100(cnt.wage * .97)); else for (const k of EURK) if (val(cnt, k) > 0) { setv(cnt, k, r100(val(cnt, k) * .8)); break; } ch.push(...NEG.diff(t, cnt)); }
   o.cnt2 = cnt; ng.club = cp(cnt); ng.ch = ch;
   const kept = focus.filter(k => !ch.includes(k)), L = k => (NEG.LBL[k] || [k, k])[1];
-  const why = kept.length ? `${kept.slice(0, 3).map(L).join(', ')}은(는) 받아들이는 대신 ${ch.slice(0, 4).map(L).join(', ')}을(를) 조정하자고 합니다` : D - P > 12 ? `요구가 구단 생각과 차이가 큽니다 — 조정: ${ch.slice(0, 5).map(L).join(', ')}` : `조금만 조정하면 합의할 수 있다고 합니다 — 조정: ${ch.slice(0, 5).map(L).join(', ')}`;
+  const pre = (roleX ? `출전 시간 약속은 지금 선수층으로 ${C.ROLELABEL[capR] || capR}까지만 가능하다고 합니다 (돈과 맞바꾸지 않음). ` : '') + (yel.length ? `${yel.map(L).join(', ')}은(는) 구단이 제한적으로만 협상(노란 자물쇠)합니다. ` : '') + (lkOver ? '조건을 너무 많이 못 박아 구단이 불편해합니다. ' : '');
+  const why = pre + (kept.length ? `${kept.slice(0, 3).map(L).join(', ')}은(는) 받아들이는 대신 ${ch.slice(0, 4).map(L).join(', ')}을(를) 조정하자고 합니다` : D - P > 12 ? `요구가 구단 생각과 차이가 큽니다 — 조정: ${ch.slice(0, 5).map(L).join(', ')}` : `조금만 조정하면 합의할 수 있다고 합니다 — 조정: ${ch.slice(0, 5).map(L).join(', ')}`);
   return { counter: cnt, ch, keep: kept, why };
 };
 TX.applyTerms = function (S, o, t) {

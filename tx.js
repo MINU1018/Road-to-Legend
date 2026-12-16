@@ -134,6 +134,23 @@ TX.clubRound = function (S, o) {
   if (o.fee >= cs.ask) { cs.st = 'ok'; o.acc = true; return 'ok'; }
   return 'talk';
 };
+// v79.8: 재제의 — 거절당한 제의를 관심이 큰 구단이 다시 낸다 (한 거래에 최대 두 번)
+TX.planRebid = function (S, o, d) {
+  if (!o || o.type === 'loan' || o.type === 'renew' || o.free || o.pre || (o.rbN || 0) >= 2) return;
+  const role = (S.ss && S.ss.role) || S.lastRole, pros = S.p.age <= 21 && C.potEstimate && C.potEstimate(S.p).est - C.ovrOf(S.p) >= 5;
+  if (!(['key', 'starter'].includes(role) || pros)) return; // 로테이션·백업·명단 외 선수에게는 다시 오지 않는다
+  const c = S.w.clubs[o.club], cur = S.w.clubs[S.car.club], v = TX.val(S);
+  const hi = o.hot || (o.fee || 0) >= v * .9 || (c && cur && c.str >= cur.str + 2);
+  if (!hi || R() > (o.hot ? .85 : .6)) return;
+  o.rbD = d + 3 + Math.floor(R() * 6); o.exp = Math.max(o.exp || 0, o.rbD + 2);
+};
+TX.rebid = function (S, o) {
+  const cs = o.cs, c = S.w.clubs[o.club]; o.rbD = 0; if (!cs || !c) return null;
+  const cap = Math.round(Math.max(cs.max || 0, o.fee) * (1.08 + R() * .12) / 1e5) * 1e5, want = Math.round(Math.max(o.fee * (1.08 + R() * .1), (cs.ask || o.fee) * (.95 + R() * .12)) / 1e5) * 1e5, nb = Math.min(cap, want);
+  if (nb <= o.fee) return null;
+  o.rbN = (o.rbN || 0) + 1; o.fee = nb; cs.max = Math.max(cs.max || 0, cap); cs.st = 'talk'; cs.n = Math.max(0, (cs.n || 0) - 2); cs.bids.push(nb); o.acc = false; o.nx = today(S) + 1; o.exp = Math.max(o.exp || 0, today(S) + 14); o.rebid = 1;
+  return `${cname(S, o.club)}이(가) 거절에도 물러서지 않고 다시 제의했습니다 — 이적료 ${C.fmtEUR(nb)} (이적센터)`;
+};
 // 여름 결정 화면처럼 기다릴 수 없을 때: 몇 차례를 한 번에
 TX.clubSettle = function (S, o) { TX.initClub(S, o); let g = 0; while (o.cs.st === 'talk' && g++ < 4) TX.clubRound(S, o); maybeDefend(S, o); return o.cs.st; };
 // 이적 요청서 · 언론 플레이 (구단이 거절했을 때, 거래마다 한 번씩)
@@ -287,7 +304,9 @@ TX.day = function (S, d) {
   for (const o of X.deals) if (o.at && !o.done && !o.dead && d >= o.at) { o.at = 0; o.d0 = d; o.exp = d + 21; out.push(o.type === 'loan' ? `${cname(S, o.club)}에서 임대 제의가 왔습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다 (이적센터)`); }
   for (const o of X.deals) { if (o.done || o.dead || o.at || o.type === 'renew') continue;
     if (o.cs && o.cs.st === 'talk' && d >= (o.nx || 0)) { const r = TX.clubRound(S, o); o.nx = d + 1 + Math.floor(R() * 3); maybeDefend(S, o);
-      if (r === 'ok') out.push(`${cname(S, o.club)}와 내 구단이 이적료에 합의했습니다 — 개인 협상을 할 수 있습니다`); else if (r === 'no') out.push(`내 구단이 ${cname(S, o.club)}의 제의를 거절했습니다`); }
+      if (r === 'ok') out.push(`${cname(S, o.club)}와 내 구단이 이적료에 합의했습니다 — 개인 협상을 할 수 있습니다`); else if (r === 'no') { out.push(`내 구단이 ${cname(S, o.club)}의 제의를 거절했습니다`); TX.planRebid(S, o, d); } }
+    // v79.8: 관심이 큰 구단은 거절당해도 며칠 뒤 더 높은 금액으로 다시 제의한다 (유망주·주전·핵심 선수일 때만)
+    if (o.rbD && d >= o.rbD && o.cs && o.cs.st === 'no' && !o.stg) { const t2 = TX.rebid(S, o); if (t2) out.push(t2); }
     if (o.stg) continue;
     if (tw && d >= tw.d1 && !o.pre) { o.dead = 1; o.why = '이적시장 마감'; }
     if (o.exp && d > o.exp && !o.done) { o.dead = 1; o.why = '답이 없어 제의가 사라졌다'; } }

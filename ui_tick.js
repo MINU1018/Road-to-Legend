@@ -10,9 +10,9 @@ const pickR = (r, arr) => arr[Math.floor(r() * arr.length) % arr.length];
 U.tkShot2 = function (z, nm, tn, K) {
   const r = C.seeded('t2|' + K + z.m + '|' + z.p), p = nm(z.p), far = z.dx >= 18, hd = z.type === '헤더';
   const what = hd ? '헤더' : far ? '중거리 슈팅' : '슈팅';
-  if (z.res === '막힘') return pickR(r, [`${p}의 ${what}, 수비 몸에 맞고 굴절된다.`, `${p}이(가) 때려 보지만 수비가 몸으로 막아선다.`, `${p}의 ${what}이 수비벽에 걸린다.`]);
-  if (z.res === '선방') return pickR(r, [`${p}의 ${what}, 골키퍼가 안정적으로 잡아낸다.`, `${p}의 ${what}이 골문으로 향했지만 골키퍼 정면.`, `${p}이(가) 골문을 노렸지만 골키퍼가 쳐낸다.`]);
-  return pickR(r, [`${p}의 ${what}이 ${far ? '크로스바 위로 넘어간다' : '골대 옆으로 벗어난다'}.`, `${p}, ${hd ? '헤더가 빗나간다' : '슈팅이 골문을 외면한다'}.`, `${p}의 ${what}. 방향이 아쉽다.`, `${tn(z.s)}의 공격 마무리, ${p}의 ${what}은 빗나간다.`]);
+  if (z.res === '막힘') return pickR(r, [`${p}의 ${what}, 수비 몸에 맞고 굴절된다.`, `${p}이(가) 때려 보지만 수비가 몸으로 막아선다.`, `${p}의 ${josa(what, '이', '가')} 수비벽에 걸린다.`]);
+  if (z.res === '선방') return pickR(r, [`${p}의 ${what}, 골키퍼가 안정적으로 잡아낸다.`, `${p}의 ${josa(what, '이', '가')} 골문으로 향했지만 골키퍼 정면.`, `${p}이(가) 골문을 노렸지만 골키퍼가 쳐낸다.`]);
+  return pickR(r, [`${p}의 ${josa(what, '이', '가')} ${far ? '크로스바 위로 넘어간다' : '골대 옆으로 벗어난다'}.`, `${p}, ${hd ? '헤더가 빗나간다' : '슈팅이 골문을 외면한다'}.`, `${p}의 ${what}. 방향이 아쉽다.`, `${tn(z.s)}의 공격 마무리, ${p}의 ${what}은 빗나간다.`]);
 };
 
 // 리그 순위·최근 5경기 (이 경기 전 기준)
@@ -47,10 +47,11 @@ function keyMan(S, d, sd, nm, club, mdate) {
   const F = G.FC27, P = club ? seasonOf(S, club, mdate) : {};
   let best = null;
   for (const x of ln) { const q = P[x.id], avg = q && q.n >= 3 ? q.rs / q.n : 0, ovr = /^\d+$/.test(String(x.id)) && F && F.P[+x.id] ? F.P[+x.id][11] : 0;
-    const sc = avg ? 100 + avg * 10 : ovr / 10; if (!best || sc > best.sc) best = { id: x.id, q, avg, ovr, sc }; }
+    const sc = avg ? 100 + avg * 10 : ovr / 10; if (!best || sc > best.sc) best = { id: x.id, q, avg, ovr, sc, pos: x.sp || (U.posLookup ? U.posLookup(S)(x.id) : '') }; }
   if (!best) return null;
-  if (best.avg) return `주의할 선수: ${nm(best.id)} — 올 시즌 리그 ${best.q.n}경기 ${best.q.g}골 ${best.q.a}도움 · 평점 ${best.avg.toFixed(2)}`;
-  return best.ovr ? `주의할 선수: ${nm(best.id)} — 팀 내 최고 능력치 (OVR ${best.ovr})` : `주의할 선수: ${nm(best.id)}`;
+  const pp = best.pos ? ` (${best.pos})` : ''; // v79.8: 포지션
+  if (best.avg) return `주의할 선수: ${nm(best.id)}${pp} — 올 시즌 리그 ${best.q.n}경기 ${best.q.g}골 ${best.q.a}도움 · 평점 ${best.avg.toFixed(2)}`;
+  return best.ovr ? `주의할 선수: ${nm(best.id)}${pp} — 팀 내 최고 능력치 (OVR ${best.ovr})` : `주의할 선수: ${nm(best.id)}${pp}`;
 }
 
 // v79.5: 경기 종료 요약 — 지표 비교 + 그날 경기를 한 줄로
@@ -92,7 +93,7 @@ function summary(X, r) {
 U.tkExtra = function (it, X) {
   const { o, d, M, K, tn, nm, end, half, mdate } = X, S = X.s, w = S.w, r = C.seeded('tk|' + K);
   const add = (m, t, s, ord) => it.push({ k: 'cm', m, t, s, ord: ord != null ? ord : .2 });
-  const busy = new Set(it.filter(x => x.m > 0).map(x => x.m));
+  const busy = new Set(it.filter(x => x.m > 0 && !x.et).map(x => x.m)); for (const x of it) if (!x.et && (x.k === 'goal' || x.k === 'pkf')) { busy.add(x.m - 1); busy.add(x.m + 1); } // v79.8: 골 장면 앞뒤 1분은 비운다
   const freeMin = (lo, hi) => { for (let k = 0; k < 12; k++) { const m = Math.round(lo + r() * (hi - lo)); if (!busy.has(m)) { busy.add(m); return m; } } return Math.round(lo + r() * (hi - lo)); };
   // ---- 경기 전 소개 ----
   let t0 = -6;
