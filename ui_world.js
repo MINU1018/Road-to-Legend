@@ -60,6 +60,10 @@ const seasons = w => (w.cal ? [LIVE] : []).concat(Object.keys(w.arch || {}).filt
 const seasonName = (lb, sl) => lb === LIVE ? `${sl || ''} 진행 중`.trim() : (sl && sl !== lb ? `${sl} (${lb})` : lb);
 function userClubOf(s, label) { if (label === LIVE) return s.ss ? s.ss.club : null; const r = s.hist.find(x => x.label === label); return r ? r.club : null; }
 U.liveArch = liveArch; U.liveSt = liveSt;
+// v80.1: 리그 순위를 보여 줄 때 — 새 시즌 첫 경기 전에는 막 끝난 시즌의 최종 순위를 (커리어 홈 위젯·현재 순위 공통)
+U.lgShow = (s, lgId) => { const w = s.w, L = C.liveLeague(s, lgId); if (L && L.ri > 0) return { L, prev: 0 };
+  const A = w.arch || {}; for (const lb of Object.keys(A).sort().reverse()) { const x = A[lb] && A[lb].lg && A[lb].lg[lgId]; if (x && x.t && x.t.length && !x.slim) return { L: x, prev: 1, lb }; }
+  return L ? { L, prev: 0 } : null; };
 // 베스트 XI 경기장 그림 (4-3-3). xi: [[이름, 구단, 평점, 포지션, pid, 경기, 골, 도움]] (자리 순서: GK, LB, CB, CB, RB, CM×3, LW, ST, RW)
 U.xiPitch = function (w, xi, o) {
   o = o || {};
@@ -122,11 +126,13 @@ function leagueView(s, root) {
   const opts = ss_.map(lb => [lb, seasonName(lb, archOf(w, lb).lg[v.lg].sl)]);
   // v60: 새 시즌이 개막하기 전(리그 첫 경기 전)에는 막 끝난 시즌을 기본으로 보여 준다
   const started = lb => lb !== LIVE || ((w.cal && w.cal.lg && w.cal.lg[v.lg]) || {}).ri > 0;
-  if (!v.season || !opts.some(o => o[0] === v.season)) v.season = opts.length ? (opts.find(o => started(o[0])) || opts[0])[0] : null;
+  // v80.1: 자동으로 고른 시즌은 개막(첫 경기) 전후로 다시 고르고, '진행 중'을 고른 채 시즌이 바뀌면 새 시즌 대신 막 끝난 시즌부터
+  const defS = () => opts.length ? (opts.find(o => started(o[0])) || opts[0])[0] : null;
+  if (!v.season || !opts.some(o => o[0] === v.season) || (v.season === LIVE && v.seasonY !== w.year && !started(LIVE)) || (v.seasonAuto && v.season !== defS())) { v.season = defS(); v.seasonAuto = 1; v.seasonY = w.year; }
   root.append(h('div', { class: 'wfilter' }, U.compIco && v.lg ? U.compIco(v.lg, 30) : null,
     sel(v.nat, nats.map(n => [n, C.natName(n)]), x => { v.nat = x; v.lg = null; v.season = null; rerender(); }),
     sel(v.lg, lgs.map(l => [l.id, `${l.tier}부 · ${l.name}`]), x => { v.lg = x; v.season = null; rerender(); }, true),
-    opts.length ? sel(v.season, opts, x => { v.season = x; rerender(); }) : null));
+    opts.length ? sel(v.season, opts, x => { v.season = x; v.seasonAuto = 0; v.seasonY = w.year; rerender(); }) : null));
   if (!lg) return;
   if (!v.season) { root.append(h('div', { class: 'sec' }, h('div', { class: 'empty' }, `${lg.name} 기록은 첫 시즌이 끝난 뒤 쌓입니다.`))); preLeague(s, root, lg); return; }
   const data = archOf(w, v.season).lg[v.lg], rows = data.t, myId = userClubOf(s, v.season);
@@ -427,8 +433,11 @@ function cupView(s, root) {
   const nats = nationList(s).filter(n => C.CUPNAME[n] || C.LCUPNAME[n]);
   if (!v.cnat || !nats.includes(v.cnat)) v.cnat = nats.includes(wv().nat) ? wv().nat : nats[0];
   const ss_ = seasons(w).filter(lb => archOf(w, lb) && (archOf(w, lb).cup[v.cnat] || archOf(w, lb).lcup[v.cnat]));
-  if (!v.cseason || !ss_.includes(v.cseason)) v.cseason = ss_[0];
-  root.append(h('div', { class: 'wfilter' }, sel(v.cnat, nats.map(n => [n, C.natName(n)]), x => { v.cnat = x; v.cseason = null; rerender(); }), ss_.length ? sel(v.cseason, ss_.map(x => { const a = archOf(w, x), c = a.cup[v.cnat] || a.lcup[v.cnat]; return [x, seasonName(x, c && c.sl)]; }), x => { v.cseason = x; rerender(); }) : null));
+  // v80.1: 이번 시즌 컵이 아직 한 경기도 열리지 않았으면 막 끝난 시즌을 기본으로
+  const cupOn = lb => { if (lb !== LIVE) return true; const a = archOf(w, LIVE), xs = [a.cup[v.cnat], a.lcup[v.cnat]].filter(Boolean); return xs.some(x => !x.live || (x.r || []).some(rd => rd.m && rd.m.length)); };
+  const defC = () => ss_.find(cupOn) || ss_[0];
+  if (!v.cseason || !ss_.includes(v.cseason) || (v.cseasonAuto && v.cseason !== defC())) { v.cseason = defC(); v.cseasonAuto = 1; }
+  root.append(h('div', { class: 'wfilter' }, sel(v.cnat, nats.map(n => [n, C.natName(n)]), x => { v.cnat = x; v.cseason = null; rerender(); }), ss_.length ? sel(v.cseason, ss_.map(x => { const a = archOf(w, x), c = a.cup[v.cnat] || a.lcup[v.cnat]; return [x, seasonName(x, c && c.sl)]; }), x => { v.cseason = x; v.cseasonAuto = 0; rerender(); }) : null));
   if (!v.cseason) { root.append(h('div', { class: 'sec' }, h('div', { class: 'empty' }, '컵 대회 기록은 첫 시즌이 끝난 뒤 쌓입니다.'))); return; }
   const A = archOf(w, v.cseason);
   const nm = id => clubCell(w, id, 16);
@@ -476,8 +485,10 @@ function contView(s, root) {
   const keys = Object.keys(C.COMPS);
   if (!v.ck) { const mine = s.ss && s.ss.cont; v.ck = mine || 'UCL'; }
   const ss_ = seasons(w).filter(lb => archOf(w, lb) && archOf(w, lb).cont[v.ck]);
-  if (!v.ckseason || !ss_.includes(v.ckseason)) v.ckseason = ss_[0];
-  root.append(h('div', { class: 'wfilter' }, U.compIco ? U.compIco('K:' + v.ck, 30) : null, sel(v.ck, keys.map(k => [k, C.COMPS[k].name]), x => { v.ck = x; v.ckseason = null; rerender(); }, true), ss_.length ? sel(v.ckseason, ss_.map(x => [x, seasonName(x, archOf(w, x).cont[v.ck].sl)]), x => { v.ckseason = x; rerender(); }) : null, U.followBtn ? U.followBtn('comp', v.ck) : null));
+  const contOn = lb => { if (lb !== LIVE) return true; const x = archOf(w, LIVE).cont[v.ck]; return !!x && (!x.live || (x.ph || []).some(r => r[1] > 0) || (x.r || []).some(rd => rd && (rd.t || []).some(t => t[3] != null))); };
+  const defK = () => ss_.find(contOn) || ss_[0];
+  if (!v.ckseason || !ss_.includes(v.ckseason) || (v.ckseasonAuto && v.ckseason !== defK())) { v.ckseason = defK(); v.ckseasonAuto = 1; }
+  root.append(h('div', { class: 'wfilter' }, U.compIco ? U.compIco('K:' + v.ck, 30) : null, sel(v.ck, keys.map(k => [k, C.COMPS[k].name]), x => { v.ck = x; v.ckseason = null; rerender(); }, true), ss_.length ? sel(v.ckseason, ss_.map(x => [x, seasonName(x, archOf(w, x).cont[v.ck].sl)]), x => { v.ckseason = x; v.ckseasonAuto = 0; rerender(); }) : null, U.followBtn ? U.followBtn('comp', v.ck) : null));
   if (!v.ckseason) { root.append(h('div', { class: 'sec' }, h('div', { class: 'empty' }, '이 대회는 아직 열리지 않았습니다. (유럽·아시아 대회는 8월, 남미·북중미 대회는 1월에 참가팀이 정해집니다)'))); return; }
   if (archOf(w, v.ckseason).cont[v.ck].live && !archOf(w, v.ckseason).cont[v.ck].w) { const nx = archOf(w, v.ckseason).cont[v.ck].next; root.append(h('div', { class: 'mute', style: { fontSize: '12px', padding: '0 4px' } }, `진행 중${nx != null ? ` · 다음 경기일 ${C.fmtDateY(nx)}` : ''}`)); }
   const K = archOf(w, v.ckseason).cont[v.ck];

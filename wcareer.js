@@ -200,7 +200,7 @@ GM.endSeason = function (S) {
     (S.wc.sixH = S.wc.sixH || []).push({ label: r.label, y: r.y, age: r.age, ovr: r.ovr1, six: WC.six(S.p).map(x => x[2]), ev: S.wc.lastGrow ? S.wc.lastGrow.ev : 0, v: S.value }); return r; } finally { WC._S = null; }
 };
 const fy0 = GM.freeYear;
-GM.freeYear = async function (S, onDay) { if (!S.wc) return fy0(S, onDay); WC._S = S; try { return await fy0(S, onDay); } finally { WC._S = null; } };
+GM.freeYear = async function (S, onDay) { if (!S.wc) return fy0(S, onDay); WC._S = S; if (C.TX) { const X = C.TX.st(S); X.deals = []; X.cool = {}; S.wc.pre = null; S.wc.dq = []; } /* v80.1: 1년 쉬기 전에 이적센터의 옛 거래·메디컬 일정·대기 면담을 비운다 */ try { return await fy0(S, onDay); } finally { WC._S = null; } };
 
 // ---------- 시작 위상 (v56) ----------
 WC.STARTS = [['auto', '자동', '나이에 따라 성장한 그대로 시작합니다.'], ['ptop', '뛰어난 유망주', '또래보다 앞선 기량과 높은 잠재력. 18세 이상이면 1군 벤치에서 시작할 수 있습니다.'], ['pnorm', '평범한 유망주', '또래 평균 기량. 잠재력은 꾸준히 뛰어야 열립니다.'],
@@ -232,7 +232,7 @@ WC.fitStart = function (S, c, st) {
 // o: { real(FC27 인덱스) | name·num·foot·nat·pos·height·style, age, club, per[], diff, ds, pause, watch }
 WC.create = function (o) {
   let S;
-  if (o.real != null) { S = GM.newGameReal(o.real, o.diff, o.ds); if (!S) return null; }
+  if (o.real != null) { S = GM.newGameReal(o.real, o.diff, o.ds, o.num); if (!S) return null; }
   else S = GM.newGame({ name: o.name, num: o.num, foot: o.foot, nat: o.nat, pos: o.pos, height: o.height, style: o.style, difficulty: o.diff, ds: o.ds });
   const w = S.w, p = S.p;
   if (GM.seedWorld) GM.seedWorld(w, S.ds);
@@ -271,7 +271,9 @@ WC.create = function (o) {
   const youth = ['backup', 'starter', 'key'].includes(st0) && age >= 16 ? false : age <= 17 || (age <= 20 && ov < c.str - 12);
   const role = C.roleAt(S, c);
   const wage = youth ? 400 : C.wageFor(c, ov, lg.nation);
+  const realLoan = o.real != null && S.car.status === 'loan' && cid === S.car.club ? S.car.parent : 0; // v80.1: 실제로 임대 중인 선수는 임대 신분으로 시작
   S.car = Object.assign(S.car, { club: cid, status: youth ? 'youth' : 'first', contract: w.year + (youth ? (age <= 15 ? 3 : 2) : C.ctFor ? Math.max(1, C.ctFor(age) - 1) : 2), wage, trust: youth ? 50 : ({ key: 60, starter: 55, rotation: 50, backup: 46, reserve: 43 }[role] || 50), years: o.real != null && cid === S.car.club ? 1 : 0, joined: w.year, focus: 'balance', intensity: 'normal', parent: null });
+  if (realLoan && !youth) { S.car.status = 'loan'; S.car.parent = realLoan; S.car.loanUntil = w.year; }
   if (!youth && !p.money) p.money = Math.round(wage * 20);
   S.clubsJoined = [{ club: cid, y: w.year, type: youth ? 'youth' : 'pro' }];
   S.phase = 'training';
@@ -400,6 +402,8 @@ WC.onMatch = function (S, m) {
   const r = m.played && m.rating ? m.rating : null;
   // 출전 기록 (1군 경기만): S 선발 · B 교체 · X 명단 제외/결장
   if (!nt && !youth) { W.sel.push(m.played ? (m.start ? 'S' : 'B') : m.bench ? 'U' : (m.why === '부상' ? 'I' : 'X')); if (W.sel.length > 12) W.sel.shift(); }
+  // v80.1: 감독이 약속한 선발 기회(동료 부상·면담 등) 중에 연달아 부진하면 약속은 일찍 끝난다 — 활약하면 남은 경기를 그대로
+  if (!nt && !youth && S.ss.chance > 0 && m.start && r) { W.chBad = r < WC.expR(S) - .45 ? (W.chBad || 0) + 1 : 0; if (W.chBad >= 2) { S.ss.chance = 0; W.chBad = 0; WC.note(S, '기회를 받았지만 두 경기 연속 부진 — 감독이 다시 원래 구상으로 돌아갔다', -1); } }
   if (r) {
     const d = (r - WC.expR(S)) * (m.min >= 60 ? 1 : clamp((m.min || 0) / 60, .4, 1)); // v59: 나이·처우 기준 기대치와 비교 · v61: 짧게 뛴 경기는 영향 작게
     if (nt) ntV(S, d * .035);
@@ -419,7 +423,7 @@ WC.onMatch = function (S, m) {
       else if (dd > Q.until) { S.wc.req.cond = null; WC.note(S, `출전 시간 조건 미달 (평점 ${Q.need.toFixed(1)} 이상 ${Q.got}/${Q.n}번)`, -1); if (C.TX && C.TX.inbox) C.TX.inbox(S, { k: 'req', t: `출전 시간 조건을 채우지 못했습니다 (${Q.got}/${Q.n}).` }); } } } }
   // 약속받은 역할 확인 (리그 10경기 뒤 한 번)
   const P = S.wc.promise;
-  if (P && !P.chk && P.club === S.car.club && !nt && !youth) { const lgm = S.ss.matches.filter(x => x.comp === 'league'); if (lgm.length >= 10) { P.chk = 1; const stt = lgm.slice(-10).filter(x => x.start).length; if (stt < (P.role === 'key' ? 7 : 5)) W.q.push({ id: 'promise', force: 1 }); else WC.note(S, '약속받은 역할대로 뛰고 있다', 1); } }
+  if (P && !P.chk && P.club === S.car.club && !nt && !youth) { const lgm = S.ss.matches.filter(x => x.comp === 'league' && x.why !== '부상'); if (lgm.length >= 10) { P.chk = 1; const stt = lgm.slice(-10).filter(x => x.start).length; if (stt < (P.role === 'key' ? 7 : 5)) W.q.push({ id: 'promise', force: 1 }); else WC.note(S, '약속받은 역할대로 뛰고 있다', 1); } }
   // v78: 경기마다 팀 내 역할·몸값을 지금 활약으로 다시 본다
   if (!nt && !youth && C.PV) { try { C.PV.roleTick(S); if (C.curValueLive) S.value = C.curValueLive(S); } catch (e) { console.error(e); } }
   // 관계는 시간이 지나면 조금씩 무뎌진다
@@ -468,8 +472,8 @@ WC.traitCheck = traitCheck;
 const O = (p, chip, good, eff, text, wc) => ({ p, chip, good, eff: eff || {}, text, wc });
 const mgrName = S => (rel(S).mgr || {}).n || '감독';
 const clubName = S => (S.w.clubs[S.car.club] || {}).name || '';
-const recentStarts = S => S.wc.sel.slice(-5).filter(x => x === 'S').length;
-const benched = S => { const s = S.wc.sel.slice(-4); return s.length >= 4 && s.filter(x => x === 'X' || x === 'B' || x === 'U').length >= 3; };
+const recentStarts = S => S.wc.sel.filter(x => x !== 'I').slice(-5).filter(x => x === 'S').length;
+const benched = S => { const s = S.wc.sel.filter(x => x !== 'I').slice(-4); return s.length >= 4 && s.filter(x => x === 'X' || x === 'B' || x === 'U').length >= 3; };
 const mv = S => (rel(S).mgr || {}).v || 0;
 // 확률은 숨은 관계 값에서 나온다 (같은 선택도 상황에 따라 결과가 다르다)
 const pr = (base, x) => clamp(base + x, .08, .92);
@@ -480,6 +484,8 @@ const WEV = {
     return { title: '감독실 호출 — 매각 대상', desc: `${mgrName(S)} 감독: "구단이 너를 이번 이적시장 매각 명단에 올렸다. ${why}. 나갈 팀을 찾아보는 게 서로에게 좋겠다."`, icon: 'brief', opts: [
     { label: '받아들인다', desc: '새 팀을 찾겠다', out: [O(1, '구단이 이적을 돕기로 했다', 0, { transferReq: 1 }, '이번 이적시장 동안 직접 제의 횟수 제한이 없고, 나에게 관심 있는 구단의 문의가 늘어납니다. 구단은 적당한 제의면 받아들입니다.', { sale: 'acc', mgr: .04 })] },
     { label: '증명할 기회를 달라고 한다', desc: '"잘할 수 있다"', out: [O(pr(.3, perf + mv(S) * .3), '"몇 경기 더 지켜보겠다"', 1, {}, '감독이 당분간 기회를 주기로 했습니다. 매각 명단에서 잠시 빠집니다.', { sale: 'off', chance: 2, rb: .4, mgr: .03 }), O(1, '"그래도 내 구상에는 없다. 알아서 찾아라"', -1, {}, '매각 명단은 그대로입니다. 남아도 출전 기회는 적을 것입니다.', { sale: 'listed', mgr: -.04 })] },
+    // v80.1: 주급을 낮춘 재계약을 내가 먼저 제안 — 구단이 받아들이면 매각 명단에서 빠진다 (나이가 많거나 부진하면 잘 안 받는다)
+    { label: '주급을 낮춰 재계약하겠다고 제안한다', desc: '조건을 양보하고 남는다', out: [O(pr(.42 - Math.max(0, S.p.age - 30) * .05, perf * .5 + mv(S) * .2), '"그 조건이면 이야기가 달라진다"', 1, {}, '주급을 25% 낮추고 계약을 2년 더 늘렸습니다. 매각 명단에서 빠집니다.', { sale: 'off', cutRenew: .25, mgr: .05 }), O(1, '"돈 문제가 아니다"', -1, {}, '매각 명단은 그대로입니다. 구단은 적당한 제의가 오면 받아들입니다.', { sale: 'listed', mgr: -.01 })] },
     { label: '떠나지 않겠다', desc: '여기서 버틴다', out: [O(1, '감독과 사이가 틀어졌다', -1, { morale: -4 }, '매각 명단에 남고 출전 기회가 더 줄어듭니다. 감독 신뢰가 크게 떨어졌습니다. 구단은 적당한 제의가 오면 받아들입니다.', { sale: 'ref', mgr: -.18, rb: -.8 })] }] }; } },
   // v79.9: 감독 면담 — 내가 떠나려 할 때 (이적 요청서·이적 요청)
   leaveTalk: { w: 0, build: (S, m, q) => { const role = (S.ss && S.ss.role) || 'rotation', core = ['key', 'starter'].includes(role), v = mv(S);
@@ -569,6 +575,7 @@ function applyWC(S, b, x) {
   if (x.lean) for (const k in x.lean) lean(S, k, x.lean[k]);
   if (x.ask && C.WCL) C.WCL.setAsk(S, x.ask);
   // v79.9: 매각 대상·이적 면담 결과
+  if (x.cutRenew && S.car && S.car.status === 'first') { S.car.wage = Math.round((S.car.wage || 0) * (1 - x.cutRenew) / 100) * 100; S.car.contract = Math.max(S.car.contract || S.w.year, S.w.year + 2); if (S.wc) S.wc.renewD = S.w.cal ? S.w.cal.d : 0; }
   if (x.sale) { const W = S.wc, tw = C.txWindowAt ? C.txWindowAt(S.w.cal ? S.w.cal.d : 0) : null, k = (W.sale && W.sale.k) || (tw ? tw.lbl : 'y' + S.w.year); W.sale = Object.assign(W.sale || {}, { k, st: x.sale }); if (x.sale === 'off') W.sale.off = S.w.cal ? S.w.cal.d : 0; }
   if (x.leave) { const tw = C.txWindowAt ? C.txWindowAt(S.w.cal ? S.w.cal.d : 0) : null; S.wc.leave = { k: tw ? tw.lbl : 'y' + S.w.year, st: x.leave };
     if (x.leave === 'stay') { S.flags.transferReq = 0; const X = C.TX && C.TX.st ? C.TX.st(S) : null; if (X) for (const o of X.deals) if (o.cs && o.cs.req && !o.done && !o.dead) { o.cs.req = 0; } } }

@@ -40,8 +40,8 @@ C.rankMatch = (w, a, b, ga, gb, I, pw, ko) => {
 // 발표: 경기가 있었으면 매달 첫 주에 순위 기록 (최근 40회만, 1위 기록은 계속)
 C.rankDaily = (S, d) => {
   const w = S.w, R = w.rank; if (!R || !R.dirty) return;
-  const [y, m, dd] = C.ymd(d); if (dd !== 7) return;
-  R.dirty = 0;
+  const [y, m, dd] = C.ymd(d); const soon = R.pubSoon && d >= R.pubSoon; if (dd !== 7 && !soon) return;
+  R.dirty = 0; R.pubSoon = 0;
   const prev = R.pub[R.pub.length - 1], list = Object.entries(R.p).sort((a, b) => b[1] - a[1]);
   R.pub.push({ d, r: list.map(x => x[0]), v: list.map(x => x[1]) }); if (R.pub.length > 40) R.pub.splice(1, 1);
   const lead = list[0][0];

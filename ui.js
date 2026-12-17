@@ -1212,7 +1212,10 @@ function windowBlock() {
   const fin = h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } });
   const mustLeave = !cur || st0.release || (st0.expired && !st0.renew);
   if (mustLeave && S.offers.some(o => o.type === 'loan')) S.offers = S.offers.filter(o => o.type !== 'loan');
-  if (mustLeave) fin.append(h('button', { class: 'btn ghost sm', onclick: () => decide({ kind: 'free' }) }, '무소속으로 1년 개인 훈련'));
+  // v80.1: 관전형 커리어 — 에이전트에게 다른 구단을 더 알아보게 할 수 있다(이적시장마다 2번). '1년 쉬기'는 확인을 거친다
+  if (mustLeave && S.wc && C.TX && C.TX.freeOffer) { const k = 'fa' + S.w.year, n = (S.wc.faAsk || {})[k] || 0;
+    fin.append(h('button', { class: 'btn sm', disabled: n >= 2 ? true : null, onclick: () => { S.wc.faAsk = Object.assign({}, S.wc.faAsk || {}, { [k]: n + 1 }); let got = 0; for (let g = 0; g < 4 && got < 2; g++) if (C.TX.freeOffer(S, true)) got++; toast(got ? `에이전트가 ${got}개 구단의 자유 계약 제의를 받아 왔습니다.` : '에이전트가 알아봤지만 새로 관심을 보인 구단이 없습니다.', 3000); U.save(); render(); } }, n >= 2 ? '에이전트 문의 완료' : `에이전트에게 다른 구단 알아보기 (${2 - n}회)`)); }
+  if (mustLeave) fin.append(h('button', { class: 'btn ghost sm', onclick: () => { if (S.wc && S.offers.some(o => !o.withdrawn)) { overlay(close => [h('div', { class: 'head' }, h('h2', null, '1년 동안 쉴까요?'), h('span', { class: 'mute' }, '받은 제의를 모두 거절하고 다음 여름까지 혼자 훈련합니다. 경기를 뛰지 못해 능력치와 가치가 떨어질 수 있습니다.')), h('div', { class: 'body' }, h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, h('button', { class: 'btn ghost', onclick: () => close() }, '취소'), h('button', { class: 'btn', onclick: () => { close(); decide({ kind: 'free' }); } }, '1년 쉬기')))]); return; } decide({ kind: 'free' }); } }, '무소속으로 1년 개인 훈련'));
   if (S.wc && C.WC && C.WC.noClub(S) && (S.freeYears || 0) >= 1) { fin.innerHTML = ''; out.push(h('div', { class: 'result' }, h('b', { style: { color: '#ff9a9d' } }, '찾는 구단이 없습니다'), h('span', { class: 'mute' }, '한 해를 쉬었지만 연락해 오는 구단이 없습니다. 여기서 커리어를 마칩니다.'))); fin.append(h('button', { class: 'btn gold sm', onclick: () => { GM.retire(S, true); finishRetire(); } }, '은퇴')); }
   else if (S.p.age >= 30 || S.wc) fin.append(h('button', { class: 'btn ghost sm', onclick: () => confirmRetire() }, '은퇴 선언'));
   if (fin.childNodes.length) out.push(fin);
@@ -1680,11 +1683,13 @@ function reviewBlock() {
   out.push(h('div', { class: 'statline' }, ...[['경기', r.total.apps]].concat(U.pcols(r.pos || S.p.pos, 'short').map(([l, f]) => [l, f(r.total)]), [['평점', r.rating ? r.rating.toFixed(2) : '-']]).map(([l, v]) => h('div', null, h('div', { class: 'lbl' }, l), h('div', { class: 'v', 'data-cu': typeof v === 'number' ? v : '' }, anim.shown ? v : (typeof v === 'number' ? '0' : v))))));
   if (r.youth && r.youth.apps) out.push(h('div', { class: 'result', style: { padding: '10px 12px' } }, h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' } }, h('span', null, h('span', { class: 'chip blue' }, r.youthLabel || 'U18'), ' 유스 리그'), h('span', { class: 'num' }, `${r.youth.apps}경기 ${r.youth.goals}골 ${r.youth.assists}도움 `, r.youthRating ? rt2(r.youthRating) : ''))));
   const res = [];
-  if (r.lgName) res.push(h('span', { class: 'chip' + (r.lgPos === 1 ? ' gold' : '') }, `${r.lgName} ${r.lgPos}위/${r.lgN}`));
-  if (r.cupName && r.cupOut) res.push(h('span', { class: 'chip' + (r.cupOut === '우승' ? ' gold' : '') }, `${r.cupName} ${r.cupOut === '우승' ? '우승' : r.cupOut + ' 탈락'}`));
-  if (r.lcupName && r.lcupOut) res.push(h('span', { class: 'chip' + (r.lcupOut === '우승' ? ' gold' : '') }, `${r.lcupName} ${r.lcupOut === '우승' ? '우승' : r.lcupOut + ' 탈락'}`));
-  if (r.contName) res.push(h('span', { class: 'chip' + (r.contOut === '우승' ? ' gold' : '') }, `${r.contName} ${r.contOut === '우승' ? '우승' : r.contOut ? r.contOut + ' 탈락' : ''}`));
-  if (r.tourn) res.push(h('span', { class: 'chip' + (r.tourn.won ? ' gold' : ' blue') }, `${r.tourn.name} ${r.tourn.stage}`));
+  // v80.1: 시즌 결과 칩에 대회 로고와 (우승이면) 트로피
+  const cIco = (nm, won, k) => [U.compIco && nm ? U.compIco(nm, 16) : null, won ? trophy(k, 14, '#f2c14e') : null].filter(Boolean);
+  if (r.lgName) res.push(h('span', { class: 'chip' + (r.lgPos === 1 ? ' gold' : '') }, ...cIco(r.lgId || r.lgName, r.lgPos === 1, 'league'), `${r.lgName} ${r.lgPos}위/${r.lgN}`));
+  if (r.cupName && r.cupOut) res.push(h('span', { class: 'chip' + (r.cupOut === '우승' ? ' gold' : '') }, ...cIco(r.cupName, r.cupOut === '우승', 'cup'), `${r.cupName} ${r.cupOut === '우승' ? '우승' : r.cupOut + ' 탈락'}`));
+  if (r.lcupName && r.lcupOut) res.push(h('span', { class: 'chip' + (r.lcupOut === '우승' ? ' gold' : '') }, ...cIco(r.lcupName, r.lcupOut === '우승', 'lcup'), `${r.lcupName} ${r.lcupOut === '우승' ? '우승' : r.lcupOut + ' 탈락'}`));
+  if (r.contName) res.push(h('span', { class: 'chip' + (r.contOut === '우승' ? ' gold' : '') }, ...cIco(r.contName, r.contOut === '우승', 'cont'), `${r.contName} ${r.contOut === '우승' ? '우승' : r.contOut ? r.contOut + ' 탈락' : ''}`));
+  if (r.tourn) res.push(h('span', { class: 'chip' + (r.tourn.won ? ' gold' : ' blue') }, ...cIco(r.tourn.name, r.tourn.won, 'nt'), `${r.tourn.name} ${r.tourn.stage}`));
   if (ss && ss.promo && ss.promo[r.club]) res.push(h('span', { class: 'chip ' + (ss.promo[r.club] > 0 ? 'good' : 'bad') }, ss.promo[r.club] > 0 ? '승격!' : '강등'));
   if (r.ballon) res.push(h('span', { class: 'chip gold' }, `발롱도르 ${r.ballon}위`));
   for (const t of r.trophyMiss || []) res.push(h('span', { class: 'chip', title: '우승 경력은 대회마다 최소 출전이 있어야 붙습니다 (리그: 경기 수의 15%·최소 3경기, 그 밖의 대회: 1경기)' }, `팀 ${t.t} 우승 · 출전 ${t.have}/${t.need}경기로 경력 제외`));

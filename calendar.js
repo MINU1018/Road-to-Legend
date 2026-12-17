@@ -212,6 +212,7 @@ async function lgRound(S, LS, d, hooks) {
   }
   LS.ri++;
   w.cal.dirty = 1;
+  if (me && S.ss && C.lgClinch) try { C.lgClinch(S, LS); } catch (e) { console.error(e); }
   // 감독 경질 (모든 리그): 기대치·인내심에 따라
   const sacks = C.mgrJudge ? C.mgrJudge(S, LS, d) : [];
   if (C.wn) { for (const x of sacks) C.wn.sack(S, LS, d, x); C.wn.round(S, LS, d, h); }
@@ -229,7 +230,7 @@ function lgLeaders(S, LS, agg) {
   const rounds = Math.max(1, LS.ri);
   const posOf = id => (w.ps && w.ps[id] && w.ps[id].pos) || '';
   const ageOf = {}; for (const id of (w.lg[LS.id] || { clubs: [] }).clubs) { const c = w.clubs[id]; if (c && c.sq) for (const e of c.sq) ageOf[String(e[0])] = e[3]; }
-  const best = list.filter(x => x.id !== 'ME' && x.id[0] !== '~' && x.apps >= Math.max(3, rounds * .4)).map(x => [nm(x), x.club, +(x.rs / x.apps).toFixed(2), posOf(x.id), pidOf(x), ageOf[x.id] || 0, x.apps]).sort((x, z) => z[2] - x[2]).slice(0, 25);
+  const best = list.filter(x => x.id[0] !== '~' && x.apps >= Math.max(3, rounds * .4)).map(x => x.id === 'ME' ? [nm(x), x.club, +(x.rs / x.apps).toFixed(2), (S.p && S.p.pos) || '', 'ME', (S.p && S.p.age) || 0, x.apps] : [nm(x), x.club, +(x.rs / x.apps).toFixed(2), posOf(x.id), pidOf(x), ageOf[x.id] || 0, x.apps]).sort((x, z) => z[2] - x[2]).slice(0, 25);
   // 베스트 XI: 리그 경기 50% 이상 출전
   // v60: 내 선수도 베스트 XI 후보에 넣는다 (올해의 팀 = 베스트 XI에 든 것)
   const bxc = list.filter(x => x.id[0] !== '~' && x.apps >= Math.max(3, rounds * .5)).map(x => ({ pid: x.id, n: nm(x), club: x.club, pos: x.id === 'ME' ? (S.p && S.p.pos) || '' : posOf(x.id), rt: x.rs / x.apps, apps: x.apps, g: x.g, a: x.a }));
@@ -357,7 +358,7 @@ async function cupDay(S, st, d, hooks) {
       urec.koWin = win;
       u = { a: pair[0], b: pair[1], ga: home ? urec.gf : urec.ga, gb: home ? urec.ga : urec.gf, win: win ? me : oid, et };
       if (!win) { ss.alive[kk] = false; ss[kk + 'Out'] = rd.n; }
-      else if (final) { ss[kk + 'Won'] = true; ss.alive[kk] = false; }
+      else if (final) { ss[kk + 'Won'] = true; ss.alive[kk] = false; if (C.trophyNow) C.trophyNow(S, { t: kk === 'C' ? ss.cupName : ss.lcupName, k: kk === 'C' ? 'cup' : 'lcup', club: (w.clubs[me] || {}).name || '', y: ss.label }, 1, C.trophyApps(S, m => m.comp === (kk === 'C' ? 'cup' : 'lcup'))); }
     } else if (me && st.alive.concat(rd.ent).includes(me) && cur.odd === me) { /* 부전승 */ }
     C.cupResolve(w, st, u);
     const res = st.res[st.res.length - 1];
@@ -694,7 +695,7 @@ async function contDay(S, cs, d, hooks) {
         t.sc = [a0, b0]; if (k.pens) { t.pen = 1; pw = t.win; } if (k.et) t.et = 1;
         if (me && (t[0] === me || t[1] === me)) {
           const rec = t.urec; if (rec) { rec.koWin = t.win === me; if (k.pens) rec.pens = t.win === me ? 'W' : 'L'; if (two) rec.agg = t[0] === me ? [a0, b0] : [b0, a0]; }
-          if (t.win !== me) { cs.userOut = true; ss.contOut = rd[2]; } else if (final) ss.contWon = true;
+          if (t.win !== me) { cs.userOut = true; ss.contOut = rd[2]; } else if (final) { ss.contWon = true; if (C.trophyNow && ss.cont) C.trophyNow(S, { t: C.COMPS[ss.cont].name, k: 'cont', club: (w.clubs[me] || {}).name || '', y: ss.label }, 1, C.trophyApps(S, m => m.comp === 'cont')); }
         }
         delete t.urec;
       }
@@ -824,6 +825,7 @@ async function intlDay(S, T, d, hooks) {
     h.rows.push([stage, a, b, ga, gb, r.ev, r.ln, pw || null, d].concat(etG ? [1] : []));
     addAgg(h.agg, a, r.P[0]); addAgg(h.agg, b, r.P[1]);
     if (C.rankMatch) C.rankMatch(w, a, b, ga, gb, C.rankImp(T.k, stage), pw, ko);
+    if (stage === '결승' && w.rank) w.rank.pubSoon = d + 3; // v80.1: 대회가 끝나면 다음 달 7일을 기다리지 않고 며칠 뒤 바로 발표
     if (C.ntRes) { C.ntRes(w, a, ga, gb, d); C.ntRes(w, b, gb, ga, d); }
     if (C.wn) C.wn.match(S, { k: 'I', comp: T.k, name: `${T.n} ${T.y}`, stage, a, b, ga, gb, pw, P: r.P, d, nat: 1, sa: T.str[a], sb: T.str[b], fin: stage === '결승', ref: { mk: 'I', sk: T.k, ri: h.rows.length - 1, d, a, b } });
     return { m: [a, b, ga, gb, pw], win };
@@ -1554,8 +1556,8 @@ C.calMonth = function (S, y, m, majorNat) {
   for (const k in w.cal.cont) { const cs = w.cal.cont[k];
     cs.dates.forEach((d, i) => { const o = at(d); if (!o) return; let stg; if (i < cs.phaseN) stg = `리그 페이즈 ${i + 1}차전`; else { const [ri, leg] = cs.kmap[i - cs.phaseN]; const r = cs.rounds[ri]; stg = r[2] + (r[1] ? (leg ? ' 2차전' : ' 1차전') : ''); } o.E.push([cs.k, cs.name, stg]); }); }
   const made = new Set();
-  for (const k in w.cal.intl) { const T = w.cal.intl[k]; made.add(T.k + T.y); for (const d of T.dates) { const o = at(d); if (o) o.I.push([T.k, T.n]); } const a = T.dates[0], b = T.dates[T.dates.length - 1]; for (let d = a; d <= b; d++) { const o = at(d); if (o) o.it = `${T.n} ${T.y}`; } }
-  for (let yy = y - 1; yy <= y; yy++) for (const k of C.tournamentsOf(yy)) { if (made.has(k + yy) || !TDATES[k]) continue; const a = day(yy, TDATES[k][0], TDATES[k][1]), b = a + (k === 'WC' ? 38 : 28); for (let d = a; d <= b; d++) { const o = at(d); if (o) o.it = `${C.TDEF[k].name} ${yy}`; } }
+  for (const k in w.cal.intl) { const T = w.cal.intl[k]; made.add(T.k + T.y); for (const d of T.dates) { const o = at(d); if (o) o.I.push([T.k, T.n]); } const a = T.dates[0], b = T.dates[T.dates.length - 1]; for (let d = a; d <= b; d++) { const o = at(d); if (o) { o.it = `${T.n} ${T.y}`; o.itk = T.k; } } }
+  for (let yy = y - 1; yy <= y; yy++) for (const k of C.tournamentsOf(yy)) { if (made.has(k + yy) || !TDATES[k]) continue; const a = day(yy, TDATES[k][0], TDATES[k][1]), b = a + (k === 'WC' ? 38 : 28); for (let d = a; d <= b; d++) { const o = at(d); if (o) { o.it = `${C.TDEF[k].name} ${yy}`; o.itk = k; } } }
   if (w.cal.am) for (const f of w.cal.am.fx) { const o = at(f.d); if (o) { o.A = (o.A || 0) + 1; if (f.c === 'UNL') o.UNL = 1; } }
   for (const o of out) { const [, mm, dd] = ymd(o.d), a = md(mm, dd); const iw = IW.find(x => a >= md(x[0], x[1]) && a <= md(x[2], x[3])); if (iw) o.iw = iw[4];
     if (o.d === C.cerDay(ymd(o.d)[0])) o.cer = 1;

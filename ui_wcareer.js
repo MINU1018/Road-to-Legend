@@ -45,7 +45,7 @@ async function start(d) {
   await sleep(30);
   let nS = null;
   try {
-    nS = WC().create(d.mode === 'real' ? { real: d.pick, club: d.club, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch }
+    nS = WC().create(d.mode === 'real' ? { real: d.pick, num: d.rnum || 9, club: d.club, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch }
       : { name: d.name.trim(), num: d.num, foot: d.foot, nat: d.nat, pos: d.pos, subs: Object.assign({}, d.subs || {}), pl: (d.pl || []).map(x => x.slice()), height: d.height, style: d.style, age: d.age, club: d.club, start: d.start, per: d.per, diff: d.diff, ds: d.ds, pause: d.pause, watch: d.watch });
   } catch (e) { console.error(e); }
   if (t && t.remove) t.remove();
@@ -100,23 +100,38 @@ function newSec(d) {
   const s3 = h('section', null, h('h3', null, '포지션'), pmode, pitch, subInfo, h('div', { class: 'lbl' }, '플레이 성향'), styles, h('p', { class: 'mute', style: { margin: 0, fontSize: '12px' } }, d.pos === 'GK' ? '골키퍼는 다이빙·핸들링·킥력·반사신경·스피드·위치 선정 6개 대분류가 움직입니다.' : '필드 선수는 스피드·슈팅·패스·드리블·수비·피지컬 6개 대분류가 움직입니다.'));
   return h('div', { class: 'cgrid' }, s1, s2, s3);
 }
+const DEFNUM = { GK: 1, RB: 2, LB: 3, CB: 4, CDM: 6, CM: 8, CAM: 10, RM: 7, LM: 11, RW: 7, LW: 11, ST: 9 };
 function realSec(d) {
   if (!realIdx) { realIdx = GM.realList(); const fold = t => (U.fold ? U.fold(t) : String(t).toLowerCase()); for (const x of realIdx) x.f = fold(x.n + ' ' + x.club); }
   const list = h('div', { class: 'reallist' }), info = h('div', { class: 'realpick' });
   const fold = t => (U.fold ? U.fold(t) : String(t).toLowerCase());
+  // v80.1: 이름 검색 말고 구단 명단을 보고 고를 수도 있다
+  const PO = { GK: 0, CB: 1, LB: 2, RB: 2, CDM: 3, CM: 4, CAM: 5, LM: 6, RM: 6, LW: 7, RW: 7, ST: 8 };
   const fill = () => {
     list.replaceChildren(); const q = fold(d.rq.trim());
-    const rows = realIdx.filter(x => (!d.rpos || x.pos === d.rpos) && (!q || x.f.includes(q))).slice(0, 80);
+    const rows = d.rby === 'club' ? (d.rcl ? realIdx.filter(x => x.cid === d.rcl && (!d.rpos || x.pos === d.rpos)).sort((a, b) => ((PO[a.pos] ?? 9) - (PO[b.pos] ?? 9)) || b.o - a.o) : [])
+      : realIdx.filter(x => (!d.rpos || x.pos === d.rpos) && (!q || x.f.includes(q))).slice(0, 80);
+    if (d.rby === 'club' && !d.rcl) { list.append(h('div', { class: 'empty' }, '리그와 구단을 고르세요.')); return; }
     if (!rows.length) list.append(h('div', { class: 'empty' }, '조건에 맞는 선수가 없습니다.'));
-    for (const x of rows) list.append(h('button', { class: d.pick === x.i ? 'on' : '', onclick: () => { d.pick = x.i; d.club = x.cid; d.lg = lgOfClub(x.cid) || d.lg; U.stay(); } }, flag(x.nat, 18), h('span', { class: 'n' }, x.n), h('span', { class: 'chip', style: { fontSize: '10px' } }, x.pos), h('span', { class: 'mute' }, `${x.age}세`), h('span', { class: 'mute cl' }, x.club), U.ovrb(x.o)));
+    for (const x of rows) list.append(h('button', { class: d.pick === x.i ? 'on' : '', onclick: () => { d.pick = x.i; d.club = x.cid; d.lg = lgOfClub(x.cid) || d.lg; if (!d.rnumSet) d.rnum = DEFNUM[x.pos] || 9; U.stay(); } }, flag(x.nat, 18), h('span', { class: 'n' }, x.n), h('span', { class: 'chip', style: { fontSize: '10px' } }, x.pos), h('span', { class: 'mute' }, `${x.age}세`), h('span', { class: 'mute cl' }, x.club + (x.parN ? ' (임대)' : '')), U.ovrb(x.o)));
   };
   const x = realIdx.find(y => y.i === d.pick);
   info.append(x ? h('div', null, h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, flag(x.nat, 28), h('div', null, h('h3', { style: { margin: 0 } }, x.n), h('div', { class: 'mute' }, `${C.natName(x.nat)} · ${C.POSKO[x.pos] || x.pos} · ${x.age}세 · ${x.club}`)), h('div', { style: { marginLeft: 'auto' } }, U.ovrb(x.o))),
-    h('p', { class: 'mute', style: { fontSize: '12px', margin: '8px 0 0' } }, `나이는 실제 생년월일 기준 (${WC().stageInfo(x.age)[0]}). 아래에서 다른 구단을 고르면 그 구단에서 시작합니다.`)) : h('div', { class: 'mute' }, '왼쪽 목록에서 선수를 고르세요.'));
+    x.parN ? h('div', { class: 'chip blue', style: { marginTop: '8px' } }, `${x.parN}에서 임대 중 (2025/26·2026 여름 이적시장 반영)`) : null,
+    h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px' } }, h('label', { class: 'lbl' }, '등번호'), h('input', { type: 'number', min: 1, max: 99, value: d.rnum || DEFNUM[x.pos] || 9, style: { width: '80px' }, oninput: e => { d.rnum = Math.max(1, Math.min(99, +e.target.value || 1)); d.rnumSet = 1; } })),
+    h('p', { class: 'mute', style: { fontSize: '12px', margin: '8px 0 0' } }, `나이는 실제 생년월일 기준 (${WC().stageInfo(x.age)[0]}). 구단은 최신 이적시장 반영. 아래에서 다른 구단을 고르면 그 구단에서 시작하고, 세계 안의 원래 ${x.n}은(는) 내 선수로 대체됩니다.`)) : h('div', { class: 'mute' }, '왼쪽 목록에서 선수를 고르세요.'));
   fill();
   const posSel = h('select', { onchange: e => { d.rpos = e.target.value; fill(); } }, h('option', { value: '' }, '전체 포지션'), ...C.POS.map(p => { const o = h('option', { value: p }, `${p} · ${C.POSKO[p]}`); if (d.rpos === p) o.selected = true; return o; }));
   const qIn = h('input', { type: 'search', placeholder: '선수 이름 또는 구단 (영문)', value: d.rq, oninput: e => { d.rq = e.target.value; clearTimeout(d.t); d.t = setTimeout(fill, 150); } });
-  return h('div', { class: 'realgrid' }, h('section', null, h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,170px)', gap: '8px' } }, qIn, posSel), list), h('section', null, info));
+  const FC = F(), by = d.rby || 'name';
+  const lgSel = h('select', { onchange: e => { d.rlg = e.target.value; d.rcl = null; U.stay(); } }, h('option', { value: '' }, '리그 선택'), ...FC.leagues.map(l => { const o = h('option', { value: l.id }, `${C.natName(l.nation)} · ${l.name}`); if (l.id === d.rlg) o.selected = true; return o; }));
+  const cm = U._wcCmap || (U._wcCmap = Object.fromEntries(FC.clubs.map(c => [c[0], c])));
+  const L = FC.leagues.find(l => l.id === d.rlg);
+  const clSel = h('select', { disabled: L ? null : true, onchange: e => { d.rcl = e.target.value || null; fill(); } }, h('option', { value: '' }, '구단 선택'), ...((L && L.clubs) || []).map(id => { const c = cm[id]; const o = h('option', { value: id }, c ? c[1] : id); if (id === d.rcl) o.selected = true; return o; }));
+  const tog = seg([['name', '이름 검색'], ['club', '구단 명단에서 고르기']], by, k => { d.rby = k; U.stay(); });
+  const ctrl = by === 'club' ? h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,130px)', gap: '8px' } }, lgSel, clSel, posSel)
+    : h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,170px)', gap: '8px' } }, qIn, posSel);
+  return h('div', { class: 'realgrid' }, h('section', null, tog, ctrl, list), h('section', null, info));
 }
 function ageSec(d) {
   const lab = h('b', { class: 'num', style: { fontSize: '22px' } }, d.age + '세');
@@ -336,7 +351,7 @@ function statsW(s) {
 const SHORT = new Set(['agent', 'inj', 'bxi', 'table', 'clubd', 'fin', 'cards', 'txc', 'sched']);
 function tileDef(s, k) {
   const w = s.w, c = w.clubs[s.car.club] || {}, ss = s.ss, prof = t => () => { U.st.wcpt = t; U.setTab('profile'); };
-  const lgPos = () => { try { const A = U.liveArch && w.cal ? U.liveArch() : null, L = A && c.lg ? A.lg[c.lg] : null, i = L ? L.t.findIndex(r => r[0] === c.id) : -1; return i >= 0 ? `${i + 1}위 · ${L.t[i][7]}점` : '-'; } catch (e) { return '-'; } };
+  const lgPos = () => { try { const sh = U.lgShow && c.lg ? U.lgShow(s, c.lg) : null, L = sh && sh.L, i = L ? L.t.findIndex(r => r[0] === c.id) : -1; return i >= 0 ? `${i + 1}위 · ${L.t[i][7]}점${sh.prev ? ' (지난 시즌)' : ''}` : '-'; } catch (e) { return '-'; } };
   const nextF = () => { const f = (C.userFixtures ? C.userFixtures(s) : []).find(x => !x.done && x.d >= (w.cal ? w.cal.d : 0)); if (!f) return '없음'; const oc = f.nat ? null : w.clubs[f.opp]; return `${f.nat ? C.natName(f.opp) : (oc && (oc.short || oc.name)) || ''} · ${f.d - w.cal.d}일 뒤`; };
   const pl = () => ss ? ss.matches.filter(m => m.played && !['youth', 'ntY'].includes(m.comp)) : [];
   const T = {
@@ -430,13 +445,29 @@ function wgEditable(grid, dev) {
       WD[k][5] ? h('button', { class: 'wgcb', title: '옵션', onclick: ev => { ev.stopPropagation(); U.widgetOpts(k); } }, '⚙') : null,
       !WD[k][6] ? h('button', { class: 'wgcb', title: '홈에서 빼기', onclick: ev => { ev.stopPropagation(); WS.off[k] = 1; wSave(); U.stay(); } }, '✕') : null)); }
 }
+// v80.1: 자동 정렬 — 지금 크기 그대로, 위에서부터 빈칸을 찾아 그 자리에 들어가는 위젯을 (원래 순서에서 가장 앞선 것부터) 끼워 넣는다
+function wgPack(grid, cols) {
+  const its = [...grid.children].filter(x => x.dataset && x.dataset.k).map(it => ({ k: it.dataset.k, w: Math.min(cols, +getComputedStyle(it).getPropertyValue('--w') || 1), h: Math.max(1, +it.style.getPropertyValue('--hr') || +getComputedStyle(it).getPropertyValue('--hr') || 2) }));
+  if (!its.length) return null;
+  const occ = []; const used = r => occ[r] || (occ[r] = new Array(cols).fill(0));
+  const fits = (r, c, x) => { if (c + x.w > cols) return false; for (let i = r; i < r + x.h; i++) for (let j = c; j < c + x.w; j++) if (used(i)[j]) return false; return true; };
+  const put = (r, c, x) => { for (let i = r; i < r + x.h; i++) for (let j = c; j < c + x.w; j++) used(i)[j] = 1; };
+  const left = its.slice(), out = [];
+  // 맨 앞(프로필 카드·진행)은 자리를 지킨다
+  let r = 0, c = 0, guard = 0;
+  while (left.length && guard++ < 5000) { while (used(r)[c]) { c++; if (c >= cols) { c = 0; r++; } }
+    let i = left.findIndex(x => fits(r, c, x)); if (out.length < 2 && i > 0) i = fits(r, c, left[0]) ? 0 : i;
+    if (i < 0) { used(r)[c] = 1; continue; } // 이 칸은 어떤 위젯도 못 채운다 — 건너뛴다
+    put(r, c, left[i]); out.push(left[i].k); left.splice(i, 1); }
+  return out;
+}
 // 모듈 한 칸 = 정사각형: 격자 폭에서 칸 폭을 구해 줄 높이로 쓴다. 넘치는 내용은 안쪽 스크롤 없이 아래를 흐리게
 function wgFit(grid, dev) { const P = WG[dev];
   const fit = () => { if (!grid.isConnected) return; const W = grid.getBoundingClientRect().width; if (!W) return; const ru = (W - P.gap * (P.cols - 1)) / P.cols, r2 = (ru - P.gap) / 2; grid.style.setProperty('--ru', r2.toFixed(2) + 'px'); // 줄 하나 = 모듈 반 칸 (두 줄 + 간격 = 정사각 한 칸)
     for (const it of grid.children) { if (!it.classList.contains('hauto')) continue; const c = it.firstChild; if (!c) continue; it.classList.add('meas'); const hh = c.getBoundingClientRect().height; it.classList.remove('meas');
-      it.style.setProperty('--hr', Math.max(2, Math.ceil((hh + P.gap) / (r2 + P.gap) - .04))); }
+      let n = Math.max(2, Math.ceil((hh + P.gap + 6) / (r2 + P.gap))); if (n % 2) n++; it.style.setProperty('--hr', n); } // v80.1: '맞춤'도 블록(정사각 한 칸 = 두 줄) 단위로 — 홀수 줄 빈칸이 안 생기고, 여유 6px로 아래가 잘리지 않게
     requestAnimationFrame(() => { for (const it of grid.children) { const c = it.firstChild; if (c) it.classList.toggle('ovf', !it.classList.contains('hauto') && c.scrollHeight > c.clientHeight + 6); } }); };
-  if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => { if (!grid.isConnected) { ro.disconnect(); return; } fit(); }); ro.observe(grid); }
+  if (typeof ResizeObserver !== 'undefined') { let tm = 0; const ro = new ResizeObserver(() => { if (!grid.isConnected) { ro.disconnect(); return; } clearTimeout(tm); tm = setTimeout(fit, 60); }); ro.observe(grid); for (const it of grid.children) if (it.classList.contains('hauto') && it.firstChild && it.firstChild.firstChild) ro.observe(it.firstChild.firstChild); } // v80.1: 안쪽 내용(이미지·로고가 늦게 뜨는 경우)이 바뀌어도 다시 맞춤
   requestAnimationFrame(fit); setTimeout(fit, 400); setTimeout(fit, 1500);
   if (!G.__wgDevEv) { G.__wgDevEv = 1; let last = wDev(); G.addEventListener('resize', () => { const d = wDev(); if (d !== last) { last = d; if (U.st.tab === 'career' && U.stay) U.stay(); } }); }
 }
@@ -472,7 +503,7 @@ U.wcHub = function () {
   wgFit(grid, dev);
   if (ED) { wgEditable(grid, dev);
     hub.append(h('div', { class: 'wgbar edit' }, h('span', { class: 'mute' }, `${({ m: '휴대폰 4칸', t: '태블릿 6칸', d: 'PC 8칸' })[dev]} · ${dev === 'd' ? '끌어서 옮기고' : '길게 눌러 끌면 옮기고'}, 크기 단추로 정해진 칸 수 중에서 고릅니다 (세로 '맞춤'은 내용 길이에 맞춤).`),
-      h('button', { class: 'btn sm', onclick: () => U.widgetAdd() }, '+ 위젯 추가'), h('button', { class: 'btn ghost sm', onclick: () => { WS.g[dev] = {}; wSave(); U.stay(); } }, '크기 기본값'), h('button', { class: 'btn sm lvgo', onclick: () => { U.st.wgEdit = false; U.stay(); } }, '완료')));
+      h('button', { class: 'btn sm', onclick: () => U.widgetAdd() }, '+ 위젯 추가'), h('button', { class: 'btn ghost sm', onclick: () => { WS.g[dev] = {}; wSave(); U.stay(); } }, '크기 기본값'), h('button', { class: 'btn ghost sm', title: '빈칸에 맞는 위젯을 끼워 넣어 블록 단위로 다시 배치합니다', onclick: () => { const o = wgPack(grid, WG[dev].cols); if (o) { const rest = WS.order.filter(k => !o.includes(k)); WS.order = o.concat(rest); wSave(); U.stay(); } } }, '자동 정렬'), h('button', { class: 'btn sm lvgo', onclick: () => { U.st.wgEdit = false; U.stay(); } }, '완료')));
   } else hub.append(h('div', { class: 'wgbar' }, h('button', { class: 'btn ghost sm wggear', title: '위젯 편집', 'aria-label': '위젯 편집', onclick: () => { U.st.wgEdit = true; U.stay(); } }, U.svg ? U.svg('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h10"/></svg>') : '', ' 위젯 편집')));
   hub.append(grid);
   return hub;
@@ -643,6 +674,11 @@ function awardSec(s) {
       h('b', { class: 'awn' }, `${g.n}회`), U.trophy ? U.trophy(g.k === 'ballon' ? 'ballon' : 'cup', 14, '#f2c14e') : null, h('span', { class: 'awt' }, U.linkify(g.t)),
       h('small', { class: 'mute awy' }, [...g.ys.entries()].map(([y, L]) => { const subs = L.filter(x => x.sub).map(x => `(${x.sub})`); return subs.length ? `${y} ${subs.join('·')}` : L.length > 1 ? `${y} ×${L.length}` : y; }).join(' · ')))))));
   }
+  // v80.1: 지금 갖고 있는 구단·대표팀 기록 (추월당하면 사라진다)
+  try { const RC = U.meRecords ? U.meRecords(s) : [];
+    if (RC.length) out.push(h('div', { class: 'sec' }, h('h3', null, '보유 기록', h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ' 게임 시작 이후 · 다른 선수가 넘어서면 사라집니다')),
+      h('div', { class: 'in', style: { display: 'grid', gap: '8px' } }, ...RC.map(g => h('div', { class: 'csrow', style: { alignItems: 'flex-start' } }, h('b', { class: 'lnk cc', onclick: () => g.k === 'club' ? U.openClub(g.id) : U.openNat(g.id) }, g.k === 'club' ? crest(s.w.clubs[g.id], 18) : U.natCrest ? U.natCrest(g.id, 18) : null, g.n),
+        h('div', { class: 'chg' }, ...g.got.map(([l, v]) => h('span', { class: 'chip gold' }, `${l} ${v}`)))))))); } catch (e) { console.error(e); }
   return out;
 }
 function injSec(s) {

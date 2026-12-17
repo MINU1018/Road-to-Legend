@@ -123,7 +123,7 @@ function leagueFromMatches(S, lgId, rows, mlist) {
   const as = list.filter(x => x.a > 0).sort(by('a', 'g')).slice(0, 15).map(x => x.id === 'ME' ? [nm(x), x.club, x.a, x.g, 1] : [nm(x), x.club, x.a, x.g, 0, pidOf(x)]);
   const rounds = Math.max(1, Math.round(mlist.length / per));
   const ageOf = {}; for (const id of lg.clubs) { const c = w.clubs[id]; if (c && c.sq) for (const e of c.sq) ageOf[String(e[0])] = e[3]; }
-  const best = list.filter(x => x.id !== 'ME' && x.apps >= Math.max(5, rounds * .4)).map(x => [nm(x), x.club, +(x.rs / x.apps).toFixed(2), x.pos, pidOf(x), ageOf[x.id] || 0, x.apps]).sort((x, z) => z[2] - x[2]).slice(0, 25);
+  const best = list.filter(x => x.apps >= Math.max(5, rounds * .4)).map(x => x.id === 'ME' ? [nm(x), x.club, +(x.rs / x.apps).toFixed(2), (S.p && S.p.pos) || x.pos, 'ME', (S.p && S.p.age) || 0, x.apps] : [nm(x), x.club, +(x.rs / x.apps).toFixed(2), x.pos, pidOf(x), ageOf[x.id] || 0, x.apps]).sort((x, z) => z[2] - x[2]).slice(0, 25);
   // 내 팀 동료 시즌 기록 (팀 내 평점 순위에 쓰인다)
   if (lg.clubs.includes(ss.club)) ss.myAgg = list.filter(x => x.club === ss.club).map(x => ({ id: x.id, pos: x.pos, apps: x.apps, g: x.g, a: x.a, r: +(x.rs / x.apps).toFixed(2) }));
   // 선수 시즌 기록 보관 (명단이 있는 구단의 선수 전원, 출전이 없어도 0경기로 남긴다)

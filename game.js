@@ -31,18 +31,31 @@ GM.realList = function () {
   for (const l of F.leagues) for (const id of l.clubs) ok.add(id);
   for (const [id] of F.other) ok.delete(id);
   const ref = realRef(), out = [];
-  F.P.forEach((p, i) => { const c = F.clubs[p[4]]; if (!c || !ok.has(c[0])) return; out.push({ i, n: p[1], pos: C.POSMAP[p[2]] || 'CM', age: Math.floor((ref - p[9]) / 365.25), o: p[11], nat: p[5], club: c[1], cid: c[0] }); });
+  // v80.1: 최신 이적시장(data_mv26.js) 반영 — 목록의 구단도 세계를 만들 때와 같은 구단으로 (예: 발레바 → 맨유)
+  const cRow = new Map(); for (const c of F.clubs) cRow.set(c[0], c);
+  const mv = new Map(), byFc = new Map(); F.P.forEach((p, i) => { if (!byFc.has(p[0])) byFc.set(p[0], i); });
+  for (const [fc, to, k, par] of F.MV26 || []) { const i = byFc.get(fc); if (i == null) continue; mv.set(i, k === 'x' || k === 'o' || k === 'fa' ? null : [to, k === 'l' ? par : 0]); }
+  for (const [i, cid, par] of F.NEW26 || []) mv.set(i, [cid, par || 0]);
+  F.P.forEach((p, i) => { let cid = (F.clubs[p[4]] || [])[0], par = 0;
+    if (mv.has(i)) { const m = mv.get(i); if (!m) return; cid = m[0]; par = m[1]; }
+    const c = cRow.get(cid); if (!c || !ok.has(c[0])) return;
+    out.push({ i, n: p[1], pos: C.POSMAP[p[2]] || 'CM', age: Math.floor((ref - p[9]) / 365.25), o: p[11], nat: p[5], club: c[1], cid: c[0], par: par && cRow.get(par) ? par : 0, parN: par && cRow.get(par) ? cRow.get(par)[1] : '' }); });
   return out.sort((a, b) => b.o - a.o);
 };
 const FCMAP = { pace: 'sprint', positioning: 'attPos', freeKick: 'fkAcc', marking: 'defAware', gkPositioning: 'gkPos' };
-GM.newGameReal = function (idx, diff, dsk) {
+GM.newGameReal = function (idx, diff, dsk, num) {
   const F = G.FC27, P = F.P[idx]; if (!P) return null;
   C.psDirty = true; C.psGen = (C.psGen || 0) + 1;
   const dk = C.diffKey(diff || 'normal'); C.curDiff = dk;
   const ds = dsBegin(dsk);
   const w = C.buildWorld();
-  const fc = F.clubs[P[4]]; const c = fc && w.clubs[fc[0]];
-  if (!c || c.lite || !c.lg || !w.lg[c.lg]) return null;
+  // v80.1: 세계를 만든 뒤 실제로 그 선수가 있는 구단(최신 이적·임대 반영)에서 시작하고, 세계 안의 같은 선수는 모두 지운다 (플레이어가 대체)
+  let c = null, loanPar = 0;
+  for (const id in w.clubs) { const k = w.clubs[id]; if (!k.sq) continue; const e = k.sq.find(q => q[0] === idx); if (e && !c) { c = k; loanPar = e[7] && w.clubs[e[7]] ? e[7] : 0; } }
+  if (!c) { const fc = F.clubs[P[4]]; c = fc && w.clubs[fc[0]]; }
+  if (!c || !c.lg || !w.lg[c.lg]) return null;
+  C.materialize(w, c);
+  GM.dropReal(w, idx);
   const pos = C.POSMAP[P[2]] || 'CM', o = P[11];
   const age = clamp(Math.floor((realRef() - P[9]) / 365.25), 15, 42);
   // FC27 능력치 → 게임 능력치 (침착성·GK 스피드는 FC27 데이터에 없어 비슷한 능력치로 채움)
@@ -53,7 +66,7 @@ GM.newGameReal = function (idx, diff, dsk) {
   for (const k of C.AK) if (a[k] == null) a[k] = 40;
   // 게임의 포지션 OVR 공식이 FC27 OVR과 같도록 핵심 능력치를 조금 맞춘다
   const d = o - C.posOvr(a, pos); for (const k in C.POSW[pos]) a[k] = clamp(a[k] + d, 5, 99);
-  const p = C.newPlayer({ name: P[1], nat: P[5], num: 9, foot: P[6] === 'L' ? 'L' : 'R', pos, height: pos === 'GK' ? 190 : 181, style: 0, year: w.year, difficulty: dk });
+  const p = C.newPlayer({ name: P[1], nat: P[5], num: num >= 1 && num <= 99 ? num : 9, foot: P[6] === 'L' ? 'L' : 'R', pos, height: pos === 'GK' ? 190 : 181, style: 0, year: w.year, difficulty: dk });
   p.a = a; p.age = age; p.born = w.year - age;
   p.weak = clamp(+P[7] || 3, 1, 5); p.skill = clamp(+P[8] || 2, 1, 5);
   const h = p.hid;
@@ -61,16 +74,20 @@ GM.newGameReal = function (idx, diff, dsk) {
   h.pot = clamp(h.cap - rnd(0, 3), o, h.cap); h.startOvr = o; h.real = idx;
   if (age >= 24) h.peak = clamp(Math.max(h.peak, age - 1), 24, 33);
   p.rep = clamp(Math.round((o - 55) * 2.4), 5, 95);
-  // AI 명단에서 본인은 빠진다
-  c.sq = c.sq.filter(e => e[0] !== idx); c.str = C.xiStrength(c.sq);
   const youth = age < 18 && o < c.str - 12;
   const wage = youth ? 400 : C.wageFor(c, o, w.lg[c.lg].nation);
   p.money = youth ? 0 : Math.round(wage * 20);
   const S = { v: 1, diff: dk, w, p, car: { club: c.id, status: youth ? 'youth' : 'first', contract: w.year + (youth ? 2 : rint(1, 4)), wage, trust: 55, years: 1, focus: 'balance', intensity: 'normal', joined: w.year - 1 },
     hist: [], flags: { real: idx }, phase: 'training', vh: [], trophies: [], awards: [], evLog: [], created: Date.now(), clubsJoined: [{ club: c.id, y: w.year, type: youth ? 'youth' : 'pro' }] };
+  if (loanPar && !youth) { S.car.status = 'loan'; S.car.parent = loanPar; S.car.loanUntil = w.year; }
   C.calInit(S);
   pushValue(S);
   return dsEnd(S, ds);
+};
+// v80.1: 실존 선수로 시작하면 세계 안의 같은 선수(구단 명단·무소속·유스)를 모두 지운다
+GM.dropReal = function (w, idx) {
+  for (const id in w.clubs) { const k = w.clubs[id]; if (!k.sq) continue; const n = k.sq.length; k.sq = k.sq.filter(e => e[0] !== idx); if (k.sq.length !== n) { k.str = C.xiStrength(k.sq); if (k.yth) k.yth = k.yth.filter(e => e[0] !== idx); } }
+  if (w.fa) w.fa = w.fa.filter(e => e[0] !== idx);
 };
 function academyOptions(S) {
   const w = S.w, nat = S.p.nat;
@@ -225,7 +242,7 @@ GM.endSeason = function (S) {
   ss.youthTot = C.totalAgg(youthM);
   ss.youthLabel = youthM.length ? youthM[0].compName.replace(' 리그', '') : '';
   ss.ntAgg = C.totalAgg(ss.matches.filter(m => ['nt', 'ntY'].includes(m.comp)));
-  const avail = club.length || 1;
+  const avail = club.filter(m => m.why !== '부상').length || 1; // v80.1: 부상 결장 경기는 출전 비율 분모에서 뺀다
   ss.minShare = clamp(ss.total.min / (avail * 90), 0, 1);
   const rating = C.ratingW(club) || C.avgRating(ss.total); // v61: 출전 시간 가중
   const yRating = C.avgRating(ss.youthTot);
@@ -285,7 +302,7 @@ GM.endSeason = function (S) {
     goal: ss.goalRes ? { label: ss.goalRes.goal.label, d: ss.goalRes.goal.d, ok: ss.goalRes.ok, v: ss.goalRes.v } : null
   };
   S.hist.push(rec);
-  S.trophies.push(...ss.trophies); S.awards.push(...ss.awards.map(a => Object.assign({ y: ss.label }, a)));
+  for (const t of ss.trophies) if (!S.trophies.some(x => x.k === t.k && x.t === t.t && String(x.y) === String(t.y))) S.trophies.push(t); // v80.1: 시즌 중에 이미 받은 트로피는 두 번 넣지 않는다 S.awards.push(...ss.awards.map(a => Object.assign({ y: ss.label }, a)));
   S.lastRole = ss.role;
   // 다음 시즌 준비
   car.years++;

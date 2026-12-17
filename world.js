@@ -1088,7 +1088,8 @@ C.mgrSack = (w, id, d, left) => {
   if (c.mo != null || c.moE != null) { c.mo = Math.round((Math.max(0, c.mo || 0) * .3 + .5) * 100) / 100; c.moE = .15; }
   const mw = C.mgrWant(w, c);
   // 대행 확률: 남은 경기가 적으면 대행으로 시즌을 마치는 쪽, 빅클럽은 빨리 새 감독을 데려오는 편
-  const pCt = clamp(.62 + (left != null && left <= 10 ? .2 : 0) - (mw >= 75 ? .2 : 0), .2, .9);
+  // v80.1: 보통은 후임을 구해 놓고 경질한다 — 대행은 시즌 막판이거나 후임을 못 구했을 때 정도 (예전 62%는 너무 잦았다)
+  const pCt = clamp(.16 + (left != null && left <= 10 ? .26 : 0) - (mw >= 75 ? .08 : 0), .05, .5);
   if (R() >= pCt) return C.mgrChange(w, id, d, '경질');
   const H = (w.mgrH = w.mgrH || {})[id] = (w.mgrH[id] || []); H.push(Object.assign({}, M, { d1: d, why: '경질', club: id })); if (H.length > 25) H.shift();
   delete w.mgr[id];

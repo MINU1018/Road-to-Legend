@@ -18,7 +18,7 @@ function calGrid(o) {
   for (const x of days) {
     const d = x.d, past = d < today, isT = d === today;
     const can = o.pick && (o.canPick ? o.canPick(d) : true);
-    const cls = ['cd', past ? 'past' : '', isT ? 'today' : '', x.tw ? 'tw tw-' + x.tw : '', x.iw ? 'iw' : '', x.it ? 'it' : '', x.dl ? 'dl' : '', x.cer ? 'cer' : '', can ? 'pick' : '', o.sel === d ? 'sel' : '', o.mark ? o.mark(x) : ''].filter(Boolean).join(' ');
+    const cls = ['cd', past ? 'past' : '', isT ? 'today' : '', x.tw ? 'tw tw-' + x.tw : '', x.iw ? 'iw' : '', x.it && (!U.calItShow || U.calItShow(U.S(), x)) ? 'it' : '', x.dl ? 'dl' : '', x.cer ? 'cer' : '', can ? 'pick' : '', o.sel === d ? 'sel' : '', o.mark ? o.mark(x) : ''].filter(Boolean).join(' ');
     const tip = [`${C.fmtDateY(d)} (${DOW[C.toDate(d).getUTCDay()]})`].concat(o.tip ? o.tip(x) : []);
     if (can && d > today) tip.push(`▶ 누르면 이날까지 진행 (${d - today}일)`);
     cells.push(h(can ? 'button' : 'span', { class: cls, title: tip.join('\n'), onclick: can ? () => o.pick(d) : null },
@@ -50,13 +50,18 @@ function calGrid(o) {
 }
 U.calGrid = calGrid;
 // 공통 툴팁 줄
+// v80.1: 국제 대회 표시는 월드컵·팔로우한 대회·내 나라(또는 팔로우한 대표팀)의 대륙 대회만 — 소속도 팔로우도 아닌 대회(예: 골드컵)는 달력에 안 띄운다
+U.calItShow = function (S, x) { if (!x || !x.it) return false; const k = x.itk; if (!k || k === 'WC') return true; const F = U.fset ? U.fset() : null, T = C.TDEF[k] || {};
+  if (F && F.comp.has(k)) return true; const nats = new Set(F ? [...F.nat] : []); if (S.p && S.mode !== 'world' && S.p.nat) nats.add(S.p.nat);
+  for (const n of nats) { const cf = C.confOf ? C.confOf(n) : null; if (cf && (cf === T.conf || cf === T.guest)) return true; } return false; };
 U.calTip = function (S, x) {
   const w = S.w, t = [];
   if (x.cer) t.push(`🏆 발롱도르 시상식`);
   for (const z of (x.DR || []).filter(z => !U.isFollowDraw || U.isFollowDraw(z)).slice(0, 4)) t.push(`추첨 · ${z.n}`);
-  if (x.it) t.push('🏆 ' + x.it);
-  for (const e of x.E) t.push(`${C.COMPS[e[0]] ? C.COMPS[e[0]].short : e[0]} ${e[2]}`);
-  for (const [id, r, n, pred] of x.L) t.push(`${w.lg[id].name} ${r}/${n}라운드${pred ? ' (예정)' : ''}`);
+  if (x.it && U.calItShow(S, x)) t.push('🏆 ' + x.it);
+  const F = U.fset ? U.fset() : null;
+  for (const e of x.E.filter(e => !F || F.comp.has(e[0]))) t.push(`${C.COMPS[e[0]] ? C.COMPS[e[0]].short : e[0]} ${e[2]}`);
+  for (const [id, r, n, pred] of x.L.filter(q => !F || F.lg.has(q[0]))) t.push(`${w.lg[id].name} ${r}/${n}라운드${pred ? ' (예정)' : ''}`);
   for (const c of x.C.slice(0, 3)) t.push(c);
   if (x.iw) t.push(x.iw);
   if (x.tw) t.push(`${x.tw === 'summer' ? '여름' : '겨울'} 이적시장${x.dl ? ' 마감일' : x.tw0 ? ' 개장' : ''}`);

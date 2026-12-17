@@ -2869,6 +2869,14 @@ body.hasbn .achbox{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 body.navlock .bnav{z-index:62}
 body.hasbn > .side.drawer{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 }
+
+/* v80.1: 구단 개요 — 과거 순위·감독 승률은 PC에서 커지지 않게, 옆으로 밀어 이전 기록 */
+.hscr{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.fmclub .hscr .fmpp{max-width:none;height:150px}
+.fmmr.many{display:flex;grid-template-columns:none}
+.fmmr.many>.fmmrc{flex:0 0 96px}
+@media (min-width:900px){.fmclub .fmmr:not(.many){grid-template-columns:repeat(auto-fill,minmax(96px,120px))}.fmclub .fmpp{max-width:640px}}
+.wfilter.cyear{align-items:center;gap:8px}.wfilter.cyear .lbl{white-space:nowrap}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="lgw" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="1" result="d"/><feFlood flood-color="#fff" flood-opacity=".95"/><feComposite in2="d" operator="in" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>

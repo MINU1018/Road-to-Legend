@@ -514,6 +514,40 @@ TX.toWindow = function (S) {
   // v60: 진행 중인 거래(메디컬·발표 일정, 개인 협상 중)는 시즌이 바뀌어도 그대로 이어 간다 — 예전에는 여기서 끝내고 새 제의로 다시 만들어 일정이 사라졌다
   if (add.length) S.offers = add.concat((S.offers || []).filter(o => !add.some(a => a.club === o.club)));
   X.deals = X.deals.filter(o => !o.done && !o.dead);
+  // v80.1: 계약 만료·방출·무소속으로 결정 화면이 뜨는 여름 — 이적센터에서 진행 중이던 거래(구단 협상·개인 협상·메디컬)를 결정 화면 제의로 옮긴다.
+  // 예전에는 거래가 이적센터에만 남아 결정 화면엔 '무소속 1년'만 보였고, 1년 뒤에도 옛 메디컬 일정과 제의가 그대로 남았다
+  const st = S.stance || {}, must = !S.car.club || S.car.status === 'free' || !!st.release || (!!st.expired && !st.renew);
+  if (must) {
+    const keep = [];
+    for (const o of X.deals) {
+      if (o.type === 'renew' || o.type === 'loan' || o.at) { if (o.type !== 'renew') { o.dead = 1; o.why = '계약 만료로 결정 화면에서 정리'; } continue; }
+      if ((S.offers || []).some(x => x.club === o.club && !x.withdrawn)) { o.dead = 1; o.why = '결정 화면 제의로 옮김'; continue; }
+      const agreed = !!o.stg || o.negRes === 'deal';
+      const t = o.terms || {};
+      const x = Object.assign({}, o, { type: 'transfer', fee: 0, free: true, freeA: 1, acc: true, withdrawn: false, agreed: agreed ? 1 : 0, wage: t.wage || o.wage, years: t.years || o.years, role: t.role || o.role, fromTx: 1, cs: { st: 'ok', bids: [] } });
+      delete x.stg; delete x.medD; delete x.regD; delete x.dead; delete x.done; delete x.at;
+      S.offers = (S.offers || []).concat(x); o.dead = 1; o.why = '계약 만료 — 자유 계약 제의로 옮김'; keep.push(x);
+    }
+    X.deals = X.deals.filter(o => !o.dead || o.type === 'renew');
+    // 제의가 거의 없으면 수준에 맞는 구단 몇 곳이 자유 계약을 제의한다 (무소속 선수는 이적료가 없어 데려가기 쉽다)
+    const live = () => (S.offers || []).filter(o => !o.withdrawn).length;
+    for (let g = 0; g < 6 && live() < 3; g++) { const o = TX.freeOffer(S); if (!o) break; }
+  }
+};
+// v80.1: 무소속·계약 만료 선수에게 들어오는 자유 계약 제의 (결정 화면 S.offers로 바로)
+TX.freeOffer = function (S, wide) {
+  const have = new Set((S.offers || []).filter(o => !o.withdrawn).map(o => o.club)), X = T0(S), d = today(S);
+  const pv = TX.pv(S) - (wide ? 4 : 1), age = S.p.age;
+  const cand = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && !have.has(c.id) && S.w.lg[c.lg] && (S.w.lg[c.lg].tier || 1) <= 3 && !((X.ban[c.id] || -1) > d) && Math.abs(c.str - pv) < (wide ? 9 : 6));
+  if (!cand.length) return null;
+  const wt = c => Math.exp(-Math.pow(c.str - pv, 2) / (wide ? 30 : 16)) * (TX.geo ? TX.geo(S, c, 'transfer') : 1);
+  let tot = 0; for (const c of cand) tot += wt(c); let r = R() * tot, c = cand[0]; for (const x of cand) { r -= wt(x); if (r <= 0) { c = x; break; } }
+  C.materialize(S.w, c);
+  const nat = (S.w.lg[c.lg] || {}).nation || c.nat, wf = C.wageFor(c, Math.max(C.ovrOf(S.p), TX.pv(S)), nat);
+  const role = C.roleAt ? C.roleAt(S, c) : 'rotation';
+  const o = { type: 'transfer', club: c.id, fee: 0, free: true, freeA: 1, acc: true, wage: Math.round(wf * rnd(.85, 1.1) / 100) * 100, years: age >= 32 ? 1 : age >= 29 ? 2 : 2 + Math.floor(R() * 2), role, rival: C.rivalOf && S.car.club ? C.rivalOf(S.car.club, c.id) : 0, fromFree: 1, cs: { st: 'ok', bids: [] } };
+  S.offers = (S.offers || []).concat(o);
+  return o;
 };
 // 강등 조항: 강등되면 자유 이적
 TX.relFree = S => { const car = S.car, c = S.w.clubs[car.club]; if (!car.relC || !car.relLg || !c) return false; const t0 = (S.w.lg[car.relLg] || {}).tier || 1, t1 = (S.w.lg[c.lg] || {}).tier || 1; return c.lg !== car.relLg && t1 > t0; };

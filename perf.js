@@ -18,7 +18,7 @@ PF.rel = m => m.rating - PF.teamR(m);
 PF.form = function (S, n, upTo) {
   const ss = S.ss; if (!ss || !ss.matches) return { rel: 0, n: 0, start: 0, min: 0, apps: 0 };
   const today = upTo != null ? upTo : S.w.cal ? S.w.cal.d : 1e9;
-  const club = ss.matches.filter(m => !['nt', 'ntY', 'youth'].includes(m.comp) && m.d <= today && (m.club == null || m.club === ss.club));
+  const club = ss.matches.filter(m => !['nt', 'ntY', 'youth'].includes(m.comp) && m.d <= today && (m.club == null || m.club === ss.club) && m.why !== '부상'); // v80.1: 부상으로 빠진 경기는 선발·출전 시간 계산에서 뺀다
   const L = club.slice(-(n || 12)); let a = 0, w = 0, k = 1, st = 0, mins = 0, apps = 0;
   for (let i = L.length - 1; i >= 0; i--) { const m = L[i]; if (m.start) st++; if (m.played) { apps++; mins += m.min || 0; }
     if (PRO(m)) { const q = clamp((m.min || 0) / 90, .3, 1) * k; a += PF.rel(m) * q; w += q; } k *= .93; }

@@ -228,10 +228,12 @@ function recAfter(cx, kind, sides, P, ev, ga, gb, nmOf0) {
     const M = C.mgrOf ? C.mgrOf(w, id, d) : null; if (M) { M.g++; if (res === 'W') M.w++; else if (res === 'D') M.dr++; else M.l++; M.fm = ((M.fm || '') + res).slice(-6); }
     // 선수 기록
     const goals = ev.filter(e => e[2] === s && (e[0] === 'g' || e[0] === 'p')), fst = goals.slice().sort((a, b) => a[1] - b[1])[0];
-    if (fst && fst[3] !== 'ME' && (!R.fg || fst[1] < R.fg[0])) R.fg = [fst[1], fst[3], nmOf(fst[3]), d, opp];
+    if (fst && (!R.fg || fst[1] < R.fg[0])) R.fg = [fst[1], fst[3], nmOf(fst[3]), d, opp];
+    // v80.1: 내 선수도 다른 선수와 똑같이 구단 기록(최연소·최고령·연속 득점 등)에 들어간다
+    const Sx = (G.TCUI && G.TCUI.S && G.TCUI.S()) || null, meAge = Sx && Sx.p ? Sx.p.age + (Sx.p.bdFrac != null ? Sx.p.bdFrac : .5) : null;
     for (const p of P[s]) {
-      if (p.id === 'ME' || (p.off - p.on) <= 0) continue;
-      const a = ageAt(p.id, (sides[s].sq || []).find(x => x.id === p.id), d);
+      if ((p.off - p.on) <= 0) continue;
+      const a = p.id === 'ME' ? meAge : ageAt(p.id, (sides[s].sq || []).find(x => x.id === p.id), d);
       if (a != null && a > 14) { if (!R.yA || a < R.yA[0]) R.yA = [r2(a), p.id, nmOf(p.id), d, opp]; if (!R.oA || a > R.oA[0]) R.oA = [r2(a), p.id, nmOf(p.id), d, opp];
         if (p.g) { if (!R.yG || a < R.yG[0]) R.yG = [r2(a), p.id, nmOf(p.id), d, opp]; if (!R.oG || a > R.oG[0]) R.oG = [r2(a), p.id, nmOf(p.id), d, opp]; } }
       // 연속 경기 득점 / 공격포인트 (이 구단 소속 경기)
@@ -465,6 +467,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     const u0 = R(), days = u0 < .7 ? 3 + Math.floor(R() * 12) : u0 < .95 ? 15 + Math.floor(R() * 26) : 41 + Math.floor(R() * 80); // 경기 중 부상은 대부분 짧다 e[14] = CX.d + days; e[17] = days; if (C.injType) e[23] = C.injType(days, R());
     if (C.wn && C.wn.injury && e[2] >= 82) try { C.wn.injury(CX.S || null, e, c, days, CX.d); } catch (er) { /* 뉴스는 선택 */ } }
   ev.sort((a, b) => a[1] - b[1]);
+  const GAM_ = { ST: .1, W: .07, AM: .07, CM: .03, DM: .015, FB: .015, CB: .01, GK: 0 }; // v80.1: 골·도움 무게를 내 선수와 같게 올린 만큼 평균은 그대로
   // 평점 (경기 결과·골·도움·실점·카드 반영). 내 선수는 실제 경기 평점 사용
   // 평점 기준은 이 경기에 나온 두 팀 선발 평균 OVR (리그 수준에 맞춘 상대 평가: 하부 리그도 평균 평점이 1부와 비슷)
   const xiAll = P[0].concat(P[1]).filter(x => x.start && x.id !== 'ME');
@@ -483,9 +486,9 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
       const concP = cn * ({ GK: .13, CB: .085, FB: .07, DM: .04, CM: .02 }[role] || 0);
       const nz = N(0, .3); x.nz = nz;
       // 평점 기준은 흐름을 뺀 실력(ovr0): 흐름은 골·도움 같은 결과로만 평점에 드러난다
-      let r = 6.6 + (ROLEB[role] || 0) + ((x.ovr0 != null ? x.ovr0 : x.ovr) - ref) * .033 + res * .22 * (x.start ? 1 : Math.max(.35, f)) + x.g * .55 + x.a * .35 + csB - concP - x.y * .15 - x.r * 1.2 - (x.pkf || 0) * .35 + nz;
-      // 짧게 뛴 교체 선수: 실수(카드)가 없으면 6점대 초중반에 모인다
-      if (!x.start) { r = 6.5 + (r - 6.5) * (.45 + .25 * f); if (!x.y && !x.r && !cn) r = Math.max(r, 6.1); }
+      let r = 6.6 + (ROLEB[role] || 0) + ((x.ovr0 != null ? x.ovr0 : x.ovr) - ref) * .033 + res * .22 * (x.start ? 1 : Math.max(.35, f)) + x.g * (['ST', 'W', 'AM'].includes(role) ? .82 : 1.05) + x.a * .62 + (x.g + x.a >= 2 ? .1 : 0) - (GAM_[role] || 0) + csB - concP - x.y * .15 - x.r * 1.2 - (x.pkf || 0) * .35 + nz;
+      // 짧게 뛴 교체 선수: 실수(카드)가 없으면 6점대 초중반에 모인다 (골·도움 몫은 줄이지 않는다 — 내 선수 평점과 같은 기준)
+      if (!x.start) { const ga = x.g * (['ST', 'W', 'AM'].includes(role) ? .82 : 1.05) + x.a * .62; r = 6.5 + (r - ga - 6.5) * (.45 + .25 * f) + ga * .85; if (!x.y && !x.r && !cn) r = Math.max(r, 6.1); }
       x.rt = Math.round(clamp(r, 4.5, 10) * 10) / 10;
     }
   }

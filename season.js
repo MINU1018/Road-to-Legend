@@ -180,7 +180,9 @@ function matchRating(p, st, res) {
   if (st.min < 10 && !(st.goals || st.assists)) return 0;
   const att = ['ST', 'W', 'AM'].includes(role);
   let r = 6.05 + .25 * f;
-  r += st.goals * (att ? .82 : 1.05) + st.assists * .6 + st.chances * .09 + st.bigCh * .12;
+  // v80.1: 골·도움은 보정(평점 분포 맞추기)에서 줄이지 않는다 — 예전엔 2도움이 +0.8 정도로 줄어 진 경기 2도움이 6.9가 나왔다. AI 선수 평점(matchdb)도 같은 무게
+  const gaR = st.goals * (att ? .82 : 1.05) + st.assists * .62 + ((st.goals || 0) + (st.assists || 0) >= 2 ? .1 : 0);
+  r += st.chances * .09 + st.bigCh * .12;
   r += st.sot * .06 - (st.shots - st.sot) * .025 - (st.penTaken - st.penGoals) * .45;
   r += st.dribOk * .07 - (st.dribAtt - st.dribOk) * .025;
   r += st.aerW * .045 + st.duelW * .025 - (st.duelA - st.duelW) * .018;
@@ -202,11 +204,12 @@ function matchRating(p, st, res) {
     const blunder = st.yellow || st.red || (st.penTaken - st.penGoals) > 0 || (['CB', 'FB', 'DM', 'GK'].includes(role) && st.concOn > 0);
     if (st.min < 45 && !blunder) r = Math.max(r, 6.0);
   }
-  r = calibR(role, r, st.min);
+  r = calibR(role, r, st.min) + gaR * (st.min >= 45 ? 1 : .85) - (GAM[role] || 0);
   return +clamp(r, 3.2, 10).toFixed(1);
 }
 // v79: 내 평점을 세계 경기 평점(matchdb, 다른 모든 선수)과 같은 척도로 — 같은 경기 표본에서 잰 역할별 평균·편차를 맞춘다
 //  (예전: 기록 기반 평점이 평균 +0.3~0.6 높고 흔들림이 1.5배 커서 나만 평점·MOM이 쏠렸다)
+const GAM = { ST: .1, W: .07, AM: .07, CM: .03, DM: .015, FB: .015, CB: .01, GK: 0 }; // 골·도움을 보정 밖으로 뺀 만큼 평균이 오르지 않게
 const RCAL = { GK: [7.21, 1.2, 6.63, .56], CB: [6.96, .6, 6.65, .49], FB: [7.17, .74, 6.73, .5], DM: [7.14, .67, 6.76, .45], CM: [7.28, .68, 6.8, .46], AM: [7.18, .72, 6.75, .48], W: [7.31, .78, 6.75, .5], ST: [7.25, .89, 6.82, .6] };
 function calibR(role, r, min) {
   const k = RCAL[role] || RCAL.CM, full = k[2] + (r - k[0]) * k[3] / k[1];
@@ -905,11 +908,36 @@ function finishSeason(S) {
   for (const t of ss.ntTro || []) trophies.push(t); // v79.8: 대회 종료 때 이미 확정한 국가대표 우승
   if (ss.tourn && ss.tourn.won && !trophies.some(x => x.k === 'nt' && x.t === ss.tourn.name)) tro({ t: ss.tourn.name, k: 'nt', club: C.natName(p.nat), y: String(ss.tourn.y) }, 1, appsIn(m => m.comp === 'nt' && m.compName === ss.tourn.name));
   ss.trophyMiss = miss;
+  // 시즌 중 이미 준 트로피(우승 확정 순간)는 그대로 이번 시즌 기록에
+  for (const t of ss.nowTro || []) if (!trophies.some(x => x.k === t.k && x.t === t.t)) trophies.push(t);
   ss.trophies = trophies;
   ss.promo = ss.promo ? { [ss.club]: ss.promo } : null;
   return ss;
 }
 C.finishSeason = finishSeason;
+// v80.1: 우승을 확정하는 순간 바로 트로피를 준다 (시즌 끝까지 기다리지 않음). 출전 조건을 아직 못 채웠으면 시즌 끝 판정으로 넘긴다
+C.trophyApps = function (S, f) { const ss = S.ss; if (!ss) return 0; return ss.matches.filter(m => m.played && f(m) && (!m.club || m.club === ss.club)).length; };
+C.trophyNow = function (S, t, need, have) {
+  const ss = S.ss; if (!ss || have < need) return false;
+  const same = x => x && x.k === t.k && x.t === t.t && String(x.y) === String(t.y);
+  if ((S.trophies || []).some(same)) return false;
+  (S.trophies = S.trophies || []).push(t); (ss.nowTro = ss.nowTro || []).push(t);
+  if (C.news) try { C.news(S, `${t.club}, ${t.t} 우승${t.k === 'league' ? ' 확정' : ''}`, 'trophy', true); } catch (e) { console.error(e); }
+  return true;
+};
+// 리그 우승 확정: 남은 경기를 다 이겨도 2위가 따라올 수 없을 때 (스플릿·플레이오프 리그는 시즌 끝 판정)
+C.lgClinch = function (S, LS) {
+  const ss = S.ss, w = S.w; if (!ss || !ss.on || ss.lgClinch === LS.label || LS.nsplit || LS.po) return;
+  const me = ss.club, lg = w.lg[LS.id]; if (!lg || !lg.clubs.includes(me)) return;
+  const rows = C.sortTable(LS.tb); if (rows.length < 2 || rows[0].id !== me) return;
+  const n = LS.nreg || LS.dates.length, gp = Math.max(...rows.map(r => r.p));
+  const left2 = Math.max(0, (rows.length - 1) * 2 - rows[1].p); // 더블 라운드로빈 기준 2위의 남은 경기
+  const tot = Math.max(n, (rows.length - 1) * 2), l2 = Math.max(left2, tot - rows[1].p);
+  if (rows[0].pts - rows[1].pts <= l2 * 3 && LS.ri < n) return;
+  ss.lgClinch = LS.label;
+  const t = { t: lg.name, k: 'league', club: (w.clubs[me] || {}).name || '', y: LS.label };
+  C.trophyNow(S, t, C.lgMinApps(tot), C.trophyApps(S, m => m.comp === 'league'));
+};
 // v79.8: 국가대표 대회 우승 기록 — 시즌 중이면 이번 시즌에, 시즌이 끝난 뒤(여름 대회)면 방금 끝난 시즌 기록에 붙인다
 C.ntTrophy = function (S, t) {
   const same = x => x && x.k === 'nt' && x.t === t.t && Math.abs((parseInt(x.y) || 0) - (parseInt(t.y) || 0)) <= 1;
