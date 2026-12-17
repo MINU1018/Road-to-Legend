@@ -60,7 +60,9 @@ function buildWorld() {
   // 확장 데이터(로고 URL 목록으로 만든 하부·추가 리그). 구단은 선수 명단 없이 전력만 가진 경량 구단
   const X = G.TC_EXT;
   if (X) {
-    for (const [id, name, short, c1, c2, nat, str] of X.clubs) w.clubs[id] = { id, name, short, c1, c2, nat, en: name, fc: Math.round(str), lg: null, sq: [], lite: true, str, base: str, pres: str };
+    // v81: 브라질 리그(가상 명단)는 실제 수준보다 높게 잡혀 있었다 — 상위 구단이 유럽 빅클럽급(80+)이 되어 월드클래스 노장이 몰렸다. 상위권 77 안팎으로
+    const XN = { BRA: s0 => s0 >= 74 ? 74 + (s0 - 74) * .5 : s0 };
+    for (const [id, name, short, c1, c2, nat, str0] of X.clubs) { const str = Math.round((XN[nat] ? XN[nat](str0) : str0) * 10) / 10; w.clubs[id] = { id, name, short, c1, c2, nat, en: name, fc: Math.round(str), lg: null, sq: [], lite: true, str, base: str, pres: str }; }
     for (const l of X.leagues) {
       w.lg[l.id] = { id: l.id, name: l.name, nation: l.nation, tier: l.tier, clubs: l.clubs.slice(), ext: true };
       for (const id of l.clubs) { const c = w.clubs[id]; if (!c) continue; c.lg = l.id; if (c.other) c.other = null; }
@@ -282,35 +284,18 @@ function ageSquad(c) {
     ensureE(e, c);
     const age = e[3] + 1; let o = e[2], pot = e[4];
     const lg = e[10] || 0;
-    // 성장: 지난 시즌 출전 비율과 평점이 클수록 빠르다. 잠재력도 고정이 아니라 활약하면 오르고, 못 뛰거나 부진하면 내려간다
-    const apps = e[11] == null ? 20 : e[11], rt = e[12] ? e[12] / 100 : 6.6;
-    const play = clamp(apps / 28, 0, 1.15), perf = apps >= 6 ? clamp(rt - 6.65, -.8, 1) : 0;
-    if (age <= 23) {
-      // 어린 선수는 훈련만으로도 꾸준히 큰다 (출전은 가속 요인). 못 뛰는 잠재력 하락은 20세부터, 완만하게
-      pot += perf * 2 * play + N(-.35, 1.1) - (play < .2 && age >= 20 ? rnd(0, 1.5) : 0) - (age >= 21 && pot - o >= 8 ? rnd(0, 1.2) : 0); // 잠재력은 보장이 아니다: 평범하게 보내면 조금씩 깎인다
-      if (pot > o) o += (pot - o) * rnd(.15, .32) * (.62 + .6 * play) * (age <= 20 ? 1.1 : 1) + perf * 2.2 * play + N(.45, 1);
-      else o += N(0, 1) + perf * play;
-      pot = clamp(Math.round(pot), o, 97);
-    } else if (pot > o) pot = Math.max(o, Math.round(pot - rnd(0, 1.8)));
-    if (age <= 23) { /* 위에서 처리 */ }
-    else if (age <= 28) o += N(0, 1.1) + perf * play * .6;
-    else if (age <= 30) o += N(-.5, 1.1);
-    else o -= Math.max(0, (age - 30 - lg * .5)) * rnd(.25, .75) + rnd(0, .7);
-    // 지난 시즌 슬럼프였던 선수는 원래 수준으로 돌아오려는 힘이 있다
-    if (age >= 24 && age <= 30 && pot > o) o += (pot - o) * rnd(.25, .6);
-    // 변수: 해마다 같은 선수가 같은 길을 가지 않도록 (돌파·정체·슬럼프·반등·급격한 노쇠·큰 부상)
-    const rr = R(); e[16] = 0;
-    if (age >= 18 && age <= 25 && rr < (age <= 22 && pot >= o + 6 ? .09 : .055)) { o += rint(2, 5) + (age <= 21 && pot >= o + 8 ? rint(0, 3) : 0); pot += rint(1, 4); e[16] = 1; }                 // 돌파형 시즌 5.5%
-    else if (age <= 23 && rr < .135) { o -= Math.max(0, o - e[2]) * .7; pot -= rint(2, 5); e[16] = 2; }          // 성장 정체 8%
-    else if (age >= 24 && age <= 31 && rr < .155) { o -= rint(2, 4); e[16] = 3; }                                // 슬럼프 10% (잠재력은 남아 반등 가능)
-    else if (age >= 24 && age <= 27 && rr < .185) { o += rint(2, 4); pot = Math.max(pot, o + 1); e[16] = 4; }    // 늦게 피는 선수 3%
-    if (age >= 30 && !e[16] && R() < .1) { o -= rint(2, 4); e[16] = 5; }                                         // 급격한 노쇠 10%
-    // 큰 부상(90일 이상)을 당한 시즌: 기량·잠재력 손실
-    if (e[15]) { o -= rnd(1, age >= 28 ? 4.5 : 3); pot -= rnd(0, 3); e[15] = 0; }
+    // v81: 성장·노쇠는 시즌 중 매달 반영한다 (devel.js DEV.monthly) — 시즌이 바뀌는 날 OVR을 한꺼번에 바꾸지 않는다.
+    // 여기서는 나이·은퇴·계약만. 큰 부상(90일 이상)을 당한 시즌은 다음 몇 달에 걸쳐 조금씩 잃는다
+    const apps = e[11] == null ? 20 : e[11];
+    if (e[15]) { e[33] = [6, 2 + Math.floor(R() * 2), -1]; pot -= rnd(0, 2); e[15] = 0; }
+    if (!C.DEV) { // devel.js가 없을 때만 예전 방식
+      const rt = e[12] ? e[12] / 100 : 6.6, play = clamp(apps / 28, 0, 1.15), perf = apps >= 6 ? clamp(rt - 6.65, -.8, 1) : 0;
+      if (age <= 23 && pot > o) o += (pot - o) * rnd(.15, .32) * (.62 + .6 * play) + perf * 2.2 * play;
+      else if (age >= 31) o -= Math.max(0, (age - 30 - lg * .5)) * rnd(.25, .75); }
     o = clamp(Math.round(o), 35, 95);
     // 뉴스용: 크게 오른 선수·크게 떨어진 스타
-    if (C._w && (typeof e[0] === 'number' || String(e[0])[0] !== '~')) { const dd = o - e[2];
-      if ((dd >= 4 && o >= 74 && age <= 25) || (dd <= -3 && e[2] >= 84 && age <= 32)) (C._w.devEv = C._w.devEv || []).push({ y: C._w.year, pid: String(e[0]), k: dd > 0 ? 'up' : 'down', d: dd, o0: e[2], o1: o, age }); }
+    if (C._w && (typeof e[0] === 'number' || String(e[0])[0] !== '~')) { const base = e[28] != null ? e[28] : e[2], dd = o - base; e[28] = o; // v81: 이번 시즌 동안 쌓인 변화 (시즌 시작 OVR 대비)
+      if ((dd >= 4 && o >= 74 && age <= 25) || (dd <= -3 && e[2] >= 84 && age <= 32)) (C._w.devEv = C._w.devEv || []).push({ y: C._w.year, pid: String(e[0]), k: dd > 0 ? 'up' : 'down', d: dd, o0: base, o1: o, age }); }
     // 은퇴 확률: 개인별 은퇴 나이 근처에서 서서히 오른다. 아직 팀에서 주전으로 뛰는 선수는 잘 은퇴하지 않고,
     // 기량이 떨어져 출전이 줄거나 팀 수준보다 처지면 그때 은퇴한다 (갑작스러운 은퇴 방지)
     const retAge = 36 + lg + clamp((o - 74) * .1, -1.2, 2.5);
@@ -355,7 +340,7 @@ function txLog(w, e, from, to, kind, fee, oldWage) { if (!w._tx) return; const r
 C.txLog = txLog;
 const natOf = (w, c) => c && c.lg && w.lg[c.lg] ? w.lg[c.lg].nation : (c ? c.nat : '');
 // 이적료 (무작위성 없는 기준값): 가치 × 남은 계약
-const feeOf = (w, e, from) => C.aiFee(e[2], e[3], natOf(w, from), Math.max(0, e[6]), undefined, e[11] ? { rt: (e[12] || 660) / 100, apps: e[11], of: 38 } : null) * (C.vfOf ? C.vfOf(w, e[0]) : 1);
+const feeOf = (w, e, from) => C.aiFee(e[2], e[3], natOf(w, from), Math.max(0, e[6]), undefined, C.perfBlend ? C.perfBlend(w, e) : e[11] ? { rt: (e[12] || 660) / 100, apps: e[11], of: 38 } : null) * (C.vfOf ? C.vfOf(w, e[0]) : 1);
 // ---------- 세계 이적 시장 ----------
 // 1) 임대 복귀 2) 재정 갱신 3) 선수별 결정: 연장·재계약(주급 인상/삭감)·판매(계약 1년 남은 스타 포함)·임대·방출
 // 4) 큰 선수부터 행선지: 예산(이적료)·주급 감당 가능한 구단만, 상위 구단 선호
@@ -496,20 +481,42 @@ function worldTransfers(w, winter) {
   // 나라별 1부 리그 수준 (상위 6개 구단 평균): 전성기 스타는 더 약한 리그로 잘 가지 않는다
   const natLv = {}; { const by = {}; for (const c of clubs) { const L = w.lg[c.lg]; if (L && L.tier === 1) (by[L.nation] = by[L.nation] || []).push(c.str); } for (const n in by) { const a = by[n].sort((x, y) => y - x).slice(0, 6); natLv[n] = a.reduce((x, y) => x + y, 0) / a.length; } }
   const lvOf = c => natLv[natOf(w, c)] || 65;
+  // ---------- v81: 구단 체급·나라별 이적 성향 ----------
+  const inCnt = new Map(), isBig = c => (c.str || 0) >= 82 || (MK && MK.statOf(w, c).s >= 62);
+  const inCap = c => isBig(c) ? (winter ? 2 : 5) : (w.lg[c.lg] && (w.lg[c.lg].tier || 1) >= 2 ? (winter ? 6 : 15) : (winter ? 4 : 10));
+  const inOk = (c, kind) => kind === 'loan' && !isBig(c) ? true : (inCnt.get(c.id) || 0) < inCap(c);
+  const SA = new Set(['BRA', 'ARG', 'URU', 'COL', 'CHI', 'PAR', 'ECU', 'PER', 'VEN', 'BOL']), AF = new Set(['NGA', 'GHA', 'CIV', 'SEN', 'CMR', 'MLI', 'BFA', 'GUI', 'MAR', 'ALG', 'TUN', 'EGY', 'COD', 'GAB', 'ZAM', 'RSA', 'ANG', 'GAM', 'TOG', 'BEN']);
+  const SELLL = new Set(['POR', 'NED', 'BEL', 'SUI', 'AUT', 'DEN', 'SWE', 'NOR', 'CRO', 'SRB', 'SCO', 'CZE', 'GRE', 'UKR']);
+  // 받아들이는 나라별 성향 (가중치)
+  const trendW = (c, e, fee, kind) => { const n = natOf(w, c), age = e[3], o = e[2], en = e[5]; let x = 1;
+    if (n === 'TUR') { if (age >= 29 && o >= 76) x *= 2; if (kind === 'loan') x *= 1.5; }                       // 베테랑 스타 · 임대 천국
+    else if (n === 'SAU' || n === 'QAT' || n === 'UAE') { if (age >= 29 && o >= 78) x *= 1.6; else if (age <= 28 && o >= 82) x *= 1.3; } // 오일머니
+    else if (n === 'CHN') { if (fee > 0) x *= .15; if (age <= 30 && o >= 72 && !fee) x *= 1.2; }           // 초긴축: 이적료 거의 안 쓴다
+    else if (n === 'USA') { if (age >= 32 && o >= 78) x *= 1.8; else if (age <= 23 && SA.has(en)) x *= 1.5; } // 은퇴 투어 · 남미 유망주
+    else if (n === 'KOR') { if (fee > 0) x *= .3; else x *= 1.3; }                                           // FA 중심
+    else if (n === 'JPN') { if (fee > 0 && age >= 26) x *= .5; if (en === 'BRA' && age <= 24) x *= 1.5; }
+    else if (n === 'BRA') { if (age >= 29) x *= en === 'BRA' ? 2.5 : .3; }                                   // 자국 스타 복귀만
+    else if (n === 'ARG') { if (fee > 0) x *= .35; }                                                          // 경제난: 사지 못한다
+    else if (n === 'MEX') { if (age >= 24 && age <= 28 && SA.has(en)) x *= 1.7; }                             // 남미 국가대표급
+    else if (SELLL.has(n)) { if (age <= 21 && (SA.has(en) || AF.has(en))) x *= 1.9; if (age >= 30) x *= .6; } // 쇼케이스·거상: 원석을 사서 키운다
+    else if (n === 'ENG' && kind !== 'loan' && fee > 0) x *= 1.15;                                            // 압도적 자본
+    return x; };
+  const trendOk = (c, e, fee, kind) => { const n = natOf(w, c); if (n === 'CHN' && fee > 1.5e6) return false; if (n === 'BRA' && e[3] >= 29 && e[5] !== 'BRA' && kind !== 'loan' && R() < .7) return false; return true; };
   const pickClub = (lo, hi, e, from, kind, fee, wk) => {
     const i0 = lower(lo), i1 = Math.max(i0 + 1, lower(hi + .001));
     // 후보 구단이 많으면(하부 리그) 무작위 48곳만 살펴본다 (속도)
     let range = byStr.slice(i0, i1);
     if (range.length > 48) { const pickd = []; for (let k = 0; k < 48; k++) pickd.push(range[(R() * range.length) | 0]); range = [...new Set(pickd)]; }
     const back = e[22] != null && e[21] != null && stamp - e[21] <= 3 ? e[22] : null, lr = w._lret.get(e);
-    const cand = range.filter(c => c !== from && c.id !== back && c.id !== lr && (!c.parent || e[3] <= 21) && C.sqN(c) < 31 && (!fee || c.cash >= fee * (fee >= 2e7 ? .55 : 1)) && (kind === 'loan' || wageRoom(c, wk(c))) && (!MK || (MK.canJoin(w, e, from, c, kind) && MK.bigGate(w, e, c, kind) && MK.starGate(w, e, from, c, kind))) && !C.rivalBlock(w, e, from, c, kind));
+    const cand = range.filter(c => c !== from && c.id !== back && c.id !== lr && (!c.parent || e[3] <= 21) && C.sqN(c) < 31 && inOk(c, kind) && trendOk(c, e, fee, kind) && (!fee || c.cash >= fee * (fee >= 2e7 ? .55 : 1)) && (kind === 'loan' || wageRoom(c, wk(c))) && (!MK || (MK.canJoin(w, e, from, c, kind) && MK.bigGate(w, e, c, kind) && MK.starGate(w, e, from, c, kind))) && !C.rivalBlock(w, e, from, c, kind));
     if (!cand.length) return null;
     const nat = e[5], age = e[3], o = e[2];
     return wpick(cand, c => Math.exp((c.str - lo) * (kind === 'loan' ? .05 : .12)) * (MK ? MK.appeal(w, e, from, c, kind) : 1) * (c.str >= topS - .6 ? .4 : c.str >= topS - 1.6 ? .7 : 1) * (c.nat === nat ? 2 : 1) * (from && c.nat === from.nat ? 1.5 : 1) * need(c, e[1], e[2]) * (c.sq.length < 25 ? 1.4 : c.sq.length > 28 ? .5 : 1)
       * (age >= 30 && o >= 72 ? (RETIRE_LG[c.nat] || 1) : 1) * (kind === 'loan' && from && c.nat === from.nat ? 1.6 : 1)
-      * (kind !== 'loan' && o >= 76 && age <= 30 && from ? Math.exp(clamp(lvOf(c) - lvOf(from), -12, 4) * .25) : 1) * (MK ? MK.weight(w, e, c) : 1));
+      * (kind !== 'loan' && o >= 76 && age <= 30 && from ? Math.exp(clamp(lvOf(c) - lvOf(from), -12, 4) * .25) : 1) * (MK ? MK.weight(w, e, c) : 1) * trendW(c, e, fee, kind));
   };
   market.sort((a, b) => b[0][2] - a[0][2]);
+  // v81: 빅클럽(유럽 대항전 우승권) 이적 정원 — 여름 3~5명, 겨울 0~2명 (나머지는 중소 구단·하위 리그가 더 많이 사고판다)
   for (const [e, c, kind, flag] of market) {
     const o = e[2], age = e[3], f = e[9] || 0, gap = o - c.str;
     let lo, hi; const L = lvl(o);
@@ -546,6 +553,7 @@ function worldTransfers(w, winter) {
       continue;
     }
     const paid = kind === 'sale' && d.cash < fee && !(flag && flag.bo) && fee < 2e7 ? Math.round(fee * .8) : fee;
+    inCnt.set(d.id, (inCnt.get(d.id) || 0) + 1);
     big(e, c, d, kind, paid); w._moved.add(e);
     const pay = (k) => { if (MK) tag(MK.deal(w, e, c, d, k, paid, Object.assign({ stamp }, flag || {}))); else { d.cash -= paid; c.cash += paid; } };
     if (kind === 'loan') { e[7] = c.id; stat.loan++; txLog(w, e, c, d, 'loan', paid); if (vet) tag(`vt|ws:${vetShare(e, d)}`); else pay('loan'); }
@@ -554,7 +562,66 @@ function worldTransfers(w, winter) {
       if (MK) { const extra = []; if (pt && d.str < c.str) extra.push('pt'); else { const S1 = MK.statOf(w, d), S0 = MK.statOf(w, c); if (S1.brand >= 55 && d.str <= c.str + .5 && S1.s >= S0.s - 3) extra.push('br'); } if (extra.length) { const r = lastRow(); if (r) r[11] = [r[11], ...extra].filter(Boolean).join('|'); } } }
     d.sq.push(e);
   }
+  try { scoutPass(w, winter, { clubs, stat, stamp, inCnt, inCap, isBig, lvOf, MK, big, tag, SELLL, SA }); } catch (x) { console.error(x); }
   w.lastTx = stat.free + stat.sale + stat.loan; w.txStat = stat;
+}
+// v81: 빅클럽 스카우트 — 팔려고 내놓은 선수만 사던 방식에서, 빅클럽이 먼저 약한 자리를 찾아 하위 리그·중소 구단의 잘하는 선수에게 제의한다
+//  · 리그 수준을 크게 넘는 선수(리그 상한), 돌풍 팀(예상보다 높은 순위)의 평점 높은 핵심 선수가 1순위
+//  · 셀링 리그(포르투갈·네덜란드 등)는 시세면 판다. 그 밖의 구단은 핵심 선수에 웃돈을 요구한다. 잉글랜드 구단에는 'PL 프리미엄'
+//  · 선수는 더 큰 무대(구단 위상)로 가는 제의를 대부분 받아들인다 — 다만 무조건은 아니다
+function scoutPass(w, winter, X) {
+  const { clubs, stat, stamp, inCnt, inCap, isBig, lvOf, MK, big, tag, SELLL } = X;
+  const NS = { GK: 1, D: 4, M: 3, A: 3 };
+  const buyers = clubs.filter(c => !c.parent && !c.lite && isBig(c)).sort((a, b) => (b.cash || 0) - (a.cash || 0));
+  // 리그 순위로 본 돌풍 정도 (높을수록 예상보다 잘한 팀)
+  const surpr = new Map();
+  for (const lid in w.lg) { const L = w.lg[lid]; if ((L.tier || 1) !== 1) continue; let rows = null;
+    if (winter && w.cal && w.cal.lg && w.cal.lg[lid]) rows = C.sortTable(w.cal.lg[lid].tb).map(r => r.id);
+    else { const A = w.arch || {}, lb = Object.keys(A).sort().pop(), t = lb && A[lb].lg && A[lb].lg[lid]; if (t) rows = t.t.map(r => r[0]); }
+    if (!rows) continue; const exp = L.clubs.slice().sort((a, b) => (w.clubs[b] || {}).str - (w.clubs[a] || {}).str);
+    rows.forEach((id, i) => surpr.set(id, exp.indexOf(id) - i)); }
+  // 후보 선수 풀: 빅클럽이 아닌 구단의 잘하는 선수 (임대·막 이적한 선수 제외)
+  const pool = [];
+  for (const c of clubs) { if (c.lite || c.parent || isBig(c)) continue; const lv = lvOf(c);
+    for (const e of c.sq) { if (e[7] || e[14] || (e[21] != null && stamp - e[21] <= 1)) continue; const o = e[2], age = e[3]; if (o < 77 || age > (o >= 86 ? 31 : 29) || age < 18) continue;
+      const pf = C.perfBlend ? C.perfBlend(w, e) : null, rt = pf ? pf.rt : 6.6;
+      let sc = 0; if (o > lv + 4) sc += Math.min(4, (o - lv - 4) * .7);                // 리그 상한을 넘는 선수
+      if (rt >= 7.0) sc += (rt - 6.9) * 6; const su = surpr.get(c.id) || 0; if (su >= 4 && rt >= 6.95) sc += 1.5 + su * .2; // 돌풍 팀 핵심
+      if (age <= 23) sc += 1.2; pool.push({ e, c, o, age, rt, sc }); } }
+  pool.sort((a, b) => b.o + b.sc - a.o - a.sc);
+  const taken = new Set();
+  for (const d of buyers) {
+    let room = inCap(d) - (inCnt.get(d.id) || 0); if (room <= 0) continue;
+    let tries = winter ? (R() < .45 ? 1 : 0) : 1 + (R() < .55 ? 1 : 0); if (!tries) continue;
+    const S1 = MK ? MK.statOf(w, d) : { s: 50 };
+    // 그룹별 약한 주전
+    const ov = { GK: [], D: [], M: [], A: [] }; for (const x of d.sq) ov[GRP[x[1]] || 'M'].push(x[2]); for (const g in ov) ov[g].sort((a, b) => b - a);
+    for (const it of pool) { if (tries <= 0 || room <= 0) break; if (taken.has(it.e)) continue;
+      const { e, c } = it, g = GRP[e[1]] || 'M', ws = ov[g][NS[g] - 1] || 60;
+      if (it.o < ws + 1 && !(it.age <= 21 && (e[4] || it.o) >= d.str)) continue;
+      if (lvOf(c) > lvOf(d) - 1.5 && c.str > d.str - 4) continue; // 같은 급 구단끼리는 이 경로로 사지 않는다
+      const S0 = MK ? MK.statOf(w, c) : { s: 30 };
+      // 이적료: 시세 × (핵심 선수 웃돈) × (PL 프리미엄). 셀링 리그는 시세 근처면 판다. 계약이 1년 남았으면 싸게
+      const val = feeOf(w, e, c), key = MK && MK.roleAt(e, c) === 0, sell = SELLL.has(natOf(w, c));
+      let ask = val * (sell ? .95 : key ? 1.25 : 1.05) * ((e[6] || 0) <= 1 ? .72 : 1);
+      if (natOf(w, d) === 'ENG') ask *= 1.12;
+      const offer = val * (.95 + R() * .35) * (natOf(w, d) === 'ENG' ? 1.12 : 1);
+      if (offer < ask * (.95 + R() * .1)) { continue; }
+      const fee = Math.round(Math.max(ask, offer * .97));
+      if ((d.cash || 0) < fee * .5) continue;
+      // 선수 의사: 더 큰 무대면 대부분 간다
+      const step = S1.s - S0.s, p = MK ? MK.persona(e) : { loy: .5, amb: .5 };
+      let yes = step >= 10 ? .8 : step >= 4 ? .6 : .3; if (p.loy > .86) yes *= .35; else if (p.loy > .72) yes *= .7; yes *= .7 + p.amb * .5;
+      tries--; if (R() >= yes) { taken.add(e); continue; }
+      // 성사
+      taken.add(e); const i = c.sq.indexOf(e); if (i < 0) continue; c.sq.splice(i, 1); c.wb -= e[8] || 0;
+      e[6] = ctFor(e[3]); e[8] = Math.round(aiWage(d, e[2], e[3]) * rnd(1.05, 1.25) / 50) * 50; d.wb = (d.wb || 0) + e[8];
+      big(e, c, d, 'sale', fee); w._moved.add(e); txLog(w, e, c, d, 'buy', fee);
+      if (MK) tag(MK.deal(w, e, c, d, 'buy', fee, { stamp, scout: 1 })); else { d.cash -= fee; c.cash += fee; }
+      e[21] = stamp; e[22] = c.id; d.sq.push(e); stat.sale++; room--; inCnt.set(d.id, (inCnt.get(d.id) || 0) + 1);
+      ov[g].push(e[2]); ov[g].sort((a, b) => b - a);
+      { const r = w._tx && w._tx[w._tx.length - 1]; if (r) r[11] = [r[11], 'sc'].filter(Boolean).join('|'); }
+    } }
 }
 C.worldTransfers = worldTransfers;
 // v76: 유스(19세 이하) 인원 채우기 — 구단 수준별 목표 인원(빅클럽 12명 · 중위 9~10명 · 하위 7~8명)까지 15~18세 선수를 만든다. 한 시즌에 한 번
@@ -661,8 +728,9 @@ function topCap(w) {
   for (let i = 0; i < all.length && i < OVRREF.length; i++) { const lim = OVRREF[i] + 1, e = all[i]; if (e[2] > lim) { e[2] = lim; if (e[4] > lim + 1) e[4] = lim + 1; } }
 }
 C.topCap = topCap;
-function normalizeWorld(w) { normalizeWorld0(w); topCap(w); }
-function normalizeWorld0(w) {
+function normalizeWorld(w) { if (C.DEV) { topCap(w); return; } normalizeWorld0(w); topCap(w); } // v81: 분포 맞추기는 매달 조금씩 (C.normStep)
+C.normStep = (w, k) => normalizeWorld0(w, k);
+function normalizeWorld0(w, k) { k = k || 1; const rr = x => Math.floor(x) + (R() < x - Math.floor(x) ? 1 : 0);
   const cur = topAvgs(w);
   if (!w.norm) { w.norm = { t100: Math.min(cur.t100, 86.8), t1000: Math.min(cur.t1000, 79.8), t5000: Math.min(cur.t5000, 73.5) }; }
   const d100 = cur.t100 - w.norm.t100, d1000 = cur.t1000 - w.norm.t1000, d5000 = cur.t5000 - w.norm.t5000;
@@ -671,7 +739,7 @@ function normalizeWorld0(w) {
     for (const id in w.clubs) { const c = w.clubs[id]; if (c.lite) continue;
       for (const e of c.sq) { if (e[3] < 19 || e[3] > 29) continue; const o = e[2];
         const d = o >= 84 ? d100 : o >= 76 ? d1000 : o >= 66 ? d5000 : 0;
-        if (d < -.25 && R() < Math.min(.9, -d * .9)) { e[2] = Math.min(94, o + 1); if (e[4] < e[2]) e[4] = e[2]; } } }
+        if (d < -.25 && R() < Math.min(.9, -d * .9) * k) { e[2] = Math.min(C.DEV ? C.DEV.hard(e[3]) : 94, o + 1); if (e[4] < e[2]) e[4] = e[2]; } } }
   }
   if (d100 <= .1 && d1000 <= .1 && d5000 <= .1) return;
   for (const id in w.clubs) {
@@ -679,7 +747,7 @@ function normalizeWorld0(w) {
     for (const e of c.sq) {
       const o = e[2];
       const cut = o >= 84 ? Math.max(d100, d1000) : o >= 76 ? Math.max(0, d1000) * (.4 + (o - 76) / 13) : o >= 68 ? Math.max(0, d5000) * .8 : 0;
-      if (cut > 0) { const nv = o - cut; e[2] = clamp(Math.round(nv + (R() < (nv % 1) ? 0 : 0)), 40, 94); if (e[4] > e[2]) e[4] = Math.max(e[2], Math.round(e[4] - cut)); }
+      if (cut > 0) { const ct = rr(cut * k); if (ct > 0) { e[2] = clamp(o - ct, 40, 94); if (e[4] > e[2]) e[4] = Math.max(e[2], Math.round(e[4] - ct)); } }
     }
   }
 }

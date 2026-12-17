@@ -19,6 +19,8 @@ PF.form = function (S, n, upTo) {
   const ss = S.ss; if (!ss || !ss.matches) return { rel: 0, n: 0, start: 0, min: 0, apps: 0 };
   const today = upTo != null ? upTo : S.w.cal ? S.w.cal.d : 1e9;
   const club = ss.matches.filter(m => !['nt', 'ntY', 'youth'].includes(m.comp) && m.d <= today && (m.club == null || m.club === ss.club) && m.why !== '부상'); // v80.1: 부상으로 빠진 경기는 선발·출전 시간 계산에서 뺀다
+  // v81: 이번 시즌 경기가 모자라면 지난 시즌 마지막 경기들로 채운다 (시즌 경계에서 활약 평가가 끊기지 않게)
+  const want = n || 12; if (club.length < want && S.wc && S.wc.prevTail && upTo == null) { const pt = S.wc.prevTail.filter(m => m.why !== '부상'); club.unshift(...pt.slice(-(want - club.length))); }
   const L = club.slice(-(n || 12)); let a = 0, w = 0, k = 1, st = 0, mins = 0, apps = 0;
   for (let i = L.length - 1; i >= 0; i--) { const m = L[i]; if (m.start) st++; if (m.played) { apps++; mins += m.min || 0; }
     if (PRO(m)) { const q = clamp((m.min || 0) / 90, .3, 1) * k; a += PF.rel(m) * q; w += q; } k *= .93; }
@@ -43,7 +45,9 @@ PF.view = function (S) {
 };
 // 매달 1일: OVR 조정 (월드 커리어)
 PF.monthly = function (S, d) {
-  const W = S.wc; if (!W || !S.p || !S.ss || S.car.status === 'youth') return;
+  const W = S.wc; if (W && S.p && C.WC && C.WC.growTick) try { const g = C.WC.growTick(S); if (g && W.pfY) { if (g > 0) W.pfY.gUp = (W.pfY.gUp || 0) + g; else W.pfY.gDn = (W.pfY.gDn || 0) - g; } } catch (e) { console.error(e); } // v81: 시즌 성장 나눠 반영
+  if (W && S.p && C.WC && C.WC.injRecover) try { C.WC.injRecover(S); } catch (e) { console.error(e); }
+  if (!W || !S.p || !S.ss || S.car.status === 'youth') return;
   const [y, mo] = C.ymd(d), pm = mo === 1 ? 12 : mo - 1, py = mo === 1 ? y - 1 : y;
   const inM = m => { const [yy, mm] = C.ymd(m.d); return yy === py && mm === pm; };
   const M = (S.ss.matches || []).filter(m => PRO(m) && inM(m) && (m.club == null || m.club === S.ss.club));
@@ -53,7 +57,12 @@ PF.monthly = function (S, d) {
   if (M.length < 2 || mins < 150) { Y.log.push({ d, n: M.length, dv: 0 }); return; }
   const f = PF.form(S, 10, d), lv = PF.level(S, f); if (lv == null) return;
   const o = C.ovrOf(S.p), gap = lv - o, age = S.p.age;
-  let dv = gap > 0 ? clamp(gap * .3, 0, 3) * (age >= 31 ? .5 : age >= 29 ? .75 : 1) : clamp(gap * .12, -1, 0);
+  // v81: 나이(전성기 구간)에 따라 — 전성기 전엔 잘하면 크게, 못해도 조금만 / 전성기 뒤엔 잘해도 조금, 못하면 크게
+  const pk = C.DEV ? C.DEV.mePeak(S) : [23, 29], yrs = age - pk[1];
+  const upK = age < pk[0] ? 1.25 : age <= pk[1] ? 1 : Math.max(.25, .7 - yrs * .15), dnK = age < pk[0] ? .45 : age <= pk[1] ? .9 : 1.2 + yrs * .15;
+  let dv = gap > 0 ? clamp(gap * .3, 0, 3) * upK : clamp(gap * .12 * dnK, -1.6, 0);
+  if (dv > 0 && C.DEV && o >= C.DEV.soft(age)) dv *= f.rel > .8 ? .5 : .2; // 나이 대비 상한 (압도적 활약만 넘는다)
+  if (C.DEV && o + dv > C.DEV.hard(age)) dv = Math.max(0, C.DEV.hard(age) - o);
   if (dv > 0) dv = Math.min(dv, 15 - Y.up);
   Y.acc += dv; const step = Y.acc >= 0 ? Math.floor(Y.acc) : Math.ceil(Y.acc);
   if (step) { Y.acc -= step; const h = S.p.hid;
@@ -79,6 +88,7 @@ PF.roleTick = function (S) {
   let tgt = f.start >= .75 ? 3 : f.start >= .5 ? 2 : f.start >= .25 ? 1 : 0;
   if (tgt === 3 && f.rel >= .35 && (PF.level(S, f) || 0) >= PF.teamLv(S) + 1.5) tgt = 4;
   let nw = cur; if (tgt > cur) nw = tgt; else if (tgt < cur - 1 && f.games >= 8 && f.rel < .05) nw = cur - 1; // 내려갈 때는 한 칸씩, 활약이 괜찮으면 그대로
+  { const L = S.wc.roleLock, d0 = S.w.cal ? S.w.cal.d : 0; if (L && L.club === S.car.club && d0 < L.until) { const li = RK.indexOf(L.role); if (li >= 0 && nw < li) nw = Math.max(nw, Math.min(cur, li)); } } // v81: 합의한 역할 6개월 보장
   if (nw === cur) return;
   const from = ss.role; ss.role = RK[nw]; ss.roleD = S.w.cal ? S.w.cal.d : 0;
   if (C.WC && C.WC.note) C.WC.note(S, `팀 내 역할: ${C.ROLELABEL[from]} → ${C.ROLELABEL[ss.role]} (최근 ${f.games}경기 선발 ${Math.round(f.start * f.games)}번)`, nw > cur ? 1 : -1);

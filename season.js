@@ -760,7 +760,7 @@ function injuryRoll(S, rec, minutes) {
   const it = C.INTENSITY[S.car.intensity || 'normal'][2] * (S.car.focus === 'care' ? .75 : 1);
   const stt = injuryState(S, rec.d);
   const medF = S.wc && C.WC && C.WC.supEf ? 1 - .14 * C.WC.supEf(S, 'med') : 1; // v61
-  const pr = (S.wc ? .0105 : .0062) * medF * stt.mult * (C.hasTrait && C.hasTrait(p, 'iron') ? .75 : 1) * p.hid.inj * C.diff().inj * ({ low: .6, normal: 1, high: 1.4 }[C.cfg.injuries] || 1) * it * (p.age > 30 ? 1 + (p.age - 30) * .09 : 1) * (minutes / 90);
+  const pr = (S.wc ? .0105 : .0062) * medF * stt.mult * (1 + Math.min(3, p.hid.chronic || 0) * .3) /* v81: 큰 부상 이력 */ * (C.hasTrait && C.hasTrait(p, 'iron') ? .75 : 1) * p.hid.inj * C.diff().inj * ({ low: .6, normal: 1, high: 1.4 }[C.cfg.injuries] || 1) * it * (p.age > 30 ? 1 + (p.age - 30) * .09 : 1) * (minutes / 90);
   if (R() < pr) {
     const t = R();
     let days = t < .55 ? rint(6, 14) : t < .85 ? rint(15, 35) : t < .96 ? rint(36, 90) : rint(120, 260);

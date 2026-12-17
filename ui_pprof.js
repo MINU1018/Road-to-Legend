@@ -47,6 +47,7 @@ U.pfInfoCard = function (s, pid, e, c, P) {
     if (e[27] && e[7]) tags.push(`완전 이적 ${e[27][0] === 'b' ? '의무' : '옵션'} ${C.fmtEUR(e[27][1] * 1e4)}`);
     if (c && c.lg === 'ENG1') { const r = C.mkt.reg(w, c); if (e[3] <= 21) tags.push('EPL 명단: 21세 이하 (등록 불필요)'); else if (r && r.out.has(String(e[0]))) tags.push('EPL 25인 명단 제외 (리그 출전 불가)'); else tags.push(C.mkt.homegrown(e, 'ENG') ? 'EPL 홈그로운' : 'EPL 비홈그로운'); }
     if (e[31]) tags.push('출전 시간 불만');
+    if (C.DEV && C.DEV.glass(e)) tags.push('유리몸'); if ((e[36] || 0) >= 2) tags.push('고질적 부상'); if (e[34] > 0) tags.push(`부상 후 감각 회복 중 (-${e[34]})`);
     for (const t of C.mkt.traits(e)) tags.push('성격: ' + t);
   }
   if (C.legOf) for (const [cid, t] of C.legOf(w, pid)) if (w.clubs[cid]) tags.unshift(`${w.clubs[cid].name} ${C.LEGT[t]}`);
@@ -372,12 +373,12 @@ U.pfSeason = function (s, pid, e, c, P, seasons) {
 U.pfCareer = function (s, pid, P, path, seasons) {
   const w = s.w, v = PST(); v.ct = v.ct || 'club';
   const yy = x => (x < 1000 ? x + 2000 : x);
-  const tot = (cid, y0, y1, yth) => { let a = 0, g = 0; for (const sn of seasons) { const y = sn.live ? w.year - 2000 : sn.y; if (y < y0 || (y1 != null && y > y1)) continue; for (const it of sn.items) if (it.club === cid && it.cat !== 'nt' && (yth == null || !!it.youth === !!yth)) { a += it.apps || 0; g += it.g || 0; } } return [a, g]; }; // 유스 경기는 유스 경력에만
+  const tot = (cid, y0, y1, yth, yl) => { let a = 0, g = 0; for (const sn of seasons) { const y = sn.live ? w.year - 2000 : sn.y; if (y < y0 || (y1 != null && y > y1)) continue; for (const it of sn.items) if (it.club === cid && it.cat !== 'nt' && (yth == null || !!it.youth === !!yth) && (!yl || !it.youth || (it.ylab || '') === yl || (it.ylab || '').startsWith('유스'))) { a += it.apps || 0; g += it.g || 0; } } return [a, g]; }; // 유스 경기는 유스 경력에만
   const tnm = cid => (C.TM ? C.TM.teamName(w, cid) : (w.clubs[cid] || {}).name) || cid, tcr = (cid, sz) => crest(w.clubs[cid] || (C.TM && C.TM.teamParent(cid) ? w.clubs[C.TM.teamParent(cid)] : null) || null, sz);
   const sl = y => `${yy(y)}/${String(yy(y) + 1).slice(2)}`;
   // 유스 경력(x.youth)은 1군 경력과 따로 (v42)
   const yPath = path.filter(x => x.youth); path = path.filter(x => !x.youth);
-  const yRows = yPath.slice().reverse().map(x => [x, tot(x.cid, x.y0, x.y1, x.b2 ? null : 1)]).filter(([x, [a]]) => a > 0 || x.ylab === '유스' || x.y1 == null).map(([x, [a, g]]) => { return h('div', { class: 'pfcr' }, tcr(x.cid, 22), h('div', null, h('b', { class: w.clubs[x.cid] ? 'lnk' : '', onclick: () => { if (w.clubs[x.cid]) U.openClub(x.cid); } }, tnm(x.cid)), x.ylab ? h('span', { class: 'segtag' }, x.ylab) : null, h('small', { class: 'mute' }, `${sl(x.y0)} – ${x.y1 == null ? '지금' : sl(x.y1)}`)), h('span', null, a), h('span', null, g)); });
+  const yRows = yPath.slice().reverse().map(x => [x, tot(x.cid, x.y0, x.y1, x.b2 ? null : 1, pid === 'ME' ? x.ylab : null)]).filter(([x, [a]]) => a > 0 || x.ylab === '유스' || x.y1 == null).map(([x, [a, g]]) => { return h('div', { class: 'pfcr' }, tcr(x.cid, 22), h('div', null, h('b', { class: w.clubs[x.cid] ? 'lnk' : '', onclick: () => { if (w.clubs[x.cid]) U.openClub(x.cid); } }, tnm(x.cid)), x.ylab ? h('span', { class: 'segtag' }, x.ylab) : null, h('small', { class: 'mute' }, `${sl(x.y0)} – ${x.y1 == null ? '지금' : sl(x.y1)}`)), h('span', null, a), h('span', null, g)); });
   const rows = path.map((x, i) => {
     const pv = path[i - 1], nx = path[i + 1], pp = path[i - 2];
     // 겨울 이동은 배지 없이 기간 글자에만 'nn/nn 겨울'. 배지는 임대·임대 복귀·임대 후 완전 이적만
@@ -413,8 +414,11 @@ U.pfCareer = function (s, pid, P, path, seasons) {
     chart,
     v.ct === 'club' ? h('div', { class: 'pfcrh mute' }, h('span', null, '1군 경력'), h('span', null, '경기'), h('span', null, '득점')) : h('div', { class: 'pfcrh s4 mute' }, h('span', null, '시즌별 (클럽 경기)'), h('span', null, '경기'), h('span', null, '골'), h('span', null, '도움'), h('span', null, '평점')),
     ...(v.ct === 'club' ? rows : sRows),
-    v.ct === 'club' && yRows.length ? [h('div', { class: 'pfcrh mute' }, h('span', null, yPath.some(x => x.b2) ? '유스·2군 경력' : '유스 경력'), h('span', null, '경기'), h('span', null, '득점')), ...yRows] : null,
-    v.ct === 'club' && nat && (ntA || caps) ? [h('div', { class: 'pfcrh mute' }, h('span', null, '국가대표 팀'), h('span'), h('span')), h('div', { class: 'pfcr' }, U.natCrest(nat, 22), h('div', null, h('b', { class: 'lnk', onclick: () => U.openNat(nat) }, C.natName(nat)), h('small', { class: 'mute' }, caps ? `게임 이전 A매치 ${caps[0]}경기 ${caps[1]}골 포함 · 이후 국제 대회 본선` : '국제 대회 본선·A매치')), h('span', null, ntA + (caps ? caps[0] : 0)), h('span', null, ntG + (caps ? caps[1] : 0)))] : null));
+    // v81: 유스 경력은 1군 경기 수에 넣지 않고, 눌러야 펼쳐진다
+    v.ct === 'club' && yRows.length ? [h('div', { class: 'pfcrh mute lnk', onclick: () => { v.yOpen = !v.yOpen; U.stay(); } }, h('span', null, (yPath.some(x => x.b2) ? '유스·2군 경력' : '유스 경력') + (v.yOpen ? ' ▾' : ` ▸ (${yRows.length}줄)`)), h('span', null, '경기'), h('span', null, '득점')), ...(v.yOpen ? yRows : [])] : null,
+    v.ct === 'club' && nat && (ntA || caps) ? [h('div', { class: 'pfcrh mute' }, h('span', null, '국가대표 팀'), h('span'), h('span')), h('div', { class: 'pfcr' }, U.natCrest(nat, 22), h('div', null, h('b', { class: 'lnk', onclick: () => U.openNat(nat) }, C.natName(nat)), h('small', { class: 'mute' }, caps ? `게임 이전 A매치 ${caps[0]}경기 ${caps[1]}골 포함 · 이후 국제 대회 본선` : '국제 대회 본선·A매치')), h('span', null, ntA + (caps ? caps[0] : 0)), h('span', null, ntG + (caps ? caps[1] : 0)))] : null,
+    // v81: 연령별 대표팀
+    v.ct === 'club' && nat && P && P.ntY && P.ntY.length ? P.ntY.map(x => h('div', { class: 'pfcr' }, U.natCrest(nat, 22), h('div', null, h('b', { class: 'lnk', onclick: () => U.openNat(nat) }, `${C.natName(nat)} ${x.lab}`), h('small', { class: 'mute' }, '연령별 대표팀')), h('span', null, x.apps), h('span', null, x.g))) : null));
 };
 
 

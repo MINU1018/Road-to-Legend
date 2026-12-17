@@ -102,7 +102,14 @@ U.txNeg = function (o, after) {
       U.rc(body,
         locked ? h('div', { class: 'result neu' }, h('b', null, '합의한 계약 — 더 이상 바꿀 수 없습니다'), h('span', { class: 'mute' }, o.stg === 'med' ? `메디컬 테스트 ${C.fmtDateY(o.medD)}` : o.stg === 'reg' ? `메디컬 통과 · ${C.fmtDateY(o.regD)} 공식 발표` : '이적 센터에서 이적 확정(메디컬 일정 잡기)을 누르세요.'))
           : h('div', { class: 'ngpat' }, h('span', { class: 'mute' }, '구단 인내심'), h('div', { class: 'ngbar' }, h('i', { style: { width: pat + '%', background: patCol(pat) } })), ng.club ? h('span', { class: 'chip bad' }, '수정안 도착') : h('span', { class: 'mute', style: { fontSize: '12px' } }, '구단 기본 협상안')),
-        !locked && ng.club ? h('div', { class: 'mute ngnote' }, '빨간 줄은 구단이 내 요구에서 바꾼 항목입니다. 그대로 받아들이거나, 내 요구를 고쳐 다시 제시할 수 있습니다.') : null,
+        !locked && ng.club ? (() => { // v81: 구단 수정안 요약 — 무엇을 양보받고 무엇을 바꾸자는지
+          const lbl = {}; for (const [, L] of NEG().groupsFor(o)) for (const it of L) lbl[it[0]] = it[1];
+          const items = [...ch].map(k => h('li', null, h('b', null, lbl[k] || k), ': 내 요구 ', h('span', { class: 'mute' }, ng.mine ? vtxt(s, k, ng.mine[k]) : '-'), ' → 구단 ', h('b', null, vtxt(s, k, clubT[k]))));
+          const kept = ng.mine ? Object.keys(lbl).filter(k => !ch.has(k) && JSON.stringify(ng.mine[k]) === JSON.stringify(clubT[k]) && JSON.stringify(ng.mine[k]) !== JSON.stringify((ng.base || {})[k])).map(k => lbl[k]) : [];
+          return h('div', { class: 'ngcnt' }, h('div', null, h('b', null, '구단 수정안'), o.cntWhy ? h('span', { class: 'mute' }, ' · ' + o.cntWhy) : null),
+            kept.length ? h('div', { class: 'good', style: { fontSize: '12.5px' } }, `받아들인 내 요구: ${kept.join(', ')}`) : null,
+            items.length ? h('ul', null, ...items) : null,
+            h('div', { class: 'mute', style: { fontSize: '12px' } }, '빨간 줄이 구단이 바꾼 항목입니다. 그대로 받아들이거나, 내 요구를 고쳐 다시 제시할 수 있습니다.')); })() : null,
         o.type === 'loan' ? loanInfo() : null,
         !locked && o.type !== 'loan' ? (() => { const sc = NEG().lkScore ? NEG().lkScore(lk) : 0, bd = NEG().lkBudget ? NEG().lkBudget(s, o) : 2, ck = Object.keys(clk);
           return h('div', { class: 'nglkbar' }, h('span', null, lockIc(0), ' 열림 '), h('span', null, lockIc(1), ' 제한적 '), h('span', null, lockIc(2), ' 협상 불가'),
@@ -122,7 +129,7 @@ U.txNeg = function (o, after) {
       if (r.no) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '제시할 수 없는 조건'), h('span', { class: 'mute' }, r.why))); return; }
       if (r.ok) { toast(`${c.name}와 개인 조건에 합의했습니다. 이제 조건을 바꿀 수 없습니다.`, 3200); close(); after && after(); return; }
       if (r.gone) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '협상 결렬'), h('span', { class: 'mute' }, r.why))); setTimeout(() => { close(); after && after(); }, 1500); return; }
-      close(); U.txNeg(o, after); setTimeout(() => toast(r.why, 3400), 80);
+      o.cntWhy = r.why; U.save(); close(); U.txNeg(o, after); // v81: 구단 수정안 문구는 화면 위에 남긴다 (토스트로 지나가지 않게)
     };
     draw();
     return [h('div', { class: 'head' }, h('div', { class: 'lbl' }, o.type === 'loan' ? '임대 협상' : o.type === 'renew' ? '재계약 협상' : '개인 협상'), h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, U.crest ? U.crest(c, 32) : null, h('div', null, h('h2', { style: { margin: 0 } }, c.name), h('div', { class: 'mute', style: { fontSize: '12.5px' } }, `${(s.w.lg[c.lg] || {}).name || ''} · 이적료 ${eur(o.fee)}`)))), body];

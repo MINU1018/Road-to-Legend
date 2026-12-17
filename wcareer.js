@@ -186,12 +186,33 @@ const sg0 = C.seasonGrowth;
 C.seasonGrowth = function (p, ctx) { const S = WC._S; if (S && S.wc && S.p === p) {
     // v78: 활약은 매달 OVR에 이미 반영했다 — 시즌 끝 성장은 나이·재능·출전 시간 부분만 (평점 효과는 기대치로 둔다)
     if (S.wc.pfY && S.ss && S.wc.pfY.y === S.ss.year && (S.wc.pfY.log || []).some(x => x.lv != null)) ctx = Object.assign({}, ctx, { rating: 6.65 + WC.ageAdj(p.age), pfDone: 1 });
-    return WC.grow(S, ctx); }
+    // v81: 시즌 끝에 정해진 성장·노쇠도 다음 10달에 걸쳐 나눠 반영한다 (시즌이 바뀌는 날 OVR이 뛰지 않게)
+    WC.norm(p); const w6b = Object.assign({}, p.wc6 || {});
+    const g = WC.grow(S, ctx); try { const w6a = Object.assign({}, p.wc6 || {}), dif = {}; let any = 0;
+      for (const k in w6a) { const dv = (w6a[k] || 0) - (w6b[k] || 0); if (Math.abs(dv) > .01) { dif[k] = dv; any = 1; } }
+      if (any) { const q = S.wc.growQ; if (q && q.left > 0 && q.d6) for (const k in q.d6) dif[k] = (dif[k] || 0) + q.d6[k] * q.left / 10; // 남은 몫은 합친다
+        WC.set6(p, w6b); S.wc.growQ = { d6: dif, left: 10, o0: g.o0, o1: g.o1 }; } } catch (e) { console.error(e); }
+    return g; }
   return sg0(p, ctx); };
+// v81: 부상에서 돌아오면 감각이 떨어져 있다 — 기간만큼 OVR이 잠깐 내려가고 매달 1씩 돌아온다
+WC.injBack = function (S, days) { const drop = days >= 120 ? 3 : days >= 50 ? 2 : days >= 21 ? 1 : 0; if (!drop || !S.wc) return;
+  const p = S.p, gk = p.pos === 'GK', o0 = C.ovrOf(p); shiftOvr(p, -drop, k => C.AGROUP[k] === 'GK' && !gk ? 0 : 1); WC.norm(p);
+  const real = o0 - C.ovrOf(p); if (real > 0) { S.wc.injDrop = (S.wc.injDrop || 0) + real; WC.note(S, `부상 복귀 — 경기 감각을 되찾는 중 (OVR ${o0} → ${C.ovrOf(p)}, 한 달에 1씩 회복)`, -1); }
+  if (days >= 60) S.p.hid.chronic = (S.p.hid.chronic || 0) + 1; };
+WC.injRecover = function (S) { const n = S.wc && S.wc.injDrop; if (!n || (S.ss && S.ss.inj > 0)) return 0; const p = S.p, o0 = C.ovrOf(p); WC.norm(p); for (let k = 0; k < 8 && C.ovrOf(p) < o0 + 1; k++) WC.add6(p, .35); S.wc.injDrop = n - 1; return C.ovrOf(p) - o0; };
+// 매달: 나눠 둔 시즌 성장 한 몫씩
+// 6개 대분류 값을 직접 바꾸고 세부 능력치를 다시 맞춘다
+WC.set6 = function (p, w6) { if (!p.wc6) WC.initOff(p); const G6 = groupsOf(p); for (const g in G6) { if (w6[g] == null) continue; p.wc6[g] = clamp(w6[g], 5, 99); for (const k of G6[g]) p.a[k] = clamp(p.wc6[g] + p.wcOff[k], 5, 99); } p.wcA = Object.assign({}, p.a); };
+WC.add6 = function (p, d6) { if (!p.wc6) WC.initOff(p); const w = {}; for (const g in p.wc6) w[g] = p.wc6[g] + (typeof d6 === 'number' ? d6 : (d6[g] || 0)); WC.set6(p, w); };
+WC.growTick = function (S) { const q = S.wc && S.wc.growQ; if (!q || q.left <= 0) return 0; const p = S.p, o0 = C.ovrOf(p);
+  if (!q.d6) { S.wc.growQ = null; return 0; } WC.norm(p); const d = {}; for (const g in q.d6) d[g] = q.d6[g] / 10; WC.add6(p, d); q.left--; if (q.left <= 0) S.wc.growQ = null;
+  return C.ovrOf(p) - o0; };
 const es0 = GM.endSeason;
 GM.endSeason = function (S) {
   if (!S.wc) return es0(S);
   const six0 = WC.six(S.p);
+  // v81: 시즌이 바뀌어도 '최근 활약'이 끊기지 않게 지난 시즌 마지막 경기들을 남겨 둔다 (몸값·제의 금액이 시즌 끝을 경계로 튀지 않게)
+  try { if (S.ss) S.wc.prevTail = (S.ss.matches || []).filter(m => !['nt', 'ntY', 'youth'].includes(m.comp) && m.played != null && (m.club == null || m.club === S.ss.club) && m.d != null).slice(-12).map(m => ({ d: m.d, comp: m.comp, club: m.club, start: m.start, played: m.played, min: m.min, rating: m.rating, gf: m.gf, ga: m.ga, tr: m.tr, why: m.why, prev: 1 })); } catch (e) { console.error(e); }
   const bigInj = S.ss && (S.ss.injuries || []).some(x => (x.days || 0) >= 90);
   WC._S = S; WC._bigInj = bigInj;
   if (C.TX && S.ss) { try { C.TX.seasonPay(S); const rt = (S.ss.matches || []).filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)), av = rt.length ? C.ratingW(rt) : null; /* v61: 출전 시간 가중 */ if (av != null && rt.length >= 8 && S.car.status === 'first' && S.car.club === S.ss.club) { const lgMin = S.ss.matches.filter(m => m.played && m.comp === 'league').reduce((t, m) => t + (m.min || 0), 0), yb = S.p.age <= 21 && lgMin >= 500 ? clamp(lgMin / 600, 1, 4) : 0; C.TX.ctV(S, clamp((av - (WC.expR(S) + .05)) * 9, -8, 8) + (S.car.years >= 2 ? 1.5 : 0) + yb, yb ? '시즌 평가 · 어린 나이에 1군 출전' : '시즌 평가'); } } catch (e) { console.error(e); } }
@@ -847,6 +868,8 @@ function joinTerms(S, o) {
   if (q >= 1.25) { S.wc.rb = (S.wc.rb || 0) + .6; mgrV(S, .05); WC.note(S, '높은 주급으로 입단 — 기대가 크다', 0); }
   else if (q <= .75) { S.wc.rb = (S.wc.rb || 0) - .6; WC.note(S, '낮은 주급으로 입단 — 스쿼드 자원으로 보는 시선', 0); }
   S.wc.promise = o.promise ? { club: S.car.club, role: o.promise, y: S.w.year, chk: 0 } : null;
+  // v81: 입단 때 합의한 역할은 최소 6개월 보장 (그 사이 활약이 나빠도 역할을 낮추지 않는다. 더 잘하면 올라갈 수는 있다)
+  const rl = o.role || o.promise; if (rl) S.wc.roleLock = { club: S.car.club, role: rl, until: (S.w.cal ? S.w.cal.d : 0) + 183 };
 }
 WC.joinTerms = joinTerms;
 // 약속받은 역할과 실제 출전이 다르면 (리그 10경기쯤) 한 번 문제가 된다

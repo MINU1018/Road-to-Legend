@@ -718,7 +718,7 @@ U.ico = ico; // v79: 홈 위젯 아이콘에서 씀
 function navGroups() {
   // v68: 관전 모드도 커리어 모드와 같은 세계 축구 메뉴 (내 선수 메뉴만 없다)
   if (S && S.mode === 'world') return [
-    ['관전', [['wsim', '홈', 'home'], ['news', '뉴스', 'news'], ['sched', '일정', 'cal']]],
+    ['관전', (S.wcDone ? [['retcer', '은퇴식', 'award']] : []).concat([['wsim', '홈', 'home'], ['news', '뉴스', 'news'], ['sched', '일정', 'cal']])], // v81: 은퇴한 뒤 같은 세계를 관전
     ['세계 축구', [['table', '대회', 'cup'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['stats', '데이터·랭킹', 'chart'], ['db', '선수·팀', 'search']]]];
   return [
     S && S.wc ? ['내 커리어', [['career', '홈', 'home'], ['profile', '내 선수', 'user'], ['txc', '이적센터', 'swap'], ['club', '내 구단', 'shield'], ['mx', '내 경기', 'play'], ['cards', '카드 컬렉션', 'award']]] :
@@ -1010,7 +1010,7 @@ function viewGame() {
   const w = h('div', { class: 'screen' }); w.append(topbar(true));
   if (S && S.viewOnly) w.append(h('div', { class: 'wrap' }, h('div', { class: 'archbar' }, h('span', null, h('b', null, `${S.p.name}`), ` · 보관된 은퇴 선수 기록을 보는 중입니다 (읽기 전용)`), h('span', { style: { display: 'flex', gap: '6px' } }, h('button', { class: 'btn ghost sm', onclick: () => U.exportSave(S) }, '내보내기'), h('button', { class: 'btn sm', onclick: () => U.closeArchive() }, '나가기')))));
   setAtmo(S && S.car && S.car.club ? club(S.car.club) : null);
-  if (S && S.mode === 'world' && !['wsim', 'sched', 'news', 'table', 'dc', 'rank', 'txm', 'hist', 'mfind', 'db', 'stats', 'guide'].includes(tab)) tab = 'wsim'; // v68: 데이터센터가 빠져 관전 모드에서 홈으로 돌아가던 것
+  if (S && S.mode === 'world' && !['wsim', 'sched', 'news', 'table', 'dc', 'rank', 'txm', 'hist', 'mfind', 'db', 'stats', 'guide', 'retcer'].includes(tab)) tab = 'wsim'; // v68: 데이터센터가 빠져 관전 모드에서 홈으로 돌아가던 것
   if (S && (S.wc || S.mode === 'world') && ['dc', 'rank', 'mfind'].includes(tab)) { U.st.statsK = tab; tab = 'stats'; } // v61 (v68: 관전 모드도)
   if (S && S.mode !== 'world' && tab === 'wsim') tab = 'career';
   const page = tab === 'career' ? viewHub() : tab === 'stats' ? statsPage() : tab === 'guide' ? guidePage() : U.pages[tab] ? U.pages[tab]() : h('div', { class: 'empty' }, '준비 중');
@@ -1257,7 +1257,11 @@ function confirmRetire() {
   overlay(close => [h('div', { class: 'head' }, h('h2', null, '은퇴할까요?'), h('span', { class: 'mute' }, `${S.p.age}세 · 커리어가 여기서 끝납니다.`)), h('div', { class: 'body' }, h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } }, h('button', { class: 'btn ghost', onclick: () => close(false) }, '계속 뛴다'), h('button', { class: 'btn gold', onclick: () => close(true) }, '은퇴 선언')))]).then(ok => { if (ok) { GM.decideWindow(S, { kind: 'retire' }); finishRetire(); } });
 }
 function afterNext() { if (S.phase === 'retired') { finishRetire(); toast('더 이상 뛸 팀이 없어 은퇴했습니다.'); } else { U.save(); render(); } }
-async function finishRetire() { const sum = GM.summary(S); const last = S.hist[S.hist.length - 1]; const id = 'c' + Date.now(); await archiveCareer(id); const bs = C.bio ? C.bio.score(S) : null; await U.saveHof({ id, letter: bs ? bs.grade : '', score: bs ? bs.score : null, name: S.p.name, nat: S.p.nat, pos: S.p.pos, peak: sum.peak, apps: sum.total.apps, goals: sum.total.goals, assists: sum.total.assists, caps: sum.nt.apps, tp: sum.tp, aw: sum.aw, bd: sum.bd, grade: sum.grade[0], retireAge: S.p.age, lastClub: last ? last.clubName : '' }); U.save(); render(); confetti(200); }
+U.finishRetire = () => finishRetire();
+async function finishRetire() { const sum = GM.summary(S); const last = S.hist[S.hist.length - 1]; const id = 'c' + Date.now(); await archiveCareer(id); const bs = C.bio ? C.bio.score(S) : null; await U.saveHof({ id, letter: bs ? bs.grade : '', score: bs ? bs.score : null, name: S.p.name, nat: S.p.nat, pos: S.p.pos, peak: sum.peak, apps: sum.total.apps, goals: sum.total.goals, assists: sum.total.assists, caps: sum.nt.apps, tp: sum.tp, aw: sum.aw, bd: sum.bd, grade: sum.grade[0], retireAge: S.p.age, lastClub: last ? last.clubName : '' });
+  // v81: 월드 커리어는 은퇴 뒤 같은 세계를 관전 모드로 계속 진행하고, 은퇴식 화면을 먼저 보여 준다 (저장도 그대로 이어진다)
+  if (S.wc && !S.viewOnly && C.WC && C.WC.toWorld) { C.WC.toWorld(S); U.save(); scr = 'game'; tab = 'retcer'; render(); confetti(200); return; }
+  U.save(); render(); confetti(200); }
 function freeBlock() {
   return [h('div', { class: 'lbl' }, `${C.fmtDateY(S.w.cal ? S.w.cal.d : 0)} · 무소속`), h('h2', null, '팀 없이 한 시즌'), h('p', { class: 'mute', style: { margin: 0 } }, '혼자 훈련하며 다음 여름 제안을 기다립니다. 경기에 나서지 못해 능력치가 떨어질 수 있습니다. 2년 연속 무소속이면 은퇴합니다.'),
     h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, h('button', { class: 'btn', onclick: async e => { if (busy) return; busy = true; e.currentTarget.disabled = true; e.currentTarget.textContent = '1년 진행 중…'; try { await GM.freeYear(S); } catch (er) { console.error(er); } busy = false; afterNext(); } }, '1년 개인 훈련'), h('button', { class: 'btn ghost', onclick: () => confirmRetire() }, '은퇴'))];

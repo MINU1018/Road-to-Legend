@@ -361,7 +361,7 @@ GM.freeYear = async function (S, onDay) {
   GM.nextSeason(S);
 };
 GM.retire = function (S, forced) {
-  C.news(S, `${S.p.name}, ${S.p.age}세로 현역 은퇴`, 'retire', true);
+  { const cl = S.car && S.car.club && S.w.clubs[S.car.club]; C.news(S, cl ? `${S.p.name}, ${cl.name}에서 현역 은퇴 (${S.p.age}세)` : `${S.p.name}, ${S.p.age}세로 현역 은퇴`, 'retire', true); S.retClub = cl ? cl.id : null; } // v81: 소속팀 은퇴로
   S.phase = 'retired'; S.retired = { y: S.w.year, age: S.p.age, forced: !!forced };
   const sum = GM.summary(S);
   S.retired.grade = sum.grade;

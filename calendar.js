@@ -1249,9 +1249,13 @@ function injTick(S, d) {
     if (mon1 && C.tacAdj) { try { c.tac = Math.round(C.tacAdj(w, id) * 80) / 100; } catch (e) { c.tac = 0; } } // 감독·포메이션 적합도 (약하게)
     let ch = 0, any = 0;
     for (const e of c.sq) {
-      if (e[14] && e[14] <= d) { e[14] = 0; ch = 1; if (C.wn && e[17]) C.wn.injBack(S, e, c, d, e[17]); e[17] = 0; }
+      if (e[14] && e[14] <= d) { e[14] = 0; ch = 1; if (C.wn && e[17]) C.wn.injBack(S, e, c, d, e[17]);
+        // v81: 복귀 직후엔 감각이 떨어져 있다 — 부상 기간만큼 OVR이 잠깐 내려갔다가 매달 1씩 돌아온다 (그동안 부진하면 그대로 굳을 수 있다)
+        const dd = e[17] || 0, drop = dd >= 120 ? 3 : dd >= 50 ? 2 : dd >= 21 ? 1 : 0; if (drop) { e[2] = Math.max(35, e[2] - drop); e[34] = (e[34] || 0) + drop; }
+        if (dd >= 60) e[36] = (e[36] || 0) + 1; // 큰 부상 이력 (고질화)
+        e[17] = 0; }
       if (e[14]) { any = 1; continue; }
-      if (R() < INJW) { const u = R(), days = u < .6 ? 5 + Math.floor(R() * 16) : u < .91 ? 21 + Math.floor(R() * 40) : 61 + Math.floor(R() * 200); e[14] = d + days; e[17] = days; if (days >= 90) e[15] = 1; ch = 1; any = 1;
+      if (R() < INJW * (C.DEV && C.DEV.glass(e) ? 1.9 : 1) * (1 + Math.min(3, e[36] || 0) * .35) * (e[3] >= 31 ? 1 + (e[3] - 30) * .06 : 1)) { /* v81: 유리몸·고질적 부상 이력·나이 */ const u = R(), days = u < .6 ? 5 + Math.floor(R() * 16) : u < .91 ? 21 + Math.floor(R() * 40) : 61 + Math.floor(R() * 200); e[14] = d + days; e[17] = days; if (days >= 90) e[15] = 1; ch = 1; any = 1;
         const ti = C.injType(days, R()); e[23] = ti;
         // 부상 이력: P.inj = '시작일,기간,종류,구단;' (실제 선수와 OVR 60 이상만 — 용량)
         const pid = String(e[0]); if (pid[0] !== '~') { w.ps = w.ps || {}; let P = w.ps[pid]; if (!P && e[2] >= 60) P = w.ps[pid] = { n: C.pName(w, e), nat: e[5], pos: e[1], h: '', c0: [c.id, e[7] || ''] }; if (P) { P.inj = (P.inj || '') + `${d},${days},${ti},${c.id};`; C.psDirty = true; } }
@@ -1328,6 +1332,7 @@ function dayEvents(S, d) {
   if (m === 1 && dd === 1) { newYear(S, y); applyWindow(S, 'winter', d, day(y, 1, 31)); }
   if (m === 6 && dd === 15) applyWindow(S, 'summer', d, day(y, 9, 1));
   if (dd === 1 && S.p && S.ss && C.curValueLive) { try { const v = C.curValueLive(S); (S.vm = S.vm || []).push({ d, v, club: S.car.club }); if (S.vm.length > 360) S.vm.shift(); S.value = v; } catch (e) { console.error(e); } } // 내 선수 가치: 매달 기록 (v44)
+  if (dd === 1 && w.cal.started && C.DEV) { try { C.DEV.monthly(S, d); } catch (e) { console.error(e); } } // v81: 모든 선수 성장·노쇠는 매달
   if (dd === 1 && S.wc && C.WCL) { try { C.WCL.month(S); } catch (e) { console.error(e); } } // 관심 구단·스폰서·생활 (v45)
   if (w.cal.win && d > w.cal.win.d1) w.cal.win = null;
   runQueue(S, d);
@@ -1343,7 +1348,7 @@ async function playDay(S, d, hooks) {
   const w = S.w;
   w.cal.d = d;
   // 내 선수 부상 회복 (하루씩)
-  if (S.mode !== 'world' && S.ss && S.ss.on) { const ss = S.ss; if (ss.lastDay == null) ss.lastDay = d; if (ss.inj > 0) ss.inj = Math.max(0, ss.inj - (d - ss.lastDay)); else if (C.trainInj && d > ss.lastDay) C.trainInj(S, d); ss.lastDay = d; }
+  if (S.mode !== 'world' && S.ss && S.ss.on) { const ss = S.ss; if (ss.lastDay == null) ss.lastDay = d; if (ss.inj > 0) { ss.inj = Math.max(0, ss.inj - (d - ss.lastDay)); if (ss.inj === 0 && C.WC && C.WC.injBack) try { C.WC.injBack(S, ss.injDays || 0); } catch (e) { console.error(e); } } else if (C.trainInj && d > ss.lastDay) C.trainInj(S, d); ss.lastDay = d; }
   dayEvents(S, d);
   const keys = (w.cal.ix[d] || []).slice();
   for (const k of keys) {
