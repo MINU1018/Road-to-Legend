@@ -313,7 +313,7 @@ function careerSec() {
   const sec = h('div', { class: 'sec' }, h('h3', null, '경력'));
   const list = h('div', { class: 'in', style: { display: 'grid', gap: '2px' } });
   if (!spells.length) list.append(h('div', { class: 'empty' }, '아직 기록이 없습니다.'));
-  spells.slice().reverse().forEach(sp => list.append(h('div', { style: { display: 'grid', gridTemplateColumns: '28px 1fr 44px 44px', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' } }, crest({ id: sp.club, c1: sp.c.c1, c2: sp.c.c2, short: sp.c.short }, 24), h('div', null, h('div', { style: { fontWeight: 600, fontSize: '13px' } }, sp.name + (sp.status === 'loan' ? ' (임대)' : sp.youth ? ' (유스)' : '')), h('div', { class: 'mute', style: { fontSize: '11px' } }, `${sp.from}년 7월 - ${sp.to}년 6월`)), h('span', { class: 'num', style: { textAlign: 'right' } }, sp.apps), h('span', { class: 'num', style: { textAlign: 'right' } }, second(sp)))));
+  spells.slice().reverse().forEach(sp => list.append(h('div', { style: { display: 'grid', gridTemplateColumns: '28px minmax(0,1fr) 44px 44px', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' } }, crest({ id: sp.club, c1: sp.c.c1, c2: sp.c.c2, short: sp.c.short }, 24), h('div', null, h('div', { style: { fontWeight: 600, fontSize: '13px' } }, sp.name + (sp.status === 'loan' ? ' (임대)' : sp.youth ? ' (유스)' : '')), h('div', { class: 'mute', style: { fontSize: '11px' } }, `${sp.from}년 7월 - ${sp.to}년 6월`)), h('span', { class: 'num', style: { textAlign: 'right' } }, sp.apps), h('span', { class: 'num', style: { textAlign: 'right' } }, second(sp)))));
   // FC27+TFMKT 실존 선수: 게임 이전 실제 경력 (Transfermarkt, 2025/26은 구단만)
   const real = s.ds === 'tm' && C.TM && C.TM.on() && s.flags && s.flags.real != null ? String(s.flags.real) : null;
   if (real) { const pp = C.TM.prePath(s.w, real), R = C.TM.rec(real);
@@ -322,15 +322,15 @@ function careerSec() {
       const sl = y => `${y + 2000}/${String(y + 2001).slice(2)}`, w = s.w;
       list.append(h('div', { class: 'lbl', style: { marginTop: '10px' } }, '게임 이전 경력 (실제 기록)'));
       pp.slice().reverse().forEach(x => { const y1 = x.y1 == null ? 25 : x.y1, A = R.car.filter(r => r.t === x.cid && r.y - 2000 >= x.y0 && r.y - 2000 <= y1), c = w.clubs[x.cid], par = !c && C.TM.teamParent(x.cid);
-        list.append(h('div', { style: { display: 'grid', gridTemplateColumns: '28px 1fr 44px 44px', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' } }, crest(c || (par && w.clubs[par]) || null, 24),
+        list.append(h('div', { style: { display: 'grid', gridTemplateColumns: '28px minmax(0,1fr) 44px 44px', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' } }, crest(c || (par && w.clubs[par]) || null, 24),
           h('div', null, h('div', { style: { fontWeight: 600, fontSize: '13px' } }, C.TM.teamName(w, x.cid) + (x.loan ? ' (임대)' : '')), h('div', { class: 'mute', style: { fontSize: '11px' } }, x.y0 === y1 ? sl(x.y0) : `${sl(x.y0)} – ${sl(y1)}`)),
           h('span', { class: 'num', style: { textAlign: 'right' } }, A.reduce((t, r) => t + r.ap, 0)), h('span', { class: 'num', style: { textAlign: 'right' } }, A.reduce((t, r) => t + r.g, 0)))); });
       const cp = C.TM.caps(real); if (cp) list.append(h('div', { class: 'mute', style: { fontSize: '12px', padding: '6px 0' } }, `게임 이전 A매치 ${cp[0]}경기 ${cp[1]}골`));
       const tr = C.TM.preTrophies(w, real) || []; if (tr.length) list.append(h('div', { class: 'mute', style: { fontSize: '12px', padding: '2px 0 6px' } }, '게임 이전 우승: ' + tr.map(t => `${t.name} ${t.y}/${String(t.y + 1).slice(2)}`).join(' · ')));
     } }
   const nt = U.ntTotals('A'), ntY = U.ntTotals('Y');
-  list.append(h('div', { class: 'lbl', style: { marginTop: '10px' } }, '국가대표 팀'), h('div', { style: { display: 'grid', gridTemplateColumns: '28px 1fr 44px 44px', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' } }, natCrest(s.p.nat, 22), h('div', { style: { fontWeight: 600, fontSize: '13px' } }, C.natName(s.p.nat) + ' A대표팀'), h('span', { class: 'num', style: { textAlign: 'right' } }, nt.apps), h('span', { class: 'num', style: { textAlign: 'right' } }, second(nt))),
-    ntY.apps ? h('div', { style: { display: 'grid', gridTemplateColumns: '28px 1fr 44px 44px', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' } }, natCrest(s.p.nat, 22), h('div', { style: { fontWeight: 600, fontSize: '13px' } }, C.natName(s.p.nat) + ' 연령별 대표팀'), h('span', { class: 'num', style: { textAlign: 'right' } }, ntY.apps), h('span', { class: 'num', style: { textAlign: 'right' } }, second(ntY))) : null);
+  list.append(h('div', { class: 'lbl', style: { marginTop: '10px' } }, '국가대표 팀'), h('div', { style: { display: 'grid', gridTemplateColumns: '28px minmax(0,1fr) 44px 44px', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' } }, natCrest(s.p.nat, 22), h('div', { style: { fontWeight: 600, fontSize: '13px' } }, C.natName(s.p.nat) + ' A대표팀'), h('span', { class: 'num', style: { textAlign: 'right' } }, nt.apps), h('span', { class: 'num', style: { textAlign: 'right' } }, second(nt))),
+    ntY.apps ? h('div', { style: { display: 'grid', gridTemplateColumns: '28px minmax(0,1fr) 44px 44px', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' } }, natCrest(s.p.nat, 22), h('div', { style: { fontWeight: 600, fontSize: '13px' } }, C.natName(s.p.nat) + ' 연령별 대표팀'), h('span', { class: 'num', style: { textAlign: 'right' } }, ntY.apps), h('span', { class: 'num', style: { textAlign: 'right' } }, second(ntY))) : null);
   sec.append(list);
   return sec;
 }
@@ -342,7 +342,7 @@ function trophySec() {
   const list = h('div', { class: 'in', style: { display: 'grid', gap: '8px' } });
   const vals = Object.values(by);
   if (!vals.length) list.append(h('div', { class: 'empty' }, '아직 우승 기록이 없습니다.'));
-  vals.forEach(v => list.append(h('div', { style: { display: 'grid', gridTemplateColumns: '30px 26px 1fr', gap: '8px', alignItems: 'center' } }, h('b', { class: 'num', style: { fontSize: '18px' } }, v.ys.length), trophy(v.k, 22), h('div', null, h('div', { style: { fontWeight: 600, fontSize: '13px' } }, v.t), h('div', { class: 'mute', style: { fontSize: '11px' } }, `${v.club} · ${v.ys.join(', ')}`)))));
+  vals.forEach(v => list.append(h('div', { style: { display: 'grid', gridTemplateColumns: '30px 26px minmax(0,1fr)', gap: '8px', alignItems: 'center' } }, h('b', { class: 'num', style: { fontSize: '18px' } }, v.ys.length), trophy(v.k, 22), h('div', null, h('div', { style: { fontWeight: 600, fontSize: '13px' } }, v.t), h('div', { class: 'mute', style: { fontSize: '11px' } }, `${v.club} · ${v.ys.join(', ')}`)))));
   sec.append(list);
   return sec;
 }
@@ -442,16 +442,16 @@ U.pages.records = function () {
   root.append(h('div', { class: 'sec' }, h('h3', null, '커리어 마일스톤'), h('div', { class: 'in', style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } }, ...(mil.length ? mil.map(m => h('div', { class: 'chip ' + (m.n >= 100 ? 'gold' : m.n === 1 ? 'blue' : ''), style: { padding: '6px 10px' }, title: `${m.opp}전` }, h('b', null, m.t), h('span', { class: 'dim' }, ` · ${m.y} (${m.age}세)`))) : [h('div', { class: 'empty' }, '아직 없습니다.')]))));
   // 시즌 목표 이력
   const gl = s.hist.filter(r => r.goal);
-  if (gl.length) root.append(h('div', { class: 'sec' }, h('h3', null, '시즌 목표 이력', h('span', { class: 'num' }, `${gl.filter(r => r.goal.ok).length}/${gl.length}`)), h('div', { class: 'in', style: { display: 'grid', gap: '4px' } }, ...gl.slice().reverse().map(r => h('div', { style: { display: 'grid', gridTemplateColumns: '64px 1fr auto', gap: '10px', alignItems: 'center', padding: '6px 0', borderTop: '1px solid var(--line)', fontSize: '13px' } }, h('span', { class: 'mute' }, r.label), h('span', null, r.goal.label), h('span', { class: 'chip ' + (r.goal.ok ? 'good' : 'bad') }, r.goal.ok ? '달성' : '실패'))))));
+  if (gl.length) root.append(h('div', { class: 'sec' }, h('h3', null, '시즌 목표 이력', h('span', { class: 'num' }, `${gl.filter(r => r.goal.ok).length}/${gl.length}`)), h('div', { class: 'in', style: { display: 'grid', gap: '4px' } }, ...gl.slice().reverse().map(r => h('div', { style: { display: 'grid', gridTemplateColumns: '64px minmax(0,1fr) auto', gap: '10px', alignItems: 'center', padding: '6px 0', borderTop: '1px solid var(--line)', fontSize: '13px' } }, h('span', { class: 'mute' }, r.label), h('span', null, r.goal.label), h('span', { class: 'chip ' + (r.goal.ok ? 'good' : 'bad') }, r.goal.ok ? '달성' : '실패'))))));
   // 뉴스 전체
   const nw = s.news || [];
-  if (nw.length) root.append(h('div', { class: 'sec' }, h('h3', null, '뉴스 기록'), h('div', { class: 'in', style: { display: 'grid', gap: '2px', maxHeight: '420px', overflowY: 'auto' } }, ...nw.map(n => h('div', { style: { display: 'grid', gridTemplateColumns: '84px 1fr', gap: '10px', padding: '6px 0', borderTop: '1px solid var(--line)', fontSize: '13px' } }, h('span', { class: 'mute' }, n.d ? C.fmtDateY(n.d) : n.y), h('span', null, n.t))))));
+  if (nw.length) root.append(h('div', { class: 'sec' }, h('h3', null, '뉴스 기록'), h('div', { class: 'in', style: { display: 'grid', gap: '2px', maxHeight: '420px', overflowY: 'auto' } }, ...nw.map(n => h('div', { style: { display: 'grid', gridTemplateColumns: '84px minmax(0,1fr)', gap: '10px', padding: '6px 0', borderTop: '1px solid var(--line)', fontSize: '13px' } }, h('span', { class: 'mute' }, n.d ? C.fmtDateY(n.d) : n.y), h('span', null, n.t))))));
   // 선택 기록
   const ev = (s.evLog || []).slice().reverse();
   const es = h('div', { class: 'sec' }, h('h3', null, '커리어 분기점'), h('div', { class: 'sub' }, '지금까지 내린 선택과 결과'));
   const el = h('div', { class: 'in', style: { display: 'grid', gap: '6px' } });
   if (!ev.length) el.append(h('div', { class: 'empty' }, '아직 없습니다.'));
-  ev.forEach(e => el.append(h('div', { style: { display: 'grid', gridTemplateColumns: '64px 1fr auto', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)', fontSize: '13px' } }, h('span', { class: 'mute' }, `${e.y} · ${e.age}세`), h('span', null, h('b', null, e.title), ' — ', e.choice), h('span', { class: 'chip ' + (e.good > 0 ? 'good' : e.good < 0 ? 'bad' : '') }, e.chip))));
+  ev.forEach(e => el.append(h('div', { class: 'evrow', style: { display: 'grid', gridTemplateColumns: '64px minmax(0,1fr) auto', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)', fontSize: '13px' } }, h('span', { class: 'mute' }, `${e.y} · ${e.age}세`), h('span', null, h('b', null, e.title), ' — ', e.choice), h('span', { class: 'chip ' + (e.good > 0 ? 'good' : e.good < 0 ? 'bad' : '') }, e.chip))));
   es.append(el);
   root.append(es);
   return root;
@@ -551,7 +551,7 @@ U.pages.value = function () {
   const root = h('div', { class: 'wrap prof screen' });
   root.append(h('div', { class: 'sec' }, h('h3', null, '시장 가치 추이', h('span', { class: 'num', style: { fontSize: '22px' } }, C.fmtEUR(s.value || 0))), h('div', { class: 'in' }, valueChart(s.vh, 640, 260))));
   const tl = h('div', { class: 'in', style: { display: 'grid', gap: '4px' } });
-  (s.clubsJoined || []).slice().reverse().forEach(j => { const c = s.w.clubs[j.club]; tl.append(h('div', { style: { display: 'grid', gridTemplateColumns: '60px 30px 1fr auto', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' } }, h('span', { class: 'mute' }, j.winter ? `${j.y + 1}.1` : `${j.y}.7`), crest(c, 22), h('div', null, h('b', null, c ? c.name : ''), h('span', { class: 'mute', style: { fontSize: '12px' } }, ' · ' + ({ youth: '유스 입단', pro: '프로 계약', loan: '임대', transfer: '이적' }[j.type] || j.type))), h('span', { class: 'num' }, j.fee ? C.fmtEUR(j.fee) : j.type === 'transfer' ? '자유 이적' : '-'))); });
+  (s.clubsJoined || []).slice().reverse().forEach(j => { const c = s.w.clubs[j.club]; tl.append(h('div', { style: { display: 'grid', gridTemplateColumns: '60px 30px minmax(0,1fr) auto', gap: '10px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--line)' } }, h('span', { class: 'mute' }, j.winter ? `${j.y + 1}.1` : `${j.y}.7`), crest(c, 22), h('div', null, h('b', null, c ? c.name : ''), h('span', { class: 'mute', style: { fontSize: '12px' } }, ' · ' + ({ youth: '유스 입단', pro: '프로 계약', loan: '임대', transfer: '이적' }[j.type] || j.type))), h('span', { class: 'num' }, j.fee ? C.fmtEUR(j.fee) : j.type === 'transfer' ? '자유 이적' : '-'))); });
   root.append(h('div', { class: 'sec' }, h('h3', null, '이적 기록'), tl));
   const fees = (s.feeLog || []).reduce((a, f) => a + f.fee, 0);
   root.append(h('div', { class: 'sec' }, h('h3', null, '수입'), h('div', { class: 'in', style: { display: 'grid', gap: '8px' } }, row('현재 급여', s.car.wage ? C.fmtWage(s.car.wage) : '-'), row('누적 재산', C.fmtEUR(Math.max(0, s.p.money))), row('나에게 쓰인 이적료 합계', C.fmtEUR(fees)))));

@@ -180,7 +180,7 @@ function logoCard() {
     const items = [];
     if (w) for (const id in w.clubs) { const c = w.clubs[id]; if (c.name.includes(t) || c.en.toLowerCase().includes(t.toLowerCase())) items.push([id, c.name, U.crest(c, 22)]); }
     for (const code in C.logos.NAT_EN) { const nm = C.natName(code); if (nm.includes(t) || C.logos.NAT_EN[code].includes(t.toLowerCase())) items.push(['NAT_' + code, nm + ' 대표팀', U.natCrest(code, 22)]); }
-    items.slice(0, 30).forEach(([k, nm, ic]) => list.append(h('div', { style: { display: 'grid', gridTemplateColumns: '28px 1fr auto auto', gap: '8px', alignItems: 'center', padding: '6px 4px', borderTop: '1px solid var(--line)' } }, ic, h('span', null, nm), h('button', { class: 'btn ghost sm', onclick: () => { target = k; one.click(); } }, '이미지 지정'), C.logos.map[k] ? h('button', { class: 'btn ghost sm', onclick: async () => { delete C.logos.map[k]; await saveLogos(); draw(); } }, '삭제') : h('span'))));
+    items.slice(0, 30).forEach(([k, nm, ic]) => list.append(h('div', { style: { display: 'grid', gridTemplateColumns: '28px minmax(0,1fr) auto auto', gap: '8px', alignItems: 'center', padding: '6px 4px', borderTop: '1px solid var(--line)' } }, ic, h('span', null, nm), h('button', { class: 'btn ghost sm', onclick: () => { target = k; one.click(); } }, '이미지 지정'), C.logos.map[k] ? h('button', { class: 'btn ghost sm', onclick: async () => { delete C.logos.map[k]; await saveLogos(); draw(); } }, '삭제') : h('span'))));
     if (!items.length) list.append(h('div', { class: 'mute', style: { padding: '8px' } }, '검색 결과가 없습니다.'));
   };
   q.addEventListener('input', draw);

@@ -902,7 +902,7 @@ function viewCreate() {
   const hLab = h('b', { class: 'num', style: { fontSize: '18px' } }, d.height + 'cm');
   const hIn = h('input', { id: 'pheight', type: 'range', min: 162, max: 200, value: d.height, style: { padding: 0 }, oninput: e => { d.height = +e.target.value; hLab.textContent = d.height + 'cm'; } });
   const s1 = h('section', null, h('h3', null, '신상'), jwrap,
-    h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px' } }, h('label', { class: 'lbl', for: 'pname' }, '이름 (등록명)'), h('label', { class: 'lbl', for: 'pnum' }, '등번호'), nameIn, numIn),
+    h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '8px' } }, h('label', { class: 'lbl', for: 'pname' }, '이름 (등록명)'), h('label', { class: 'lbl', for: 'pnum' }, '등번호'), nameIn, numIn),
     h('div', { class: 'lbl', style: { textAlign: 'center' } }, '주발'), footSeg,
     h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } }, h('label', { class: 'lbl', for: 'pheight' }, '키'), hLab), hIn,
     h('p', { class: 'mute', style: { margin: 0, fontSize: '12px' } }, '키가 크면 헤더·점프·힘이 오르고, 작으면 민첩성·밸런스·가속력이 오릅니다.'));

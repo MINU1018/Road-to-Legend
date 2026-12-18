@@ -91,14 +91,14 @@ function optSec(s) {
     ...Object.keys(O).map(k => { const lv = L().optLv(s, k), T = L().OPTT[k];
       return h('div', { class: 'wcsup tier' }, h('div', null, h('b', null, lv ? T[lv - 1] : O[k][0]), h('small', { class: 'mute' }, O[k][1])),
         U.tierSeg(lv, i => `${T[i - 1]}\n${eur(Math.round(L().optCost(s, k, i) / 12))}/월`, v => { const r = L().optSet(s, k, v || false); if (r.no) toast(r.why); redo(); })); }),
-    h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '7단계 — 낮은 단계는 싸고 효과도 조금, 높은 단계는 비싸고 효과가 큽니다 (5단계 「보통」 대비 비용 1.5%~6.5배, 효과 10%~2.3배). 매달 1일에 냅니다. 효과는 숫자로 보이지 않고 확률로만 작용합니다.'));
+    h('div', { class: 'mute', style: { fontSize: '11.5px' } }, '10단계 — 낮은 단계는 싸고 효과도 조금, 높은 단계는 비싸고 효과가 큽니다 (5단계 「보통」 대비 비용 1.5%~55배, 효과 10%~3.9배). 8~10단계(프리미엄·월드클래스·레전드급)는 돈이 많이 남을 때 쓰는 단계입니다. 매달 1일에 냅니다. 효과는 숫자로 보이지 않고 확률로만 작용합니다.'));
 }
 // v79: 추천 세팅 — 지금 수입·재산 기준으로 생활 지출·지원 스태프 단계를 한 번에
 function recSec(s) {
   const v = U.st.finRec = U.st.finRec || 'bal', R0 = L().recPlan(s, v), NM = k => (L().OPT[k] || (C.WC.SUP[k] || [k]))[0];
   const TL = (kd, k, lv) => lv ? ((kd === 'opt' ? L().OPTT[k] : C.WC.SUPT[k]) || [])[lv - 1] || C.WC.TIER[lv].l : '안 함';
   const cur = (kd, k) => kd === 'opt' ? L().optLv(s, k) : C.WC.supLv(s, k);
-  const seg = h('div', { class: 'seg' }, ...Object.entries(L().REC).map(([k, [l, r]]) => h('button', { class: v === k ? 'on' : '', onclick: () => { U.st.finRec = k; U.stay(); } }, `${l} · ${Math.round(r * 100)}%`)));
+  const seg = h('div', { class: 'seg recseg' }, ...Object.entries(L().REC).map(([k, [l, r]]) => h('button', { class: v === k ? 'on' : '', onclick: () => { U.st.finRec = k; U.stay(); } }, `${l} · ${Math.round(r * 100)}%`)));
   return sec('추천 세팅', `월 수입 ${eur(R0.inc)} 기준`, seg,
     h('div', { class: 'recl' }, ...R0.plan.map(([kd, k, lv, m]) => { const c0 = cur(kd, k), ch = c0 !== lv; return h('div', { class: 'kvrow' + (ch ? ' ch' : '') }, h('span', null, NM(k), h('small', { class: 'mute' }, ch ? ` (지금 ${TL(kd, k, c0)})` : ' (지금과 같음)')), h('b', null, `${TL(kd, k, lv)}${m ? ' · ' + eur(m) + '/월' : ''}`)); }),
       h('div', { class: 'kvrow tot' }, h('span', null, '합계'), h('b', null, `${eur(R0.total)}/월 · 예산 ${eur(R0.B)}`))),

@@ -99,7 +99,7 @@ U.pkReplay = function (s, x) {
     start(cv, SB, cap, res0).then(r => { runF = r; stopF = r(); }).catch(e => { console.error(e); cap.textContent = '재현을 만들지 못했습니다.'; });
     close.x = () => { if (stopF) stopF(); close(); };
     return h('div', null,
-      h('div', { class: 'head', style: { gridTemplateColumns: '1fr auto', alignItems: 'center' } }, h('div', null, h('b', { style: { fontSize: '16px' } }, `${C.pkName(s, x)} · ${T.n}`), h('div', { class: 'mute', style: { fontSize: '12px' } }, `${mine.name || ''} vs ${opp.name || ''} · ${x[12] || KIND[x[8]] || ''} · ${C.fmtDateY(x[5])} · ${U.fmtMin(x[6])} · 약 ${Math.round(x[9])}m`)),
+      h('div', { class: 'head', style: { gridTemplateColumns: 'minmax(0,1fr) auto', alignItems: 'center' } }, h('div', null, h('b', { style: { fontSize: '16px' } }, `${C.pkName(s, x)} · ${T.n}`), h('div', { class: 'mute', style: { fontSize: '12px' } }, `${mine.name || ''} vs ${opp.name || ''} · ${x[12] || KIND[x[8]] || ''} · ${C.fmtDateY(x[5])} · ${U.fmtMin(x[6])} · 약 ${Math.round(x[9])}m`)),
         h('button', { class: 'btn ghost sm', onclick: () => { if (stopF) stopF(); close(); } }, '닫기')),
       h('div', { class: 'body' }, stage, res0, cap, h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' } },
         h('button', { class: 'btn sm', onclick: () => { if (stopF) stopF(); if (runF) stopF = runF(); } }, '다시 보기'),

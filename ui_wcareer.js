@@ -66,7 +66,7 @@ function newSec(d) {
     sugBox.replaceChildren(h('span', { class: 'lbl' }, `${C.natName(d.nat)} 이름 추천`), ...L.map(n => h('button', { class: 'chip', onclick: () => { d.name = n; nameIn.value = n; upd(); } }, n)), h('button', { class: 'btn sm ghost', title: '다른 이름', onclick: sugFill }, '↻ 다시')); };
   U._wcNameSug = sugFill; sugFill();
   const s1 = h('section', null, h('h3', null, '신상'), jwrap,
-    h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px' } }, h('label', { class: 'lbl' }, '이름 (등록명)'), h('label', { class: 'lbl' }, '등번호'),
+    h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '8px' } }, h('label', { class: 'lbl' }, '이름 (등록명)'), h('label', { class: 'lbl' }, '등번호'),
       nameIn,
       h('input', { type: 'number', min: 1, max: 99, value: d.num, style: { width: '80px' }, oninput: e => { d.num = Math.max(1, Math.min(99, +e.target.value || 1)); upd(); } })),
     sugBox,

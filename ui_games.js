@@ -78,7 +78,7 @@ U.playMoment = function (mc) {
     const isGoal = mc.ui !== 'pick';
     const sc = isGoal ? goalScene(mc) : fieldScene(mc);
     body.append(sc);
-    const list = h('div', { class: 'zbtns', style: { gridTemplateColumns: `repeat(${Math.min(mc.n, 3)}, 1fr)` } });
+    const list = h('div', { class: 'zbtns', style: { gridTemplateColumns: `repeat(${Math.min(mc.n, 3)}, minmax(0,1fr))` } });
     let done = false;
     const choose = async i => {
       if (done) return; done = true;

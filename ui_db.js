@@ -593,7 +593,7 @@ function openRecRange(s, id, d0, d1, filt, title) {
       if (wait.length) Promise.all(wait.map(lb => U.getMx(lb))).then(draw);
     };
     draw();
-    return h('div', null, h('div', { class: 'head', style: { gridTemplateColumns: '1fr auto', alignItems: 'center' } }, h('b', { style: { fontSize: '16px' } }, title), h('button', { class: 'btn ghost sm', onclick: () => close() }, '닫기')), body);
+    return h('div', null, h('div', { class: 'head', style: { gridTemplateColumns: 'minmax(0,1fr) auto', alignItems: 'center' } }, h('b', { style: { fontSize: '16px' } }, title), h('button', { class: 'btn ghost sm', onclick: () => close() }, '닫기')), body);
   }, { clickClose: true });
 }
 // v80.1: 내 선수가 지금 갖고 있는 구단·대표팀 기록 (다른 선수에게 추월당하면 목록에서 빠진다 — 매번 새로 계산)
