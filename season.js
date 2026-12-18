@@ -276,14 +276,19 @@ C.ROLELABEL = ROLELABEL;
 const famPenAt = (p, q) => { const f = p.fam && p.fam[q] != null ? p.fam[q] : (q === p.pos ? 100 : 0); return f >= 65 ? 0 : Math.round((65 - f) / 65 * 6); };
 C.famPenAt = famPenAt;
 C.effAt = (p, q) => C.ovrOf(p, q) + C.modSum(p) - famPenAt(p, q);
+// v83: 이번 시즌 구단 포메이션(감독 주·보조)에 있는 자리 — 내가 설 자리는 이 안에서만 고른다 (기록·라인업·숙련도가 모두 같은 자리)
+C.formPos = (w, cid) => { const M = C.mgrOf ? C.mgrOf(w, cid) : null, FS = C.FORMS || {}, out = new Set(); if (M && C.mgrStyle) try { C.mgrStyle(M, (w.clubs[cid] || {}).nat); } catch (e) {}
+  for (const f of M ? [M.f, M.f2] : ['4-2-3-1']) for (const x of FS[f] || []) out.add(x[0]); return out.size ? out : null; };
+C.fitPos = (q, set) => { if (!set || set.has(q)) return q; const NB = (C.NEARPOS || {})[q] || {}, sd = z => /^L/.test(z) ? 'L' : /^R/.test(z) ? 'R' : 'C'; let b = null, bv = -1;
+  for (const k of set) { if (k === 'GK') continue; const v = (NB[k] || 0) + (sd(k) === sd(q) ? .05 : 0); if (v > bv) { bv = v; b = k; } } return b || q; };
 C.posCands = S => { const p = S.p; if (p.pos === 'GK') return ['GK']; const F = C.famOf(p), L = [p.pos]; for (const q of Object.keys(F).sort((a, b) => F[b] - F[a])) if (q !== p.pos && q !== 'GK' && F[q] >= 40 && L.length < 5) L.push(q);
   const PP = S.wc && S.wc.posPlan; if (PP && PP.club === S.car.club && PP.q && !L.includes(PP.q) && PP.q !== 'GK' && (!PP.until || !S.w.cal || PP.until > S.w.cal.d)) L.push(PP.q); // v73: 감독 구상 자리는 미숙해도 후보
   return L; };
 // 주 포지션이 아닌 자리는 조금 덜 고려된다. 감독과 정한 자리(posPlan)·내가 원한 자리(posPref)는 치우침
-C.posBias = (S, q) => { const W = S.wc || {}; let b = (q === S.p.pos ? 0 : -1.2) + (C.WC && C.WC.capOn && C.WC.capOn(S) ? .8 : W.vcap && W.vcap.club === S.car.club ? .3 : 0); /* 주장은 감독이 웬만해선 빼지 않는다 */ if (W.posPlan && W.posPlan.q === q && W.posPlan.club === S.car.club && (!W.posPlan.until || !S.w.cal || W.posPlan.until > S.w.cal.d)) b += 2.2; if (W.posPref && W.posPref.club === S.car.club && W.posPref.q !== q) b -= 1.4; return b; };
+C.posBias = (S, q) => { const W = S.wc || {}; let b = (q === S.p.pos ? 0 : -1.2) + (C.WC && C.WC.capOn && C.WC.capOn(S) ? .8 : W.vcap && W.vcap.club === S.car.club ? .3 : 0); /* 주장은 감독이 웬만해선 빼지 않는다 */ if (W.posPlan && W.posPlan.q === q && W.posPlan.club === S.car.club && (!W.posPlan.until || !S.w.cal || W.posPlan.until > S.w.cal.d)) b += 4.5; /* v83: 감독이 정한 자리는 실제로 그 자리에 세운다 */ if (W.posPref && W.posPref.club === S.car.club && W.posPref.q !== q) b -= 1.4; return b; };
 const RKX = ['reserve', 'backup', 'rotation', 'starter', 'key'];
 function squadRole(S, clubId) {
-  const L = C.posCands(S); let best = null;
+  const FP = S.w && clubId ? C.formPos(S.w, clubId) : null, L = [...new Set(C.posCands(S).map(q => C.fitPos(q, FP)))]; let best = null;
   for (const q of L) { const r = squadRole1(S, clubId, q); r.pos = q; const sc = RKX.indexOf(r.role) * 10 - r.rank + (q === S.p.pos ? .5 : 0); if (!best || sc > best.sc) { best = r; best.sc = sc; } }
   return best;
 }
@@ -387,6 +392,11 @@ function updateRole(S, fresh) {
       const L = S.wc && S.wc.roleLock, d0 = S.w.cal ? S.w.cal.d : 0; if (L && L.club === S.car.club && d0 < L.until && nw < RKX.indexOf(L.role)) nw = Math.max(nw, Math.min(ci, RKX.indexOf(L.role)));
       ss.role = RKX[nw];
     }
+    // v83: 새 시즌 서열 재정리 — 지난 시즌 같은 구단에서 리그 선발로 자리 잡은 선수(선발 55% 이상·평점 6.7 이상)는 한 번에 한 칸까지만 내려간다.
+    // 세계 선수들이 직전 선발(prevXI)·감독 선호(핵심 선수)로 자리를 지키는 것과 같은 식 (주전이 하루아침에 백업이 되지 않는다)
+    if (fresh && S.hist && S.hist.length && ss.club === S.car.club) { const r = S.hist[S.hist.length - 1];
+      if (r && r.club === S.car.club && r.status !== 'youth' && r.role && RKX.indexOf(r.role) >= 2) { const L = (r.log || []).filter(l => l.c === 'league' && (!l.cl || l.cl === r.club)), n = L.length, sh = n ? L.filter(l => l.st).length / n : 0;
+        if (n >= 8 && sh >= .55 && (r.rating || 0) >= 6.7) { const fl = RKX.indexOf(r.role) - 1; if (RKX.indexOf(ss.role) < fl) ss.role = RKX[fl]; if (sh >= .6 && !ss.xs) ss.xs = 'S'; } } }
     ss._roleK = ss.role;
   }
 }
@@ -487,9 +497,10 @@ C.famOf = function (p) {
   p.famV = 58; return (p.fam = g);
 };
 // 경기에서 실제로 선 자리(rec.pp)에서 뛴 시간·평점만큼 익숙해진다 (미숙 → 익숙 → 능숙). 한 시즌 주전이면 대략 미숙 → 능숙
-C.famSync = function (S) {
+C.famSync = function (S, skip) {
   const ss = S.ss, p = S.p; if (!ss || !p) return; const F = C.famOf(p), NB = C.NEARPOS || {}, N = ss.posN = ss.posN || {};
-  for (const m of ss.matches) { if (!m.played || m.ppd) continue; m.ppd = 1; const q = m.pp || p.pos; if (!q) continue;
+  if (!ss.posV2) { ss.posV2 = 1; ss.posN = {}; for (const m of ss.matches) if (m.played && m.ppd && m.comp !== 'youth' && (m.start || (m.min || 0) >= 45)) { const q = m.pp || p.pos; ss.posN[q] = (ss.posN[q] || 0) + 1; } return C.famSync(S, skip); } /* v83: 실제 라인업 자리로 다시 센다 */
+  for (const m of ss.matches) { if (!m.played || m.ppd || m === skip) continue; /* v83: 라인업에서 자리가 정해지기 전의 경기는 세지 않는다 */ m.ppd = 1; const q = m.pp || p.pos; if (!q) continue;
     const g = (m.min || 0) / 90 * clamp(2.6 + ((m.rating || 6.9) - 6.9) * 2.2, .6, 5.5), old = F[q] || 0; F[q] = Math.min(100, old + g);
     if (m.comp !== 'youth' && (m.start || (m.min || 0) >= 45)) N[q] = (N[q] || 0) + 1;
     // v70: 아주 가까운 자리도 조금 익숙해진다 (CDM에서 계속 뛰면 CM·CB 쪽으로 분화)
@@ -604,14 +615,14 @@ function standing(S, kind) {
   const prev = MD && MD.prevXI ? MD.prevXI(w, c.id) : null, SU = w.susp || {}, MK = MD && MD.mgrKey ? MD.mgrKey(w, c.id) : '';
   const nz = () => N(0, .35), car = S.car, myPf = MD && MD.prefOf ? MD.prefOf(c.id, 'ME', w.year, MK, ss.xs === 'S') : 0; // v82: 내 감독 선호도 같은 식
   const base = -myFat + myPf + moOf(S) * .75 + (car.trust - 50) * .05 + (car.formAdj || 0) * .6 * Math.min(1, (ss.recent || []).length / 4) + (car.bias || 0) * .5 + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) + (ss.xs === 'S' ? 1.7 : ss.xs === 'R' ? 1 : 0) + (HOT ? HOT.get('ME') || 0 : 0) + clamp(ss.resF || 0, -.5, 1.8);
-  let best = null;
-  for (const q of C.posCands(S)) {
+  let best = null; const FP = C.formPos(w, ss.club), QS = [...new Set(C.posCands(S).map(q => C.fitPos(q, FP)))];
+  for (const q of QS) {
     const slot = C.SLOT[q], n = C.SLOTN[slot] || 1; let riv;
     if (c.lite || !c.sq) riv = C.liteRivals(c, slot, w.year).map(v => v + nz());
     else riv = c.sq.filter(e => C.SLOT[e[1]] === slot && !e[14] && !SU[String(e[0])]).map(e => { const id = String(e[0]); return e[2] + (MD ? MD.moOf(w, id) * .75 + MD.prefOf(c.id, id, w.year, MK, !!(prev && prev.get(id) === 1)) + (prev ? (prev.get(id) || 0) * 1.7 : 0) : 0) + (HOT ? HOT.get(id) || 0 : 0) - (LP[id] != null ? fatG(d0 - LP[id], e[1] === 'GK') : 0) + nz(); });
     riv.sort((a, b) => b - a);
-    const me = C.effAt(p, q) + C.posBias(S, q) + base + nz(), rank = riv.filter(v => v > me).length;
-    const sc = (n - rank) * 10 + (me - (riv[n - 1] != null ? riv[n - 1] : me - 3)) * .3 + (q === p.pos ? .6 : 0);
+    const mq = C.fitPos(p.pos, FP), me = C.effAt(p, q) + C.posBias(S, q) + (q === mq && q !== p.pos ? 1.2 : 0) + base + nz(), rank = riv.filter(v => v > me).length; /* 주 포지션이 포메이션에 없으면 가장 가까운 자리가 내 자리 */
+    const sc = (n - rank) * 10 + (me - (riv[n - 1] != null ? riv[n - 1] : me - 3)) * .3 + (q === mq ? .6 : 0);
     if (!best || sc > best.sc) best = { rank, n, me, riv, pos: q, sc };
   }
   ss._mp = best.pos; // 이번 경기에 설 자리

@@ -150,7 +150,7 @@ C.calStore = curStore; C.calArch = curArch;
 const resAdd = (w, id, v) => { const r = w.cal.resAdj || (w.cal.resAdj = {}); r[id] = (r[id] || 0) + v; };
 // 내 선수가 뛰는 중인가 (커리어 모드, 시즌 진행 단계)
 function meClub(S) { const ss = S.ss; return S.mode !== 'world' && ss && ss.on && ss.club ? ss.club : null; }
-function uArg(S, side, rec) { if (C.famSync && S.ss) C.famSync(S); return rec && (rec.played || rec.bench) ? { side, rec, pos: S.p.pos, ovr: rec.pp && C.effAt ? Math.round(C.effAt(S.p, rec.pp)) : C.effOvr(S.p) } : null; } // 벤치(미출전)도 교체 명단에 남긴다
+function uArg(S, side, rec) { if (C.famSync && S.ss) C.famSync(S, rec); return rec && (rec.played || rec.bench) ? { side, rec, pos: S.p.pos, ovr: rec.pp && C.effAt ? Math.round(C.effAt(S.p, rec.pp)) : C.effOvr(S.p) } : null; } // 벤치(미출전)도 교체 명단에 남긴다
 // 선수별 대회 기록 (P.c): "시즌|대회|경기|골|도움|평점×100|출전 분|클린시트;"
 function writeC(w, key, agg) {
   const yOff = w.year - 2000;
@@ -193,6 +193,17 @@ function poFinal(S, LS) {
   P.f = { a, b, s: [[ga, gb]], w: wn }; LS.poWin = wn;
   const me = meClub(S); if (me && (a === me || b === me) && S.ss && C.WC && C.WC.note) C.WC.note(S, wn === me ? '승격 플레이오프 우승 — 다음 시즌 승격!' : '승격 플레이오프 결승에서 졌다', wn === me ? 1 : -1);
 }
+// v83: 예전 저장이 도중에 끊겨 같은 리그 라운드 경기가 두 번 기록된 경우 정리 — 라운드(r)·대진이 같은 기록은 마지막 것만 남기고, 진행한 라운드(ri) 너머의 기록은 지운다
+C.calDedupe = function (w) { let n = 0; if (!w || !w.cal || !w.cal.h || !w.cal.lg) return 0;
+  for (const id in w.cal.lg) { const LS = w.cal.lg[id], h = w.cal.h[LS.k]; if (!h || !Array.isArray(h.s) || !Array.isArray(h.r) || h.s.length !== h.r.length) continue;
+    const seen = new Set(), keep = new Array(h.s.length).fill(false);
+    for (let i = h.s.length - 1; i >= 0; i--) { const pr = String(h.s[i]).split('.'), key = h.r[i] + '|' + pr[0] + '.' + pr[1]; if (h.r[i] >= LS.ri || seen.has(key)) continue; seen.add(key); keep[i] = true; }
+    if (keep.every(Boolean)) continue; const dropN = keep.filter(x => !x).length; n += dropN;
+    for (const k of ['s', 'e', 'l', 'd', 'r']) if (Array.isArray(h[k]) && h[k].length === keep.length) h[k] = h[k].filter((_, i) => keep[i]);
+    // 선수 누적(agg)은 경기별로 되돌릴 수 없어, 중복이 있었던 비율만큼 줄인다
+    const f = (keep.length - dropN) / keep.length; if (h.agg && f > 0 && f < 1) for (const pid in h.agg) { const a = h.agg[pid]; if (Array.isArray(a)) for (let j = 1; j < a.length; j++) if (typeof a[j] === 'number') a[j] = Math.round(a[j] * f); }
+    w.cal.dirty = 1; }
+  return n; };
 function addRes(t, a, b, ga, gb) {
   const A = t[a], B = t[b]; if (!A || !B) return;
   A.p++; B.p++; A.gf += ga; A.ga += gb; B.gf += gb; B.ga += ga;
@@ -219,13 +230,13 @@ async function lgRound(S, LS, d, hooks) {
       const home = a === me, opp = home ? b : a, oc = w.clubs[opp];
       const sorted = C.sortTable(LS.tb), myPos = sorted.findIndex(r => r.id === me), opPos = sorted.findIndex(r => r.id === opp);
       const imp = (LS.ri > LS.dates.length * .75 ? 1 : 0) + (LS.ri >= LS.nreg && LS.nsplit ? 1 : 0) + (opPos < 4 && myPos < 6 ? 1 : 0) + (oc.str > w.clubs[me].str + 3 ? 1 : 0);
-      const rec = await C.userMatch(S, { d, kind: 'L', compKey: 'league', compName: lg.name, stage: isPo ? C.rdLabel(LS, LS.ri) : undefined, opp, oppName: oc.name, oppStr: C.mstr(w, oc), home: isPo && LS.ri === pb + 2 ? null : home, imp: isPo ? (LS.ri === pb + 2 ? 3 : 2) : imp }, hooks);
+      const rec = await C.userMatch(S, { d, kind: 'L', compKey: isPo ? 'lpo' : 'league', compName: isPo ? `${lg.name} 승격 플레이오프` : lg.name, stage: isPo ? C.rdLabel(LS, LS.ri) : undefined, opp, oppName: oc.name, oppStr: C.mstr(w, oc), home: isPo && LS.ri === pb + 2 ? null : home, imp: isPo ? (LS.ri === pb + 2 ? 3 : 2) : imp }, hooks);
       ga = home ? rec.gf : rec.ga; gb = home ? rec.ga : rec.gf; u = uArg(S, home ? 0 : 1, rec);
     } else [ga, gb] = C.quickMatch(C.mstr(w, a), C.mstr(w, b), 1);
     if (isPo) (LS.po.r = LS.po.r || []).push([LS.ri - pb, a, b, ga, gb]); else addRes(LS.tb, a, b, ga, gb); // v82: 플레이오프는 순위표에 넣지 않는다
     C.MD.ctx = { w, d, kind: 'lg', imp: impPair(w, a, b, .74, rb, 'lg'), ck: 'L:' + LS.id, sl: LS.label, tier: lg.tier || 1 };
     const res = C.MD.play(dictOf(w), sideOf(w, a), sideOf(w, b), ga, gb, u);
-    addAgg(h.agg, ai, res.P[0]); addAgg(h.agg, bi, res.P[1]);
+    if (!isPo) { addAgg(h.agg, ai, res.P[0]); addAgg(h.agg, bi, res.P[1]); } // v83: 플레이오프는 리그 개인 기록(경기 수·골)에 넣지 않는다
     h.s.push(`${C.MD.b62(ai)}.${C.MD.b62(bi)}.${ga}.${gb}`); h.e.push(res.ev); h.l.push(keepLn ? res.ln : ''); h.d.push(d); h.r.push(LS.ri);
     if (C.wn) C.wn.match(S, { k: 'L', comp: LS.id, stage: `${LS.ri + 1}라운드`, a, b, ga, gb, P: res.P, d, ref: { mk: 'L', lg: LS.id, sl: LS.label, i: h.s.length - 1 } });
   }

@@ -33,9 +33,14 @@ U.st = st;
 // ---------- 저장 (IndexedDB, 실패 시 localStorage) ----------
 const DBN = 'touchline-career', STN = 'kv';
 function idb() { return new Promise((res, rej) => { try { const r = indexedDB.open(DBN, 1); r.onupgradeneeded = () => r.result.createObjectStore(STN); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
-async function kvSet(k, v) { try { const d = await idb(); await new Promise((res, rej) => { const tx = d.transaction(STN, 'readwrite'); tx.objectStore(STN).put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); return true; } catch (e) { try { localStorage.setItem(k, v); return true; } catch (e2) { return false; } } }
-async function kvGet(k) { try { const d = await idb(); return await new Promise((res, rej) => { const r = d.transaction(STN, 'readonly').objectStore(STN).get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); }); } catch (e) { try { return localStorage.getItem(k); } catch (e2) { return null; } } }
-async function kvDel(k) { try { const d = await idb(); await new Promise(res => { const tx = d.transaction(STN, 'readwrite'); tx.objectStore(STN).delete(k); tx.oncomplete = res; tx.onerror = res; }); } catch (e) { } try { localStorage.removeItem(k); } catch (e) { } }
+// v83: 한 번의 저장을 하나의 IndexedDB 거래로 — 저장 도중 탭이 꺼져도(메모리 부족 등) 반쯤 쓴 상태가 남지 않는다.
+//  예전: 경기 기록 조각을 먼저 쓰고 본 저장을 나중에 써서, 그 사이에 꺼지면 '경기 기록은 새것·날짜와 구단은 옛것'이 섞여 같은 경기를 다시 치르고(경기 수 2배) 구단·달력이 뒤엉켰다
+let KVB = null; const KDEL = {};
+async function kvCommit(B) { if (!B || !B.size) return true; const d = await idb();
+  return new Promise((res, rej) => { const tx = d.transaction(STN, 'readwrite'), os = tx.objectStore(STN); for (const [k, v] of B) { if (v === KDEL) os.delete(k); else os.put(v, k); } tx.oncomplete = () => res(true); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('저장 취소')); }); }
+async function kvSet(k, v) { if (KVB) { KVB.set(k, v); return true; } try { const d = await idb(); await new Promise((res, rej) => { const tx = d.transaction(STN, 'readwrite'); tx.objectStore(STN).put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); return true; } catch (e) { try { localStorage.setItem(k, v); return true; } catch (e2) { return false; } } }
+async function kvGet(k) { if (KVB && KVB.has(k)) { const v = KVB.get(k); return v === KDEL ? null : v; } try { const d = await idb(); return await new Promise((res, rej) => { const r = d.transaction(STN, 'readonly').objectStore(STN).get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); }); } catch (e) { try { return localStorage.getItem(k); } catch (e2) { return null; } } }
+async function kvDel(k) { if (KVB) { KVB.set(k, KDEL); return; } try { const d = await idb(); await new Promise(res => { const tx = d.transaction(STN, 'readwrite'); tx.objectStore(STN).delete(k); tx.oncomplete = res; tx.onerror = res; }); } catch (e) { } try { localStorage.removeItem(k); } catch (e) { } }
 U.kvSet = kvSet; U.kvGet = kvGet; U.kvDel = kvDel;
 // v62: 선수 기록(w.ps)은 4MB 안팎 조각으로 나눠 저장 — 한 덩어리 문자열(수십~수백 MB)은 휴대폰에서 메모리 부족을 일으킨다
 // 'psk' = '<세대>:<조각 수>' · 조각 키 'ps<세대>:<번호>'. 새 세대를 다 쓴 뒤 psk를 바꾸므로 중간에 멈춰도 이전 기록이 남는다
@@ -105,6 +110,11 @@ U.getMx = async function (label) {
   const t = await kvGet('mx:' + label); if (!t) return null;
   const st = GM.parse(t); if (st) { if (st.gp && S.w.cal) Object.defineProperty(st, 'P', { value: C.calDict(S.w).P, enumerable: false, writable: true, configurable: true }); mxCache[label] = st; } return st;
 };
+// v83: 파일 내보내기·클라우드 저장에 경기 상세 기록(mx)·이적 기록(tx)도 함께 넣는다 — 예전에는 빠져서 불러오면 지난 경기 상세·이적 기록이 사라졌다
+U.sideBundle = async function (o) { o = o || S; if (!o || !o.w) return null; await flushMx(o); const out = { mx: {}, tx: {} };
+  for (const lb of o.w.mxKeys || []) { const t = await kvGet('mx:' + lb); if (t) out.mx[lb] = t; }
+  for (const lb of o.w.txKeys || []) { const t = await kvGet('tx:' + lb); if (t) out.tx[lb] = t; }
+  return out; };
 U.mxCached = label => (S && S.w && S.w.mxPending && S.w.mxPending[label]) || mxCache[label] || null;
 // 세계 달력의 진행 중 경기 기록(무거운 부분)은 'calh'에 따로
 // 진행 중 경기 기록: 대회별 키('ch:<대회>')로 나눠 바뀐 대회만 쓴다 (매일 전체 12MB를 쓰던 것을 수백 KB로)
@@ -129,6 +139,9 @@ async function flushArch(o, all) { const w = o && o.w; if (!w || !w.arch) return
   try { for (const [k, t] of snap) await kvSet('ar:' + k, t); await kvSet('ark', Object.keys(w.arch).join('|')); } catch (e) { for (const k of keys) ad.add(k); console.error('arch save', e); } }
 // 저장에서 따로 떼어 둔 부분 다시 붙이기 (진행 중 경기 기록 · 선수 기록 · 시즌 보관 기록)
 async function loadSide(S) {
+  try { await loadSide0(S); } finally { if (C.calDedupe && S && S.w) try { const n = C.calDedupe(S.w); if (n) console.log('중복 경기 기록 정리', n); } catch (e) { console.error(e); } }
+}
+async function loadSide0(S) {
   if (S.w.cal && !S.w.cal.h) { const ks = await kvGet('chk'); if (ks != null) { S.w.cal.h = {}; chKeys = ks; chCache.clear(); for (const k of ks.split('|').filter(Boolean)) { const t = await kvGet('ch:' + k); if (t) { S.w.cal.h[k] = GM.parse(t) || {}; chCache.set(k, fnv(t)); } } } else { const ht = await kvGet('calh'); S.w.cal.h = ht ? (GM.parse(ht) || {}) : {}; if (C._hd) for (const k in S.w.cal.h) C._hd.add(k); } }
   if (!S.w.ps) S.w.ps = await psRead();
   if (S.w.arch && C._ad && (await kvGet('ark')) == null) for (const k in S.w.arch) C._ad.add(k); // 예전 저장(보관 기록이 저장 안에 있던 형식): 다음 저장 때 시즌별로 옮긴다
@@ -173,14 +186,19 @@ U.save = function (force) {
   if (m === 'manual' && force !== true) return;
   if (m === 'week' && !big && lastAutoD != null && d - lastAutoD < 7) return;
   // 진행 중(경기일)에는 실제 시간 8초에 한 번까지만 — 빠르게 진행할 때 매일 저장하느라 버벅이지 않게
-  const wait = !big && lastAt ? Math.max(300, 8000 - (Date.now() - lastAt)) : 300;
+  const gap = st && st.simming ? 30000 : 8000; // v83: 긴 진행 중에는 30초에 한 번 — 큰 기록을 자주 문자열로 만들며 메모리가 부족해지던 것을 줄인다
+  const wait = !big && lastAt ? Math.max(300, gap - (Date.now() - lastAt)) : 300;
   clearTimeout(saveT); saveT = setTimeout(() => U.saveNow(), wait); };
 let lastAt = 0;
 let saving = null;
 U.saveNow = async function () { if (!S || S.viewOnly) return; clearTimeout(saveT); if (saving) { await saving; } const S0 = S;
-  saving = (async () => { try { await flushMx(S0); if (S0.phase === 'endSeason') return; await flushCal(S0); await flushArch(S0); const ok = await writeSave(S0); if (ok === null) return; hasSave = !!ok; if (ok) { saveDirty = false; lastAt = Date.now(); lastAutoD = S0.w && S0.w.cal ? S0.w.cal.d : 0; }
+  saving = (async () => { try { if (S0.phase === 'endSeason') return; const hs0 = new Map(chunkH), cc0 = new Map(chCache), ck0 = chKeys;
+    KVB = new Map(); let ok;
+    try { await flushMx(S0); await flushCal(S0); await flushArch(S0); ok = await writeSave(S0); if (C.psDirty) { await psWrite(S0.w.ps || {}); C.psDirty = false; } const B = KVB; KVB = null; if (ok === null) return; if (ok) ok = await kvCommit(B); }
+    catch (e) { KVB = null; chunkH.clear(); for (const [k, v] of hs0) chunkH.set(k, v); chCache.clear(); for (const [k, v] of cc0) chCache.set(k, v); chKeys = ck0; C.psDirty = true; throw e; }
+    if (ok === null) return; hasSave = !!ok; if (ok) { saveDirty = false; lastAt = Date.now(); lastAutoD = S0.w && S0.w.cal ? S0.w.cal.d : 0; }
     if (U.cloud && ['review', 'reviewDone'].includes(S0.phase)) U.cloud.autoKick(S0);
-    if (C.psDirty) { C.psDirty = false; try { await psWrite(S0.w.ps || {}); } catch (e) { console.error(e); C.psDirty = true; } } } catch (e) { console.error('save', e); } })();
+  } catch (e) { console.error('save', e); if (U.toast && /quota|space|부족/i.test(String(e && (e.message || e.name)))) U.toast('기기 저장 공간이 부족해 저장하지 못했습니다.', 4000); } })();
   await saving; saving = null; };
 addEventListener('beforeunload', e => { if (saveDirty && autoMode() === 'manual' && S && !S.viewOnly) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -526,7 +544,9 @@ async function purgeSide() { mxCache && Object.keys(mxCache).forEach(k => delete
 U.loadSave = async (o, prog) => { delete o.viewOnly; const say = t => { if (prog) prog(t); };
   if (o.ds === 'tm' && !(await U.dsPrep('tm'))) throw new Error('이 저장에 필요한 데이터를 준비하지 못했습니다');
   clearTimeout(saveT); await kvSet('ldg', '1'); say('기기에 정리하는 중'); await purgeSide(); if (S && S !== o) await purgeMx(S);
-  if (o.w) { o.w.mxKeys = []; o.w.txKeys = []; } if (C.TM) C.TM.apply(o.ds === 'tm'); repairSave(o); U.dsAfter(o); S = o; S.w.ps = S.w.ps || {}; if (S.w.cal) S.w.cal.dirty = 1;
+  const side = o.side; delete o.side; if (o.w) { o.w.mxKeys = []; o.w.txKeys = []; }
+  if (side && o.w) { say('경기 상세 기록 저장 중'); for (const lb in side.mx || {}) { await kvSet('mx:' + lb, side.mx[lb]); o.w.mxKeys.push(lb); } for (const lb in side.tx || {}) { await kvSet('tx:' + lb, side.tx[lb]); o.w.txKeys.push(lb); } }
+  if (C.TM) C.TM.apply(o.ds === 'tm'); repairSave(o); U.dsAfter(o); S = o; S.w.ps = S.w.ps || {}; if (S.w.cal) S.w.cal.dirty = 1;
   say('경기 기록 저장 중'); await flushCal(S, true); await flushArch(S, true); say('선수 기록 저장 중'); await psWrite(S.w.ps); C.psDirty = false;
   say('마무리 중'); await purgeChunks(); if (!(await writeSave(S))) throw new Error('기기 저장 공간이 부족합니다.'); await kvDel('ldg'); hasSave = true; U.go('game', S.mode === 'world' ? 'wsim' : 'career'); };
 // v62: 큰 저장을 받기 전에 지금 게임을 메모리에서 내린다 (두 커리어가 동시에 메모리에 올라가지 않게). 실패하면 새로고침해 기기 저장으로 돌아간다
@@ -668,17 +688,18 @@ function homeCard() {
 // 은퇴한 커리어 보관: 기록 열람·내보내기에 필요한 부분만 남긴다
 function slimCareer(o) {
   const c = JSON.parse(GM.serialize(o) || GM.serialize(Object.assign({}, o, { phase: 'retired' })));
-  if (c.w) { delete c.w.arch; delete c.w.intl; for (const id in c.w.clubs) { const k = c.w.clubs[id]; delete k.sq; } }
+  if (c.w) { delete c.w.arch; delete c.w.intl; } // v83: 구단 명단은 지우지 않는다 (지우면 기록의 선수 이름이 모두 undefined로 보였다)
   c.phase = 'retired';
   return c;
 }
 async function archiveCareer(id) { try { await kvSet('car:' + id, JSON.stringify(slimCareer(S))); } catch (e) { console.error('archive', e); } }
 async function loadArchive(id) { const t = await kvGet('car:' + id); return t ? GM.parse(t) : null; }
 U.openArchive = async function (id) {
+  if (S && S.hofId === id) { U.go('game', 'retcer'); return; } // v83: 지금 이어 가는 세계의 은퇴 선수 — 전체 기록 그대로
   const o = await loadArchive(id); if (!o) { toast('이 선수의 상세 기록은 보관되어 있지 않습니다.'); return; }
   repairSave(o); o.viewOnly = true; S = o; st.viewIdx = null; U.go('game', 'records');
 };
-U.exportArchive = async function (id) { const o = await loadArchive(id); if (!o) { toast('이 선수의 상세 기록은 보관되어 있지 않습니다.'); return; } U.exportSave(o); };
+U.exportArchive = async function (id) { if (S && S.hofId === id) { U.exportSave(S); return; } const o = await loadArchive(id); if (!o) { toast('이 선수의 상세 기록은 보관되어 있지 않습니다.'); return; } U.exportSave(o); };
 U.closeArchive = async function () { const t = await kvGet('save'); const o = t ? await readSplit(GM.parse(t)) : null; S = o && o.w && o.p ? o : null; if (S) { await loadSide(S); repairSave(S); } U.go('home'); };
 function hofBlock() {
   const list = U.hof || [];
@@ -719,7 +740,8 @@ U.ico = ico; // v79: 홈 위젯 아이콘에서 씀
 function navGroups() {
   // v68: 관전 모드도 커리어 모드와 같은 세계 축구 메뉴 (내 선수 메뉴만 없다)
   if (S && S.mode === 'world') return [
-    ['관전', (S.wcDone ? [['retcer', '은퇴식', 'award']] : []).concat([['wsim', '홈', 'home'], ['news', '뉴스', 'news'], ['sched', '일정', 'cal']])], // v81: 은퇴한 뒤 같은 세계를 관전
+    ['관전', [['wsim', '홈', 'home'], ['news', '뉴스', 'news'], ['sched', '일정', 'cal']]],
+    ...(S.wcDone ? [['내 커리어', [['retcer', '은퇴식', 'award'], ['profile', '내 선수', 'user'], ['mx', '내 경기', 'play'], ['cards', '카드 컬렉션', 'award']]]] : []), // v83: 은퇴한 뒤에도 내 커리어 기록·카드를 본다
     ['세계 축구', [['table', '대회', 'cup'], ['txm', '이적시장', 'swap'], ['hist', '시상·역사', 'award'], ['stats', '데이터·랭킹', 'chart'], ['db', '선수·팀', 'search']]]];
   return [
     S && S.wc ? ['내 커리어', [['career', '홈', 'home'], ['profile', '내 선수', 'user'], ['txc', '이적센터', 'swap'], ['club', '내 구단', 'shield'], ['mx', '내 경기', 'play'], ['cards', '카드 컬렉션', 'award']]] :
@@ -1011,7 +1033,7 @@ function viewGame() {
   const w = h('div', { class: 'screen' }); w.append(topbar(true));
   if (S && S.viewOnly) w.append(h('div', { class: 'wrap' }, h('div', { class: 'archbar' }, h('span', null, h('b', null, `${S.p.name}`), ` · 보관된 은퇴 선수 기록을 보는 중입니다 (읽기 전용)`), h('span', { style: { display: 'flex', gap: '6px' } }, h('button', { class: 'btn ghost sm', onclick: () => U.exportSave(S) }, '내보내기'), h('button', { class: 'btn sm', onclick: () => U.closeArchive() }, '나가기')))));
   setAtmo(S && S.car && S.car.club ? club(S.car.club) : null);
-  if (S && S.mode === 'world' && !['wsim', 'sched', 'news', 'table', 'dc', 'rank', 'txm', 'hist', 'mfind', 'db', 'stats', 'guide', 'retcer'].includes(tab)) tab = 'wsim'; // v68: 데이터센터가 빠져 관전 모드에서 홈으로 돌아가던 것
+  if (S && S.mode === 'world' && !['wsim', 'sched', 'news', 'table', 'dc', 'rank', 'txm', 'hist', 'mfind', 'db', 'stats', 'guide', 'retcer'].concat(S.wcDone ? ['profile', 'mx', 'cards', 'pcard'] : []).includes(tab)) tab = 'wsim'; // v68: 데이터센터가 빠져 관전 모드에서 홈으로 돌아가던 것
   if (S && (S.wc || S.mode === 'world') && ['dc', 'rank', 'mfind'].includes(tab)) { U.st.statsK = tab; tab = 'stats'; } // v61 (v68: 관전 모드도)
   if (S && S.mode !== 'world' && tab === 'wsim') tab = 'career';
   const page = tab === 'career' ? viewHub() : tab === 'stats' ? statsPage() : tab === 'guide' ? guidePage() : U.pages[tab] ? U.pages[tab]() : h('div', { class: 'empty' }, '준비 중');
@@ -1259,7 +1281,7 @@ function confirmRetire() {
 }
 function afterNext() { if (S.phase === 'retired') { finishRetire(); toast('더 이상 뛸 팀이 없어 은퇴했습니다.'); } else { U.save(); render(); } }
 U.finishRetire = () => finishRetire();
-async function finishRetire() { const sum = GM.summary(S); const last = S.hist[S.hist.length - 1]; const id = 'c' + Date.now(); await archiveCareer(id); const bs = C.bio ? C.bio.score(S) : null; await U.saveHof({ id, letter: bs ? bs.grade : '', score: bs ? bs.score : null, name: S.p.name, nat: S.p.nat, pos: S.p.pos, peak: sum.peak, apps: sum.total.apps, goals: sum.total.goals, assists: sum.total.assists, caps: sum.nt.apps, tp: sum.tp, aw: sum.aw, bd: sum.bd, grade: sum.grade[0], retireAge: S.p.age, lastClub: last ? last.clubName : '' });
+async function finishRetire() { const sum = GM.summary(S); const last = S.hist[S.hist.length - 1]; const id = 'c' + Date.now(); S.hofId = id; if (!S.wc) await archiveCareer(id); /* v83: 월드 커리어는 같은 저장에서 관전 모드로 이어지므로 따로 잘라 보관하지 않는다 — 명예의 전당은 지금 저장을 연다 */ const bs = C.bio ? C.bio.score(S) : null; await U.saveHof({ id, letter: bs ? bs.grade : '', score: bs ? bs.score : null, name: S.p.name, nat: S.p.nat, pos: S.p.pos, peak: sum.peak, apps: sum.total.apps, goals: sum.total.goals, assists: sum.total.assists, caps: sum.nt.apps, tp: sum.tp, aw: sum.aw, bd: sum.bd, grade: sum.grade[0], retireAge: S.p.age, lastClub: last ? last.clubName : '' });
   // v81: 월드 커리어는 은퇴 뒤 같은 세계를 관전 모드로 계속 진행하고, 은퇴식 화면을 먼저 보여 준다 (저장도 그대로 이어진다)
   if (S.wc && !S.viewOnly && C.WC && C.WC.toWorld) { C.WC.toWorld(S); U.save(); scr = 'game'; tab = 'retcer'; render(); confetti(200); return; }
   U.save(); render(); confetti(200); }
@@ -1295,8 +1317,7 @@ function eventBlock() {
   const opts = h('div', { class: 'opts' });
   // 월드 커리어: 결과 미리보기·확률·색 없이 갈림길만 (선택하면 보이지 않는 확률로 갈린다)
   // v76: 월드 커리어는 홈 안에 선택지를 펼치지 않고, 경기 중 사건과 같은 팝업으로만 고른다 (홈에는 다시 여는 버튼만)
-  if (S.wc) { el.classList.add('wcneu'); const open = () => phaseEvPop(b); if (!EVPOP.has(b)) { EVPOP.add(b); setTimeout(open, 80); }
-    el.append(h('button', { class: 'btn', style: { justifySelf: 'start' }, onclick: open }, '선택하기')); return el; }
+  if (S.wc) { /* v83: 선택은 팝업으로만 — 홈에는 선택지·다시 열기 단추를 두지 않는다 (팝업은 고르기 전에는 닫히지 않는다) */ setTimeout(() => phaseEvPop(b), 80); return h('div', { class: 'mute', style: { fontSize: '12px', padding: '4px 2px' } }, '선택을 기다리는 중'); }
   b.opts.forEach((o, i) => {
     const outs = h('div', { class: 'outs' }, ...o.out.map((x, j) => h('div', { class: 'out ' + (x.good > 0 ? 'good' : x.good < 0 ? 'bad' : ''), 'data-j': j }, h('span', null, x.chip), C.cfg.showOdds && !S.wc ? h('span', { class: 'p' }, Math.round(x.p * 100) + '%') : null)));
     opts.append(h('button', { class: 'opt', onclick: () => pickEvent(i, opts) }, watermark(club(S.car.club), 96, 'wm-opt'), h('div', { class: 't' }, o.label), h('div', { class: 'd' }, o.desc), outs));
@@ -1304,15 +1325,16 @@ function eventBlock() {
   el.append(opts);
   return el;
 }
-const EVPOP = new WeakSet();
+
 function phaseEvPop(b) {
   if (document.querySelector('.ovbox.wcev') || S.pend[0] !== b) return;
+  if (document.querySelector('.ovbox.revpop')) { setTimeout(() => phaseEvPop(b), 700); return; } /* v83: 시즌 결산 팝업을 닫은 뒤에 */
   overlay(close => {
     const body = h('div', { class: 'body' }), opts = h('div', { class: 'opts' });
     b.opts.forEach((o, i) => opts.append(h('button', { class: 'opt', onclick: () => choose(i) }, h('div', { class: 't' }, o.label), h('div', { class: 'd' }, o.desc || ''))));
     body.append(h('p', { class: 'mute', style: { margin: 0 } }, b.desc), opts);
     let picked = false;
-    close.x = () => { if (picked) { busy = false; close(); render(); } else close(); }; // 고르기 전에는 닫아도 홈의 '선택하기'로 다시 열 수 있다
+    close.x = () => { if (picked) { busy = false; close(); render(); } else toast('먼저 하나를 골라 주세요.'); }; // v83: 고르기 전에는 닫히지 않는다
     const choose = i => {
       if (picked || busy) return; picked = true; busy = true;
       [...opts.children].forEach((c, k) => { c.style.pointerEvents = 'none'; if (k !== i) c.style.opacity = '.35'; else c.classList.add('picked'); });
@@ -1478,8 +1500,8 @@ function careerCal(today, end, fx) {
 }
 U.simBlock = simBlock;
 // 대회별 색 구분
-const COMPCLS = { league: 'l', cup: 'c', lcup: 'lc', cont: 'e', nt: 'n', ntY: 'ny', youth: 'y' };
-const COMPLBL = { league: '리그', cup: '국내 컵', lcup: '리그컵', cont: '대륙', nt: 'A매치', ntY: '연령별', youth: '유스' };
+const COMPCLS = { league: 'l', lpo: 'l', cup: 'c', lcup: 'lc', cont: 'e', nt: 'n', ntY: 'ny', youth: 'y' };
+const COMPLBL = { league: '리그', lpo: '플레이오프', cup: '국내 컵', lcup: '리그컵', cont: '대륙', nt: 'A매치', ntY: '연령별', youth: '유스' };
 // 대회 태그: 국가대표 경기는 'A매치'로 뭉뚱그리지 않고 대회명(월드컵·아시안컵 등)을 그대로 보여준다
 function compTag(comp, name, stage) {
   const lbl = (comp === 'nt' || comp === 'ntY') && name && name !== 'A매치' ? name.replace(/^FIFA /, '') : (COMPLBL[comp] || '');
@@ -1508,7 +1530,7 @@ U.compIco = (x, sz) => { const L = U.compLogoUrl(x); if (!L) return null; const 
 // v69: 경기마다 대회 단계 — 리그 'n R / 38'·'최종 라운드', 컵·리그컵 'n강·결승', 대륙 대회 '리그 페이즈 n/8차전·16강 1차전'
 let fxC = null;
 U.myFx = S => { if (!S || !S.ss || !C.userFixtures) return []; const k = (S.w.cal ? S.w.cal.d : 0) + '|' + S.ss.club + '|' + S.ss.matches.length; if (!fxC || fxC.k !== k || fxC.S !== S) fxC = { k, S, L: C.userFixtures(S) }; return fxC.L; };
-const CKOF = { league: 'L', cup: 'C', lcup: 'LC', cont: 'E', nt: 'N', youth: 'Y' };
+const CKOF = { league: 'L', lpo: 'L', cup: 'C', lcup: 'LC', cont: 'E', nt: 'N', youth: 'Y' };
 U.fxTag = f => { if (!f) return ''; if (f.k === 'L' && f.pol) return f.pol; if (f.k === 'L') return f.po ? (f.ns ? `${f.grp === 1 ? '챔피언십 라운드' : f.grp === 2 ? '하위 스플릿' : '스플릿 라운드'} ${f.rd - f.nR}R / ${f.ns}${f.rd - f.nR === f.ns ? ' · 최종' : ''}` : '') : f.rd === f.nR ? (f.ns ? `정규 라운드 최종 (${f.nR}R)` : `최종 라운드 (${f.nR}R)`) : `${f.rd}R / ${f.nR}`; /* v81.6: 스플릿 리그는 정규 라운드 뒤 상·하위 그룹 라운드 */ if (f.k === 'Y') return f.last ? '시즌 마지막' : ''; return f.stage || ''; };
 U.mTag = (S, m) => { const k = CKOF[m.comp]; const f = k && S && S.ss ? U.myFx(S).find(x => x.k === k && x.d === m.d) : null; return f ? U.fxTag(f) : (m.stage || ''); };
 // 시즌 진행 한눈에: 리그 라운드 · 컵·리그컵·대륙 대회 현재 단계(다음 경기·탈락·우승) · 시즌 남은 날
@@ -1639,7 +1661,7 @@ async function runTo(target, exact) {
     while (mine && mineQ.length) { const m = mineQ.shift(); mineH.style.display = ''; mine.prepend(U.wcMyRow(m, U.wcOpenMine ? U.wcOpenMine(m) : null)); }
     const t = Date.now(); if (t - lastPaint > 60) { lastPaint = t; await sleep(0); }
   };
-  try { await GM.simTo(S, target, hooks, onDay, () => stopped); } catch (e) { console.error(e); toast('시뮬레이션 중 오류가 났습니다.'); }
+  try { for (let k = 0; k < 3; k++) { await GM.simTo(S, target, hooks, onDay, () => stopped); /* v83: 월드 커리어는 전반기 끝에서 멈추지 않고 이어 간다 (선택할 사건이 있으면 거기서 멈춘다) */ if (stopped || !S.wc || S.phase !== 'mid' || !C.WC || !C.WC.tick) break; C.WC.tick(S); if (S.phase !== 'h2' || S.w.cal.d >= target) break; } } catch (e) { console.error(e); toast('시뮬레이션 중 오류가 났습니다.'); }
   busy = false; st.simming = false; st.simNodes = null; st.calM = null; U._achHold = Date.now() + 1500; // v76: 결과 팝업이 뜰 틈
   if (S.newsQ && S.newsQ.length) { const big = S.newsQ.filter(x => x.big); S.newsQ = []; for (const x of big.slice(0, 3)) toast(x.t); }
   if (S.phase === 'endSeason') { await sleep(300); finishSeasonFlow(); }
@@ -1676,10 +1698,21 @@ async function finishSeasonFlow() {
   const o0 = C.ovrOf(S.p), v0 = S.value || 0;
   GM.endSeason(S);
   S.reviewAnim = { o0, v0, shown: false };
+  // v83: 월드 커리어는 시즌 결산에서 멈추지 않는다 — 결산은 팝업으로 보여 주고, 날짜 진행은 바로 다음 시즌으로 이어진다
+  if (S.wc && S.phase === 'review') {
+    let nodes = null; try { nodes = reviewBlock(true); } catch (e) { console.error(e); }
+    S.phase = 'reviewDone'; GM.nextSeason(S);
+    if (S.phase === 'retired') { afterNext(); return; }
+    if (C.WC && C.WC.tick) C.WC.tick(S);
+    U.save(); render();
+    if (nodes) overlay(close => { REVCLOSE = close; return [h('div', { class: 'body' }, ...nodes)]; }, { cls: 'revpop' });
+    return;
+  }
   U.save();
   render();
 }
-function reviewBlock() {
+let REVCLOSE = null;
+function reviewBlock(pop) {
   const r = S.hist[S.hist.length - 1], ss = S.lastSeason, out = [];
   const anim = S.reviewAnim || { shown: true };
   out.push(h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, S.wc && U.avatar ? U.avatar(48, { only: true }) : null, h('div', null, h('div', { class: 'lbl' }, `${r.label} 시즌 결산 · ${r.age}세`), h('h2', { style: { marginTop: '2px' } }, S.w.clubs[r.club] ? h('span', { class: 'lnk', onclick: () => U.openClub(r.club) }, r.clubName) : r.clubName))));
@@ -1729,7 +1762,7 @@ function reviewBlock() {
   }
   const vv = h('b', { class: 'num', style: { fontSize: '20px' } }, C.fmtEUR(anim.shown ? S.value : anim.v0));
   out.push(h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } }, h('span', { class: 'mute' }, '시장 가치'), vv));
-  out.push(h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, h('button', { class: 'btn', onclick: () => { S.phase = 'reviewDone'; GM.nextSeason(S); afterNext(); } }, '다음 시즌'), h('button', { class: 'btn ghost', onclick: () => { st.viewIdx = S.hist.length - 1; U.setTab('profile'); } }, '시즌 상세 기록')));
+  out.push(h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, pop ? h('button', { class: 'btn', onclick: () => { if (REVCLOSE) REVCLOSE(); } }, '닫기') : h('button', { class: 'btn', onclick: () => { S.phase = 'reviewDone'; GM.nextSeason(S); afterNext(); } }, '다음 시즌'), h('button', { class: 'btn ghost', onclick: () => { const ix = S.hist.length - 1; if (pop && REVCLOSE) REVCLOSE(); st.viewIdx = ix; U.setTab('profile'); } }, '시즌 상세 기록')));
   if (!anim.shown) {
     anim.shown = true;
     setTimeout(async () => {
@@ -1784,4 +1817,11 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
   const run = () => { clearTimeout(tm); tm = setTimeout(fixW, 250); };
   const start = () => { new MutationObserver(run).observe(document.body, { childList: true, subtree: true }); G.addEventListener('resize', run); run(); };
   if (document.body) start(); else G.addEventListener('DOMContentLoaded', start); }
+// v83: PC — 가로로 넘치는 줄(탭·표·카드 줄)은 마우스로 눌러 끌어서 옆으로 넘긴다 (끌었으면 그 클릭은 무시)
+{ let D = null;
+  const scroller = t => { for (let el = t; el && el !== document.body && el !== document.documentElement; el = el.parentElement) { if (el.scrollWidth > el.clientWidth + 4) { const ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return el; } } return null; };
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0 || !e.target || !e.target.closest) return; if (e.target.closest('input,select,textarea,[contenteditable],canvas,.wgrid.edit,.nodrag')) return; const el = scroller(e.target); D = el ? { el, x: e.clientX, sl: el.scrollLeft, moved: false } : null; }, true);
+  document.addEventListener('pointermove', e => { if (!D || e.pointerType !== 'mouse') return; if (!(e.buttons & 1)) { D = null; return; } const dx = e.clientX - D.x; if (!D.moved && Math.abs(dx) < 6) return; if (!D.moved) { D.moved = true; D.el.classList.add('dscroll'); } D.el.scrollLeft = D.sl - dx; const sel = document.getSelection && document.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges(); e.preventDefault(); }, true);
+  const up = () => { if (!D) return; const m = D.moved; D.el.classList.remove('dscroll'); D = null; if (m) { const k = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', k, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', k, true), 60); } };
+  document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true); }
 })(window);

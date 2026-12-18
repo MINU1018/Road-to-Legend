@@ -322,9 +322,22 @@ WC.mgrV = mgrV;
 function fansV(S, dv, club) {
   const id = club || S.car.club; if (!id) return;
   const F = rel(S).fans; const mul = dv > 0 ? (has(S, 'loyal') ? 1.5 : has(S, 'quiet') ? .75 : 1) : (has(S, 'loyal') ? .8 : 1);
-  F[id] = clamp((F[id] || 0) + dv * mul, -1, 1);
+  const v0 = F[id] || 0, cap = WC.fanCap(S, id); let v = v0 + dv * mul * (dv > 0 && v0 > .2 ? .55 : 1); /* 좋아할수록 더 오르기 어렵다 */
+  if (dv > 0 && v > cap) v = Math.max(Math.min(v0, v), cap); /* v83: 우상은 기여·근속이 쌓여야 */
+  if (v0 > cap + .02) v = Math.min(v, v0 - .02); // 예전 저장의 과한 값은 천천히 내려온다
+  F[id] = clamp(v, -1, 1);
 }
 WC.fansV = fansV;
+// v83: 구단 팬심의 상한 — 이 구단에서의 근속(시즌)·출전·공격포인트·우승으로 정한다. 응원가(0.2~)까지는 활약만으로, 우상(0.55~)은 오래 함께하며 쌓은 기여가 있어야
+WC.fanCap = function (S, id) {
+  let sea = 0, apps = 0, ga = 0, tro = 0, cs = 0;
+  for (const r of S.hist || []) if (r.club === id && r.status !== 'youth') { sea++; const t = r.total || {}; apps += t.apps || 0; ga += (t.goals || 0) + (t.assists || 0); cs += t.cs || 0; tro += (r.trophies || []).filter(x => !x.club || x.club === (S.w.clubs[id] || {}).name).length; }
+  if (S.ss && S.ss.club === id) { sea += .5; for (const m of S.ss.matches || []) if (m.played && (!m.club || m.club === id) && !['nt', 'ntY', 'youth'].includes(m.comp)) { apps++; ga += ((m.st && m.st.goals) || 0) + ((m.st && m.st.assists) || 0); } tro += (S.ss.trophies || []).length; }
+  const gk = S.p && S.p.pos === 'GK', contrib = (gk ? cs * .8 : ga) + tro * 8 + apps * .15;
+  if (sea >= 3.5 && apps >= 110 && contrib >= 45) return 1;
+  if (sea >= 1.5 && apps >= 50 && contrib >= 24) return .75;
+  return .48;
+};
 function ntV(S, dv) { rel(S).nt = clamp((rel(S).nt || 0) + dv, -1, 1); }
 // 메모: 관계 변화 기록 (화면의 '최근 일' 목록)
 WC.note = function (S, t, s) { const L = S.wc.log; L.unshift({ d: S.w.cal ? S.w.cal.d : 0, t, s: s || 0, n: (S.wc.nN = (S.wc.nN || 0) + 1) }); if (L.length > 30) L.length = 30; };
@@ -732,6 +745,7 @@ WC.tick = function (S) {
     if (S.phase === 'academy') { S.phase = 'training'; continue; }
     if (S.phase === 'training') { GM.setTraining(S, 'balance', 'normal'); if (S.ss) S.ss.momentsLeft = 0; continue; }
     if (S.phase === 'goal') { GM.pickGoal(S, -1); continue; }
+    if (S.phase === 'mid') { /* v83: 휴식기 화면 없이 — 전반기 정리는 소식으로 남기고 날짜 진행을 잇는다 */ try { const ss = S.ss, lg = C.leagueOf(S), tb = lg && ss.tables && ss.tables[lg.id] ? C.sortTable(ss.tables[lg.id]) : null, pos = tb ? tb.findIndex(r => r.id === ss.club) + 1 : 0; if (C.news) C.news(S, `${ss.label} 전반기 종료${lg && pos ? ` — ${lg.name} ${pos}위` : ''}`, 'info', false); } catch (e) {} GM.toMidEvents(S); continue; }
     break;
   }
   if (S.ss) S.ss.momentsLeft = 0;

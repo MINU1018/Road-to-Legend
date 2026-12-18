@@ -7,7 +7,7 @@ const { R, rnd, rint, clamp, N, poisson, pick, wpick, shuffle, bern } = C;
 // ================= 효과 적용 =================
 // eff: { ovr, attrs:{k:v}, form, trust, morale, rep, money, pot, inj, susp, lon, inj, weak, skill, pos, flag, text }
 const GROUPKEYS = g => C.AK.filter(k => C.AGROUP[k] === g);
-function applyEffect(S, eff) {
+function applyEffect(S, eff, src) {
   const p = S.p, out = [];
   if (!eff) return out;
   if (eff.ovr) { const o0 = C.ovrOf(p); C.applyOvrDelta(p, eff.ovr, eff.focus ? C.FOCUS[eff.focus][2] : null); out.push(['OVR', C.ovrOf(p) - o0]); }
@@ -31,7 +31,13 @@ function applyEffect(S, eff) {
   }
   if (eff.lon) p.hid.lon = clamp(p.hid.lon * eff.lon, .6, 2.4);
   if (eff.injp) p.hid.inj = clamp(p.hid.inj * eff.injp, .4, 2.5);
-  if (eff.inj && S.ss) { S.ss.inj = Math.max(S.ss.inj, eff.inj); out.push(['부상', eff.inj + '일']); }
+  if (eff.inj && S.ss) { // v83: 선택으로 생긴 부상도 실제 부상 — 부상 이력·결장 기간·복귀 단계에 그대로 남는다 (짧은 관리성 휴식은 부상 이력에 넣지 않는다)
+    const ss = S.ss, d = S.w && S.w.cal ? S.w.cal.d : (ss.lastDay || 0), rest = eff.injp && eff.injp < 1 && eff.inj <= 10, H = p.injHist = p.injHist || [], last = H[H.length - 1];
+    const kind = eff.injK || String(src && src.chip || '부상').replace(/\s*\(\d+일\)/, '').replace(/\s*·.*$/, '') || '부상';
+    if (rest) { if (!(ss.inj > 0)) ss.injDays = 0; ss.inj = Math.max(ss.inj || 0, eff.inj); ss.restD = d; out.push(['휴식', eff.inj + '일']); }
+    else if (ss.inj > 0 && last && last.d === ss.injD) { const add = Math.max(0, eff.inj - ss.inj); ss.inj = Math.max(ss.inj, eff.inj); last.days += add; ss.injDays = (ss.injDays || 0) + add; if (!/악화/.test(last.kind)) last.kind += ' (악화)'; out.push(['부상 악화', '+' + add + '일']); }
+    else { ss.inj = Math.max(ss.inj || 0, eff.inj); ss.injT = null; ss.injD = d; ss.injDays = eff.inj; ss.injuries = (ss.injuries || []).concat({ d, days: eff.inj, kind }); H.push({ y: ss.year, d, age: p.age, club: ss.club, comp: src && src.title ? `선택: ${src.title}` : '훈련', opp: '', days: eff.inj, kind, reinj: 0, after: [] }); out.push(['부상', eff.inj + '일']);
+      if (C.news) try { C.news(S, `${p.name}, ${kind} — ${eff.inj}일 결장 예상`, 'inj', eff.inj >= 21); } catch (e) {} } }
   if (eff.susp && S.ss) { const B = S.ss.suspC = S.ss.suspC || {}; B.dom = (B.dom || 0) + eff.susp; out.push(['출전 정지', eff.susp + '경기 (국내 대회)']); }
   if (eff.weak) { p.weak = clamp(p.weak + eff.weak, 1, 5); out.push(['약발', '★' + p.weak]); }
   if (eff.skill) { p.skill = clamp(p.skill + eff.skill, 1, 5); out.push(['개인기', '★' + p.skill]); }
@@ -468,7 +474,7 @@ function resolveEvent(S, b, oi) {
   if (e && e.pre2) e.pre2(S);
   const o = rollOutcome(opt);
   if (C.ach) C.ach.fire(S, "event", { good: o.good });
-  const ch = applyEffect(S, o.eff);
+  const ch = applyEffect(S, o.eff, { chip: o.chip, title: b.title, good: o.good });
   if (e && e.post && oi === 0) e.post(S, b);
   if (e && e.post2) e.post2(S);
   if (e && e.post3) e.post3(S, b, oi, o);

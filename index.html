@@ -1281,7 +1281,7 @@ button.drb{cursor:pointer}button.drb:hover{background:var(--line)}
 .wcmsum>div{background:var(--panel2);border-radius:10px;padding:7px 9px;display:grid;gap:1px}.wcmsum b{font-family:var(--font-display);font-size:19px}
 @media (max-width:600px){.wcmsum{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .wcml{display:grid;gap:4px;padding:0 12px 12px}.wcml.live{padding:0;max-height:300px;overflow-y:auto}
-.wcmr{display:grid;grid-template-columns:58px auto minmax(0,1fr) 58px 76px minmax(0,170px) 40px;gap:8px;align-items:center;padding:7px 10px;border-radius:9px;background:var(--panel2);font-size:12.5px;animation:rowIn .25s both}
+.wcmr{display:grid;grid-template-columns:58px auto minmax(0,1fr) 58px 98px minmax(0,170px) 40px;gap:8px;align-items:center;padding:7px 10px;border-radius:9px;background:var(--panel2);font-size:12.5px;animation:rowIn .25s both}
 .wcmr.click{cursor:pointer}.wcmr.click:hover{background:var(--panel3)}
 .wcmr.np{opacity:.55}
 .wcmr .o{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap}.wcmr .o b{overflow:hidden;text-overflow:ellipsis;font-weight:600}
@@ -2041,6 +2041,8 @@ kbd{display:inline-block;min-width:64px;text-align:center;padding:3px 8px;border
 :root[data-font="plex"]{--font-body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif}
 /* v71: 가로 스크롤 영역은 가로로만 — 세로로 끌면 영역 안 내용이 위아래로 흔들리지 않고 페이지가 스크롤된다 · 페이지 전체가 옆으로 밀리지 않게 */
 html,body{overflow-x:clip}
+html{scrollbar-gutter:stable}
+.dscroll{cursor:grabbing!important;user-select:none!important;scroll-behavior:auto!important} /* v83: 진행 중 세로 스크롤 막대가 생겼다 없어졌다 하며 화면이 좌우로 흔들리지 않게 */
 .tabs,.tscroll,.hko,.etabs,.mtabs,.cquick,.cpick,.seg.lsub,.wcrun .seg,.in:has(> table.ltable),.pft7,[data-dz] > .panel,[data-dz] > .prof,.dctabs,.phstrip,.pcstrip,.txcval{overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
 html{font-size:calc(16px * var(--fs))}
 body{font-size:var(--t-base);line-height:1.55;letter-spacing:-.006em;font-weight:var(--w-reg)}
@@ -2802,7 +2804,7 @@ h3:has(> .foldb) > .foldb{right:12px!important;top:calc(50% + 7px)!important}
 
 /* v79.6 위젯 v4: 정사각형 모듈 격자 (휴대폰 4 · 태블릿 6 · PC 8칸) */
 .wgfull{margin:0 0 var(--wg,14px)}.wgfull>*{margin:0!important}
-.wgrid.v4{display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;grid-auto-rows:var(--ru,96px)!important;gap:var(--wg)!important;grid-auto-flow:row dense!important;align-items:stretch!important;margin-top:var(--wg)}
+.wgrid.v4{display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;grid-auto-rows:var(--ru,96px)!important;gap:var(--wg)!important;grid-auto-flow:row!important;align-items:stretch!important;margin-top:var(--wg)}
 .wgrid.v4>.wgi{grid-column:span var(--w)!important;grid-row:span var(--hr)!important;min-width:0;min-height:0;position:relative;display:flex;flex-direction:column}
 .wgrid.v4>.wgi>:not(.wgov):not(.wgctl){flex:1;min-height:0;height:100%;overflow:hidden;margin:0!important}
 .wgrid.v4>.wgi>.prof{display:flex;flex-direction:column}.wgrid.v4>.wgi>.prof>.sec{flex:1;margin:0!important;min-height:0;overflow:hidden}
@@ -2816,7 +2818,7 @@ h3:has(> .foldb) > .foldb{right:12px!important;top:calc(50% + 7px)!important}
 .wgrid.v4.edit>.wgi>:not(.wgov):not(.wgctl){pointer-events:none}
 .wgrid.v4.edit{padding-top:14px}
 .wgrid.v4 .wgov{position:absolute;inset:0;z-index:30;border-radius:inherit;pointer-events:none}
-.wgrid.v4 .wgctl{position:absolute;top:-13px;right:10px;z-index:31;display:flex;gap:4px;align-items:center}
+.wgrid.v4 .wgctl{position:absolute;top:-13px;right:10px;z-index:31;display:flex;gap:4px;align-items:center;flex-wrap:nowrap;white-space:nowrap;pointer-events:none}.wgrid.v4 .wgctl>*{pointer-events:auto} /* v83: 작은 타일에서 단추 줄이 위젯을 덮어 끌기가 안 되던 것 */
 .wgrid.v4 .wgsz{font:600 11.5px/1 inherit;padding:6px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--accent,#3b82f6);color:var(--fg);cursor:pointer}
 .wgrid.v4 .wgsz.fix{border-color:var(--line);color:var(--mute);cursor:default}
 .wgrid.v4>.wgi.meas>:not(.wgov):not(.wgctl){flex:none!important;height:auto!important}.wgrid.v4>.wgi.meas>.prof>.sec{flex:none!important}
@@ -2914,8 +2916,8 @@ body.hasbn > .side.drawer{padding-bottom:calc(76px + env(safe-area-inset-bottom,
 .ngdbar{width:min(560px,100%);display:grid;gap:6px;justify-items:start;padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid color-mix(in srgb,var(--bad,#e5484d) 55%,transparent);box-shadow:0 12px 40px rgba(0,0,0,.45)}
 .ngdbar b{font-size:16px;color:var(--bad,#e5484d)}.ngdbar span{font-size:13px;color:var(--mute)}
 /* v81.6: 포지션 미니 피치 — 칩을 작게, 피치를 조금 넓게 (자리 칩이 서로 붙지 않게) */
-.pfpos{grid-template-columns:minmax(0,1fr) 104px}
-.pfpm{font-size:9px;line-height:1.35;padding:0 4px;letter-spacing:-.02em}
+.pfpos{grid-template-columns:minmax(0,1fr) 112px}
+.pfpm{font-size:10.5px;line-height:1.35;padding:0 5px;letter-spacing:-.01em} /* v83: 중간 크기 */
 .pfpm.main{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--gold) 25%,transparent)}
 /* v81.4: 화면 배율(설정)은 html zoom으로 적용되므로 폭에 vw 단위를 쓰지 않는다 — 사파리는 zoom 안에서 100vw를 줄이지 않아 오른쪽이 비었다 */
 </style>

@@ -75,6 +75,7 @@ const C = G.TC;
 CL.save = async function (S, slot, prog) {
   await fresh(); if (!CL.sess.uid) await CL.who(); prog = prog || CL.prog;
   const o = G.TCG.serObj(S, true) || G.TCG.serObj(Object.assign({}, S, { phase: S.mode === 'world' ? 'world' : 'window' }), true);
+  try { const sd = G.TCUI && G.TCUI.sideBundle ? await G.TCUI.sideBundle(S) : null; if (sd) { prog && prog('경기 기록 모으는 중'); o.side = sd; } } catch (e) { console.error(e); } // v83: 경기 상세·이적 기록도 함께
   // v62: 저장 전체를 한 문자열로 만들지 않고 조각조각 압축한다 (큰 저장에서 메모리 부족 방지)
   prog && prog('압축하는 중');
   const R = await G.TCG.saveBlob(o, true), b = R.blob, meta = Object.assign(CL.metaOf(S), { size: b.size, raw: R.raw, gz: R.gz, fmt: 2 });

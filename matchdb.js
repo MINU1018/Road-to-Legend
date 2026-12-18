@@ -260,7 +260,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
   MD.ctx = null; // 한 경기에만 쓴다 (다음 경기가 지난 대회 정보를 물려받지 않게)
   const st9 = 2 + Math.floor(R() * 6); // 이 경기의 후반 추가시간
   // 포메이션: 구단은 감독 성향, 국가대표는 기본 4-3-3/4-2-3-1
-  const formOf = sd => { const w = CX ? CX.w : C._w; if (opt && opt.nat) return C.seeded('nf|' + sd.key)() < .5 ? '4-3-3' : '4-2-3-1'; const M = w && C.mgrOf ? C.mgrOf(w, sd.key) : null; if (M) { C.mgrStyle(M, (w.clubs[sd.key] || {}).nat); return C.formFor(w, sd.key, M, sd.sq); } return '4-2-3-1'; };
+  const formOf = sd => { const w = CX ? CX.w : C._w; if (opt && opt.nat) return C.seeded('nf|' + sd.key)() < .5 ? '4-3-3' : '4-2-3-1'; const M = w && C.mgrOf ? C.mgrOf(w, sd.key) : null; if (M) { C.mgrStyle(M, (w.clubs[sd.key] || {}).nat); let f = C.formFor(w, sd.key, M, sd.sq); const si = sides.indexOf(sd), mq = u && u.side === si && u.rec && u.rec.played && (u.rec.pp || u.rec.pos); if (mq && C.FORMS && !(C.FORMS[f] || []).some(x => x[0] === mq)) { const alt = [M.f, M.f2].find(k => (C.FORMS[k] || []).some(x => x[0] === mq)); if (alt) f = alt; } return f; } return '4-2-3-1'; }; /* v83: 내가 선 자리가 있는 포메이션 */
   const QT = C._qm && C._qm[0] === ga && C._qm[1] === gb ? C._qm.tl : null; C._qm = null; // 결과와 함께 정해진 골 시간·퇴장 (world.js quickMatch)
   const W0 = CX ? CX.w : null, flowOn = !!(W0 && W0.clubs && (kind === 'lg' || kind === 'cup' || kind === 'cont'));
   const Ls = sides.map(sd => { const cx = CX ? discCx(CX, sd, kind) : { ban: null, fat: null }; cx.imp = CX && CX.imp != null ? (Array.isArray(CX.imp) ? CX.imp[sides.indexOf(sd)] : CX.imp) : null; cx.nb = MD.benchN(CX ? CX.w : C._w, kind, sd.key, CX && CX.ck); if (CX && CX.w) cx.call = () => MD.callUps(CX.w, sd.key, CX.d);
@@ -303,7 +303,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     if (me) { // 내 선수를 명단에 넣는다: 선발이면 같은 포지션 선수 하나를 빼고, 교체면 교체 1명 자리를 쓴다
       const myPos = me.pos || u.pos || 'CM';
       const meObj = { id: 'ME', pos: myPos, ovr: u.ovr || 70 };
-      if (me.start) { let k = xi.findIndex(x => x.sp === myPos); if (k < 0) k = xi.findIndex(x => GRP[x.sp || x.pos] === GRP[myPos]); if (k < 0) k = xi.length - 1; meObj.sp = xi[k].sp; meObj.sl = xi[k].sl; xi.splice(k, 1, meObj); }
+      if (me.start) { let k = xi.findIndex(x => x.sp === myPos); if (k < 0 && C.fitPos) { const fq = C.fitPos(myPos, new Set(xi.map(x => x.sp || x.pos))); k = xi.findIndex(x => (x.sp || x.pos) === fq); } if (k < 0) k = xi.findIndex(x => GRP[x.sp || x.pos] === GRP[myPos]); if (k < 0) k = xi.length - 1; meObj.sp = xi[k].sp; meObj.sl = xi[k].sl; xi.splice(k, 1, meObj); }
       else { bench.unshift(meObj); L.bnF = [meObj].concat(L.bnF); }
     } else if (u && u.side === s && u.rec && u.rec.bench && !(opt && opt.nat)) { // 교체 명단에만 든 경기 (출전 없음)
       const meObj = { id: 'ME', pos: u.pos || 'CM', ovr: u.ovr || 70 };
@@ -316,7 +316,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     const moA = id => flowOn ? MD.moOf(W0, id) : 0;
     for (const x of xi) { const o0 = x.id === 'ME' ? x.ovr : Math.round(C.posEff ? C.posEff(x, x.sp || x.pos) : x.ovr); P[s].push({ id: x.id, pos: x.sp || x.pos, bp: x.pos, sl: x.sl, ovr: x.id === 'ME' ? o0 : Math.round(o0 + moA(x.id)), ovr0: o0, on: 0, off: 90, start: 1, g: 0, a: 0, y: 0, r: 0 }); }
     Ls[s].xiP = P[s].slice();
-    if (me) { const mp = P[s].find(x => x.id === 'ME'); if (mp && mp.pos) me.pp = mp.pos; } // v55: 내가 실제로 선 자리 (포지션 숙련도)
+    if (me) { const mp = P[s].find(x => x.id === 'ME'); if (mp && mp.pos) { me.pp = mp.pos; me.pos = mp.pos; } } /* v83: 기록 자리 = 라인업 자리 */ // v55: 내가 실제로 선 자리 (포지션 숙련도)
     // 교체: 특별한 일이 없으면 5명을 거의 다 쓴다. 경기 중 교체 타이밍은 3번(+하프타임)이라 두세 명씩 묶어서 들어간다
     // 교체 인원 (유럽 4대 리그 실측: 5명 54.9% · 4명 25.1% · 3명 13.0% · 2명 6.4% · 1명 0.6%)
     // 점수 차가 크면 체력 안배로 더 쓰고, 접전·벤치가 얇으면 덜 쓴다

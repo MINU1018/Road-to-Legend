@@ -286,7 +286,7 @@ WEV.posSwitch = { w: 0, build: (S, m, q) => { const z = q.q; return { title: '�
 WEV.posTry = { w: S => { if (S.car.status !== 'first' || !S.ss || !['backup', 'rotation', 'reserve'].includes(S.ss.role) || S.p.pos === 'GK' || S.wc.posTY === S.w.year) return 0; return ST.posTryOf(S) ? 1.3 : 0; }, build: S => { const z = ST.posTryOf(S); if (!z) return null; S.wc.posTY = S.w.year; return { title: '새 자리를 해 보자는 감독', desc: `${(S.wc.rel.mgr || {}).n || '감독'} 감독이 ${S.p.pos} 자리 경쟁이 치열하다며 ${C.POSKO[z] || z}(${z})를 해 보자고 합니다. 지금 능력치로 ${z}는 ${Math.round(C.ovrOf(S.p, z))}입니다 (${S.p.pos} ${Math.round(C.ovrOf(S.p))}).`, icon: 'tactic', opts: [
   { label: `${z}를 배운다`, desc: '출전 기회를 넓힌다', out: [O(1, `${z} 훈련 시작`, 1, {}, `${z} 숙련도가 '가능' 단계에서 시작합니다. 감독은 당분간 ${z} 쪽 기용도 봅니다.`, { mgr: .1, famAdd: [z, 42], posPlan: z, lean: { humble: .3 } })] },
   { label: '지금 자리에서 경쟁한다', desc: `${S.p.pos}를 고집한다`, out: [O(1, '감독이 알겠다고 했다', 0, {}, null, { mgr: -.05, posPref: S.p.pos, lean: { comp: .3 } })] }] }; } };
-ST.posTryOf = S => { const p = S.p, F = C.famOf(p), NB = C.NEARPOS && C.NEARPOS[p.pos] || {}; let best = null; for (const z in NB) { if ((F[z] || 0) >= 40 || NB[z] < .84) continue; const v = C.ovrOf(p, z) - C.ovrOf(p); if (v >= -2 && (!best || v > best[1])) best = [z, v]; } return best ? best[0] : null; };
+ST.posTryOf = S => { const p = S.p, F = C.famOf(p), NB = C.NEARPOS && C.NEARPOS[p.pos] || {}, FP = C.formPos && S.car.club ? C.formPos(S.w, S.car.club) : null; let best = null; for (const z in NB) { if ((F[z] || 0) >= 40 || NB[z] < .84 || (FP && !FP.has(z))) continue; const v = C.ovrOf(p, z) - C.ovrOf(p); if (v >= -2 && (!best || v > best[1])) best = [z, v]; } return best ? best[0] : null; };
 // 클럽 등번호: 포지션에 맞는 번호가 비었을 때
 WEV.clubNum = { w: S => { if (S.car.status !== 'first' || !S.ss || !['key', 'starter'].includes(S.ss.role)) return 0; const L = NUMS[S.p.pos] || []; if (!L.length || L.includes(S.p.num) || (S.wc.numO || {})[S.car.club]) return 0; return S.p.rep >= 20 || S.car.years >= 1 ? .7 : 0; }, build: S => { const num = (NUMS[S.p.pos] || [])[0]; (S.wc.numO = S.wc.numO || {})[S.car.club] = 1; return { title: `${num}번이 비었다`, desc: `${(myClub(S) || {}).name} 장비 담당이 다음 시즌 ${num}번(${ROLEN[num]} 번호)을 달 생각이 있느냐고 묻습니다. 지금 번호는 ${S.p.num}번입니다.`, icon: 'band', opts: [
   { label: `${num}번을 단다`, desc: '자리에 맞는 번호', out: [O(.75, `${num}번을 달았다`, 1, { rep: 1 }, '유니폼·카드·AI 사진에 새 번호가 들어갑니다.', { num, fans: .04 }), O(1, `${num}번을 달았지만 부담이 됐다`, 0, { form: -1, formWhy: '새 번호의 무게' }, null, { num })] },
@@ -305,7 +305,7 @@ function mateInjCheck(S) {
 function posTick(S, m) {
   if (!m || !m.played || m.comp === 'youth' || m.comp === 'nt' || m.comp === 'ntY') return;
   const q = m.pp || S.p.pos, W = S.wc;
-  if (q === S.p.pos) { W.posRun = null; return; }
+  if (q === S.p.pos || (C.fitPos && q === C.fitPos(S.p.pos, C.formPos(S.w, S.car.club)))) { W.posRun = null; return; } /* v83: 포메이션에 내 자리가 없어 가장 가까운 자리에 선 것은 자리 이동이 아니다 */
   W.posRun = W.posRun && W.posRun.q === q ? { q, n: W.posRun.n + 1 } : { q, n: 1 };
   const asked = (W.posAsk = W.posAsk || {}), k = S.car.club + ':' + q;
   if (W.posRun.n >= 4 && !asked[k] && !(W.posPlan && W.posPlan.q === q && W.posPlan.club === S.car.club)) { asked[k] = S.w.year; W.q.push({ id: 'posUse', q, n: W.posRun.n }); }

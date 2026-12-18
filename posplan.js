@@ -21,7 +21,8 @@ WC.posPlanOf = function (S) {
   const F = C.famOf(p), main = p.pos, o0 = C.ovrOf(p, main), sq = c.sq.filter(e => e[0] !== 'ME'), tr = teamRanks(S), NB = C.NEARPOS && C.NEARPOS[main] || {};
   const six = WC.six(p), lab = Object.fromEntries(six.map(x => [x[0], x[1]])), val = Object.fromEntries(six.map(x => [x[0], x[2]]));
   let best = null;
-  for (const q of C.POS) { if (q === 'GK' || q === main || (F[q] || 0) >= 65 || (NB[q] || 0) >= .9) continue; // 거의 같은 자리(예: RW→RM)는 구상 대상이 아니다
+  const FP = C.formPos ? C.formPos(S.w, S.car.club) : null; /* v83: 우리 포메이션에 있는 자리만 */
+  for (const q of C.POS) { if (q === 'GK' || q === main || (FP && !FP.has(q)) || (F[q] || 0) >= 65 || (NB[q] || 0) >= .9) continue; // 거의 같은 자리(예: RW→RM)는 구상 대상이 아니다
     const oq = C.ovrOf(p, q), dq = oq - o0; if (dq < (p.age <= 21 ? -12 : -9)) continue; // 어릴수록 더 과감하게
     const at = sq.filter(e => e[1] === q).map(e => e[2]).sort((a, b) => b - a), top = at[0] || 0, sec = at[1] || 0, cnt = at.filter(v => v >= oq - 3).length;
     let need = clamp((oq - sec) / 5, -1, 1) + (oq > top ? .4 : 0) + (cnt < 1 ? .5 : cnt < 2 ? .25 : 0), mx = null;

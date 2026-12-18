@@ -279,6 +279,7 @@ U.pickSaveFile = function () {
 U.exportSave = async function (obj, gz) { // v63: gz=true면 압축 파일(.json.gz), 아니면 줄을 나눈 읽기 쉬운 JSON
   const S = obj || U.S(); if (!S) return; const tt = toast(gz ? '압축 파일을 만드는 중…' : '저장 파일을 만드는 중…', 60000);
   const o = G.TCG.serObj(S, true) || G.TCG.serObj(Object.assign({}, S, { phase: S.mode === 'world' ? 'world' : 'window' }), true);
+  if (!obj || obj === U.S()) try { const sd = U.sideBundle ? await U.sideBundle(S) : null; if (sd) o.side = sd; } catch (e) { console.error(e); } // v83
   const R = await G.TCG.saveBlob(o, !!gz, !gz), blob = R.blob; if (tt) tt.remove(); // v62: 조각으로 만든 Blob (큰 저장도 한 문자열로 만들지 않음)
   const safe = (S.p.name || 'player').replace(/[^\w가-힣-]+/g, '_').slice(0, 24);
   const fn = (S.mode === 'world' ? `RoadToLegend_관전모드_${S.w.year}.json` : `RoadToLegend_${safe}_${S.p.age}세_${S.w.year}.json`) + (R.gz ? '.gz' : '');

@@ -17,7 +17,7 @@ function tagNT(s, m) {
 function allMatches(s) {
   const out = [];
   for (const r of s.hist) for (const m of (r.log || [])) out.push(tagNT(s, Object.assign({ season: r.label, age: r.age, club: r.clubName, clubId: r.club, wy: r.y }, m)));
-  if (s.ss) { const c = s.w.clubs[s.ss.club]; for (const m of s.ss.matches) out.push(Object.assign({ season: s.ss.label, age: s.p.age, club: c ? c.name : '', clubId: s.ss.club, live: 1 }, C.logExtra(m), { y: m.comp === 'youth' ? 1 : 0, d: m.d, c: m.comp, cn: m.compName, s: m.stage, o: m.oppName, h: m.home, gf: m.gf, ga: m.ga, p: m.played ? 1 : 0, st: m.start ? 1 : 0, mi: m.min || 0, r: m.rating || 0, g: m.played ? m.st.goals : 0, a: m.played ? m.st.assists : 0, mo: m.motm ? 1 : 0, w: m.why || '', pen: m.pens || '', yc: m.played ? m.st.yellow : 0, rc: m.played ? m.st.red : 0 })); }
+  if (s.ss) { const c = s.w.clubs[s.ss.club]; for (const m of s.ss.matches) out.push(Object.assign({ season: s.ss.label, age: s.p.age, club: c ? c.name : '', clubId: s.ss.club, live: 1 }, C.logExtra(m), { y: m.comp === 'youth' ? 1 : 0, d: m.d, c: m.comp, cn: m.compName, s: m.stage, o: m.oppName, h: m.home, gf: m.gf, ga: m.ga, p: m.played ? 1 : 0, pp: m.played && m.pp ? m.pp : undefined, st: m.start ? 1 : 0, mi: m.min || 0, r: m.rating || 0, g: m.played ? m.st.goals : 0, a: m.played ? m.st.assists : 0, mo: m.motm ? 1 : 0, w: m.why || '', pen: m.pens || '', yc: m.played ? m.st.yellow : 0, rc: m.played ? m.st.red : 0 })); }
   for (const m of out) if (m.live) tagNT(s, m);
   return out;
 }
@@ -29,7 +29,7 @@ const CONDS = [
   ['r6', '평점 6.0 미만', m => m.r && m.r < 6], ['rc', '퇴장', m => m.rc], ['yc', '경고', m => m.yc], ['fin', '결승전', m => m.s === '결승'], ['sub', '교체 출전', m => m.p && !m.st], ['full', '풀타임', m => m.mi >= 90],
   ['cs', '클린시트', m => m.cs], ['sv5', '선방 5개 이상', m => m.sv >= 5], ['ca3', '출전 중 3실점 이상', m => m.ca >= 3], ['tk5', '태클+가로채기 5회 이상', m => m.tk >= 5]
 ];
-const GROUPS = [['', '묶지 않음'], ['o', '상대팀'], ['cnx', '대회'], ['season', '시즌'], ['club', '소속팀'], ['ha', '홈/원정'], ['age', '나이']];
+const GROUPS = [['', '묶지 않음'], ['pp', '포지션'], ['o', '상대팀'], ['cnx', '대회'], ['season', '시즌'], ['club', '소속팀'], ['ha', '홈/원정'], ['age', '나이']];
 const COMPS = [['', '전체 대회'], ['pro', '1군 전체 (유스·대표 제외)'], ['league', '리그'], ['cup', '국내 컵'], ['lcup', '리그컵'], ['cont', '대륙 대회'], ['nt', 'A대표팀 (A매치·국제 대회)'], ['ntY', '연령별 대표팀'], ['youth', '유스']];
 
 function sum(ms) {
@@ -47,10 +47,12 @@ U.pages.mx = function () {
   if (f.group === 'cn') f.group = 'cnx';
   const root = h('div', { class: 'wrap prof screen', style: { maxWidth: '1100px' } });
   if (s.wc && U.wcReelBar) { const rb = U.wcReelBar(); if (rb) root.append(h('div', { class: 'sec' }, h('div', { class: 'in' }, rb))); }
-  const all = allMatches(s);
+  const all = allMatches(s); for (const m of all) if (m.p && !m.pp && !m.y && m.c !== 'nt' && m.c !== 'ntY') m.pp = s.p.pos; /* v83: 자리 기록이 없는 옛 경기는 주 포지션 */
+  const posL = (() => { const n = {}; for (const m of all) if (m.p && m.pp && inC0(m)) n[m.pp] = (n[m.pp] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a]).map(k => [k, `${(C.POSKO && C.POSKO[k]) || k} ${k} (${n[k]})`]); })();
   const seasons = [...new Set(all.map(m => m.season))].reverse();
   const clubs = [...new Set(all.map(m => m.club))];
   // 대회명 목록 (선택한 대회 분류 안에서, 경기 많은 순)
+  function inC0(m) { return !f.comp || (f.comp === 'pro' ? !['youth', 'nt', 'ntY'].includes(m.c) : m.c === f.comp); }
   const inComp = m => !f.comp || (f.comp === 'pro' ? !['youth', 'nt', 'ntY'].includes(m.c) : m.c === f.comp);
   const cnCount = {}; for (const m of all) if (inComp(m)) cnCount[m.cnx] = (cnCount[m.cnx] || 0) + 1;
   const cnList = Object.keys(cnCount).sort((a, b) => cnCount[b] - cnCount[a]);
@@ -63,6 +65,7 @@ U.pages.mx = function () {
       sel(f.cnx, [['', '전체 대회명']].concat(cnList.map(x => [x, `${x} (${cnCount[x]})`])), v => { f.cnx = v; re(); }),
       sel(f.season, [['', '전체 시즌']].concat(seasons.map(x => [x, x])), v => { f.season = v; re(); }),
       sel(f.club, [['', '전체 소속팀']].concat(clubs.map(x => [x, x])), v => { f.club = v; re(); }),
+      sel(f.pos || '', [['', '전체 포지션']].concat(posL), v => { f.pos = v; re(); }),
       sel(f.res, [['', '전체 결과'], ['W', '승'], ['D', '무'], ['L', '패']], v => { f.res = v; re(); }),
       sel(f.played, [['1', '출전 경기만'], ['', '명단 포함 전체']], v => { f.played = v; re(); }),
       sel(f.cond, CONDS.map(c => [c[0], c[1]]), v => { f.cond = v; re(); }),
@@ -73,7 +76,7 @@ U.pages.mx = function () {
   function draw() {
     out.replaceChildren();
     const cond = (CONDS.find(c => c[0] === f.cond) || CONDS[0])[2], q = fold(f.opp);
-    const ms = all.filter(m => inComp(m) && (!f.cnx || m.cnx === f.cnx) && (!f.season || m.season === f.season) && (!f.club || m.club === f.club) && (!f.res || RES(m) === f.res) && (!f.played || m.p) && (!q || fold(m.o).includes(q)) && (!f.cond || (m.p && cond(m))));
+    const ms = all.filter(m => inComp(m) && (!f.cnx || m.cnx === f.cnx) && (!f.season || m.season === f.season) && (!f.club || m.club === f.club) && (!f.res || RES(m) === f.res) && (!f.pos || m.pp === f.pos) && (!f.played || m.p) && (!q || fold(m.o).includes(q)) && (!f.cond || (m.p && cond(m))));
     const t = sum(ms.filter(m => m.p));
     const pk = U.PK(s.p.pos), gk = pk === 'GK', df = pk === 'DF' || pk === 'DM';
     const mid = gk ? [['실점', t.ca], ['클린시트', t.cs], ['선방', t.sv]] : df ? [['골', t.g], ['도움', t.a], ['차단', t.tk]] : [['골', t.g], ['도움', t.a]];
@@ -95,13 +98,13 @@ U.pages.mx = function () {
     // 경기 목록
     const list = ms.slice().reverse();
     out.append(h('div', { class: 'sec' }, h('h3', null, `경기 ${ms.length}개`, ms.length > 300 ? h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, '최근 300경기만 표시') : null), h('div', { class: 'in tscroll' }, h('table', { class: 'ltable lc mxl', style: { minWidth: '760px' } },
-      h('thead', null, h('tr', null, ...['날짜', '시즌', '대회', '상대', '결과', '출전'].concat(gk ? ['실점', '선방'] : df ? ['골', '차단'] : ['골', '도움'], ['평점', '비고']).map(x => h('th', null, x)))),
+      h('thead', null, h('tr', null, ...['날짜', '시즌', '대회', '상대', '결과', '출전', '자리'].concat(gk ? ['실점', '선방'] : df ? ['골', '차단'] : ['골', '도움'], ['평점', '비고']).map(x => h('th', null, x)))),
       h('tbody', null, ...list.slice(0, 300).map(m => {
         const note = [m.cs && gk ? '클린시트' : '', m.fk ? `프리킥 ${m.fk}` : '', m.pk ? `PK ${m.pk}` : '', m.hd ? `헤더 ${m.hd}` : '', m.ob ? `중거리 ${m.ob}` : '', m.mo ? 'POTM' : '', m.rc ? '퇴장' : '', !m.p ? (m.w || '미출전') : ''].filter(Boolean).join(' · ');
         const res = RES(m);
         const canOpen = m.d && m.clubId && !['youth', 'nt', 'ntY'].includes(m.c) && !m.y && U.openMyMatch;
         return h('tr', { class: canOpen ? 'click' : '', title: canOpen ? '눌러서 경기 상세 보기' : '', onclick: canOpen ? () => U.openMyMatch(m.clubId, m.d, m.wy) : null }, h('td', { class: 'mute' }, m.d ? C.fmtDateY(m.d) : ''), h('td', null, m.season), h('td', null, U.compTag ? U.compTag(m.c, m.cn, m.s) : m.cn, m.c === 'nt' || m.c === 'ntY' ? h('div', { class: 'mute', style: { fontSize: '11px' } }, m.cnx) : null), h('td', null, m.o, h('span', { class: 'mute', style: { fontSize: '11px' } }, m.h === true ? ' (홈)' : m.h === false ? ' (원정)' : '')),
-          h('td', null, h('span', { class: 'res ' + res, style: { padding: '1px 6px', borderRadius: '5px' } }, `${m.gf}-${m.ga}${m.pen ? (m.pen === 'W' ? ' PK승' : ' PK패') : ''}`)), h('td', null, m.p ? `${m.mi}'` : '-'), h('td', null, !m.p ? '' : gk ? (m.ca != null ? m.ca : '·') : (m.g || '')), h('td', null, !m.p ? '' : gk ? (m.sv != null ? m.sv : '·') : df ? (m.tk || '') : (m.a || '')), h('td', null, m.r ? U.rt1(m.r) : ''), h('td', { class: 'mute', style: { fontSize: '12px' } }, note));
+          h('td', null, h('span', { class: 'res ' + res, style: { padding: '1px 6px', borderRadius: '5px' } }, `${m.gf}-${m.ga}${m.pen ? (m.pen === 'W' ? ' PK승' : ' PK패') : ''}`)), h('td', null, m.p ? `${m.mi}'` : '-'), h('td', { class: 'mute' }, m.p && m.pp ? m.pp : ''), h('td', null, !m.p ? '' : gk ? (m.ca != null ? m.ca : '·') : (m.g || '')), h('td', null, !m.p ? '' : gk ? (m.sv != null ? m.sv : '·') : df ? (m.tk || '') : (m.a || '')), h('td', null, m.r ? U.rt1(m.r) : ''), h('td', { class: 'mute', style: { fontSize: '12px' } }, note));
       }))))));
   }
   draw();

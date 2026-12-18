@@ -63,7 +63,7 @@ function seasonSelect(onch) {
   const sel = h('select', { class: 'sel', id: 'seasonSel', onchange: e => { st.viewIdx = e.target.value === 'live' ? 'live' : +e.target.value; onch(); } }, ...list.slice().reverse().map(x => h('option', { value: x.i, selected: cur && x.i === cur.i ? true : null }, `${x.r.label} · ${x.r.clubName}${x.r.live ? ' (진행 중)' : ''}`)));
   return sel;
 }
-const COMPNAME = { league: '리그', cup: '국내 컵', lcup: '리그컵', cont: '대륙 대회', youth: '유스 리그', nt: 'A매치', ntY: '연령별 대표' };
+const COMPNAME = { league: '리그', lpo: '리그 플레이오프', cup: '국내 컵', lcup: '리그컵', cont: '대륙 대회', youth: '유스 리그', nt: 'A매치', ntY: '연령별 대표' };
 
 // ---------- 프로필 ----------
 U.pages.profile = function () {

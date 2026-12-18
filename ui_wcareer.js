@@ -245,6 +245,8 @@ function followSync(s, sv) {
   const w = s.w, my = s.car.club, lg = my && w.clubs[my] ? w.clubs[my].lg : null, key = my + '|' + lg;
   const H = s.wc || s; if (H.folK === key) return;
   const f = U.follow(s);
+  // v83: 이적하면 예전 구단·리그(그 나라 컵 포함) 팔로우를 자동으로 푼다 — 내가 따로 다시 누르면 남는다
+  if (H.folK && my) { const [pc, pl] = H.folK.split('|'); if (pc && pc !== 'null' && pc !== 'undefined' && pc !== my) f.club = f.club.filter(x => x !== pc); if (pl && pl !== 'null' && pl !== 'undefined' && pl !== lg) f.lg = f.lg.filter(x => x !== pl); }
   if (my) f.club = [my].concat(f.club.filter(x => x !== my));
   if (lg) f.lg = [lg].concat(f.lg.filter(x => x !== lg));
   if (s.p.nat && !f.nat.includes(s.p.nat)) f.nat.unshift(s.p.nat);
@@ -285,46 +287,66 @@ const WDEF = [ // [열쇠, 이름, 기본 크기, 기본 켜짐, 설명, 옵션,
   ['follow', '팔로우', 'm', 1, '관심 구단·리그·국가', null],
   ['set', '진행 설정', 'm', 1, '자동 정지·경기 중계 방식', null]
 ];
-const WD = Object.fromEntries(WDEF.map(x => [x[0], x]));
+// v83: 관전 모드 홈 위젯 (따로 저장)
+const WKEYW = 'rtl-widgets-w';
+const WDEFW = [
+  ['act', '관전 진행', 'f', 1, '날짜 · 이번 주 · 다음 경기일 (끌 수 없음)', null, 1],
+  ['cer', '시상식', 'f', 1, '시상식 배너', null], ['hero', '대회 현황', 'l', 1, '진행 중인 국제 대회', null],
+  ['day', '오늘의 경기', 'l', 1, '그날 열리는 경기', null], ['prog', '시즌 진행', 'm', 1, '리그별 진행 상황', null],
+  ['tx', '이적시장', 'l', 1, '이적시장 기간에만 보임', null], ['news', '최신 뉴스', 'm', 1, '팔로우한 소식 먼저', [['n', '개수', [[3, '3'], [6, '6'], [10, '10']], 6]]],
+  ['league', '리그 순위표', 'm', 1, '팔로우 리그 순위표', [['rows', '표시 팀 수', [[5, '5'], [8, '8'], [12, '12'], [20, '전체']], 8]]],
+  ['last', '지난 시즌', 'm', 1, '지난 시즌 우승·수상', null], ['follow', '팔로우', 'm', 1, '관심 구단·리그·국가', null], ['fav', '명장면', 'm', 0, '저장한 명장면', null],
+  ['card', '내 선수', 's', 1, '은퇴한 내 선수 프로필 바로가기', null], ['mine', '내 경기', 's', 1, '내 경기 기록 바로가기', null], ['cards', '카드', 's', 1, '카드 컬렉션 바로가기', null], ['retcer', '은퇴식', 's', 1, '은퇴식 다시 보기', null],
+  ['sched', '일정', 's', 0, '경기 일정 바로가기', null], ['table', '대회', 's', 0, '대회 화면 바로가기', null]
+];
+const WDC = Object.fromEntries(WDEF.map(x => [x[0], x])), WDW = Object.fromEntries(WDEFW.map(x => [x[0], x]));
+let WD = WDC, WDL = WDEF, WK = WKEY, WMODE = 'c';
 const SZ = [['s', '아이콘'], ['m', '보통'], ['l', '넓게'], ['f', '전체']];
 const NOTILE = new Set(['act', 'cer', 'hero', 'day', 'youth', 'set', 'follow']); // 아이콘으로 줄일 수 없는 위젯
 // v79.6: 위젯 v4 — 모듈 격자. 화면 가로 폭으로 휴대폰 4칸 · 태블릿 6칸 · PC 8칸, 한 칸은 정사각형 모듈.
 //  위젯마다 정해진 크기(가로×세로 모듈) 중에서만 고른다 — 자유롭게 늘리면 배치가 깨져서
-const WG = { m: { cols: 4, gap: 10 }, t: { cols: 6, gap: 12 }, d: { cols: 8, gap: 14 } };
+const WG = { m: { cols: 4, gap: 10 }, t: { cols: 8, gap: 12 }, d: { cols: 8, gap: 14 } }; // v83: 태블릿도 8칸 — 기본 4×4 위젯이 한 줄에 두 개
 const FULLW = new Set(['act', 'cer', 'hero', 'day']); // 넓은 위젯: 기본은 전체 폭, 격자 안에서 다른 위젯처럼 옮길 수 있다
 const TILEP = [[1, 1], [2, 1], [2, 2]];
-const WPRE = { card: [[2, 3], [3, 4], [4, 5]], brief: [[3, 4], [4, 3], [4, 4], [5, 4]], mine: [[4, 4], [4, 6], [5, 5], [6, 5], [8, 5]], next: [[2, 2], [3, 2], [4, 2]], form: [[3, 2], [4, 2]], stats: [[2, 2], [4, 2]],
-  league: [[3, 5], [4, 5], [4, 6], [4, 7]], news: [[3, 4], [3, 5], [4, 4], [4, 5], [5, 4], [8, 4]], tx: [[4, 4], [4, 5], [6, 4], [8, 4]], rel: [[3, 3], [4, 3], [4, 4]], story: [[3, 3], [4, 3], [4, 4]], life: [[3, 3], [4, 3], [4, 4]],
-  youth: [[3, 3], [4, 3], [4, 4]], follow: [[3, 3], [4, 3], [4, 4]], set: [[3, 3], [4, 3], [4, 4]],
-  act: [[4, 6], [5, 6], [6, 6], [8, 6]], cer: [[4, 2], [6, 2], [8, 2]], hero: [[4, 4], [5, 4], [6, 4], [8, 4]], day: [[4, 6], [5, 6], [6, 6], [8, 6]] };
+const WPRE = { card: [[2, 3], [3, 4], [4, 5], [4, 4]], brief: [[3, 4], [4, 3], [4, 4], [5, 4]], mine: [[4, 4], [4, 6], [5, 5], [6, 5], [8, 5]], next: [[2, 2], [3, 2], [4, 2], [4, 4]], form: [[3, 2], [4, 2], [4, 4]], stats: [[2, 2], [4, 2], [4, 4]],
+  league: [[3, 5], [4, 5], [4, 6], [4, 7], [4, 4]], news: [[3, 4], [3, 5], [4, 4], [4, 5], [5, 4], [8, 4]], tx: [[4, 4], [4, 5], [6, 4], [8, 4]], rel: [[3, 3], [4, 3], [4, 4]], story: [[3, 3], [4, 3], [4, 4]], life: [[3, 3], [4, 3], [4, 4]],
+  youth: [[3, 3], [4, 3], [4, 4]], prog: [[3, 3], [4, 3], [4, 4], [4, 5]], last: [[3, 3], [4, 3], [4, 4], [4, 5]], fav: [[3, 3], [4, 3], [4, 4]], follow: [[3, 3], [4, 3], [4, 4]], set: [[3, 3], [4, 3], [4, 4]],
+  act: [[4, 6], [5, 6], [6, 6], [8, 6], [4, 4]], cer: [[4, 2], [6, 2], [8, 2], [4, 4]], hero: [[4, 4], [5, 4], [6, 4], [8, 4]], day: [[4, 6], [5, 6], [6, 6], [8, 6], [4, 4]] };
 const WDEF4 = { // 기본 크기 [휴대폰, 태블릿, PC]
   card: [[4, 5], [3, 4], [3, 4]], brief: [[4, 4], [3, 4], [5, 4]], mine: [[4, 6], [6, 5], [5, 5]], league: [[4, 6], [3, 5], [3, 5]], news: [[4, 5], [3, 5], [5, 4]], tx: [[4, 5], [6, 4], [4, 4]],
   next: [[2, 2], [2, 2], [2, 2]], form: [[4, 2], [4, 2], [4, 2]], stats: [[2, 2], [2, 2], [2, 2]], rel: [[4, 4], [3, 3], [4, 3]], story: [[4, 4], [3, 3], [4, 3]], life: [[4, 4], [3, 3], [4, 3]],
-  youth: [[4, 4], [3, 3], [4, 3]], follow: [[4, 4], [3, 3], [4, 3]], set: [[4, 4], [3, 3], [4, 3]],
+  youth: [[4, 4], [3, 3], [4, 3]], prog: [[4, 4], [4, 4], [4, 4]], last: [[4, 4], [4, 4], [4, 4]], fav: [[4, 4], [4, 4], [4, 4]], follow: [[4, 4], [3, 3], [4, 3]], set: [[4, 4], [3, 3], [4, 3]],
   act: [[4, 6], [6, 6], [5, 6]], cer: [[4, 2], [6, 2], [8, 2]], hero: [[4, 4], [6, 4], [8, 4]], day: [[4, 6], [6, 6], [8, 6]] };
 const wDev = () => { const x = G.innerWidth || 1200; return x <= 700 ? 'm' : x <= 1100 ? 't' : 'd'; };
 const DI = { m: 0, t: 1, d: 2 };
-const presetsOf = (k, dev) => { const P = (SHORT.has(k) ? TILEP : WPRE[k] || TILEP).map(([w, hh]) => [Math.min(w, WG[dev].cols), hh]); const seen = new Set(); return P.filter(x => { const q = x.join('x'); if (seen.has(q)) return false; seen.add(q); return true; }); };
-const wLoad = () => { let o = null; try { o = JSON.parse(localStorage.getItem(WKEY) || 'null'); } catch (e) { }
+const presetsOf = (k, dev) => { const P = (isShort(k) ? TILEP : WPRE[k] || TILEP).map(([w, hh]) => [Math.min(w, WG[dev].cols), hh]); const seen = new Set(); return P.filter(x => { const q = x.join('x'); if (seen.has(q)) return false; seen.add(q); return true; }); };
+const wLoad = () => { let o = null; try { o = JSON.parse(localStorage.getItem(WK) || 'null'); } catch (e) { }
   if (o && o.v === 1) o = { v: 2, order: ['act'].concat(o.L.filter(k => k !== 'act'), o.R), size: {}, off: o.off || {}, opt: o.opt || {} };
   if (o && (o.v === 2 || o.v === 3)) o = { v: 4, order: o.order || [], off: o.off || {}, opt: o.opt || {}, g: { m: {}, t: {}, d: {} } }; // 예전 순서·켜고 끄기·옵션은 그대로, 크기는 새 기본값
   if (o && o.v === 5) { o.v = 6; const top = ['card', 'act', 'form'].filter(k => o.order.includes(k)); o.order = top.concat(o.order.filter(k => !top.includes(k))); if (o.off) delete o.off.form; } // v81.1: 기본 구성 프로필 → 경기 진행 → 최근 폼 (휴대폰 포함, 고정은 아님)
   if (o && o.v === 4) { o.v = 5; const a = o.order.indexOf('act'), c = o.order.indexOf('card'); if (a >= 0 && c > a) { o.order.splice(c, 1); o.order.splice(a, 0, 'card'); } } // v79.7: 넓은 위젯도 격자 안으로, 기본 순서는 프로필 → 진행
   if (o && o.v === 5) { o.v = 6; const top = ['card', 'act', 'form'].filter(k => o.order.includes(k)); o.order = top.concat(o.order.filter(k => !top.includes(k))); if (o.off) delete o.off.form; }
-  o = o && o.v === 6 ? o : { v: 6, order: ['card', 'act', 'form'], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } };
+  if (o && o.v === 6) { o.v = 7; o.g = Object.assign({}, o.g, { t: {}, d: {} }); } // v83: 태블릿·PC 크기는 새 기본값(4×4)으로
+  o = o && o.v === 7 ? o : { v: 7, order: WMODE === 'w' ? ['act', 'day'] : ['card', 'act', 'form'], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } };
   o.order = o.order.filter(k => WD[k]); const placed = new Set(o.order);
-  for (const d of WDEF) if (!placed.has(d[0])) { o.order.push(d[0]); if (!d[3] && !(d[0] in o.off)) o.off[d[0]] = 1; }
+  for (const d of WDL) if (!placed.has(d[0])) { o.order.push(d[0]); if (!d[3] && !(d[0] in o.off)) o.off[d[0]] = 1; }
   o.g = Object.assign({ m: {}, t: {}, d: {} }, o.g || {}); delete o.off.act; return o; };
 let WS = wLoad();
-const wSave = () => { try { localStorage.setItem(WKEY, JSON.stringify(WS)); } catch (e) { } };
+const wSave = () => { try { localStorage.setItem(WK, JSON.stringify(WS)); } catch (e) { } };
+let WSC = WS, WSW = null;
+// 지금 화면(커리어·관전)에 맞는 위젯 묶음으로 바꾼다
+const wUse = m => { if (m === WMODE) return; if (WMODE === 'c') WSC = WS; else WSW = WS; WMODE = m;
+  if (m === 'w') { WD = WDW; WDL = WDEFW; WK = WKEYW; WS = WSW || (WSW = wLoad()); } else { WD = WDC; WDL = WDEF; WK = WKEY; WS = WSC; } };
 // 세로 0 = '맞춤': 내용 높이를 모듈 단위로 올림 (가로는 고른 칸 수 그대로) — 빈칸·잘림 없이
-const autoH = k => !SHORT.has(k) && !!WPRE[k];
+const autoH = k => !isShort(k) && !!WPRE[k];
 const wSz = (k, dev) => { const P = presetsOf(k, dev), v = WS.g[dev] && WS.g[dev][k];
   if (v && (P.some(x => x[0] === v[0] && x[1] === v[1]) || (v[1] === 0 && autoH(k) && P.some(x => x[0] === v[0])))) return v.slice();
+  if (isShort(k)) return [1, 1];
+  if (dev !== 'm' && WDEF4[k] && P.some(x => x[0] === 4 && x[1] === 4)) return [Math.min(4, WG[dev].cols), 4]; // v83: 태블릿·PC 기본은 모두 4×4 (한 줄에 두 개)
   const D = WDEF4[k]; if (D) { const d0 = [Math.min(D[DI[dev]][0], WG[dev].cols), autoH(k) ? 0 : D[DI[dev]][1]]; return d0; } return [1, 1]; };
 const wSize = k => { const [gw, gh] = wSz(k, wDev()); return gh && gw * gh <= 4 && gh <= 2 ? 's' : 'm'; };
 U.wOpt = (k, o, d) => { const v = (WS.opt[k] || {})[o]; if (v != null) return v; const def = (WD[k][5] || []).find(x => x[0] === o); return def ? (def[3] != null ? def[3] : def[2][0][0]) : d; };
-U.widgetsReset = () => { WS = { v: 6, order: ['card', 'act', 'form'], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } }; wSave(); WS = wLoad(); };
+U.widgetsReset = () => { WS = { v: 7, order: ['card', 'act', 'form'], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } }; wSave(); WS = wLoad(); };
 // 새 위젯들
 function nextW(s) {
   const ss = s.ss; if (!ss) return null; const today = s.w.cal ? s.w.cal.d : 0, n = +U.wOpt('next', 'n');
@@ -350,7 +372,8 @@ function statsW(s) {
     h('div', { class: 'wcmsum' }, ...cells.map(([l, x]) => h('div', null, h('span', { class: 'mute' }, l), h('b', null, x)))));
 }
 // v79: 아이콘 타일 — 정사각, 아이콘·이름·한 줄 값, 누르면 그 화면으로
-const SHORT = new Set(['agent', 'inj', 'bxi', 'table', 'clubd', 'fin', 'cards', 'txc', 'sched']);
+const SHORT = new Set(['agent', 'inj', 'bxi', 'table', 'clubd', 'fin', 'cards', 'txc', 'sched', 'retcer']);
+function isShort(k) { return SHORT.has(k) || (WMODE === 'w' && (k === 'card' || k === 'mine')); } // 관전 모드의 내 선수·내 경기는 바로가기 타일
 function tileDef(s, k) {
   const w = s.w, c = w.clubs[s.car.club] || {}, ss = s.ss, prof = t => () => { U.st.wcpt = t; U.setTab('profile'); };
   const lgPos = () => { try { const sh = U.lgShow && c.lg ? U.lgShow(s, c.lg) : null, L = sh && sh.L, i = L ? L.t.findIndex(r => r[0] === c.id) : -1; return i >= 0 ? `${i + 1}위 · ${L.t[i][7]}점${sh.prev ? ' (지난 시즌)' : ''}` : '-'; } catch (e) { return '-'; } };
@@ -369,6 +392,7 @@ function tileDef(s, k) {
     cards: ['award', '카드', () => `${C.cards ? C.cards(s).length : 0}장`, () => U.setTab('cards')],
     txc: ['swap', '이적센터', () => { const D = s.wc && s.wc.tx ? s.wc.tx.deals.filter(o => !o.done && !o.dead).length : 0; return D ? `진행 ${D}건` : '열기'; }, () => U.setTab('txc')],
     sched: ['cal', '일정', () => w.cal ? C.fmtDate(w.cal.d) : '-', () => U.setTab('sched')],
+    retcer: ['award', '은퇴식', () => s.wcDone ? s.wcDone.name : '-', () => U.setTab('retcer')],
     next: ['cal', '다음 경기', nextF, () => U.setTab('sched')],
     form: ['chart', '최근 폼', () => { const L = pl().filter(m => m.rating).slice(-5); return L.length ? `평균 ${(L.reduce((a, m) => a + m.rating, 0) / L.length).toFixed(2)}` : '-'; }, prof('pf')],
     stats: ['list', '시즌 기록', () => { const t = C.totalAgg(pl()); return `${t.goals}골 ${t.assists}도움`; }, prof('pf')],
@@ -468,7 +492,7 @@ function wgFit(grid, dev) { const P = WG[dev];
   const fit = () => { if (!grid.isConnected) return; const W = grid.getBoundingClientRect().width; if (!W) return; const ru = (W - P.gap * (P.cols - 1)) / P.cols, r2 = (ru - P.gap) / 2; grid.style.setProperty('--ru', r2.toFixed(2) + 'px'); // 줄 하나 = 모듈 반 칸 (두 줄 + 간격 = 정사각 한 칸)
     // v81.1: 크기를 정해 둔 위젯도 내용이 다 보이게 — 내용보다 작으면 블록 단위로 늘리고, 한 블록 이상 남으면 줄인다 (작은 타일만 그대로)
     for (const it of grid.children) { if (it.classList.contains('tile') || it.classList.contains('t11')) continue; const c = it.firstChild; if (!c || c.classList.contains('wgctl')) continue; it.classList.add('meas'); const hh = c.getBoundingClientRect().height; it.classList.remove('meas');
-      if (!hh) continue; let n = Math.max(2, Math.ceil((hh + P.gap + 6) / (r2 + P.gap))); if (n % 2) n++; it.style.setProperty('--hr', n); } // v80.1: '맞춤'도 블록(정사각 한 칸 = 두 줄) 단위로 — 홀수 줄 빈칸이 안 생기고, 여유 6px로 아래가 잘리지 않게
+      if (!hh) continue; let n = Math.max(2, Math.ceil((hh + P.gap + 6) / (r2 + P.gap))); if (n % 2) n++; const n0 = +it.style.getPropertyValue('--hr') || 0; if (n < n0 && U.isBusy && U.isBusy()) continue; n = Math.max(n, +it.dataset.h0 || 0); /* v83: 정한 크기(예: 4×4)보다 작아지지 않는다 — 같은 줄 위젯 높이가 맞는다 */ /* v83: 진행 중에는 줄이지 않는다 — 날짜마다 위젯이 들썩이지 않게 */ it.style.setProperty('--hr', n); } // v80.1: '맞춤'도 블록(정사각 한 칸 = 두 줄) 단위로 — 홀수 줄 빈칸이 안 생기고, 여유 6px로 아래가 잘리지 않게
     // v81.3: 맞춘 뒤에도 안쪽이 넘치면(측정과 실제 배치가 다를 때) 블록 단위로 더 늘린다
     requestAnimationFrame(() => { for (const it of grid.children) { const c = it.firstChild; if (!c || it.classList.contains('tile') || it.classList.contains('t11') || c.classList.contains('wgctl')) continue;
       for (let k = 0; k < 6 && c.scrollHeight > c.clientHeight + 2; k++) it.style.setProperty('--hr', (+it.style.getPropertyValue('--hr') || 4) + 2);
@@ -480,37 +504,38 @@ function wgFit(grid, dev) { const P = WG[dev];
   if (!G.__wgDevEv) { G.__wgDevEv = 1; let last = wDev(); G.addEventListener('resize', () => { const d = wDev(); if (d !== last) { last = d; if (U.st.tab === 'career' && U.stay) U.stay(); } }); }
 }
 U.wcHub = function () {
-  const s = S(), w = s.w, today = w.cal ? w.cal.d : 0;
+  const s = S(), w = s.w, today = w.cal ? w.cal.d : 0, WM = s.mode === 'world', WP = U.wsimParts || {}; wUse(WM ? 'w' : 'c');
   const sv = U.st.wcv = U.st.wcv || {};
   followSync(s, sv);
   const hub = h('div', { class: 'wrap hub wchub' });
   const safe = f => { try { return f(); } catch (e) { console.error(e); return null; } };
   const B = {
-    card: () => wcCard(), act: () => U.actionPanel(), next: () => nextW(s), form: () => formW(s), stats: () => statsW(s),
+    card: () => wcCard(), act: () => WM ? (WP.act ? WP.act(s) : null) : U.actionPanel(), prog: () => WP.prog ? WP.prog(s) : null, last: () => WP.last ? WP.last(s) : null, fav: () => U.wcFavSec && (s.wfav || []).length ? U.wcFavSec(s) : null, next: () => nextW(s), form: () => formW(s), stats: () => statsW(s),
     cer: () => w.cal && U.cerBanner ? U.cerBanner(s, true) : null, rel: () => relMini(), story: () => U.wcStoryMini ? U.wcStoryMini(s) : null, set: () => setPanel(),
     life: () => U.wcLifeMini ? U.wcLifeMini(s) : s.car.status !== 'youth' || (s.p.money || 0) > 0 ? supPanel(s) : null,
     follow: () => U.followManager ? h('div', { class: 'prof' }, U.followManager(s)) : null,
     brief: () => U.wcBrief ? U.wcBrief(s) : null, mine: () => myPanel(),
     youth: () => s.car.status === 'youth' || (s.ss && s.ss.ylg && s.ss.matches.some(m => m.comp === 'youth' && m.played)) ? youthPanel(s) : null,
-    hero: () => { const x = (s.phase === 'h1' || s.phase === 'h2') && w.cal && U.tourHero ? U.tourHero(s) : null; return x ? h('div', { class: 'panel', style: { overflow: 'hidden', padding: '12px' } }, x) : null; },
-    day: () => w.cal && U.dayMatchesSec && !(U.isBusy && U.isBusy()) ? h('div', { class: 'prof wcworld' }, U.dayMatchesSec(s, sv, today, true)) : null,
+    hero: () => { const x = (WM || s.phase === 'h1' || s.phase === 'h2') && w.cal && U.tourHero ? U.tourHero(s) : null; return x ? h('div', { class: 'panel', style: { overflow: 'hidden', padding: '12px' } }, x) : null; },
+    day: () => w.cal && U.dayMatchesSec && !(U.isBusy && U.isBusy()) && !(WM && WP.busy && WP.busy()) ? h('div', { class: 'prof wcworld' }, U.dayMatchesSec(s, sv, today, true)) : null,
     league: () => { if (!w.cal || !U.leagueMini) return null; sv.lgRows = +U.wOpt('league', 'rows'); const lm = U.leagueMini(s, sv); return lm ? h('div', { class: 'prof' }, lm) : null; },
     news: () => { const nm = U.newsMini ? U.newsMini(s, +U.wOpt('news', 'n')) : null; return nm ? h('div', { class: 'prof' }, nm) : null; },
-    tx: () => (s.phase === 'h1' || s.phase === 'h2') && w.cal && U.txPanel && C.txWindowAt(w.cal.d) ? h('div', { class: 'panel', style: { overflow: 'hidden' } }, U.txPanel(s, { my: s.ss.club, compact: true, sel: U.st.txSel, onSel: d => { U.st.txSel = d; U.stay(); } })) : null
+    tx: () => (WM || s.phase === 'h1' || s.phase === 'h2') && w.cal && U.txPanel && C.txWindowAt(w.cal.d) ? h('div', { class: 'panel', style: { overflow: 'hidden' } }, U.txPanel(s, { my: s.ss ? s.ss.club : undefined, compact: true, sel: U.st.txSel, onSel: d => { U.st.txSel = d; U.stay(); } })) : null
   };
   // v79.6: 모듈 격자 (v79.7: 진행·배너도 격자 안 — 모두 끌어서 옮긴다)
   const dev = wDev(), P = WG[dev], ED = !!U.st.wgEdit;
   const grid = h('div', { class: 'wgrid v4' + (ED ? ' edit' : ''), style: { '--cols': P.cols, '--wg': P.gap + 'px' } });
-  for (const k of WS.order) { if (WS.off[k]) continue; const [gw, gh] = wSz(k, dev), small = SHORT.has(k) || (gh && gh <= 2 && gw <= 2 && tileDef(s, k));
-    if (k === 'tx' && !((s.phase === 'h1' || s.phase === 'h2') && w.cal && C.txWindowAt(w.cal.d))) { if (!ED) continue; }
+  for (const k of WS.order) { if (WS.off[k]) continue; const [gw, gh] = wSz(k, dev), small = isShort(k) || (gh && gh <= 2 && gw <= 2 && tileDef(s, k));
+    if (k === 'tx' && !((WM || s.phase === 'h1' || s.phase === 'h2') && w.cal && C.txWindowAt(w.cal.d))) { if (!ED) continue; }
+    if (WM && ['card', 'mine', 'cards', 'retcer'].includes(k) && !s.wcDone) continue; // 은퇴한 내 선수가 있을 때만
     let x = small ? safe(() => tileEl(s, k)) : B[k] ? safe(B[k]) : null;
     if (!x || x.nodeType !== 1) { if (!ED) continue; x = h('div', { class: 'panel wgph' }, h('div', { class: 'ph' }, h('b', null, WD[k][1])), h('div', { class: 'mute', style: { padding: '0 16px 14px', fontSize: '12px' } }, '지금은 보여 줄 내용이 없습니다.')); }
     x.dataset.box = k;
-    grid.append(h('div', { class: 'wgi' + (small ? ' tile' : '') + (gw === 1 && gh === 1 ? ' t11' : '') + (gh ? '' : ' hauto'), 'data-k': k, style: { '--w': gw, '--hr': (gh || 4) * 2 } }, x)); }
+    grid.append(h('div', { class: 'wgi' + (small ? ' tile' : '') + (gw === 1 && gh === 1 ? ' t11' : '') + (gh ? '' : ' hauto'), 'data-k': k, 'data-h0': gh ? gh * 2 : 0, style: { '--w': gw, '--hr': (gh || 4) * 2 } }, x)); }
   for (const f of grid.querySelectorAll('.folded')) f.classList.remove('folded'); // 접기는 격자에서 쓰지 않는다 (크기로 조절)
   wgFit(grid, dev);
   if (ED) { wgEditable(grid, dev);
-    hub.append(h('div', { class: 'wgbar edit' }, h('span', { class: 'mute' }, `${({ m: '휴대폰 4칸', t: '태블릿 6칸', d: 'PC 8칸' })[dev]} · ${dev === 'd' ? '끌어서 옮기고' : '길게 눌러 끌면 옮기고'}, 크기 단추로 정해진 칸 수 중에서 고릅니다 (세로 '맞춤'은 내용 길이에 맞춤).`),
+    hub.append(h('div', { class: 'wgbar edit' }, h('span', { class: 'mute' }, `${({ m: '휴대폰 4칸', t: '태블릿 8칸', d: 'PC 8칸' })[dev]} · ${dev === 'd' ? '끌어서 옮기고' : '길게 눌러 끌면 옮기고'}, 크기 단추로 정해진 칸 수 중에서 고릅니다 (세로 '맞춤'은 내용 길이에 맞춤).`),
       h('button', { class: 'btn sm', onclick: () => U.widgetAdd() }, '+ 위젯 추가'), h('button', { class: 'btn ghost sm', onclick: () => { WS.g[dev] = {}; wSave(); U.stay(); } }, '크기 기본값'), h('button', { class: 'btn ghost sm', title: '빈칸에 맞는 위젯을 끼워 넣어 블록 단위로 다시 배치합니다', onclick: () => { const o = wgPack(grid, WG[dev].cols); if (o) { const rest = WS.order.filter(k => !o.includes(k)); WS.order = o.concat(rest); wSave(); U.stay(); } } }, '자동 정렬'), h('button', { class: 'btn sm lvgo', onclick: () => { U.st.wgEdit = false; U.stay(); } }, '완료')));
   } else hub.append(h('div', { class: 'wgbar' }, h('button', { class: 'btn ghost sm wggear', title: '위젯 편집', 'aria-label': '위젯 편집', onclick: () => { U.st.wgEdit = true; U.stay(); } }, U.svg ? U.svg('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h10"/></svg>') : '', ' 위젯 편집')));
   hub.append(grid);
@@ -608,7 +633,7 @@ function mePath(s, sns) {
 function infoCard(s) {
   const p = s.p, w = s.w, car = s.car, o = C.ovrOf(p), c = w.clubs[car.club];
   const cells = [[`${p.age}세`, `${p.born || w.year - p.age}년생`], [p.foot === 'L' ? '왼발' : '오른발', `주로 사용하는 발 · 약발 ${'★'.repeat(p.weak || 1)}`], [h('span', { class: 'pfnat lnk', onclick: () => U.openNat(p.nat) }, flag(p.nat, 18), ' ', C.natName(p.nat)), '국가'], [C.fmtEUR(s.value || 0), '이적 가치'],
-    [car.status === 'free' ? '무소속' : car.status === 'loan' ? '임대 중' : car.status === 'youth' ? `${car.contract + 1}. 6. 30.` : `${car.contract + 1}. 6. 30.`, car.status === 'loan' && car.parent && w.clubs[car.parent] ? `원소속 ${w.clubs[car.parent].name}` : car.status === 'youth' ? '유스 계약 종료' : '계약 종료'],
+    [s.mode === 'world' || s.phase === 'retired' || car.contract == null ? '은퇴' : car.status === 'free' ? '무소속' : car.status === 'loan' ? '임대 중' : car.status === 'youth' ? `${car.contract + 1}. 6. 30.` : `${car.contract + 1}. 6. 30.`, car.status === 'loan' && car.parent && w.clubs[car.parent] ? `원소속 ${w.clubs[car.parent].name}` : car.status === 'youth' ? '유스 계약 종료' : '계약 종료'],
     [String(o), 'OVR'], [car.wage ? U.wageTxt(car.wage) : '-', '주급'], [`${p.height}cm`, '키']];
   if (WC().repTier) { const rt = WC().repTier(s); cells.push([rt.t, `명성 · ${rt.track === 'y' ? '유망주 트랙' : '성인 트랙'} (${Math.round(p.rep || 0)}/100)`]); } // v60
   if (C.HI && car.club && s.mode !== 'world') { const lv = C.HI.me(s); cells.push([h('span', { class: 'hichip l' + lv }, C.HI.LV[lv]), '팀 내 계층']); } // v73
@@ -731,7 +756,7 @@ function wcProfile() {
   const s = S(), w = s.w, p = s.p, c = w.clubs[s.car.club], v = U.st.wcpt = U.st.wcpt || 'pf'; // v73: 탭을 다시 나눔
   const root = h('div', { class: 'wrap prof screen wcprof' });
   root.append(h('div', { class: 'sec ehead' }, h('div', { class: 'in dbhead' }, U.avatar ? h('span', { class: 'pfavw' }, U.avatar(64, { edit: true }), h('span', { class: 'pfavf' }, flag(p.nat, 20))) : flag(p.nat, 36),
-    h('div', null, h('h2', { style: { margin: 0 } }, p.name), U.dotLine([U.natLnk(p.nat), p.pos, `${p.age}세`, s.car.status === 'free' ? '무소속' : s.phase === 'retired' ? '은퇴' : `계약 ${s.car.contract + 1}년 6월까지`])),
+    h('div', null, h('h2', { style: { margin: 0 } }, p.name), U.dotLine([U.natLnk(p.nat), p.pos, `${p.age}세`, s.mode === 'world' || s.phase === 'retired' || s.car.contract == null ? '은퇴' : s.car.status === 'free' ? '무소속' : `계약 ${s.car.contract + 1}년 6월까지`])),
     h('div', { class: 'dbstat' }, h('div', { class: 'lbl' }, 'OVR'), h('b', null, C.ovrOf(p))), U.cardView ? h('button', { class: 'btn sm ghost pcbtn', title: '선수 카드 (3D)', onclick: () => U.cardView(-1) }, '선수 카드') : null,
     c ? h('div', { class: 'dbclub' }, h('span', { class: 'cc lnk', onclick: () => U.openClub(c.id) }, crest(c, 26), h('b', null, c.name)), h('div', { class: 'mute', style: { fontSize: '12px' } }, (w.lg[c.lg] || {}).name || '')) : h('div', { class: 'dbclub' }, h('span', { class: 'fachip' }, s.phase === 'retired' ? '은퇴' : '무소속')))));
   // v45: 다른 선수 프로필과 같은 구성 — 데스크톱은 2단(전부 보임), 모바일은 개요·시즌·경력·부상 탭. 커리어 전용 탭(관계·성장·에이전트·일지)만 더한다
@@ -798,7 +823,7 @@ U.wcMyRow = function (m, onOpen) {
   const s = S(), w = s.w, res = m.gf > m.ga ? 'W' : m.gf < m.ga ? 'L' : (m.pens === 'W' ? 'W' : m.pens === 'L' ? 'L' : 'D');
   const nt = m.comp === 'nt' || m.comp === 'ntY', oc = !nt ? w.clubs[m.opp] : null;
   const st = m.st || {}, mins = m.played ? (st.min || m.min || 0) : 0;
-  const play = !m.played ? h('span', { class: 'wcmp no' }, m.why || '미출전') : h('span', { class: 'wcmp' + (m.start ? ' st' : ' sb') }, m.start ? `선발 ${mins}'` : `교체 ${mins}'`);
+  const play = !m.played ? h('span', { class: 'wcmp no' }, m.why || '미출전') : h('span', { class: 'wcmp' + (m.start ? ' st' : ' sb') }, (m.start ? `선발 ${mins}'` : `교체 ${mins}'`) + (m.pp && !nt ? ` · ${m.pp}` : ''));
   const ev = m.evm || m.em || null, tms = k => ev ? ev.filter(x => k.includes(x[1])).map(x => (U.fmtMin ? U.fmtMin(x[0]) : x[0] + "'")) : [];
   const gl = st.goals || m.g || 0, as = st.assists || m.a || 0;
   const ga = m.played ? [gl ? `⚽ ${gl}골${tms('gp').length ? ' ' + tms('gp').join(' ') : ''}` : '', as ? `🅰 ${as}도움${tms('a').length ? ' ' + tms('a').join(' ') : ''}` : '', st.red ? `🟥 퇴장${tms('r').length ? ' ' + tms('r')[0] : ''}` : '', m.injury ? `부상 ${m.injury.days}일` : ''].filter(Boolean).join(' · ') : '';

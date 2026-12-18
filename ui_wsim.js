@@ -222,12 +222,23 @@ function lastSeasonCard(s) {
 }
 
 // ---------- 홈 (관전) ----------
+// v83: 관전 모드 홈 위젯 조각 (ui_wcareer.js 위젯 격자에서 쓴다)
+U.wsimParts = {
+  act: s => { const w = s.w, today = w.cal.d, sv = v(), inWin = w.cal.win && today >= w.cal.win.d0 && today <= w.cal.win.d1, nmd = nextMatchDay(s);
+    return h('div', { class: 'prof' }, h('div', { class: 'sec' }, h('h3', null, dstr(today), h('span', { class: 'mute', style: { fontSize: '12px', fontWeight: 400 } }, ` 관전 모드 · ${C.wLabel(w.year)} 시즌`)),
+      h('div', { class: 'in', style: { display: 'grid', gap: '10px' } },
+        h('div', { class: 'chg' }, inWin ? h('span', { class: 'chip good' }, `${w.cal.win.kind === 'summer' ? '여름' : '겨울'} 이적시장 ~ ${C.fmtDate(w.cal.win.d1)}`) : null, C.intlBlocked(today) ? h('span', { class: 'chip blue' }, 'A매치 기간') : null),
+        running ? h('div', { class: 'mute' }, runLbl ? `${runLbl} 진행 중…` : '진행 중…') : h('button', { class: 'btn', style: { justifySelf: 'start' }, onclick: () => runTo(nmd, '다음 경기일', true) }, `다음 경기일 ▸ ${C.fmtDate(nmd)}`),
+        h('div', { class: 'lbl' }, '이번 주 · 앞날을 누르면 그날까지 진행'), weekStrip(s, sv, today)))); },
+  prog: s => progressSec(s, s.w.cal.d), last: s => lastSeasonCard(s), sv: () => v(), busy: () => running
+};
 U.pages.wsim = function () {
   const s = U.S(), w = s.w;
   if (!w.cal) C.calInit(s);
   const today = w.cal.d, sv = v();
   const root = h('div', { class: 'wrap prof screen' });
   if (!s.wStart) { root.append(U.pageHead('관전 모드', '세계 축구를 날짜 단위로 진행하며 지켜봅니다.')); startScreen(s, root); return root; }
+  if (U.wcHub && !U.st.wsimOld) return U.wcHub(); // v83: 관전 모드 홈도 위젯 격자
   const inWin = w.cal.win && today >= w.cal.win.d0 && today <= w.cal.win.d1;
   const nmd = nextMatchDay(s);
   root.append(U.pageHead(dstr(today), `관전 모드 · ${C.wLabel(w.year)} 시즌`,
