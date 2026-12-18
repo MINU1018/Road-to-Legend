@@ -469,8 +469,13 @@ function wgFit(grid, dev) { const P = WG[dev];
     // v81.1: 크기를 정해 둔 위젯도 내용이 다 보이게 — 내용보다 작으면 블록 단위로 늘리고, 한 블록 이상 남으면 줄인다 (작은 타일만 그대로)
     for (const it of grid.children) { if (it.classList.contains('tile') || it.classList.contains('t11')) continue; const c = it.firstChild; if (!c || c.classList.contains('wgctl')) continue; it.classList.add('meas'); const hh = c.getBoundingClientRect().height; it.classList.remove('meas');
       if (!hh) continue; let n = Math.max(2, Math.ceil((hh + P.gap + 6) / (r2 + P.gap))); if (n % 2) n++; it.style.setProperty('--hr', n); } // v80.1: '맞춤'도 블록(정사각 한 칸 = 두 줄) 단위로 — 홀수 줄 빈칸이 안 생기고, 여유 6px로 아래가 잘리지 않게
-    requestAnimationFrame(() => { for (const it of grid.children) { const c = it.firstChild; if (c) it.classList.toggle('ovf', !it.classList.contains('hauto') && c.scrollHeight > c.clientHeight + 6); } }); };
-  if (typeof ResizeObserver !== 'undefined') { let tm = 0; const ro = new ResizeObserver(() => { if (!grid.isConnected) { ro.disconnect(); return; } clearTimeout(tm); tm = setTimeout(fit, 60); }); ro.observe(grid); for (const it of grid.children) if (it.classList.contains('hauto') && it.firstChild && it.firstChild.firstChild) ro.observe(it.firstChild.firstChild); } // v80.1: 안쪽 내용(이미지·로고가 늦게 뜨는 경우)이 바뀌어도 다시 맞춤
+    // v81.3: 맞춘 뒤에도 안쪽이 넘치면(측정과 실제 배치가 다를 때) 블록 단위로 더 늘린다
+    requestAnimationFrame(() => { for (const it of grid.children) { const c = it.firstChild; if (!c || it.classList.contains('tile') || it.classList.contains('t11') || c.classList.contains('wgctl')) continue;
+      for (let k = 0; k < 6 && c.scrollHeight > c.clientHeight + 2; k++) it.style.setProperty('--hr', (+it.style.getPropertyValue('--hr') || 4) + 2);
+      it.classList.toggle('ovf', c.scrollHeight > c.clientHeight + 2); } }); };
+  if (typeof ResizeObserver !== 'undefined') { let tm = 0; const ro = new ResizeObserver(() => { if (!grid.isConnected) { ro.disconnect(); return; } clearTimeout(tm); tm = setTimeout(fit, 60); }); ro.observe(grid); for (const it of grid.children) { const c = it.firstChild; if (c) for (const ch of c.children) ro.observe(ch); }
+    // v81.3: 같은 위젯 안 내용이 바뀌면(탭 전환·시즌 끝 화면·이미지 로딩) 다시 맞춘다
+    if (typeof MutationObserver !== 'undefined') { const mo = new MutationObserver(() => { if (!grid.isConnected) { mo.disconnect(); return; } clearTimeout(tm); tm = setTimeout(fit, 60); }); for (const it of grid.children) if (it.firstChild) mo.observe(it.firstChild, { childList: true, subtree: true, characterData: true }); } } // v80.1: 안쪽 내용(이미지·로고가 늦게 뜨는 경우)이 바뀌어도 다시 맞춤
   requestAnimationFrame(fit); setTimeout(fit, 400); setTimeout(fit, 1500);
   if (!G.__wgDevEv) { G.__wgDevEv = 1; let last = wDev(); G.addEventListener('resize', () => { const d = wDev(); if (d !== last) { last = d; if (U.st.tab === 'career' && U.stay) U.stay(); } }); }
 }

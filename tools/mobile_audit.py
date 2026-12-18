@@ -1,18 +1,20 @@
-# 모바일 폭 점검 (v81.2) — 저장된 게임이 있는 브라우저 프로필로 모든 탭·하위 탭·구단·설정 화면을 돌며
-# 화면 오른쪽 밖으로 나간 요소를 찾는다. 출력이 'errs []' 한 줄이면 통과.
-# 사용: W=390 PROF=<playwright 프로필> URL=http://localhost:8765/index.html python3 tools/mobile_audit.py  (ONLY=career,profile/fin 로 일부만)
+# 모바일 폭 점검 (v81.2~) — 저장된 게임이 있는 브라우저 프로필로 모든 탭·하위 탭·구단·설정 화면을 돌며
+# 화면 오른쪽 밖으로 나간 요소(박스·글자)와 페이지 전체 폭 넘침을 찾는다. 출력이 'errs []' 한 줄이면 통과.
+# 사용: W=390 PROF=<playwright 프로필> URL=http://localhost:8765/index.html python3 tools/mobile_audit.py
+#   ONLY=career,profile/fin 로 일부만 · SETUP=<js 파일> 로 점검 전 상태(스폰서·계약 조항 등)를 채울 수 있다
 import asyncio, sys, json, os
 from playwright.async_api import async_playwright
 AUD = r'''async () => {
-  const W = innerWidth, sleep = ms => new Promise(r => setTimeout(r, ms));
+  const W = document.documentElement.clientWidth, sleep = ms => new Promise(r => setTimeout(r, ms));
   const S = TCUI.S ? TCUI.S() : null;
   try { const L = TC.WCL.of(window.__S || TCUI.st.S || TCG.S || S); } catch (e) {}
   const path = el => { const a = []; for (let e = el; e && e !== document.body && a.length < 4; e = e.parentElement) a.unshift(e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '')); return a.join('>'); };
   const clipOk = el => { if (el.closest('svg') || el.closest('.wm')) return true; for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowX)) { const r = e.getBoundingClientRect(); if (r.right <= W + 1) return true; } } return false; };
   const scan = () => { const bad = new Map(); const root = document.body;
     for (const el of root.querySelectorAll('*')) { const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue; if (getComputedStyle(el).position === 'fixed') continue;
+      { const cs = getComputedStyle(el); if (cs.overflowX === 'visible' && el.scrollWidth > el.clientWidth + 2 && el.clientWidth && r.left + el.scrollWidth > W + 2 && !clipOk(el) && !el.querySelector('*')) { const p = 'TXT ' + path(el); if (!bad.has(p)) bad.set(p, Math.round(r.left + el.scrollWidth - W) + ' ' + (el.innerText || '').trim().slice(0, 30)); } }
       if (r.right > W + 2 && r.left < W) { if (clipOk(el)) continue; const p = path(el); if (!bad.has(p)) bad.set(p, Math.round(r.right - W) + ' ' + (el.innerText || '').trim().slice(0, 30).replace(/\n/g, ' ')); } }
-    return [...bad.entries()].slice(0, 6); };
+    const de = document.documentElement; if (de.scrollWidth > W + 1 || innerWidth > W + 1) bad.set('DOC', 'scrollW ' + de.scrollWidth + ' innerW ' + innerWidth + ' clientW ' + W); return [...bad.entries()].slice(0, 6); };
   const TABSEL = '.seg>button,.pftabs button,.etabs button,.ctabs button,.mtabs button,.stabs button,.wcptabs button,.tabs>button';
   const visit = async (name, go) => { go(); await sleep(600); let b = scan(); if (b.length) window.__out[name] = b;
     const n = document.querySelectorAll(TABSEL).length;
@@ -23,7 +25,7 @@ AUD = r'''async () => {
   for (const k of ['pf', 'fin', 'agent', 'inj', 'rel', 'grow', 'story', 'log']) await visit('profile/' + k, () => { TCUI.st.wcpt = k; TCUI.setTab('profile'); });
   return out; }
 '''
-SETUP = '() => 0'
+SETUP = open(os.environ['SETUP']).read() if os.environ.get('SETUP') else '() => 0'
 W = int(os.environ.get('W', '390'))
 async def main():
   async with async_playwright() as p:

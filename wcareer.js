@@ -444,7 +444,7 @@ WC.onMatch = function (S, m) {
       else if (dd > Q.until) { S.wc.req.cond = null; WC.note(S, `출전 시간 조건 미달 (평점 ${Q.need.toFixed(1)} 이상 ${Q.got}/${Q.n}번)`, -1); if (C.TX && C.TX.inbox) C.TX.inbox(S, { k: 'req', t: `출전 시간 조건을 채우지 못했습니다 (${Q.got}/${Q.n}).` }); } } } }
   // 약속받은 역할 확인 (리그 10경기 뒤 한 번)
   const P = S.wc.promise;
-  if (P && !P.chk && P.club === S.car.club && !nt && !youth) { const lgm = S.ss.matches.filter(x => x.comp === 'league' && x.why !== '부상'); if (lgm.length >= 10) { P.chk = 1; const stt = lgm.slice(-10).filter(x => x.start).length; if (stt < (P.role === 'key' ? 7 : 5)) W.q.push({ id: 'promise', force: 1 }); else WC.note(S, '약속받은 역할대로 뛰고 있다', 1); } }
+  if (P && !P.chk && P.club === S.car.club && !nt && !youth) { const pd = P.d != null ? P.d : S.wc.moved && S.wc.moved.club === P.club ? S.wc.moved.d : 0, lgm = S.ss.matches.filter(x => x.comp === 'league' && x.why !== '부상' && x.club === S.car.club && x.d >= pd); /* v81.3: 입단 뒤 새 구단 리그 경기만 */ if (lgm.length >= 10) { P.chk = 1; const stt = lgm.slice(-10).filter(x => x.start).length; if (stt < (P.role === 'key' ? 7 : 5)) W.q.push({ id: 'promise', force: 1 }); else WC.note(S, '약속받은 역할대로 뛰고 있다', 1); } }
   // v78: 경기마다 팀 내 역할·몸값을 지금 활약으로 다시 본다
   if (!nt && !youth && C.PV) { try { C.PV.roleTick(S); if (C.curValueLive) S.value = C.curValueLive(S); } catch (e) { console.error(e); } }
   // 관계는 시간이 지나면 조금씩 무뎌진다
@@ -867,9 +867,11 @@ function joinTerms(S, o) {
   S.wc.star = q >= 1.25 ? 1 : 0;
   if (q >= 1.25) { S.wc.rb = (S.wc.rb || 0) + .6; mgrV(S, .05); WC.note(S, '높은 주급으로 입단 — 기대가 크다', 0); }
   else if (q <= .75) { S.wc.rb = (S.wc.rb || 0) - .6; WC.note(S, '낮은 주급으로 입단 — 스쿼드 자원으로 보는 시선', 0); }
-  S.wc.promise = o.promise ? { club: S.car.club, role: o.promise, y: S.w.year, chk: 0 } : null;
+  const d0 = S.w.cal ? S.w.cal.d : 0, RKo = ROLES; // v81.3: 약속·역할 보장은 입단한 날부터, 새 구단 경기만으로 본다 (전 소속팀 기록·대기 중이던 사건은 넘어오지 않는다)
+  S.wc.promise = o.promise ? { club: S.car.club, role: o.promise, y: S.w.year, chk: 0, d: d0 } : null;
+  if (S.wc.q) S.wc.q = S.wc.q.filter(x => !['promise', 'bench'].includes(x.id) && (!x.club || x.club === S.car.club));
   // v81: 입단 때 합의한 역할은 최소 6개월 보장 (그 사이 활약이 나빠도 역할을 낮추지 않는다. 더 잘하면 올라갈 수는 있다)
-  const rl = o.role || o.promise; if (rl) S.wc.roleLock = { club: S.car.club, role: rl, until: (S.w.cal ? S.w.cal.d : 0) + 183 };
+  const rl = [o.role, o.promise].filter(Boolean).sort((a, b) => RKo.indexOf(b) - RKo.indexOf(a))[0]; if (rl) { S.wc.roleLock = { club: S.car.club, role: rl, until: d0 + 183 }; if (S.ss && S.ss.club === S.car.club && RKo.indexOf(S.ss.role) >= 0 && RKo.indexOf(S.ss.role) < RKo.indexOf(rl)) S.ss.role = rl; }
 }
 WC.joinTerms = joinTerms;
 // 약속받은 역할과 실제 출전이 다르면 (리그 10경기쯤) 한 번 문제가 된다

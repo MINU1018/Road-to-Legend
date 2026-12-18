@@ -20,7 +20,7 @@ PF.form = function (S, n, upTo) {
   const today = upTo != null ? upTo : S.w.cal ? S.w.cal.d : 1e9;
   const club = ss.matches.filter(m => !['nt', 'ntY', 'youth'].includes(m.comp) && m.d <= today && (m.club == null || m.club === ss.club) && m.why !== '부상'); // v80.1: 부상으로 빠진 경기는 선발·출전 시간 계산에서 뺀다
   // v81: 이번 시즌 경기가 모자라면 지난 시즌 마지막 경기들로 채운다 (시즌 경계에서 활약 평가가 끊기지 않게)
-  const want = n || 12; if (club.length < want && S.wc && S.wc.prevTail && upTo == null) { const pt = S.wc.prevTail.filter(m => m.why !== '부상'); club.unshift(...pt.slice(-(want - club.length))); }
+  const want = n || 12; if (club.length < want && S.wc && S.wc.prevTail && upTo == null) { const pt = S.wc.prevTail.filter(m => m.why !== '부상' && m.club === ss.club); /* v81.3: 다른 구단에서 뛴 경기는 채우지 않는다 */ club.unshift(...pt.slice(-(want - club.length))); }
   const L = club.slice(-(n || 12)); let a = 0, w = 0, k = 1, st = 0, mins = 0, apps = 0;
   for (let i = L.length - 1; i >= 0; i--) { const m = L[i]; if (m.start) st++; if (m.played) { apps++; mins += m.min || 0; }
     if (PRO(m)) { const q = clamp((m.min || 0) / 90, .3, 1) * k; a += PF.rel(m) * q; w += q; } k *= .93; }
@@ -83,6 +83,10 @@ PF.ratingEq = function (S, last) {
 const RK = ['reserve', 'backup', 'rotation', 'starter', 'key'];
 PF.roleTick = function (S) {
   const ss = S.ss; if (!ss || !S.wc || !ss.role || ss.role === 'youth' || S.car.status === 'youth' || ss.club !== S.car.club) return;
+  // v81.3: 입단 때 합의한 역할 — 보장 기록이 없는 예전 세이브도 이번 이적 기준으로 되살리고, 이미 내려가 있으면 되돌린다
+  { const P = S.car.prom, mv = S.wc.moved, d0 = S.w.cal ? S.w.cal.d : 0, L0 = S.wc.roleLock;
+    if (P && P.club === S.car.club && mv && mv.club === S.car.club && !mv.later && d0 - mv.d < 183 && (!L0 || L0.club !== S.car.club)) S.wc.roleLock = { club: S.car.club, role: P.role, until: mv.d + 183 };
+    const L = S.wc.roleLock; if (L && L.club === S.car.club && d0 < L.until && RK.indexOf(ss.role) >= 0 && RK.indexOf(ss.role) < RK.indexOf(L.role)) { const from = ss.role; ss.role = L.role; ss.roleD = d0; if (C.WC && C.WC.note) C.WC.note(S, `팀 내 역할: ${C.ROLELABEL[from]} → ${C.ROLELABEL[L.role]} (입단 때 합의한 역할)`, 1); } }
   const f = PF.form(S, 8); if (f.games < 5) return;
   const cur = RK.indexOf(ss.role); if (cur < 0) return;
   let tgt = f.start >= .75 ? 3 : f.start >= .5 ? 2 : f.start >= .25 ? 1 : 0;

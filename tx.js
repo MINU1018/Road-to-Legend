@@ -491,7 +491,7 @@ GM.midMove = function (S, o) {
   else { car.parent = null; car.status = 'first'; car.contract = w.year + o.years - 1; car.wage = o.wage; S.feeLog = (S.feeLog || []).concat({ y: w.year, from: car.club, to: o.club, fee: o.fee }); }
   C.materialize(w, w.clubs[o.club]);
   car.club = o.club; car.years = 0; car.joined = w.year; car.trust = { key: 62, starter: 56, rotation: 50, backup: 45, reserve: 42 }[o.role] || 50;
-  car.prom = ['key', 'starter', 'rotation'].includes(o.role) ? { club: o.club, role: o.role, n: 0, y: w.year } : null;
+  { const RK = ['reserve', 'backup', 'rotation', 'starter', 'key'], pr = RK.indexOf(o.promise) > RK.indexOf(o.role) ? o.promise : o.role; car.prom = ['key', 'starter', 'rotation'].includes(pr) ? { club: o.club, role: pr, n: 0, y: w.year } : null; } // v81.3: 협상에서 약속받은 역할이 더 높으면 그 역할
   ss.xs = null; ss.cu = 0; ss.keep = 0; ss.chance = 0;
   S.clubsJoined.push({ club: o.club, y: w.year, type: o.type, fee: o.fee || 0, winter: true, d: today(S) });
   const lg = C.leagueOf(S);
