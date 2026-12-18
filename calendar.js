@@ -187,7 +187,7 @@ async function lgRound(S, LS, d, hooks) {
   // 스플릿: 정규 라운드가 끝난 시점 순위로 대진
   if (LS.ri >= LS.nreg && LS.nsplit && !LS.splitDone) {
     LS.splitDone = 1;
-    const sr = C.splitRounds(C.sortTable(LS.tb).map(r => r.id), C.lgFormat(lg));
+    const ord = C.sortTable(LS.tb).map(r => r.id), sr = C.splitRounds(ord, C.lgFormat(lg)); LS.top = ord.slice(0, C.lgFormat(lg).split[0]).map(id => cx(w, id)); // v81.6: 상위 그룹(챔피언십 라운드) 구단
     LS.R = LS.R.slice(0, LS.nreg).concat(sr.map(ms => ms.map(([a, b]) => [cx(w, a), cx(w, b)])));
   }
   const ms = LS.R[LS.ri] || [], me = meClub(S), rb = raceBoost(LS);
@@ -1476,7 +1476,7 @@ C.calUpcoming = function (S, from, days) {
 // 하루 경기 목록 (화면용): 그날 치른 리그·컵·대륙·국제 경기
 // v69: 리그 라운드 표시 — '12라운드 / 38' · 마지막은 '최종 라운드 (38R)' · 스플릿·플레이오프는 따로
 C.rdOf = (w, lid, i) => { const LS = w && w.cal && w.cal.lg[lid]; return LS ? C.rdLabel(LS, i) : `${i + 1}라운드`; }; // v69: 리그 id로
-C.rdLabel = (LS, i) => { const n = LS.nreg || LS.dates.length; if (i >= n) return `${LS.nsplit ? '스플릿' : '플레이오프'} ${i - n + 1}라운드`; return i + 1 === n ? `최종 라운드 (${n}R)` : `${i + 1}라운드 / ${n}`; };
+C.rdLabel = (LS, i) => { const n = LS.nreg || LS.dates.length; if (i >= n) return LS.nsplit ? `스플릿 라운드 ${i - n + 1} / ${LS.dates.length - n}` : `플레이오프 ${i - n + 1}라운드`; return i + 1 === n ? (LS.nsplit ? `정규 라운드 최종 (${n}R)` : `최종 라운드 (${n}R)`) : `${i + 1}라운드 / ${n}`; }; // v81.6: 스플릿 리그는 정규 라운드 끝을 '최종'이라 부르지 않는다
 C.calDayMatches = function (S, d) {
   const w = S.w, out = []; if (!w.cal) return out;
   for (const id in w.cal.lg) { const LS = w.cal.lg[id], h = w.cal.h[LS.k]; if (!h || !h.d) continue; for (let i = h.d.length - 1; i >= 0 && h.d[i] >= d; i--) if (h.d[i] === d) { const [a, b, ga, gb] = h.s[i].split('.'); out.push({ k: 'L', comp: id, a: C.cidOf(w, C.MD.u62(a)), b: C.cidOf(w, C.MD.u62(b)), ga: +ga, gb: +gb, ref: { mk: 'L', lg: id, sl: LS.label, i }, stage: C.rdLabel(LS, h.r[i] || 0) }); } }

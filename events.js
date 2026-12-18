@@ -741,7 +741,7 @@ function genOffers(S, win) {
       if (!(C.TX && C.TX.geo)) { if (ln === p.nat) x *= 1.7; if (C.leagueOf(S) && ln === C.leagueOf(S).nation) x *= 1.4; }
       if (age >= 31 && ['SAU', 'USA', 'QAT', 'CHN'].includes(ln)) x *= 2.6;
       if (age >= 33 && w.lg[c.lg].tier >= 2) x *= 1.5;
-      if (age <= 21 && c.str >= 80 && pe.est >= 84 && rating >= 7) x *= 1.5;
+      if (age <= 21 && c.str >= 80 && pe.est >= 84 && rating >= 7.3) x *= 1.5;
       if (c.str >= 82) x *= clamp((rating - 6.95) * 1.6, .15, 1.3); // 빅클럽은 실적을 본다
       x *= Math.exp(N(0, .5));
       if (['IND', 'AUS', 'CHN', 'IRL'].includes(ln) && age < 29) x *= .35;

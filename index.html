@@ -2906,6 +2906,10 @@ body.hasbn > .side.drawer{padding-bottom:calc(76px + env(safe-area-inset-bottom,
   html,body{overflow-x:hidden}
   main.mainc{overflow-x:clip}
 }
+/* v81.6: 포지션 미니 피치 — 칩을 작게, 피치를 조금 넓게 (자리 칩이 서로 붙지 않게) */
+.pfpos{grid-template-columns:minmax(0,1fr) 104px}
+.pfpm{font-size:9px;line-height:1.35;padding:0 4px;letter-spacing:-.02em}
+.pfpm.main{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--gold) 25%,transparent)}
 /* v81.4: 화면 배율(설정)은 html zoom으로 적용되므로 폭에 vw 단위를 쓰지 않는다 — 사파리는 zoom 안에서 100vw를 줄이지 않아 오른쪽이 비었다 */
 </style>
 

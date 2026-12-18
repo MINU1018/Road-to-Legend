@@ -209,7 +209,7 @@ GM.winterMove = function (S, i) {
   ss.club = o.club; ss.lgId = lg ? lg.id : null; ss.tables = {}; if (lg && w.cal.lg[lg.id]) ss.tables[lg.id] = w.cal.lg[lg.id].tb;
   ss.alive = {}; ss.noCont = true; ss.noCup = true; ss.lgDone = null;
   ss.winter = { from: prevClub, to: o.club, type: o.type };
-  C.updateRole(S);
+  C.updateRole(S, true);
   S.phase = 'h2';
 };
 

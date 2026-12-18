@@ -86,7 +86,7 @@ PF.roleTick = function (S) {
   // v81.3: 입단 때 합의한 역할 — 보장 기록이 없는 예전 세이브도 이번 이적 기준으로 되살리고, 이미 내려가 있으면 되돌린다
   { const P = S.car.prom, mv = S.wc.moved, d0 = S.w.cal ? S.w.cal.d : 0, L0 = S.wc.roleLock;
     if (P && P.club === S.car.club && mv && mv.club === S.car.club && !mv.later && d0 - mv.d < 183 && (!L0 || L0.club !== S.car.club)) S.wc.roleLock = { club: S.car.club, role: P.role, until: mv.d + 183 };
-    const L = S.wc.roleLock; if (L && L.club === S.car.club && d0 < L.until && RK.indexOf(ss.role) >= 0 && RK.indexOf(ss.role) < RK.indexOf(L.role)) { const from = ss.role; ss.role = L.role; ss.roleD = d0; if (C.WC && C.WC.note) C.WC.note(S, `팀 내 역할: ${C.ROLELABEL[from]} → ${C.ROLELABEL[L.role]} (입단 때 합의한 역할)`, 1); } }
+    const L = S.wc.roleLock; if (L && L.club === S.car.club && d0 < L.until && RK.indexOf(ss.role) >= 0 && RK.indexOf(ss.role) < RK.indexOf(L.role)) { const from = ss.role; ss.role = L.role; ss._roleK = ss.role; ss.roleD = d0; if (C.WC && C.WC.note) C.WC.note(S, `팀 내 역할: ${C.ROLELABEL[from]} → ${C.ROLELABEL[L.role]} (입단 때 합의한 역할)`, 1); } }
   const f = PF.form(S, 8); if (f.games < 5) return;
   const cur = RK.indexOf(ss.role); if (cur < 0) return;
   let tgt = f.start >= .75 ? 3 : f.start >= .5 ? 2 : f.start >= .25 ? 1 : 0;
@@ -94,7 +94,7 @@ PF.roleTick = function (S) {
   let nw = cur; if (tgt > cur) nw = tgt; else if (tgt < cur - 1 && f.games >= 8 && f.rel < .05) nw = cur - 1; // 내려갈 때는 한 칸씩, 활약이 괜찮으면 그대로
   { const L = S.wc.roleLock, d0 = S.w.cal ? S.w.cal.d : 0; if (L && L.club === S.car.club && d0 < L.until) { const li = RK.indexOf(L.role); if (li >= 0 && nw < li) nw = Math.max(nw, Math.min(cur, li)); } } // v81: 합의한 역할 6개월 보장
   if (nw === cur) return;
-  const from = ss.role; ss.role = RK[nw]; ss.roleD = S.w.cal ? S.w.cal.d : 0;
+  const from = ss.role; ss.role = RK[nw]; ss._roleK = ss.role; ss.roleD = S.w.cal ? S.w.cal.d : 0;
   if (C.WC && C.WC.note) C.WC.note(S, `팀 내 역할: ${C.ROLELABEL[from]} → ${C.ROLELABEL[ss.role]} (최근 ${f.games}경기 선발 ${Math.round(f.start * f.games)}번)`, nw > cur ? 1 : -1);
   if (nw > cur && C.news) C.news(S, `${S.p.name}, ${C.ROLELABEL[ss.role]}(으)로 자리 잡다`, 'mile', false);
   // 위상이 올라가면 시즌 중에도 재계약 (넉 달 안에 서명했으면 생략)

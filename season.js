@@ -354,14 +354,14 @@ function setupSeason(S) {
   setupNational(S, ss);
   ss.ufx.sort((a, b) => a.d - b.d);
   // 출전 확률 계산용 역할
-  updateRole(S);
+  updateRole(S, true); // 새 시즌: 서열로 다시 정한다
   ss.penTaker = isPenTaker(S); ss.fkTaker = isFkTaker(S);
   ss.momentsLeft = momentQuota(S);
   return ss;
 }
 C.setupSeason = setupSeason;
 function momentQuota(S) { const r = S.ss.role; const m = { off: 0, low: .5, normal: 1, high: 1.8 }[C.cfg.moments]; const base = S.car.status === 'youth' ? 1 : ({ key: 2, starter: 2, rotation: 1, backup: 1, reserve: 0 })[r] || 1; return m === 0 ? 0 : Math.max(m >= 1 ? base : 0, Math.round(base * (m == null ? 1 : m))); }
-function updateRole(S) {
+function updateRole(S, fresh) {
   const ss = S.ss;
   if (S.car.status === 'youth') {
     const sr = squadRole(S, S.car.club);
@@ -374,11 +374,20 @@ function updateRole(S) {
     if (ss.breakout) ss.fteam = clamp(ss.fteam * 2.6 + .12, 0, .8);
     if (S.wc && S.p.age <= 15) { ss.fteam = 0; ss.breakout = false; } // 월드 커리어 아카데미(14·15세): 1군 기회 없음
   } else {
-    const sr = squadRole(S, S.car.club); ss.role = sr.role; ss.sr = sr;
+    const before = ss.role, sr = squadRole(S, S.car.club); ss.role = sr.role; ss.sr = sr;
     // 약속받은 역할이 살아 있으면 그 역할 (입단 직후 서열이 낮게 나와도)
     const P = S.car.prom; if (P && P.club === S.car.club && !P.off && (P.n || 0) < 34 && (!P.lb || P.lb === ss.label || (P.n || 0) < 8) && (RKI[P.role] || 0) > (RKI[ss.role] || 0)) ss.role = P.role;
     // v55: 데려온 첫 시즌은 최소 '백업' (사 와 놓고 아예 안 쓰는 일 없게). 그 뒤 기대에 못 미치면 스쿼드 외로
     if (ss.role === 'reserve' && S.car.status !== 'loan' && (S.car.years || 0) === 0 && S.car.joined != null) { ss.role = 'backup'; ss.newGrace = 1; }
+    // v81.6: 시즌 중(사건 선택·후반기 시작 등)에는 역할이 한꺼번에 뒤집히지 않는다 — 한 번에 한 칸씩, 최근 선발로 잘 뛰고 있으면 내리지 않는다
+    const prev = ss._roleK || before, ci = RKX.indexOf(prev), ti = RKX.indexOf(ss.role);
+    if (!fresh && prev && ci >= 0 && ti >= 0 && ti !== ci && ss.club === S.car.club) {
+      let nw = ti > ci ? ci + 1 : ci - 1;
+      if (ti < ci && C.PV && C.PV.form) { const f = C.PV.form(S, 8); if (f.games >= 4 && f.start >= .5 && f.rel >= -.05) nw = ci; }
+      const L = S.wc && S.wc.roleLock, d0 = S.w.cal ? S.w.cal.d : 0; if (L && L.club === S.car.club && d0 < L.until && nw < RKX.indexOf(L.role)) nw = Math.max(nw, Math.min(ci, RKX.indexOf(L.role)));
+      ss.role = RKX[nw];
+    }
+    ss._roleK = ss.role;
   }
 }
 C.updateRole = updateRole;
@@ -516,7 +525,10 @@ function userFixtures(S) {
   const me = ss.club, mi = C.cix(w, me), out = [];
   const inWin = d => d >= ss.start && d < ss.end;
   const LS = ss.lgId && w.cal.lg[ss.lgId];
-  if (LS) LS.dates.forEach((d, i) => { if (!inWin(d)) return; const m = (LS.R[i] || []).find(x => x[0] === mi || x[1] === mi); if (m || i >= LS.nreg) out.push({ d, k: 'L', done: i < LS.ri, opp: m ? C.cidOf(w, m[0] === mi ? m[1] : m[0]) : null, home: m ? m[0] === mi : null, rd: i + 1, nR: LS.nreg || LS.dates.length, po: i >= (LS.nreg || 1e9) ? 1 : 0 }); }); // v69: 라운드
+  if (LS && LS.splitDone && !LS.top && LS.R[LS.nreg]) try { // v81.6: 예전 저장 — 스플릿 첫 라운드 대진에서 내 그룹을 찾고, 선두 구단이 있으면 상위 그룹
+    const G = new Set([mi]); for (let k = LS.nreg; k < LS.R.length; k++) for (const [a, b] of LS.R[k]) if (G.has(a) || G.has(b)) { G.add(a); G.add(b); }
+    const lead = C.cix(w, C.sortTable(LS.tb)[0].id); LS.top = G.has(lead) ? [...G] : (LS.tb ? C.sortTable(LS.tb).slice(0, C.lgFormat(w.lg[LS.id]).split[0]).map(r => C.cix(w, r.id)) : []); } catch (e) { /* */ }
+  if (LS) LS.dates.forEach((d, i) => { if (!inWin(d)) return; const m = (LS.R[i] || []).find(x => x[0] === mi || x[1] === mi); if (m || i >= LS.nreg) out.push({ d, k: 'L', done: i < LS.ri, opp: m ? C.cidOf(w, m[0] === mi ? m[1] : m[0]) : null, home: m ? m[0] === mi : null, rd: i + 1, nR: LS.nreg || LS.dates.length, po: i >= (LS.nreg || 1e9) ? 1 : 0, ns: LS.nsplit ? LS.dates.length - (LS.nreg || 0) : 0, grp: LS.top ? (LS.top.includes(mi) ? 1 : 2) : 0 }); }); // v69: 라운드
   for (const k of [ss.cupKey, ss.lcupKey]) { const st = k && w.cal.cup[k]; if (!st) continue; const kk = st.kind === 'cup' ? 'C' : 'LC'; const e = C.cupEntry(st, me); st.dates.forEach((d, i) => { if (!inWin(d) || i < Math.max(0, e)) return; if (i >= st.ri && !ss.alive[kk]) return; out.push({ d, k: kk, done: i < st.ri, stage: st.rounds[i].n }); }); }
   for (const k in w.cal.cont) { const cs = w.cal.cont[k]; if (!cs.teams.includes(me) || ss.noCont) continue; cs.dates.forEach((d, i) => { if (!inWin(d)) return; if (i < cs.phaseN) { { const pr = (cs.md[i] || []).find(p => p[0] === me || p[1] === me); if (pr) out.push({ d, k: 'E', done: i < cs.di, comp: cs.k, stage: `리그 페이즈 ${i + 1}/${cs.phaseN}차전`, md: i + 1, nMd: cs.phaseN, opp: pr[0] === me ? pr[1] : pr[0], home: pr[0] === me }); } } else if (!cs.userOut) { const km = cs.kmap && cs.kmap[i - cs.phaseN], rd = km && cs.rounds && cs.rounds[km[0]]; out.push({ d, k: 'E', done: i < cs.di, comp: cs.k, stage: rd ? rd[2] + (rd[1] ? (km[1] ? ' 2차전' : ' 1차전') : '') : '토너먼트' }); } }); } // v69: 대륙 대회 단계
   const yOK = resOK(S);
@@ -571,16 +583,28 @@ C.proForm = proForm;
 //  · 이적할 때 약속받은 역할, 감독이 약속한 기회는 실제로 지킨다 (부진하면 약속도 끝난다)
 const RKI = { reserve: 0, backup: 1, rotation: 2, starter: 3, key: 4 };
 function moOf(S) { return clamp(((S.ss && S.ss.mo) || [0, 0])[1], -5, 5); }
+// v81.6: 직전 구단 경기 활약 — 나와 경쟁자 모두 같은 식: (그 경기 평점 − 7.05) × 1.2 (선발 1배 · 교체 0.6배), −0.8 ~ +2. 잘한 다음 경기는 다시 쓰고 싶어진다
+function lastHot(S) {
+  const ss = S.ss, D = S.w.cal && S.w.cal.h && S.w.cal.h.D; if (!ss || !D || !C.MD || !C.MD.decode) return null;
+  let m = null; for (let i = ss.matches.length - 1; i >= 0; i--) { const x = ss.matches[i]; if (['youth', 'nt', 'ntY'].includes(x.comp)) continue; if (x.club != null && x.club !== ss.club) break; if (x.mx && x.mx.l) { m = x; break; } }
+  if (!m) return null; if (ss._hotK === m && ss._hot) return ss._hot;
+  const out = new Map();
+  try { const d = C.MD.decode({ P: D.P }, [0, 0, 0, 0, 0, m.mx.e, m.mx.l]), side = d.ln && d.ln[m.mx.s] || [];
+    for (const x of side) if (x && x.rt && (x.off - x.on) >= 10) out.set(String(x.id), clamp((x.rt - 7.05) * 1.2, -.8, 2) * (x.start ? 1 : .6)); } catch (e) { return null; }
+  try { Object.defineProperty(ss, '_hot', { value: out, writable: true, enumerable: false, configurable: true }); Object.defineProperty(ss, '_hotK', { value: m, writable: true, enumerable: false, configurable: true }); } catch (e) { /* */ }
+  return out;
+}
+C.lastHot = lastHot;
 function standing(S, kind) {
-  const ss = S.ss, p = S.p, w = S.w, c = w.clubs[ss.club], MD = C.MD;
+  const ss = S.ss, p = S.p, w = S.w, c = w.clubs[ss.club], MD = C.MD, HOT = kind === 'Y' ? null : lastHot(S);
   const prev = MD && MD.prevXI ? MD.prevXI(w, c.id) : null, SU = w.susp || {};
   const nz = () => N(0, .35), car = S.car;
-  const base = moOf(S) * .75 + (car.trust - 50) * .05 + (car.formAdj || 0) * .6 * Math.min(1, (ss.recent || []).length / 4) + (car.bias || 0) * .5 + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) + (ss.xs === 'S' ? 1.7 : ss.xs === 'R' ? 1 : 0);
+  const base = moOf(S) * .75 + (car.trust - 50) * .05 + (car.formAdj || 0) * .6 * Math.min(1, (ss.recent || []).length / 4) + (car.bias || 0) * .5 + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) + (ss.xs === 'S' ? 1.7 : ss.xs === 'R' ? 1 : 0) + (HOT ? HOT.get('ME') || 0 : 0) + clamp(ss.resF || 0, -.5, 1.8);
   let best = null;
   for (const q of C.posCands(S)) {
     const slot = C.SLOT[q], n = C.SLOTN[slot] || 1; let riv;
     if (c.lite || !c.sq) riv = C.liteRivals(c, slot, w.year).map(v => v + nz());
-    else riv = c.sq.filter(e => C.SLOT[e[1]] === slot && !e[14] && !SU[String(e[0])]).map(e => { const id = String(e[0]); return e[2] + (MD ? MD.moOf(w, id) * .75 + MD.prefOf(c.id, id, w.year) + (prev ? (prev.get(id) || 0) * 1.7 : 0) : 0) + nz(); });
+    else riv = c.sq.filter(e => C.SLOT[e[1]] === slot && !e[14] && !SU[String(e[0])]).map(e => { const id = String(e[0]); return e[2] + (MD ? MD.moOf(w, id) * .75 + MD.prefOf(c.id, id, w.year) + (prev ? (prev.get(id) || 0) * 1.7 : 0) : 0) + (HOT ? HOT.get(id) || 0 : 0) + nz(); });
     riv.sort((a, b) => b - a);
     const me = C.effAt(p, q) + C.posBias(S, q) + base + nz(), rank = riv.filter(v => v > me).length;
     const sc = (n - rank) * 10 + (me - (riv[n - 1] != null ? riv[n - 1] : me - 3)) * .3 + (q === p.pos ? .6 : 0);
@@ -636,7 +660,7 @@ function selection(S, kind, imp) {
     if (!(ss.cu > 0)) {
       const yb = ss.yth.n >= 4 ? clamp((ss.yth.avg - 7.15) * 1.5, -.6, 1.6) : 0;
       const pb2 = pro.apps >= 2 ? clamp((pro.avg - 6.9) * 1.2, -.5, 1.2) : 0;
-      const f = clamp(ss.fteam * (1 + yb + pb2) + (pro.apps >= 4 ? .12 : 0) + (pro.apps >= 3 && pro.avg >= 7 ? .15 : 0), 0, .92);
+      const f = clamp(ss.fteam * (1 + yb + pb2) + (pro.apps >= 4 ? .12 : 0) + (pro.apps >= 3 && pro.avg >= 7.3 ? .15 : 0), 0, .92);
       const pc = clamp(f * .3 * (cup ? 1.9 : 1) + (rank < n + bs ? .25 : 0), 0, .6);
       if (R() >= pc) return null;
       ss.cu = ss.breakout ? rint(6, 11) : rint(3, 7); ss.cuN = (ss.cuN || 0) + 1;
@@ -644,7 +668,7 @@ function selection(S, kind, imp) {
     ss.cu--;
     if (rank < n) return START();
     if (cupLow && R() < (ss.breakout ? .55 : .35)) return START(true);
-    return BENCH(clamp(.22 + ss.fteam * .5 + (ss.breakout ? .15 : 0) + (pro.avg >= 7 && pro.apps >= 2 ? .1 : 0), .15, .62));
+    return BENCH(clamp(.22 + ss.fteam * .5 + (ss.breakout ? .15 : 0) + (pro.avg >= 7.3 && pro.apps >= 2 ? .1 : 0), .15, .62));
   }
   // 1군: 약속받은 역할
   const P = promAlive(S);
@@ -675,6 +699,9 @@ C.selection = selection;
 // 경기 뒤: 선발 관성·명단 유지·흐름·유망주 성장 보너스
 function afterSel(S, rec, sel, o) {
   const ss = S.ss, p = S.p, pro1 = !['youth', 'nt', 'ntY'].includes(rec.comp) && o.kind !== 'Y';
+  // v81.6: 1군 선수가 리저브 경기에서 잘하면 1군 경쟁에 반영 (리저브 활약 점수, 1군 경기를 뛰면 서서히 사라진다)
+  if (o.kind === 'Y' && ss.role !== 'youth' && S.car.status !== 'youth' && rec.played && rec.rating) ss.resF = clamp((ss.resF || 0) * .8 + clamp((rec.rating - 7.05) * .5, -.3, .8), -.5, 1.8);
+  if (pro1 && rec.played) ss.resF = (ss.resF || 0) * .6;
   if (!pro1) return;
   if (o.kind === 'L' || o.kind === 'E') ss.xs = !sel ? 'O' : sel.start ? 'S' : 'B'; // 컵 로테이션은 리그 주전 구상을 바꾸지 않는다
   if (!rec.played) { ss.mo = ss.mo ? [ss.mo[0] * .97, ss.mo[1] * .97] : [0, 0]; return; }

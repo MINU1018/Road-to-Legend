@@ -500,7 +500,7 @@ GM.midMove = function (S, o) {
   ss.winter = { from: prevClub, to: o.club, type: o.type };
   if (o.type !== 'loan') TX.onJoin(S, o);
   if (C.WC && C.WC._afterMove) C.WC._afterMove(S, o);
-  C.updateRole(S);
+  C.updateRole(S, true);
   S.wc.moved = { d: today(S), club: o.club, y: w.year, type: o.type };
   if (C.cardIssue) C.cardIssue(S, o);
   news(S, o.type === 'loan' ? `${S.p.name}, ${cname(S, o.club)} 임대 이적` : `${S.p.name}, ${cname(S, o.club)} 이적 확정${o.fee ? ` (이적료 ${Math.round(o.fee / 1e5) / 10}백만)` : ''}`);
