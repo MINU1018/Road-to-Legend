@@ -59,7 +59,7 @@ function leagueLeaders(S, lgId, rows, me) {
     // 리그 평점 순위용: 주전급 선수 평점 추정 (사용자 평점 모델과 같은 기준)
     { const ppg0 = r.p ? r.pts / r.p : 1.4;
       sq.forEach((x, i) => { if (i >= 11) return; const apps = Math.round(r.p * C.rnd(.72, .97)); if (me && me.club === r.id && x.n === me.name) return;
-        const rt = clamp(6.62 + (x.ovr - 72) * .035 + (ppg0 - 1.4) * .18 + ((g[i] * .6 + a[i] * .4) / Math.max(1, apps)) * .7 + (fm[x.id] || 0) * .1 + N(0, .12), 5.9, 8.4);
+        const rt = clamp(6.92 + (x.ovr - 72) * .035 + (ppg0 - 1.4) * .18 + ((g[i] * .6 + a[i] * .4) / Math.max(1, apps)) * .7 + (fm[x.id] || 0) * .1 + N(0, .12), 6.2, 8.7);
         best.push([x.n, r.id, +rt.toFixed(2), x.pos, x.id || '', x.age || 0, apps]); }); }
     // 선수 시즌 기록 보관: 한 번 기록되기 시작한 선수는 이후 매 시즌 계속 기록 (부진·벤치 시즌 포함)
     if (!c.lite && c.sq) {
@@ -80,7 +80,7 @@ function leagueLeaders(S, lgId, rows, me) {
         const i = rk[e[0]];
         const share = i <= 10 ? C.rnd(.7, .97) : i <= 15 ? C.rnd(.25, .6) : i <= 19 ? C.rnd(.05, .3) : C.rnd(0, .12);
         const apps = Math.round(r.p * share);
-        const rt = apps ? clamp(6.62 + (o - 72) * .035 + (ppg - 1.4) * .18 + (gg * .6 + aa * .4) / apps * .7 + (fm[id] || 0) * .1 + N(0, .12) - (i > 15 ? .15 : 0), 5.8, 8.4) : 0;
+        const rt = apps ? clamp(6.92 + (o - 72) * .035 + (ppg - 1.4) * .18 + (gg * .6 + aa * .4) / apps * .7 + (fm[id] || 0) * .1 + N(0, .12) - (i > 15 ? .15 : 0), 6.1, 8.7) : 0;
         C.psDirty = true;
         const Pp = w.ps[id] = w.ps[id] || { n: nm, nat: e[5], pos: e[1], h: '' };
         if (Array.isArray(Pp.h)) Pp.h = Pp.h.map(x => x.join(',')).join(';') + (Pp.h.length ? ';' : '');
@@ -520,7 +520,7 @@ function hofEval(S, pid, P) {
   for (const k in (w.hist.nt || {})) for (const x of w.hist.nt[k]) { const yv = parseInt(x.y, 10); if (x.c === P.nat && yv >= y0 && yv <= y1 + 1 && H.some(r => (r[0] < 1000 ? r[0] + 2000 : r[0]) >= yv - 1)) tr.push({ y: yv, n: (TDEF[k] && TDEF[k].name) || k, kind: k === 'WC' ? 'wc' : 'nt', nat: P.nat }); }
   const pre = PRE[foldN(P.n)] || null;
   const cnt = k => tr.filter(t => t.kind === k).length;
-  let score = apps / 25 + g / 10 + a / 18 + Math.max(0, rt - 6.7) * apps / 12 + Math.max(0, peak - 83) * 3.5
+  let score = apps / 25 + g / 10 + a / 18 + Math.max(0, rt - 7.0) * apps / 12 + Math.max(0, peak - 83) * 3.5
     + aw.bd.length * 25 + aw.bd3.length * 7 + aw.gb.length * 4 + aw.gs.length * 5 + aw.xi * 3
     + cnt('lg') * 3 + cnt('cup') * 1.2 + cnt('ucl') * 7 + cnt('cont') * 2.5 + cnt('wc') * 12 + cnt('nt') * 5;
   if (pre) score += pre[0] * 25 + pre[1] * 7 + pre[2] * 12 + pre[3] * 5 + 30;
@@ -542,7 +542,7 @@ function hofKnown(w, r, P) {
   if (r.g >= 250) out.push(`통산 ${r.g}골`); else if (r.a >= 150) out.push(`통산 ${r.a}도움`);
   if (P.pos === 'GK' && r.apps >= 400) out.push(`골키퍼로 ${r.apps}경기`);
   if (r.aw.gs.length >= 2) out.push(`유러피언 골든슈 ${r.aw.gs.length}회`);
-  if (!out.length) out.push(r.rt >= 7.2 ? `평균 평점 ${r.rt.toFixed(2)}의 꾸준함` : `${r.apps}경기 ${r.g}골`);
+  if (!out.length) out.push(r.rt >= 7.5 ? `평균 평점 ${r.rt.toFixed(2)}의 꾸준함` : `${r.apps}경기 ${r.g}골`);
   return out.slice(0, 3);
 }
 C.hofEval = hofEval;

@@ -467,7 +467,6 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
     const u0 = R(), days = u0 < .7 ? 3 + Math.floor(R() * 12) : u0 < .95 ? 15 + Math.floor(R() * 26) : 41 + Math.floor(R() * 80); // 경기 중 부상은 대부분 짧다 e[14] = CX.d + days; e[17] = days; if (C.injType) e[23] = C.injType(days, R());
     if (C.wn && C.wn.injury && e[2] >= 82) try { C.wn.injury(CX.S || null, e, c, days, CX.d); } catch (er) { /* 뉴스는 선택 */ } }
   ev.sort((a, b) => a[1] - b[1]);
-  const GAM_ = { ST: .1, W: .07, AM: .07, CM: .03, DM: .015, FB: .015, CB: .01, GK: 0 }; // v80.1: 골·도움 무게를 내 선수와 같게 올린 만큼 평균은 그대로
   // 평점 (경기 결과·골·도움·실점·카드 반영). 내 선수는 실제 경기 평점 사용
   // 평점 기준은 이 경기에 나온 두 팀 선발 평균 OVR (리그 수준에 맞춘 상대 평가: 하부 리그도 평균 평점이 1부와 비슷)
   const xiAll = P[0].concat(P[1]).filter(x => x.start && x.id !== 'ME');
@@ -480,16 +479,11 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
       const cn = ev.filter(e => e[2] === 1 - s && 'gpo'.includes(e[0]) && e[1] >= x.on && e[1] <= (x.off >= 90 ? 120 : x.off)).length;
       x.cn = cn;
       x.cs = cn === 0 && conc === 0 && mm >= 60 ? 1 : 0;
-      if (x.id === 'ME') { x.rt = +(u.rec.rating || 6.5).toFixed(1); continue; }
+      if (x.id === 'ME') { x.rt = +(u.rec.rating || 6.8).toFixed(1); continue; }
       const role = C.ROLE[x.pos], f = clamp(mm / 90, 0, 1);
-      const csB = x.cs ? ({ GK: .45, CB: .32, FB: .26, DM: .16, CM: .06 }[role] || 0) : 0;
-      const concP = cn * ({ GK: .13, CB: .085, FB: .07, DM: .04, CM: .02 }[role] || 0);
       const nz = N(0, .3); x.nz = nz;
-      // 평점 기준은 흐름을 뺀 실력(ovr0): 흐름은 골·도움 같은 결과로만 평점에 드러난다
-      let r = 6.6 + (ROLEB[role] || 0) + ((x.ovr0 != null ? x.ovr0 : x.ovr) - ref) * .033 + res * .22 * (x.start ? 1 : Math.max(.35, f)) + x.g * (['ST', 'W', 'AM'].includes(role) ? .82 : 1.05) + x.a * .62 + (x.g + x.a >= 2 ? .1 : 0) - (GAM_[role] || 0) + csB - concP - x.y * .15 - x.r * 1.2 - (x.pkf || 0) * .35 + nz;
-      // 짧게 뛴 교체 선수: 실수(카드)가 없으면 6점대 초중반에 모인다 (골·도움 몫은 줄이지 않는다 — 내 선수 평점과 같은 기준)
-      if (!x.start) { const ga = x.g * (['ST', 'W', 'AM'].includes(role) ? .82 : 1.05) + x.a * .62; r = 6.5 + (r - ga - 6.5) * (.45 + .25 * f) + ga * .85; if (!x.y && !x.r && !cn) r = Math.max(r, 6.1); }
-      x.rt = Math.round(clamp(r, 4.5, 10) * 10) / 10;
+      // v81.5: 내 선수와 같은 식(C.rateCore). 실력 기준은 흐름을 뺀 실력(ovr0) — 흐름은 골·도움 같은 결과로만 평점에 드러난다. 경기력 항목 = 흔들림(평균 0·표준편차 0.3)
+      x.rt = C.rateCore({ role, dev: (x.ovr0 != null ? x.ovr0 : x.ovr) - ref, res, start: x.start, f, g: x.g, a: x.a, y: x.y, red: x.r, pkf: x.pkf || 0, cs: x.cs, cn, perf: nz });
     }
   }
   // 경기 최우수 선수(MOM): 평점 최고 → 공격 포인트 → 이긴 팀 → 선발 순 (화면에서도 같은 규칙으로 다시 고른다)

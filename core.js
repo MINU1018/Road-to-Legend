@@ -240,7 +240,7 @@ function seasonGrowth(p, ctx) {
   const gap = h.pot - o0;
   const gk = p.pos === 'GK';
   const af = ageFactor(age, h.peak, gk);
-  const play = clamp(.55 + .55 * clamp(ctx.minShare * 1.35, 0, 1) + ((ctx.rating || 6.6) - 6.8) * .22, .4, 1.15);
+  const play = clamp(.55 + .55 * clamp(ctx.minShare * 1.35, 0, 1) + ((ctx.rating || 6.9) - 7.1) * .22, .4, 1.15);
   const it = INTENSITY[ctx.intensity || 'normal'];
   const fac = .93 + clamp((ctx.clubLv || 65) - 60, -10, 28) / 240;
   const care = ctx.focus === 'care';
@@ -288,8 +288,8 @@ function seasonGrowth(p, ctx) {
   if (ctx.minShare != null) {
     const youthBoost = age <= 21 ? 1.25 : age <= 25 ? 1 : .55;
     // 기대 평점(자기 능력치·팀 수준 기준) 대비 활약으로 판단 → 잘나가는 선수도 계속 폭주하지 않고, 부진한 선수도 회복 여지가 있다
-    const expR = 6.72 + clamp(o0 - (ctx.clubLv || 70), -15, 15) * .03; // 팀 내 위치 대비 기대 평점
-    drift = (clamp(((ctx.rating || 6.6) - expR) * 2.4, -1.8, 2.2) + clamp((ctx.minShare - .4) * 1.6, -.7, 1)) * youthBoost + N(0, 1.1) - .3;
+    const expR = 7.02 + clamp(o0 - (ctx.clubLv || 70), -15, 15) * .03; // 팀 내 위치 대비 기대 평점
+    drift = (clamp(((ctx.rating || 6.9) - expR) * 2.4, -1.8, 2.2) + clamp((ctx.minShare - .4) * 1.6, -.7, 1)) * youthBoost + N(0, 1.1) - .3;
     if (!h.cap && h.pot - o0 > 14) drift -= (h.pot - o0 - 14) * .25; // (예전 저장) 성장 한계가 지나치게 앞서가지 않도록
 
     if (ctx.intensity === 'hard') drift += .35; if (ctx.intensity === 'light') drift -= .25;
@@ -312,7 +312,7 @@ function marketValue(p, ctx) {
   if (a <= 23) { const pe = (ctx && ctx.potEst) || o; v *= 1 + clamp(pe - o, 0, 25) * .045; }
   if (ctx) {
     v *= LGMULT[ctx.nation] || .55;
-    if (ctx.rating) v *= clamp(1 + (ctx.rating - 6.9) * .45, .65, 1.6);
+    if (ctx.rating) v *= clamp(1 + (ctx.rating - 7.2) * .45, .65, 1.6);
     if (ctx.minShare != null) v *= clamp(.75 + ctx.minShare * .4, .75, 1.15);
     if (ctx.contractYrs != null && ctx.contractYrs <= 1 && a >= 22) v *= .8;
   }
@@ -329,7 +329,7 @@ const AGEF = [[16, 1.3], [18, 1.4], [20, 1.5], [22, 1.45], [24, 1.33], [25, 1.27
 const ageF = a => { if (a <= AGEF[0][0]) return AGEF[0][1]; for (let i = 1; i < AGEF.length; i++) if (a <= AGEF[i][0]) { const [x0, y0] = AGEF[i - 1], [x1, y1] = AGEF[i]; return y0 + (y1 - y0) * (a - x0) / (x1 - x0); } return AGEF[AGEF.length - 1][1]; };
 C.ageF = ageF;
 // 활약 계수: 평점·출전 비중 (활약하는 30대는 값이 잘 안 떨어진다). perf = { rt: 평균 평점, apps: 경기 수, of: 시즌 경기 수 기준 }
-const perfF = (perf, age) => { if (!perf || !perf.rt || !perf.apps) return 1; const sh = clamp(perf.apps / (perf.of || 30), 0, 1.1), w = clamp(perf.apps / 8, 0, 1); return 1 + w * (clamp((perf.rt - 6.85) * .42, -.22, .4) * (age >= 28 ? 1.15 : 1) + (sh - .5) * .16); };
+const perfF = (perf, age) => { if (!perf || !perf.rt || !perf.apps) return 1; const sh = clamp(perf.apps / (perf.of || 30), 0, 1.1), w = clamp(perf.apps / 8, 0, 1); return 1 + w * (clamp((perf.rt - 7.15) * .42, -.22, .4) * (age >= 28 ? 1.15 : 1) + (sh - .5) * .16); };
 C.perfF = perfF;
 // 조사: 받침 여부로 고른다 (한글이 아닌 이름은 받침 없는 쪽). C.jo('메시', '은', '는') → '메시는'
 C.jo = (t, withB, noB) => { const ch = String(t).trim().slice(-1), c = ch.charCodeAt(0); if (c >= 0xAC00 && c <= 0xD7A3) { const b = (c - 0xAC00) % 28; if (withB === '으로') return t + (b && b !== 8 ? '으로' : '로'); return t + (b ? withB : noB); } return t + (withB === '으로' ? '로' : noB); };

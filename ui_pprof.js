@@ -488,7 +488,7 @@ U.pfAbout = function (s, pid, e, c, P, blk) {
   const loans = mv.filter(m => m.k === 'loan').length;
   let tot = { a: 0, g: 0, as: 0 }; for (const sn of seasons) for (const it of sn.items) if (it.cat !== 'nt') { tot.a += it.apps || 0; tot.g += it.g || 0; tot.as += it.a || 0; }
   const lgS = seasons.filter(sn => !sn.live).map(sn => ({ sn, it: sn.items.find(it => it.cat === 'league' && it.apps >= 12) })).filter(x => x.it);
-  const best = lgS.slice().sort((p, q) => (ROLEK(pos) === 'GK' || ROLEK(pos) === 'CB' ? (q.it.rt - p.it.rt) : (q.it.g + q.it.a * .6 + (q.it.rt - 6.8) * 6) - (p.it.g + p.it.a * .6 + (p.it.rt - 6.8) * 6)))[0];
+  const best = lgS.slice().sort((p, q) => (ROLEK(pos) === 'GK' || ROLEK(pos) === 'CB' ? (q.it.rt - p.it.rt) : (q.it.g + q.it.a * .6 + (q.it.rt - 7.1) * 6) - (p.it.g + p.it.a * .6 + (p.it.rt - 7.1) * 6)))[0];
   const p2 = [];
   if (clubsU.length >= 2) p2.push(`${clubsU.length}개 구단을 거쳤고${loans ? ` 임대도 ${loans}번 다녀왔다` : ''}.`.replace('거쳤고.', '거쳤다.'));
   else if (clubsU.length === 1 && path.length && seasons.filter(sn => !sn.live).length >= 4) p2.push(`${club(clubsU[0])}에서만 뛰어 온 원클럽맨이다.`);
@@ -512,7 +512,7 @@ U.pfAbout = function (s, pid, e, c, P, blk) {
   if (p3.length) paras.push(p3.join(' '));
   // 4) 이번 시즌 · 대표팀
   const p4 = [];
-  if (blk && blk.A && blk.A.apps) { const A = blk.A, rt = A.rts / A.apps; p4.push(`${blk.sn.live ? '이번' : blk.sn.label} 시즌 ${blk.compName}에서는 ${A.apps}경기 ${A.g}골 ${A.a}도움, 평균 평점 ${rt.toFixed(2)}${rt >= 7.3 ? '로 팀에서 손꼽히는 활약을 하고 있다' : rt >= 6.9 ? '로 제 몫을 하고 있다' : rt < 6.5 ? '로 기대에 못 미치고 있다' : '를 기록 중이다'}.`); }
+  if (blk && blk.A && blk.A.apps) { const A = blk.A, rt = A.rts / A.apps; p4.push(`${blk.sn.live ? '이번' : blk.sn.label} 시즌 ${blk.compName}에서는 ${A.apps}경기 ${A.g}골 ${A.a}도움, 평균 평점 ${rt.toFixed(2)}${rt >= 7.6 ? '로 팀에서 손꼽히는 활약을 하고 있다' : rt >= 7.2 ? '로 제 몫을 하고 있다' : rt < 6.8 ? '로 기대에 못 미치고 있다' : '를 기록 중이다'}.`); }
   const nt = seasons.reduce((t, sn) => { for (const it of sn.items) if (it.cat === 'nt') { t[0] += it.apps; t[1] += it.g; } return t; }, [0, 0]);
   if (nt[0]) p4.push(`${C.natName(nat)} 대표팀에서는 국제 대회 본선 ${nt[0]}경기 ${nt[1]}골을 기록했다.`);
   if (p4.length) paras.push(p4.join(' '));

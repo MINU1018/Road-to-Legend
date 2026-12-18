@@ -82,7 +82,7 @@ function recentAvg(S) { const r = S.ss && S.ss.recent ? S.ss.recent.slice(-6) : 
 function interestTick(S) {
   const Lf = life(S), w = S.w, me = S.car.club, cur = w.clubs[me];
   if (!cur || S.car.status === 'youth' || S.phase === 'retired') { Lf.int = []; return; }
-  const pv = C.perceived ? [0, 1, 2, 3, 4].reduce(a => a + C.perceived(S), 0) / 5 : C.ovrOf(S.p), ra = recentAvg(S), form = ra == null ? 0 : clamp((ra - 6.85) * 1.6, -1.2, 1.6);
+  const pv = C.perceived ? [0, 1, 2, 3, 4].reduce(a => a + C.perceived(S), 0) / 5 : C.ovrOf(S.p), ra = recentAvg(S), form = ra == null ? 0 : clamp((ra - 7.15) * 1.6, -1.2, 1.6);
   const old = new Map((Lf.int || []).map(x => [x.c, x]));
   // 기존 관심은 활약에 따라 오르내린다
   const next = [];
@@ -244,7 +244,7 @@ L.month = function (S) {
   try { sponsorTick(S); } catch (e) { console.error(e); }
   const eC = O.charity ? C.WC.TIER[L.optLv(S, 'charity')].e : 0, eL = O.lux ? C.WC.TIER[L.optLv(S, 'lux')].e : 0; // v61: 등급 배수
   if (eC) { C.WC.fansV(S, .012 * eC); p.rep = clamp((p.rep || 0) + .08 * eC, 0, 100); }
-  if (eL) { p.rep = clamp((p.rep || 0) + .06 * eL, 0, 100); p.morale = clamp((p.morale || 60) + eL, 0, 100); if (ra != null && ra < 6.5) { C.WC.fansV(S, -.02 * eL); C.WC.mgrV(S, -.01 * eL); } }
+  if (eL) { p.rep = clamp((p.rep || 0) + .06 * eL, 0, 100); p.morale = clamp((p.morale || 60) + eL, 0, 100); if (ra != null && ra < 6.8) { C.WC.fansV(S, -.02 * eL); C.WC.mgrV(S, -.01 * eL); } }
   if (O.mental && p.morale < 48) p.morale = clamp(p.morale + 3, 0, 100);
 };
 // 성장 계산에 쓰는 보정 (wcareer.js growCore에서 읽는다)

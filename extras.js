@@ -86,7 +86,7 @@ X.makeGoals = function (S) {
     if (k === 'apps') { const target = force != null ? force : clamp(Math.round(E + Z[d] * Math.max(2.5, E * .22)), 3, L); return { d, dl, k, target, comp, label: `${compName} ${target}경기 출전` }; }
     if (k === 'rating') {
       const minApps = Math.max(5, Math.round(E * .4));
-      let base = prev && prev.rated >= 8 ? C.avgRating(prev) * .6 + (6.65 + lvl * .35) * .4 : 6.65 + lvl * .35;
+      let base = prev && prev.rated >= 8 ? C.avgRating(prev) * .6 + (6.95 + lvl * .35) * .4 : 6.95 + lvl * .35;
       const target = force != null ? force : +(base + Z[d] * .17 + (d === 'easy' ? -.05 : 0)).toFixed(2);
       return { d, dl, k, target, comp, minApps, label: `${compName} 평균 평점 ${target.toFixed(2)} 이상 (${minApps}경기 이상 출전)` };
     }

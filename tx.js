@@ -152,7 +152,7 @@ TX.saleCheck = function (S, d, tw) {
   const role = (S.ss && S.ss.role) || S.lastRole || 'rotation', ag = S.p.age, gap = C.potEstimate ? C.potEstimate(S.p).est - C.ovrOf(S.p) : 0;
   if (ag <= 21 && gap >= 4) return; if (TX.lockedIn(S)) return;
   const c = S.w.clubs[S.car.club], bw = C.WC.baseWage ? C.WC.baseWage(S, c) : S.car.wage, wr = bw ? (S.car.wage || 0) / bw : 1;
-  const r = (S.ss && S.ss.recent) || [], a = r.length ? r.reduce((x, y) => x + y, 0) / r.length : 6.6, ex = C.WC.expR ? C.WC.expR(S) : 6.8;
+  const r = (S.ss && S.ss.recent) || [], a = r.length ? r.reduce((x, y) => x + y, 0) / r.length : 6.9, ex = C.WC.expR ? C.WC.expR(S) : 7.1;
   const out = role === 'reserve' && ag >= 23, costly = ['rotation', 'backup', 'reserve'].includes(role) && wr >= 1.35 && a < ex + .2;
   if (!(out || costly) || R() > (out && costly ? .85 : .6)) return;
   W.sale = { k: tw.lbl, st: 'listed', d }; TX.talkQ(S, 'saleList', { why: costly ? '주급에 비해 출전 기회를 많이 줄 수 없다' : '내 구상에서 자리가 마땅치 않다' });
@@ -161,7 +161,7 @@ TX.saleCheck = function (S, d, tw) {
 TX.cutCheck = function (S, d) {
   const W = S.wc; if (S.car.status !== 'first' || !S.car.club || W.cutY === S.w.year || !C.NEG || !C.NEG.renewOffer) return;
   const role = (S.ss && S.ss.role) || 'rotation'; if (!['rotation', 'backup'].includes(role) || S.p.age >= 33) return;
-  const r = (S.ss && S.ss.recent) || []; if (r.length < 5) return; const a = r.reduce((x, y) => x + y, 0) / r.length, ex = C.WC.expR ? C.WC.expR(S) : 6.8;
+  const r = (S.ss && S.ss.recent) || []; if (r.length < 5) return; const a = r.reduce((x, y) => x + y, 0) / r.length, ex = C.WC.expR ? C.WC.expR(S) : 7.1;
   const c = S.w.clubs[S.car.club], bw = C.WC.baseWage ? C.WC.baseWage(S, c) : 0, wr = bw ? (S.car.wage || 0) / bw : 1;
   if (wr < 1.3 || a < ex - .45 || a > ex + .3 || TX.yearsLeft(S) > 3 || TX.lockedIn(S)) return;
   if (T0(S).deals.some(o => o.type === 'renew' && !o.done && !o.dead)) return;
@@ -355,11 +355,11 @@ TX.day = function (S, d) {
   for (const o of X.deals) if (!o.done && !o.dead && o.type !== 'renew' && o.cs && o.cs.st === 'ok' && !o.neg && !o.hj && !o.hijack && R() < .015) { o.hj = 1; const c0 = S.w.clubs[o.club]; const cand = Object.values(S.w.clubs).filter(c => c.lg && c.id !== o.club && c.id !== S.car.club && c0 && Math.abs(c.str - c0.str) < 3 && !X.deals.some(x => x.club === c.id && !x.dead)); if (cand.length) { const wt = z => TX.geo(S, z, 'transfer'); let tot = 0; for (const z of cand) tot += wt(z); let q = R() * tot, c = cand[0]; for (const z of cand) { q -= wt(z); if (q <= 0) { c = z; break; } } /* v71: 가로채기도 같은 지리 가중치 */ const nd = mk(S, c.id, { fee: o.fee, hijack: o.club }); if (nd) { nd.wage = Math.round(o.wage * rnd(1.02, 1.12) / 100) * 100; out.push(`${c.name}이(가) ${cname(S, o.club)}의 거래를 가로채려 비슷한 조건으로 제의했습니다`); } } }
   // 새 제의
   const live = X.deals.filter(o => !o.done && !o.dead && o.type !== 'renew').length; if (live >= 6) return out;
-  const r = (S.ss.recent || []), rt = r.length ? r.reduce((a, b) => a + b, 0) / r.length : 6.7, ag = C.WC.agA ? C.WC.agA(S, 'net') : 0;
+  const r = (S.ss.recent || []), rt = r.length ? r.reduce((a, b) => a + b, 0) / r.length : 7.0, ag = C.WC.agA ? C.WC.agA(S, 'net') : 0;
   const days = tw ? Math.max(10, tw.d1 - tw.d0) : 180;
   const hasAg = C.WC.agOf && C.WC.agOf(S) ? 1 : 0; // v58: 에이전트가 있으면 제의가 더 자주 (에이전트 능력 '인맥'만큼 더)
-  let lam = (tw ? (tw.kind === 'winter' ? .9 : 2.2) : .8) * (1 + clamp((rt - 6.8) * .9, -.6, 1.4)) * (1 + hasAg * .35 + ag * .12) * (S.p.age >= 31 ? .6 : 1) * (S.flags.transferReq ? 1.6 : 1) * (TX.onSale(S) ? (S.wc.sale.st === 'acc' ? 2.4 : 1.6) : 1);
-  if (pre && !tw) lam = 1.2 * (1 + clamp((rt - 6.8) * .9, -.6, 1.4));
+  let lam = (tw ? (tw.kind === 'winter' ? .9 : 2.2) : .8) * (1 + clamp((rt - 7.1) * .9, -.6, 1.4)) * (1 + hasAg * .35 + ag * .12) * (S.p.age >= 31 ? .6 : 1) * (S.flags.transferReq ? 1.6 : 1) * (TX.onSale(S) ? (S.wc.sale.st === 'acc' ? 2.4 : 1.6) : 1);
+  if (pre && !tw) lam = 1.2 * (1 + clamp((rt - 7.1) * .9, -.6, 1.4));
   const IV = TX.invest(S); if (IV.gap > 4) lam *= 1 + Math.min(1.1, (IV.gap - 4) * .09); // v71: 잠재력 높은 유망주는 문의가 더 잦다
   const late = tw && d >= tw.d1 - 4; if (late) lam *= 2.4; // 마감일 효과: 막판까지 기다리던 구단이 들어온다
   // v71: 임대 제의 (23세 이하 · 지금 구단이 임대를 허락하는 역할) — 이적시장마다 2~4건 정도
@@ -369,7 +369,7 @@ TX.day = function (S, d) {
       if (nL < 4 && R() < lw / days) { const c = TX.pickLoan(S, new Set(X.deals.filter(o => !o.dead).map(o => o.club))); const o = c ? TX.loanOffer(S, c) : null; if (o) out.push(`${c.name}(${(S.w.lg[c.lg] || {}).name || ''})에서 임대 제의가 왔습니다`); } } }
   if (R() < lam / days && !(C.NEG && C.NEG.regLeft && C.NEG.regLeft(S) <= 0 && !pre)) { const o = pre && (!tw || R() < .5) ? mkPre(S) : mkOffer(S, late); if (o) out.push(o.bo ? `${cname(S, o.club)}이(가) 바이아웃 금액을 지불하겠다고 제의했습니다` : o.pre ? `${cname(S, o.club)}이(가) 사전 계약(자유 이적)을 제안했습니다` : (o.late ? `마감 직전 — ${cname(S, o.club)}에서 이적 제의가 왔습니다` : `${cname(S, o.club)}에서 이적 제의가 왔습니다`)); }
   // 바이아웃: 활약이 좋고 바이아웃이 가치에 가까우면 빅클럽이 그대로 지불하기도
-  if (tw && S.car.bo && rt >= 7.2 && TX.val(S) >= S.car.bo * .75 && !X.deals.some(o => o.bo && !o.dead) && R() < .02) { const big = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && c.str >= (S.w.clubs[S.car.club] || { str: 70 }).str + 3).sort((a, b) => b.str - a.str).slice(0, 8); if (big.length) { const c = big[Math.floor(R() * big.length)]; const o = mk(S, c.id, { fee: S.car.bo, bo: 1 }); if (o) out.push(`${c.name}이(가) 바이아웃 ${Math.round(S.car.bo / 1e5) / 10}백만을 지불하겠다고 제의했습니다`); } }
+  if (tw && S.car.bo && rt >= 7.5 && TX.val(S) >= S.car.bo * .75 && !X.deals.some(o => o.bo && !o.dead) && R() < .02) { const big = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && c.str >= (S.w.clubs[S.car.club] || { str: 70 }).str + 3).sort((a, b) => b.str - a.str).slice(0, 8); if (big.length) { const c = big[Math.floor(R() * big.length)]; const o = mk(S, c.id, { fee: S.car.bo, bo: 1 }); if (o) out.push(`${c.name}이(가) 바이아웃 ${Math.round(S.car.bo / 1e5) / 10}백만을 지불하겠다고 제의했습니다`); } }
   return out;
 };
 function mk(S, cid, x) {

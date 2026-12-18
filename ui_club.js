@@ -52,7 +52,7 @@ function resolve(s, it, st, res) { it.st = st; it.res = res; it.rd = today(s); n
 // 최근 폼·처지
 function situation(s) {
   const ss = s.ss, sel = (s.wc.sel || []).slice(-6), starts = sel.filter(x => x === 'S').length;
-  const rs = ss ? ss.matches.filter(m => m.played && m.rating).slice(-6) : [], rt = rs.length ? rs.reduce((a, m) => a + m.rating, 0) / rs.length : 6.6;
+  const rs = ss ? ss.matches.filter(m => m.played && m.rating).slice(-6) : [], rt = rs.length ? rs.reduce((a, m) => a + m.rating, 0) / rs.length : 6.9;
   const dp = depth(s), g = GRP(s.p.pos), L = dp ? dp[g].list.filter(x => x.id !== 'ME') : [], rival = L[0];
   return { role: ss ? ss.role : null, starts, n: sel.length, rt, rival, me: C.ovrOf(s.p) + (C.perfEdge ? C.perfEdge(s, clubOf(s)) : 0), mgr: mgrRel(s), trust: s.car.trust }; // v60: 활약도 OVR만큼 친다
 }
@@ -61,7 +61,7 @@ function doMins(s) {
   const x = situation(s), M = x.mgr;
   if (['key', 'starter'].includes(x.role) && x.starts >= 4) return ['cond', '"지금도 충분히 기회를 받고 있다. 이대로 계속 보여 줘라." (이미 주전급이라 따로 약속할 것이 없습니다 · 불이익 없음)'];
   const gap = x.rival ? (x.me - x.rival.ovr) / 3 : .5;
-  const p = clamp(sig(gap + (M ? M.v * 1.6 : 0) + (x.rt - 6.75) * 1.5 + (x.trust - 50) / 40 - .2 + HB(s)), .06, .9);
+  const p = clamp(sig(gap + (M ? M.v * 1.6 : 0) + (x.rt - 7.05) * 1.5 + (x.trust - 50) / 40 - .2 + HB(s)), .06, .9);
   if (R() < p) { s.ss.chance = Math.max(s.ss.chance || 0, 2 + (R() < .4 ? 1 : 0)); s.wc.rb = (s.wc.rb || 0) + .3; if (C.updateRole) C.updateRole(s); RQ(s).promise = { d: today(s), n: s.ss.chance, k: 'mins' }; return ['ok', `"알겠다. 다음 ${s.ss.chance}경기는 선발로 기회를 주겠다."`]; }
   if (R() < .5) { if (C.WC.mgrV) C.WC.mgrV(s, -.04); return ['no', `"${x.rival ? C.MD.nameOf(x.rival.id) + '이(가) 지금 더 낫다.' : '지금은 바꿀 생각이 없다.'} 훈련에서 증명해라."`]; }
   // v73: 조건부 = 실제 조건. 5주 안에 나온 경기(교체 포함)에서 평점 기준을 두 번 넘기면 선발 기회 — 경기마다 확인하고 결과를 알림으로
@@ -88,7 +88,7 @@ function doVent(s) {
   const q = RQ(s), d = today(s), x = situation(s);
   const g = q.grace.find(z => d - z.d <= 120);
   const pr = q.promise && q.promise.d >= d - 40 && x.starts < Math.min(2, q.promise.n) && s.ss && !(s.ss.chance > 0);
-  const benched = x.n >= 4 && x.starts <= 1 && x.rt >= 6.7;
+  const benched = x.n >= 4 && x.starts <= 1 && x.rt >= 7.0;
   if (g) { q.grace.splice(q.grace.indexOf(g), 1); if (R() < .5 && C.WC.mgrV) C.WC.mgrV(s, .03); return ['ok', `"보강 요청을 들어주지 못한 건 미안하게 생각한다." (보강 거절에 대한 불만 · 불이익 없음)`]; }
   if (pr) { q.promise = null; s.ss.chance = Math.max(s.ss.chance || 0, 2); return ['ok', '"약속을 지키지 못했다. 다음 두 경기는 꼭 선발이다." (정당한 불만 · 불이익 없음)']; }
   if (benched) { s.ss.chance = Math.max(s.ss.chance || 0, 1); return ['cond', '"평점이 좋은데 기회가 적었던 건 인정한다. 다음 경기에 기회를 주겠다." (불이익 없음)']; }

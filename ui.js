@@ -542,6 +542,7 @@ U.setTabQuiet = t => { tab = t; };
 
 // 예전 저장 파일 보정: 팀 색이 비어 있는 구단에 색을 채운다
 function repairSave(o) {
+  if (C.rsMigrate) try { if (C.rsMigrate(o)) console.log('평점 기준 옮김 (v81.5)'); } catch (e) { console.error(e); } // v81.5: 평점 +0.3 기준으로
   // v79: 의료팀 매달 투자 폐지 — 쓰던 저장은 끄고 부상 체질 보정을 되돌린다 (효과는 에이전트 '부상 예방'으로)
   if (o.wc && o.wc.sup && o.wc.sup.med) { o.wc.sup.med = 0; if (o.p && o.p.hid && o.p.hid.inj) o.p.hid.inj = Math.min(2.5, o.p.hid.inj / .85); if (C.WC && C.WC.note) C.WC.note(o, '개인 의료팀 계약 종료 — 부상 예방은 에이전트 \'부상 예방\' 업무로 옮겨졌다', 0); }
   if (o.w && C.faBackfill) { const n = C.faBackfill(o.w); if (n) console.log('무소속 선수 보충', n); } // v61: 실제 무소속 선수 (예전 저장)

@@ -19,7 +19,7 @@ GM.newGame = function (opt) {
   const ds = dsBegin(opt.ds);
   const w = C.buildWorld();
   const p = C.newPlayer(Object.assign({ year: w.year }, opt, { difficulty: dk }));
-  const S = { v: 1, diff: dk, w, p, car: { club: null, status: 'youth', contract: 0, wage: 0, trust: 50, years: 0, focus: 'balance', intensity: 'normal' }, hist: [], flags: {}, phase: 'academy', vh: [], trophies: [], awards: [], evLog: [], created: Date.now() };
+  const S = { v: 1, rsv: 2, diff: dk, w, p, car: { club: null, status: 'youth', contract: 0, wage: 0, trust: 50, years: 0, focus: 'balance', intensity: 'normal' }, hist: [], flags: {}, phase: 'academy', vh: [], trophies: [], awards: [], evLog: [], created: Date.now() };
   S.academies = academyOptions(S);
   C.calInit(S);
   return dsEnd(S, ds);
@@ -77,7 +77,7 @@ GM.newGameReal = function (idx, diff, dsk, num) {
   const youth = age < 18 && o < c.str - 12;
   const wage = youth ? 400 : C.wageFor(c, o, w.lg[c.lg].nation);
   p.money = youth ? 0 : Math.round(wage * 20);
-  const S = { v: 1, diff: dk, w, p, car: { club: c.id, status: youth ? 'youth' : 'first', contract: w.year + (youth ? 2 : rint(1, 4)), wage, trust: 55, years: 1, focus: 'balance', intensity: 'normal', joined: w.year - 1 },
+  const S = { v: 1, rsv: 2, diff: dk, w, p, car: { club: c.id, status: youth ? 'youth' : 'first', contract: w.year + (youth ? 2 : rint(1, 4)), wage, trust: 55, years: 1, focus: 'balance', intensity: 'normal', joined: w.year - 1 },
     hist: [], flags: { real: idx }, phase: 'training', vh: [], trophies: [], awards: [], evLog: [], created: Date.now(), clubsJoined: [{ club: c.id, y: w.year, type: youth ? 'youth' : 'pro' }] };
   if (loanPar && !youth) { S.car.status = 'loan'; S.car.parent = loanPar; S.car.loanUntil = w.year; }
   C.calInit(S);
@@ -255,7 +255,7 @@ GM.endSeason = function (S) {
   if (bdOk && ss.ballon.rank && ss.ballon.rank <= 10) C.news(S, `발롱도르 순위 ${ss.ballon.rank}위`, 'award', ss.ballon.rank <= 3);
   // 성장
   const o0 = C.ovrOf(p), effBefore = C.effOvr(p);
-  const g = C.seasonGrowth(p, { minShare: Math.max(ss.minShare, yShare * .55), rating: ss.total.rated >= 5 ? rating : ss.youthTot.rated >= 5 ? yRating - .25 : 6.6, focus: car.focus, intensity: car.intensity, clubLv: w.clubs[ss.club].str, ygb: ss.ygb || 0 });
+  const g = C.seasonGrowth(p, { minShare: Math.max(ss.minShare, yShare * .55), rating: ss.total.rated >= 5 ? rating : ss.youthTot.rated >= 5 ? yRating - .25 : 6.9, focus: car.focus, intensity: car.intensity, clubLv: w.clubs[ss.club].str, ygb: ss.ygb || 0 });
   // 일시 보정 감소
   p.mods = p.mods.filter(m => --m.seasons > 0);
   ss.growth = { before: g.before, after: { ...p.a }, o0, o1: C.ovrOf(p) };
@@ -264,7 +264,7 @@ GM.endSeason = function (S) {
   if (ss.total.rated >= 8 && ss.status !== 'youth') {
     // 기준: 최근 두 시즌 평균 평점 (기록이 없으면 OVR로 추정한 평점)
     const prev = S.hist.filter(x => x.status !== 'youth' && x.total && x.total.rated >= 8 && x.rating).slice(-2).map(x => x.rating);
-    const expR = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : 6.62 + (o0 - 72) * .035 + .15, d = rating - expR;
+    const expR = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : 6.92 + (o0 - 72) * .035 + .15, d = rating - expR;
     const lv = d >= .55 ? 2 : d >= .25 ? 1 : d <= -.55 ? -2 : d <= -.25 ? -1 : 0;
     if (lv) { p.mods.push({ ovr: lv, seasons: 1, why: lv > 0 ? '지난 시즌 활약 · 자신감' : '지난 시즌 부진 · 자신감 하락' }); C.news(S, lv > 0 ? `지난 시즌 활약으로 자신감 상승 (다음 시즌 컨디션 +${lv})` : `지난 시즌 부진으로 자신감 하락 (다음 시즌 컨디션 ${lv})`, 'info'); }
     car.trust = clamp(car.trust + clamp(d * 12, -8, 8), 0, 100);
@@ -281,7 +281,7 @@ GM.endSeason = function (S) {
   if (S.flags.superAgent) income = Math.round(income * .9);
   p.money += income; ss.income = income;
   p.morale = clamp(p.morale + (60 - p.morale) * .3, 0, 100);
-  { let dr = (rating - 6.8) * 4 + ss.trophies.length * 2 + ss.awards.length * 3 + (ss.status === 'youth' ? 0 : 1); if (dr < 0 && S.wc && C.WC && C.WC.agRepCut) dr *= C.WC.agRepCut(S); /* v73: 에이전트 명성 단계만큼 */ p.rep = clamp(p.rep + dr, 0, 100); } // v59: 에이전트 언론 대응
+  { let dr = (rating - 7.1) * 4 + ss.trophies.length * 2 + ss.awards.length * 3 + (ss.status === 'youth' ? 0 : 1); if (dr < 0 && S.wc && C.WC && C.WC.agRepCut) dr *= C.WC.agRepCut(S); /* v73: 에이전트 명성 단계만큼 */ p.rep = clamp(p.rep + dr, 0, 100); } // v59: 에이전트 언론 대응
   // 기록 저장
   const lg = ss.lgId ? w.lg[ss.lgId] : null;
   const stints = C.stintsOf ? C.stintsOf(S, ss) : null;
@@ -352,7 +352,7 @@ GM.freeYear = async function (S, onDay) {
   await C.calRun(S, S.w.cal.d + 365, null, onDay);
   S.freeYears = (S.freeYears || 0) + 1;
   if (C.ach) C.ach.fire(S, 'free');
-  const g = C.seasonGrowth(p, { minShare: 0, rating: 6.5, focus: S.car.focus, intensity: 'normal', clubLv: 55 });
+  const g = C.seasonGrowth(p, { minShare: 0, rating: 6.8, focus: S.car.focus, intensity: 'normal', clubLv: 55 });
   p.mods = p.mods.filter(m => --m.seasons > 0);
   S.hist.push({ y: S.w.year, label: `${S.w.year}/${String(S.w.year + 1).slice(2)}`, age: p.age, club: null, clubName: '무소속', short: 'FA', c1: '#555', c2: '#999', status: 'free', pos: p.pos, ovr0: g.o0, ovr1: C.ovrOf(p), total: C.blankStats(), agg: {}, nt: C.blankStats(), rating: 0, minShare: 0, trophies: [], awards: [], log: [], shots: [], moments: [], injuries: [] });
   if (S.ageY !== S.w.year) { p.age++; S.ageY = S.w.year; }
@@ -494,7 +494,7 @@ GM.newWorld = function (startLg, dsk) {
   C.psDirty = true; C.psGen = (C.psGen || 0) + 1;
   const ds = dsBegin(dsk);
   const w = C.buildWorld();
-  const S = { v: 1, mode: 'world', w, p: { name: '', nat: 'ENG', pos: 'ST', age: 0, a: {}, mods: [], hid: { inj: 1, lon: 1, pot: 0, peak: 27 }, traits: [], money: 0, rep: 0, morale: 60, weak: 1, skill: 1, num: 0 },
+  const S = { v: 1, rsv: 2, mode: 'world', w, p: { name: '', nat: 'ENG', pos: 'ST', age: 0, a: {}, mods: [], hid: { inj: 1, lon: 1, pot: 0, peak: 27 }, traits: [], money: 0, rep: 0, morale: 60, weak: 1, skill: 1, num: 0 },
     car: { club: null, status: 'none', trust: 50 }, hist: [], flags: {}, phase: 'world', vh: [], trophies: [], awards: [], evLog: [], ws: [], created: Date.now() };
   C.calInit(S);
   if (C.mgrSeed) C.mgrSeed(w);

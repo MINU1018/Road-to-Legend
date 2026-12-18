@@ -63,10 +63,10 @@ DEV.step = function (e, c, ag, gp, frac) {
   const age = (e[3] || 25) + frac; let o = e[2], pot = e[4] || o;
   const pk = DEV.peak(pid, e[1], e[10]);
   // 활약: 이번 시즌 기록이 쌓일수록 그쪽을, 시즌 초에는 지난 시즌 기록(e[11] 경기, e[12] 평점×100)을
-  const cur = ag.get(pid), lastA = e[11] == null ? 20 : e[11], lastR = e[12] ? e[12] / 100 : 6.6;
-  const ca = cur ? cur[0] : 0, cr = cur && ca ? cur[2] / ca : 6.6, cmin = cur ? cur[1] : 0;
+  const cur = ag.get(pid), lastA = e[11] == null ? 20 : e[11], lastR = e[12] ? e[12] / 100 : 6.9;
+  const ca = cur ? cur[0] : 0, cr = cur && ca ? cur[2] / ca : 6.9, cmin = cur ? cur[1] : 0;
   const k = clamp(ca / 10, 0, 1);
-  const lastPerf = lastA >= 6 ? clamp(lastR - 6.65 - ageAdj(age), -.8, 1) : 0, curPerf = ca >= 3 ? clamp(cr - 6.65 - ageAdj(age), -.8, 1) : 0;
+  const lastPerf = lastA >= 6 ? clamp(lastR - 6.95 - ageAdj(age), -.8, 1) : 0, curPerf = ca >= 3 ? clamp(cr - 6.95 - ageAdj(age), -.8, 1) : 0;
   const perf = lastPerf * (1 - k) + curPerf * k;
   const lastPlay = clamp(lastA / 30, 0, 1.15), curPlay = gp > 2 ? clamp(cmin / (gp * 90), 0, 1.15) : lastPlay;
   const play = lastPlay * (1 - clamp(gp / 8, 0, 1)) + curPlay * clamp(gp / 8, 0, 1);

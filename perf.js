@@ -12,7 +12,7 @@ const { clamp } = C;
 const PF = C.PV = {};
 const PRO = m => m && m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp);
 // 그 경기 팀 평균 평점 (내 평점 제외). 경기 상세 통계와 맞춘 추정: 무승부 6.65 · 1골 차 승 6.98 · 패 6.40 ...
-PF.teamR = m => { if (m.tr) return m.tr; const gd = (m.gf || 0) - (m.ga || 0); return 6.65 + (gd > 0 ? .33 + .04 * (Math.min(gd, 4) - 1) : gd < 0 ? -.25 - .04 * (Math.min(-gd, 4) - 1) : 0); };
+PF.teamR = m => { if (m.tr) return m.tr; const gd = (m.gf || 0) - (m.ga || 0); return 6.95 + (gd > 0 ? .33 + .04 * (Math.min(gd, 4) - 1) : gd < 0 ? -.25 - .04 * (Math.min(-gd, 4) - 1) : 0); };
 PF.rel = m => m.rating - PF.teamR(m);
 // 최근 활약: n경기 (기본 12), 오래된 경기는 덜 친다, 표본이 적으면 0 쪽으로 당긴다
 PF.form = function (S, n, upTo) {
@@ -76,8 +76,8 @@ PF.monthly = function (S, d) {
 };
 // 지난 시즌 평점 대신 쓰는 '지금 활약의 평점 환산' — 팀 평균 대비 +0.6이면 7.4쯤으로 본다. 표본이 적으면 지난 시즌 쪽
 PF.ratingEq = function (S, last) {
-  const f = PF.form(S), cur = 6.8 + clamp(f.rel, -1, 1.4) * 1.1 + (f.start - .5) * .2, k = clamp((f.n - 2) / 8, 0, 1);
-  return last != null ? last * (1 - k) + cur * k : k > 0 ? cur : 6.75;
+  const f = PF.form(S), cur = 7.1 + clamp(f.rel, -1, 1.4) * 1.1 + (f.start - .5) * .2, k = clamp((f.n - 2) / 8, 0, 1);
+  return last != null ? last * (1 - k) + cur * k : k > 0 ? cur : 7.05;
 };
 // 경기 뒤: 팀 내 역할을 최근 출전·활약으로 다시 본다 (시즌 시작 때 정해진 역할에 묶이지 않게) + 올라가면 재계약 제의
 const RK = ['reserve', 'backup', 'rotation', 'starter', 'key'];

@@ -75,7 +75,7 @@ U.cardData = function (s, i) {
   const now = i === L.length - 1 && card.club === s.car.club, next = L[i + 1], st = stintStats(s, card, next), cl = s.w.clubs[card.club] || {};
   const ovr = now ? C.ovrOf(s.p) : card.ovr1 != null ? card.ovr1 : card.ovr, six = now ? six0(s.p) : card.six1 || card.six || six0(s.p).map(([k, v]) => [k, Math.round(v - (C.ovrOf(s.p) - ovr))]);
   // v59: 레전드 시즌은 내 활약이 뚜렷할 때만 — 발롱도르 3위 안, 올해의 팀·MVP·득점왕, 또는 리그·대륙 우승 + 그 구단에서 20경기 이상·평점 7.0 이상
-  const auto = (st.ballon && st.ballon <= 3) || st.aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) || (st.tro.some(x => ['league', 'cont'].includes(x.k)) && st.t.apps >= 20 && st.t.rating >= 6.95) ? 1 : 0;
+  const auto = (st.ballon && st.ballon <= 3) || st.aw.some(x => ['tots', 'mvp', 'boot'].includes(x.k)) || (st.tro.some(x => ['league', 'cont'].includes(x.k)) && st.t.apps >= 20 && st.t.rating >= 7.25) ? 1 : 0;
   const best = card.lg === 1 || card.lg === 0 ? card.lg : auto; // v79: 직접 고른 값이 있으면 그것 (card.lg: 1 레전드 · 0 일반 · 없음 자동)
   // v73: 날짜(년.월) 대신 시즌으로
   const D = { i, n: L.length, now, card, label: seasonL(card.y), age: now ? s.p.age : card.age1 || card.age, ovr, ovr0: card.ovr, pos: now ? s.p.pos : card.pos, club: card.club, clubName: cl.name || card.clubName, c1: cl.c1, c2: cl.c2, lgName: (s.w.lg[cl.lg] || {}).name || '',
@@ -412,8 +412,8 @@ function specials(s) {
     capp[x.cl] = (capp[x.cl] || 0) + 1; ta++; cgl[x.cl] = (cgl[x.cl] || 0) + (x.g || 0); const tg0 = tg; tg += x.g || 0;
     if (x.g > 0 && !deb) { deb = 1; push({ k: 'debut', t: '프로 데뷔골', v: `${clubNm(x.cl)} ${vs}`, d: x.d }, r); }
     if (x.g >= 3) push({ k: 'hat', t: x.g >= 4 ? `${x.g}골 경기` : '해트트릭', v: `${vs} · ${x.cn || ''}`, d: x.d }, r);
-    if (x.c === 'league' && x.r >= (newR(x) ? 7.8 : 8.7)) push({ k: 'totw', t: '이주의 팀', v: `${vs} · 평점 ${(+x.r).toFixed(1)}`, d: x.d }, r);
-    if (x.c !== 'league' && x.mo && x.r >= (newR(x) ? 7.6 : 8)) push({ k: 'motm', t: `${x.cn || '컵'} 경기 최우수`, v: `${vs}${x.s ? ' · ' + x.s : ''} · 평점 ${(+x.r).toFixed(1)}`, d: x.d }, r);
+    if (x.c === 'league' && x.r >= (newR(x) ? 8.1 : 8.7)) push({ k: 'totw', t: '이주의 팀', v: `${vs} · 평점 ${(+x.r).toFixed(1)}`, d: x.d }, r);
+    if (x.c !== 'league' && x.mo && x.r >= (newR(x) ? 7.9 : 8)) push({ k: 'motm', t: `${x.cn || '컵'} 경기 최우수`, v: `${vs}${x.s ? ' · ' + x.s : ''} · 평점 ${(+x.r).toFixed(1)}`, d: x.d }, r);
     if ([100, 200, 300].includes(capp[x.cl])) push({ k: 'cent', t: `${clubNm(x.cl)} ${capp[x.cl]}경기`, v: '한 구단 출전 기록', d: x.d }, r);
     if (cgl[x.cl] >= 100 && cgl[x.cl] - (x.g || 0) < 100) push({ k: 'cent', t: `${clubNm(x.cl)} 100골`, v: '한 구단 득점 기록', d: x.d }, r);
     for (const n of [100, 200, 300, 400, 500]) if (tg0 < n && tg >= n) push({ k: 'cent', t: `통산 ${n}골`, v: '프로 통산', d: x.d }, r);

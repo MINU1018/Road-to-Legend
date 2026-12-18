@@ -289,7 +289,7 @@ function ageSquad(c) {
     const apps = e[11] == null ? 20 : e[11];
     if (e[15]) { e[33] = [6, 2 + Math.floor(R() * 2), -1]; pot -= rnd(0, 2); e[15] = 0; }
     if (!C.DEV) { // devel.js가 없을 때만 예전 방식
-      const rt = e[12] ? e[12] / 100 : 6.6, play = clamp(apps / 28, 0, 1.15), perf = apps >= 6 ? clamp(rt - 6.65, -.8, 1) : 0;
+      const rt = e[12] ? e[12] / 100 : 6.9, play = clamp(apps / 28, 0, 1.15), perf = apps >= 6 ? clamp(rt - 6.95, -.8, 1) : 0;
       if (age <= 23 && pot > o) o += (pot - o) * rnd(.15, .32) * (.62 + .6 * play) + perf * 2.2 * play;
       else if (age >= 31) o -= Math.max(0, (age - 30 - lg * .5)) * rnd(.25, .75); }
     o = clamp(Math.round(o), 35, 95);
@@ -584,9 +584,9 @@ function scoutPass(w, winter, X) {
   const pool = [];
   for (const c of clubs) { if (c.lite || c.parent || isBig(c)) continue; const lv = lvOf(c);
     for (const e of c.sq) { if (e[7] || e[14] || (e[21] != null && stamp - e[21] <= 1)) continue; const o = e[2], age = e[3]; if (o < 77 || age > (o >= 86 ? 31 : 29) || age < 18) continue;
-      const pf = C.perfBlend ? C.perfBlend(w, e) : null, rt = pf ? pf.rt : 6.6;
+      const pf = C.perfBlend ? C.perfBlend(w, e) : null, rt = pf ? pf.rt : 6.9;
       let sc = 0; if (o > lv + 4) sc += Math.min(4, (o - lv - 4) * .7);                // 리그 상한을 넘는 선수
-      if (rt >= 7.0) sc += (rt - 6.9) * 6; const su = surpr.get(c.id) || 0; if (su >= 4 && rt >= 6.95) sc += 1.5 + su * .2; // 돌풍 팀 핵심
+      if (rt >= 7.3) sc += (rt - 7.2) * 6; const su = surpr.get(c.id) || 0; if (su >= 4 && rt >= 7.25) sc += 1.5 + su * .2; // 돌풍 팀 핵심
       if (age <= 23) sc += 1.2; pool.push({ e, c, o, age, rt, sc }); } }
   pool.sort((a, b) => b.o + b.sc - a.o - a.sc);
   const taken = new Set();

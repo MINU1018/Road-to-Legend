@@ -38,16 +38,16 @@ function matchFeed(S, m) {
     let t = null, s = 0;
     if (g >= 3) { t = pick([`${p.name} 해트트릭! ${cn}, ${vs} ${m.gf}-${m.ga}`, `${vs}을 지배한 ${p.name}, 혼자 ${g}골`]); s = 1; }
     else if (g === 2) { t = pick([`${p.name} 멀티골, ${cn} ${win ? '승리 견인' : '고군분투'}`, `${vs} ${p.name} 두 골`]); s = 1; }
-    else if (m.motm || r >= 7.9) { t = pick([`${vs} 최고의 선수는 ${p.name}`, `평점 ${r.toFixed(1)}, ${p.name}의 날`, `${p.name}, ${vs}에서 존재감 증명`]); s = 1; }
+    else if (m.motm || r >= 8.2) { t = pick([`${vs} 최고의 선수는 ${p.name}`, `평점 ${r.toFixed(1)}, ${p.name}의 날`, `${p.name}, ${vs}에서 존재감 증명`]); s = 1; }
     else if (g === 1 && big) { t = pick([`${p.name}, 큰 경기에서 한 방`, `${vs} ${p.name} 결정적인 골`]); s = 1; }
-    else if (r <= 5.8 && mins >= 25) { t = pick([`${p.name}, ${vs} 최악의 하루`, `${vs} 부진… ${p.name}에게 쏟아진 혹평`, `평점 ${r.toFixed(1)}, ${p.name} 고개 숙였다`]); s = -1; }
-    else if (big && loss && r < 6.4 && mins >= 25) { t = `${vs} 패배, ${p.name}도 침묵`; s = -1; }
+    else if (r <= 6.1 && mins >= 25) { t = pick([`${p.name}, ${vs} 최악의 하루`, `${vs} 부진… ${p.name}에게 쏟아진 혹평`, `평점 ${r.toFixed(1)}, ${p.name} 고개 숙였다`]); s = -1; }
+    else if (big && loss && r < 6.7 && mins >= 25) { t = `${vs} 패배, ${p.name}도 침묵`; s = -1; }
     else if (a >= 2) { t = `${p.name} 도움 ${a}개, ${vs} 조력자`; s = 1; }
     if (t) feed(S, 'media', t, s, null, s > 0 && (g >= 2 || big));
     // 팬 반응
     let f = null, fs = 0;
-    if (r >= 7.6) { f = pick(fanV > .35 ? ['역시 우리 에이스', '이 선수 없었으면 어쩔 뻔', '오늘도 클래스 증명', '응원가 더 크게!'] : ['오늘 좀 하네?', '이 정도면 주전 자격 충분', '앞으로도 이렇게만']); fs = 1; }
-    else if (r <= 6.1 && mins >= 25) { f = pick(fanV < -.2 ? ['또 이러네… 벤치로 보내라', '주급이 아깝다', '이제 인내심의 한계'] : ['오늘은 컨디션이 안 좋았나 봄', '다음 경기엔 보여 주겠지', '한 경기로 판단하긴 이르다']); fs = fanV < -.2 ? -1 : 0; }
+    if (r >= 7.9) { f = pick(fanV > .35 ? ['역시 우리 에이스', '이 선수 없었으면 어쩔 뻔', '오늘도 클래스 증명', '응원가 더 크게!'] : ['오늘 좀 하네?', '이 정도면 주전 자격 충분', '앞으로도 이렇게만']); fs = 1; }
+    else if (r <= 6.4 && mins >= 25) { f = pick(fanV < -.2 ? ['또 이러네… 벤치로 보내라', '주급이 아깝다', '이제 인내심의 한계'] : ['오늘은 컨디션이 안 좋았나 봄', '다음 경기엔 보여 주겠지', '한 경기로 판단하긴 이르다']); fs = fanV < -.2 ? -1 : 0; }
     else if (g > 0) { f = pick(['골 넣어 줘서 고맙다', '세리머니 멋졌다', '득점 감각 살아 있네']); fs = 1; }
     if (f && R() < .8) feed(S, 'fan', `"${f}"`, fs);
   } else if (!nt && big && !m.played && m.why === '명단 제외' && fanV > .15 && R() < .35) {
@@ -107,7 +107,7 @@ function rvEndSeason(S, rec) {
   R0.hist.push({ y: rec.label, me, rv: rv ? { apps: rv.apps, g: rv.g, a: rv.a, r: rv.r } : null, rc: now && now.c ? now.c.id : null, ro: now ? now.ovr : null, mo: rec.ovr1 });
   if (R0.hist.length > 20) R0.hist.shift();
   if (rv && me.apps >= 10) {
-    const ms = me.g * 1 + me.a * .6 + (me.r || 6.6) * 3, rs = rv.g + rv.a * .6 + (rv.r || 6.6) * 3, ahead = ms >= rs;
+    const ms = me.g * 1 + me.a * .6 + (me.r || 6.9) * 3, rs = rv.g + rv.a * .6 + (rv.r || 6.9) * 3, ahead = ms >= rs;
     C.news(S, `라이벌 결산: ${S.p.name} ${me.g}골 ${me.a}도움 · ${R0.n} ${rv.g}골 ${rv.a}도움`, 'info', false);
     feed(S, 'media', ahead ? `이번 시즌 승자는 ${S.p.name}, ${R0.n}보다 한발 앞섰다` : `${R0.n}, 이번 시즌은 ${S.p.name}보다 앞섰다`, ahead ? 1 : -1);
     if (!ahead) WC.lean(S, 'comp', .25);

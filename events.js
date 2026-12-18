@@ -62,7 +62,7 @@ const underperf = S => {
   const exp = lg.clubs.slice().sort((a, b) => S.w.clubs[b].str - S.w.clubs[a].str).indexOf(S.ss.club) + 1;
   return (pos - exp) + (pos > lg.clubs.length * .8 ? 3 : 0);
 };
-const avgR = S => { const ms = S.ss ? S.ss.matches.filter(m => m.played && m.rating) : []; return ms.length ? ms.reduce((a, m) => a + m.rating, 0) / ms.length : 6.8; };
+const avgR = S => { const ms = S.ss ? S.ss.matches.filter(m => m.played && m.rating) : []; return ms.length ? ms.reduce((a, m) => a + m.rating, 0) / ms.length : 7.1; };
 const eurK = v => C.fmtEUR(v);
 const posFocus = S => isGK(S) ? 'keeper' : ['CB', 'CDM'].includes(S.p.pos) ? 'defense' : S.p.pos === 'ST' ? 'shooting' : ['CM', 'CAM'].includes(S.p.pos) ? 'passing' : 'dribble';
 
@@ -109,7 +109,7 @@ const EVENTS = [
   { id: 'skillmv', when: ['pre'], cond: S => S.p.skill < 5 && ['W', 'AM', 'ST'].includes(C.ROLE[S.p.pos]), w: .7, build: S => ({ title: '개인기 연마', desc: '스트리트 풋볼 출신 코치가 화려한 개인기를 가르쳐 주겠다고 합니다.', icon: 'boot', opts: [
     { label: '배운다', desc: '고난도 기술 습득', out: [O(.45, '개인기 ★+1 · 드리블 +2', 1, { skill: 1, attrs: { dribbling: 2, agility: 1 } }), O(.4, '드리블 +1', 0, { attrs: { dribbling: 1 } }), O(.15, '발목 부상 (18일)', -1, { inj: 18 })] },
     { label: '실용적인 플레이', desc: '간결함이 무기', out: [O(1, '침착성 +2 · 신뢰 +2', 1, { attrs: { composure: 2 }, trust: 2 })] }] }) },
-  { id: 'slump', when: ['mid'], cond: S => S.ss && avgR(S) < 6.65 && S.ss.matches.filter(m => m.played).length >= 6, w: 3, build: S => ({ title: '슬럼프', desc: `최근 평균 평점 ${avgR(S).toFixed(2)}. 경기장에서 자신감이 사라졌습니다.`, icon: 'rain', opts: [
+  { id: 'slump', when: ['mid'], cond: S => S.ss && avgR(S) < 6.95 && S.ss.matches.filter(m => m.played).length >= 6, w: 3, build: S => ({ title: '슬럼프', desc: `최근 평균 평점 ${avgR(S).toFixed(2)}. 경기장에서 자신감이 사라졌습니다.`, icon: 'rain', opts: [
     { label: '멘탈 코치 상담', desc: `비용 ${eurK(15000)}`, out: [O(.75, '컨디션 +2 (1시즌)', 1, { form: 2, formWhy: '멘탈 회복', money: -15000 }), O(.25, '효과 미미', 0, { money: -15000 })] },
     { label: '그냥 버틴다', desc: '시간이 약', out: [O(.45, '자연 회복 · 침착성 +1', 1, { attrs: { composure: 1 } }), O(.55, '기량 저하 (1시즌 −2)', -1, { form: -2, formWhy: '슬럼프' })] },
     { label: '감독에게 휴식 요청', desc: '몇 경기 쉰다', out: [O(1, '신뢰 −5 · 사기 +10', 0, { trust: -5, morale: 10 })] }] }) },
@@ -123,7 +123,7 @@ const EVENTS = [
   { id: 'agent', when: ['pre'], cond: S => S.p.age >= 19 && S.p.rep >= 8 && !S.flags.superAgent, w: .7, build: S => ({ title: '슈퍼 에이전트', desc: '빅클럽 이적을 여럿 성사시킨 에이전트가 계약을 제안했습니다. 수수료가 비싸고 구단과 마찰이 잦은 사람입니다.', icon: 'brief', opts: [
     { label: '계약한다', desc: '수입의 10% 수수료', out: [O(1, '이적 제안 증가 · 신뢰 −4', 1, { flag: 'superAgent', rep: 2, trust: -4 })] },
     { label: '기존 에이전트 유지', desc: '의리를 지킨다', out: [O(1, '신뢰 +4 · 사기 +3', 0, { trust: 4, morale: 3 })] }] }) },
-  { id: 'raise', when: ['mid'], cond: S => first(S) && S.car.contract - S.ss.year >= 1 && avgR(S) >= 7.1, w: 1.3, build: S => ({ title: '연봉 재협상', desc: `좋은 활약(평균 평점 ${avgR(S).toFixed(2)})을 이어가는 중입니다. 연봉 인상을 요구할까요?`, icon: 'money', opts: [
+  { id: 'raise', when: ['mid'], cond: S => first(S) && S.car.contract - S.ss.year >= 1 && avgR(S) >= 7.4, w: 1.3, build: S => ({ title: '연봉 재협상', desc: `좋은 활약(평균 평점 ${avgR(S).toFixed(2)})을 이어가는 중입니다. 연봉 인상을 요구할까요?`, icon: 'money', opts: [
     { label: '인상 요구', desc: '내 가치를 인정받는다', out: [O(.55, '급여 +40% · 계약 1년 연장', 1, { flag: 'raise' }), O(.45, '신뢰 −8', -1, { trust: -8 })] },
     { label: '지금은 축구에 집중', desc: '구단과 좋은 관계', out: [O(1, '신뢰 +5', 1, { trust: 5 })] }] }), post2: S => { if (S.flags.raise) { S.flags.raise = 0; S.car.wage = Math.round(S.car.wage * 1.4); S.car.contract += 1; } } },
   { id: 'callup', when: ['pre'], cond: S => S.car.status === 'youth' && S.p.age >= 16, w: 2.3, build: S => ({ title: '1군 훈련 합류', desc: '1군 감독이 훈련에 불렀습니다. 짧은 테스트지만 눈도장을 찍을 기회입니다.', icon: 'whistle', opts: [
@@ -150,7 +150,7 @@ const EVENTS = [
   { id: 'charity', when: ['mid', 'pre'], cond: S => S.p.rep >= 6, w: .6, build: S => ({ title: '자선 행사', desc: '지역 아동 축구교실에서 재능 기부를 요청했습니다.', icon: 'heart', opts: [
     { label: '참여한다', desc: '휴일을 반납', out: [O(1, '명성 +3 · 사기 +6', 1, { rep: 3, morale: 6 })] },
     { label: '정중히 거절하고 쉰다', desc: '회복이 우선', out: [O(1, '부상 위험 소폭 감소', 0, { injp: .95 })] }] }) },
-  { id: 'rumor', when: ['mid'], cond: S => first(S) && avgR(S) >= 7.05, w: 1.1, build: S => ({ title: '빅클럽 이적설', desc: '여러 빅클럽이 당신을 지켜보고 있다는 기사가 나왔습니다.', icon: 'news', opts: [
+  { id: 'rumor', when: ['mid'], cond: S => first(S) && avgR(S) >= 7.35, w: 1.1, build: S => ({ title: '빅클럽 이적설', desc: '여러 빅클럽이 당신을 지켜보고 있다는 기사가 나왔습니다.', icon: 'news', opts: [
     { label: '현재 팀에 충성 발언', desc: '팬들의 지지', out: [O(1, '신뢰 +6 · 명성 +1', 1, { trust: 6, rep: 1 })] },
     { label: '"미래는 모른다"', desc: '여지를 남긴다', out: [O(1, '이적 제안 증가 · 신뢰 −8', 0, { transferReq: 1, trust: -8, rep: 2 })] }] }) },
   { id: 'veteran', when: ['pre'], cond: S => S.p.age >= 32, w: 1.5, build: S => ({ title: '노장의 선택', desc: '몸이 예전 같지 않다는 걸 느낍니다. 관리 방식을 바꿀 때입니다.', icon: 'clock', opts: [
@@ -230,7 +230,7 @@ const EVENTS = [
   { id: 'number', when: ['pre'], cond: S => first(S) && S.p.num !== 10 && S.p.rep >= 15 && !S.flags.num10, w: .5, build: S => ({ title: '등번호 제안', desc: '구단이 상징적인 10번을 달아 달라고 합니다.', icon: 'band', opts: [
     { label: '10번을 단다', desc: '팀의 상징이 된다', out: [O(.7, '명성 +3 · 사기 +6', 1, { rep: 3, morale: 6, flag: 'num10' }), O(.3, '부담감 (1시즌 −1)', -1, { form: -1, formWhy: '10번의 무게', flag: 'num10' })] },
     { label: '지금 번호 유지', desc: '나만의 번호', out: [O(1, '침착성 +1', 0, { attrs: { composure: 1 } })] }] }), post2: S => { if (S.flags.num10 === 1 && S.p.num !== 10 && R() < 2) { S.p.num = 10; S.flags.num10 = 2; } } },
-  { id: 'critique', when: ['mid'], cond: S => first(S) && avgR(S) < 6.95, w: .9, build: S => ({ title: '코치의 혹평', desc: '코치가 동료들 앞에서 당신의 플레이를 강하게 지적했습니다.', icon: 'whistle', opts: [
+  { id: 'critique', when: ['mid'], cond: S => first(S) && avgR(S) < 7.25, w: .9, build: S => ({ title: '코치의 혹평', desc: '코치가 동료들 앞에서 당신의 플레이를 강하게 지적했습니다.', icon: 'whistle', opts: [
     { label: '받아들이고 고친다', desc: '자존심보다 성장', out: [O(.6, '+1 OVR', 1, { ovr: 1, focus: posFocus(S) }), O(.4, '사기 −6', -1, { morale: -6 })] },
     { label: '정면으로 반박', desc: '내 방식이 옳다', out: [O(1, '사기 +4 · 신뢰 −6', 0, { morale: 4, trust: -6 })] }] }) },
   { id: 'double', when: ['pre'], cond: S => S.p.age <= 30, w: .8, build: S => ({ title: '하루 2회 훈련', desc: '감독이 프리시즌 동안 오전·오후 2회 훈련에 참여하라고 권합니다.', icon: 'coach', opts: [
@@ -683,12 +683,12 @@ function perceived(S) {
   const p = S.p, last = S.hist[S.hist.length - 1];
   // v78: 월드 커리어는 '지금' 활약으로 — OVR 대신 활약 평가 수준, 지난 시즌 평점 대신 이번 시즌 팀 평균 대비 활약
   const PV = S.wc && C.PV ? C.PV.view(S) : null, o = PV ? PV.v : C.ovrOf(p);
-  const lastR = last && last.total && last.total.rated >= 8 ? (last.ratingW || last.rating) : last && last.youth && last.youth.rated >= 8 ? Math.min(7.1, last.youthRating - .3) : null;
-  const rating = PV ? (PV.conf > 0 ? 6.85 + (C.PV.ratingEq(S, lastR) - 6.85) * .35 : (lastR != null ? lastR : 6.75)) : (lastR != null ? lastR : 6.75);
+  const lastR = last && last.total && last.total.rated >= 8 ? (last.ratingW || last.rating) : last && last.youth && last.youth.rated >= 8 ? Math.min(7.4, last.youthRating - .3) : null;
+  const rating = PV ? (PV.conf > 0 ? 7.15 + (C.PV.ratingEq(S, lastR) - 7.15) * .35 : (lastR != null ? lastR : 7.05)) : (lastR != null ? lastR : 7.05);
   const pe = C.potEstimate(p);
   const aw = (last && last.awards) || [], awB = (aw.some(a => ['poty', 'mvp'].includes(a.k || a)) ? 2.5 : aw.some(a => ['tots', 'boot'].includes(a.k || a)) ? 1.5 : 0) * (PV && PV.conf > .5 ? .5 : 1); // v60: 수상은 시장 평가를 끌어올린다 (v78: 이번 시즌 활약이 충분히 쌓이면 지난 시즌 수상은 절반만)
   const lgB = last && last.club && S.w.clubs[last.club] ? clamp((S.w.clubs[last.club].str - 70) * .08, -1, 1.2) : 0;
-  let v = o + clamp((rating - 6.85) * 4.2, -3, 5.5) * (1 + lgB * .2) + awB + (last && last.ballon && last.ballon <= 30 ? 2 : 0) + (p.age <= 22 ? clamp(pe.est - o, 0, 20) * .18 : 0) + p.rep * .03 + N(0, 2.4);
+  let v = o + clamp((rating - 7.15) * 4.2, -3, 5.5) * (1 + lgB * .2) + awB + (last && last.ballon && last.ballon <= 30 ? 2 : 0) + (p.age <= 22 ? clamp(pe.est - o, 0, 20) * .18 : 0) + p.rep * .03 + N(0, 2.4);
   if (p.age >= 31) v -= (p.age - 30) * 1.1;
   return v;
 }
@@ -699,9 +699,9 @@ function perfEdge(S, club) {
   // v78: 월드 커리어 — 이번 시즌 활약 평가가 쌓였으면 그것이 우선 (지금 구단에서 낸 활약은 그대로, 다른 구단 기준은 리그·팀 수준 차이만큼 조정)
   if (S.wc && C.PV && S.ss) { const V = C.PV.view(S); if (V.conf > .25) { let e = V.v - V.o; if (!here && club && club.str) e -= clamp((club.str - C.PV.teamLv(S)) * .25, -2, 3); return clamp(e, -4, 12); } }
   let b = 0;
-  if (last && last.total && last.total.rated >= 10) { const r = last.ratingW || last.rating || 6.7; b += clamp((r - 6.75) * 3.6, -2, 3.5) * (last.club === (club && club.id) ? 1 : .6); if (last.club === (club && club.id) && (last.minShare || 0) >= .6) b += 1.2; }
+  if (last && last.total && last.total.rated >= 10) { const r = last.ratingW || last.rating || 7.0; b += clamp((r - 7.05) * 3.6, -2, 3.5) * (last.club === (club && club.id) ? 1 : .6); if (last.club === (club && club.id) && (last.minShare || 0) >= .6) b += 1.2; }
   const aw = (last && last.awards) || []; if (aw.some(a => ['poty', 'mvp'].includes(a.k || a))) b += 2; else if (aw.some(a => ['tots', 'boot'].includes(a.k || a))) b += 1.2;
-  const ss = S.ss; if (here && ss && ss.matches) { const M = ss.matches.filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)).slice(-12); if (M.length >= 6) { const r = C.ratingW(M); b += clamp((r - 6.8) * 2.4, -1.5, 2); } }
+  const ss = S.ss; if (here && ss && ss.matches) { const M = ss.matches.filter(m => m.played && m.rating && !['nt', 'ntY', 'youth'].includes(m.comp)).slice(-12); if (M.length >= 6) { const r = C.ratingW(M); b += clamp((r - 7.1) * 2.4, -1.5, 2); } }
   return clamp(b, -3, 5.5);
 }
 C.perfEdge = perfEdge;
@@ -718,11 +718,11 @@ function genOffers(S, win) {
   const val = curValue(S);
   const pv = perceived(S);
   const last = S.hist[S.hist.length - 1];
-  const rating0 = last && last.total && last.total.rated >= 8 ? last.rating : last && last.youth && last.youth.rated >= 8 ? Math.min(7.1, last.youthRating - .3) : 6.75;
+  const rating0 = last && last.total && last.total.rated >= 8 ? last.rating : last && last.youth && last.youth.rated >= 8 ? Math.min(7.4, last.youthRating - .3) : 7.05;
   const rating = S.wc && C.PV && S.ss ? C.PV.ratingEq(S, rating0) : rating0; // v78: 이번 시즌 활약
   const pe = C.potEstimate(p);
   const IV = C.TX && C.TX.invest ? C.TX.invest(S) : { gap: 0, tgt: C.ovrOf(p) };
-  let lam = 2.1 + clamp((rating - 6.85) * 2.6, -1.4, 3) + (age <= 22 && pe.est >= C.ovrOf(p) + 6 ? 1.2 + Math.min(1.5, (IV.gap - 6) * .12) : 0) - Math.max(0, age - 29) * .38 + (S.flags.transferReq ? 1.5 : 0) + (S.flags.superAgent ? 1 : 0);
+  let lam = 2.1 + clamp((rating - 7.15) * 2.6, -1.4, 3) + (age <= 22 && pe.est >= C.ovrOf(p) + 6 ? 1.2 + Math.min(1.5, (IV.gap - 6) * .12) : 0) - Math.max(0, age - 29) * .38 + (S.flags.transferReq ? 1.5 : 0) + (S.flags.superAgent ? 1 : 0);
   lam *= C.diff().off;
   if (win === 'winter') lam *= .45;
   if (car.status === 'free') lam += 1;
@@ -742,7 +742,7 @@ function genOffers(S, win) {
       if (age >= 31 && ['SAU', 'USA', 'QAT', 'CHN'].includes(ln)) x *= 2.6;
       if (age >= 33 && w.lg[c.lg].tier >= 2) x *= 1.5;
       if (age <= 21 && c.str >= 80 && pe.est >= 84 && rating >= 7) x *= 1.5;
-      if (c.str >= 82) x *= clamp((rating - 6.65) * 1.6, .15, 1.3); // 빅클럽은 실적을 본다
+      if (c.str >= 82) x *= clamp((rating - 6.95) * 1.6, .15, 1.3); // 빅클럽은 실적을 본다
       x *= Math.exp(N(0, .5));
       if (['IND', 'AUS', 'CHN', 'IRL'].includes(ln) && age < 29) x *= .35;
       const tierC = w.lg[c.lg].tier;
@@ -805,10 +805,10 @@ C.fallbackOffers = fallbackOffers;
 // mode: 'up' 상위 구단 도전 · 'same' 비슷한 수준 · 'down' 출전 우선(하부·주급 삭감 수용)
 function requestOffers(S, mode) {
   const p = S.p, pv = perceived(S), last = S.hist[S.hist.length - 1];
-  const rating = last && last.total && last.total.rated >= 8 ? last.rating : 6.6;
+  const rating = last && last.total && last.total.rated >= 8 ? last.rating : 6.9;
   let out = [];
-  if (mode === 'up') { const pr = clamp(.18 + (rating - 6.8) * .55 - Math.max(0, p.age - 29) * .06, .04, .75); if (R() < pr) out = fallbackOffers(S, R() < .3 ? 2 : 1, pv, { lo: pv + 1, hi: pv + 6, cut: false }); }
-  else if (mode === 'same') { const pr = clamp(.55 + (rating - 6.8) * .4 - Math.max(0, p.age - 31) * .08, .15, .9); if (R() < pr) out = fallbackOffers(S, rint(1, 2), pv, { lo: pv - 2.5, hi: pv + 1.5, cut: false }); }
+  if (mode === 'up') { const pr = clamp(.18 + (rating - 7.1) * .55 - Math.max(0, p.age - 29) * .06, .04, .75); if (R() < pr) out = fallbackOffers(S, R() < .3 ? 2 : 1, pv, { lo: pv + 1, hi: pv + 6, cut: false }); }
+  else if (mode === 'same') { const pr = clamp(.55 + (rating - 7.1) * .4 - Math.max(0, p.age - 31) * .08, .15, .9); if (R() < pr) out = fallbackOffers(S, rint(1, 2), pv, { lo: pv - 2.5, hi: pv + 1.5, cut: false }); }
   else { const base = Math.min(pv, S.w.clubs[S.car.club] ? S.w.clubs[S.car.club].str : pv); out = fallbackOffers(S, rint(2, 3), pv, { lo: base - 12, hi: base - 2 }); }
   out.forEach(o => { o.req = mode; if (S.car.wage && o.wage < S.car.wage * .85 && S.car.status !== 'youth') o.cut = Math.round((1 - o.wage / S.car.wage) * 100); });
   return out;
@@ -832,19 +832,19 @@ C.curValueLive = function (S) {
   const lastR = last && last.total && last.total.rated >= 8 ? last.rating : null, lastMS = last ? last.minShare : .5;
   const rating = curR != null && rated.length >= 3 ? (lastR != null ? lastR * (1 - k) + curR * k : curR) : lastR;
   // v78: 월드 커리어 — 활약 평가 수준을 OVR 자리에, 평점은 그 효과가 겹치지 않게 약하게
-  if (S.wc && C.PV) { const V = C.PV.view(S); if (V.conf > 0) { const rq = C.PV.ratingEq(S, lastR); return C.marketValue(S.p, { ovr: V.v, nation: (C.leagueOf(S) || {}).nation || 'ENG', rating: 6.9 + (rq - 6.9) * .4, minShare: curMS * Math.max(k, V.conf) + (lastMS != null ? lastMS : curMS) * (1 - Math.max(k, V.conf)), potEst: C.potEstimate(S.p).est, contractYrs: S.car.contract - S.w.year + 1 }); } }
+  if (S.wc && C.PV) { const V = C.PV.view(S); if (V.conf > 0) { const rq = C.PV.ratingEq(S, lastR); return C.marketValue(S.p, { ovr: V.v, nation: (C.leagueOf(S) || {}).nation || 'ENG', rating: 7.2 + (rq - 7.2) * .4, minShare: curMS * Math.max(k, V.conf) + (lastMS != null ? lastMS : curMS) * (1 - Math.max(k, V.conf)), potEst: C.potEstimate(S.p).est, contractYrs: S.car.contract - S.w.year + 1 }); } }
   return C.marketValue(S.p, { nation: (C.leagueOf(S) || {}).nation || 'ENG', rating, minShare: lastMS != null ? lastMS * (1 - k) + curMS * k : curMS, potEst: C.potEstimate(S.p).est, contractYrs: S.car.contract - S.w.year + 1 });
 };
 // 현 소속팀 입장
 // 지난 시즌 활약도: 평점·출전 비중·구단/리그 개인상·우승
 function perfScore(S) {
   const last = S.hist[S.hist.length - 1];
-  if (!last || !last.total) return { score: 0, rating: 6.6, ms: 0, aw: 0 };
-  const rating = last.total.rated >= 8 ? last.rating : 6.55;
+  if (!last || !last.total) return { score: 0, rating: 6.9, ms: 0, aw: 0 };
+  const rating = last.total.rated >= 8 ? last.rating : 6.85;
   const ms = last.minShare || 0;
   const aw = (last.awards || []).filter(a => ['club', 'tots', 'mvp', 'boot', 'assist', 'young', 'glove', 'goldshoe', 'ballon'].includes(a.k)).length;
   const tr = (last.trophies || []).length;
-  return { score: (rating - 6.6) * 2.2 + ms * 1.5 + aw * .8 + tr * .25, rating, ms, aw };
+  return { score: (rating - 6.9) * 2.2 + ms * 1.5 + aw * .8 + tr * .25, rating, ms, aw };
 }
 C.perfScore = perfScore;
 // 구단의 재계약 판단 (활약이 좋으면 나이가 많아도 1년 계약은 거의 준다)
@@ -853,13 +853,13 @@ function renewDecision(S, c) {
   const pf = perfScore(S);
   const roleB = { key: 1.5, starter: 1, rotation: .3, backup: -.6, reserve: -1.5 }[r] || 0;
   // v43: 젊은 선수는 지금 역할보다 미래(추정 잠재력·나이)를 본다 → 괜찮게 하는 유망주를 쉽게 내보내지 않는다
-  const pe = C.potEstimate ? C.potEstimate(p).est : ovr, fut = p.age <= 23 ? clamp((pe - c.str) / 4, -.6, 1.6) + (p.age <= 21 ? .55 : .25) + (pf.rating >= 6.85 ? .3 : 0) : 0;
+  const pe = C.potEstimate ? C.potEstimate(p).est : ovr, fut = p.age <= 23 ? clamp((pe - c.str) / 4, -.6, 1.6) + (p.age <= 21 ? .55 : .25) + (pf.rating >= 7.15 ? .3 : 0) : 0;
   const sc = pf.score + roleB + fut - Math.max(0, p.age - 31) * .35 + ((C.TX && S.wc ? C.TX.ctOf(S) : S.car.trust) - 50) / 40 - Math.max(0, p.age - 35) * .4; // v56 구단 신뢰
   const prob = clamp(1 / (1 + Math.exp(-(sc * 1.4 - .3))), .03, .98);
   const renew = R() < prob;
   let wage = Math.round(wageFor(c, ovr, w.lg[c.lg].nation) * (pf.score > 2 ? 1.12 : 1) * (p.age >= 33 ? .85 : 1));
   const years = p.age >= 34 ? 1 : p.age >= 31 ? rint(1, 2) : contractYears(p.age);
-  return { renew, role: r, wage, years, prob, why: renew ? '' : (p.age >= 32 && pf.score < 1.5 ? '나이와 하락한 경기력' : pf.ms < .35 ? '출전 시간 부족' : pf.rating < 6.6 ? '부진한 평점' : '구단의 리빌딩 계획') };
+  return { renew, role: r, wage, years, prob, why: renew ? '' : (p.age >= 32 && pf.score < 1.5 ? '나이와 하락한 경기력' : pf.ms < .35 ? '출전 시간 부족' : pf.rating < 6.9 ? '부진한 평점' : '구단의 리빌딩 계획') };
 }
 C.renewDecision = renewDecision;
 // 선수 측 재계약(연봉 인상) 요청
@@ -889,11 +889,11 @@ function clubStance(S) {
   }
   if (car.status === 'youth') {
     const lr = S.hist[S.hist.length - 1];
-    const yGood = lr && lr.youth && lr.youth.apps >= 8 && lr.youthRating >= 7.15;
+    const yGood = lr && lr.youth && lr.youth.apps >= 8 && lr.youthRating >= 7.45;
     const pApps = lr && lr.total ? lr.total.apps : 0;
     // 프로 계약: 지금 실력뿐 아니라 잠재력(구단 추정)·1군 활약·유스 활약을 함께 본다
-    const pe = C.potEstimate ? C.potEstimate(p).est : ovr, fGood = lr && lr.total && lr.total.rated >= 3 && lr.rating >= 6.85;
-    const ok = p.age >= 17 && (['key', 'starter', 'rotation'].includes(r) || ovr >= c.str - 13 || pApps >= 6 || fGood || (yGood && ovr >= c.str - 20) || (lr && lr.youthRating >= 7.4 && ovr >= c.str - 22) || (pe >= c.str - 2 && ovr >= c.str - 22) || (p.age <= 18 && pe >= c.str - 5 && ovr >= c.str - 24));
+    const pe = C.potEstimate ? C.potEstimate(p).est : ovr, fGood = lr && lr.total && lr.total.rated >= 3 && lr.rating >= 7.15;
+    const ok = p.age >= 17 && (['key', 'starter', 'rotation'].includes(r) || ovr >= c.str - 13 || pApps >= 6 || fGood || (yGood && ovr >= c.str - 20) || (lr && lr.youthRating >= 7.7 && ovr >= c.str - 22) || (pe >= c.str - 2 && ovr >= c.str - 22) || (p.age <= 18 && pe >= c.str - 5 && ovr >= c.str - 24));
     if (p.age >= 19 && !ok) return { release: ovr < c.str - 18 && pe < c.str - 5, youthEnd: true, role: r };
     return { promote: ok, role: r };
   }
@@ -961,7 +961,7 @@ function computeAwards(S) {
   if (bd && bd.youngRank === 1) awards.push({ t: '골든보이', k: 'golden' });
   if (bd && bd.gsRank === 1) { const g = bd.gs[0]; awards.push({ t: '유러피언 골든슈', k: 'goldshoe', v: `${g[3]}골 (${g[4]}점)` }); }
   if (bd && role === 'GK' && bd.rank && bd.rank <= 6 && R() < .55) awards.push({ t: '야신 트로피', k: 'yashin' });
-  if (ss.tourn && ss.tourn.won && ss.tourn.matches.filter(m => m.played).length >= 4) { const tr = C.totalAgg(ss.tourn.matches); if (C.avgRating(tr) >= 7.3) awards.push({ t: `${ss.tourn.name} 골든볼`, k: 'ball' }); }
+  if (ss.tourn && ss.tourn.won && ss.tourn.matches.filter(m => m.played).length >= 4) { const tr = C.totalAgg(ss.tourn.matches); if (C.avgRating(tr) >= 7.6) awards.push({ t: `${ss.tourn.name} 골든볼`, k: 'ball' }); }
   ss.awards = awards;
   return awards;
 }
@@ -1006,14 +1006,14 @@ function ballonDor(S) {
   const rows = cands.map(([e, c0]) => { const pid = String(e[0]), st = bdStats(w, pid, yOff, intlKeys); return { e, c: seasonClub(w, st, c0), c0, pid, rg: RG[C.ROLE[e[1]]] || 'M', st }; });
   let maxG = null; for (const r of rows) if (!maxG || r.st.g > maxG.g) maxG = { g: r.st.g, n: C.pName(w, r.e), pid: r.pid, cid: r.c.id };
   // 같은 포지션 후보들의 평균 평점 (공격수 평점이 원래 높게 나오는 차이를 지운다)
-  const mean = {}; for (const g of ['F', 'M', 'D', 'G']) { const l = rows.filter(r => r.rg === g && r.st.apps >= 20); mean[g] = l.length ? l.reduce((a, r) => a + r.st.rs / r.st.apps, 0) / l.length : 6.9; }
+  const mean = {}; for (const g of ['F', 'M', 'D', 'G']) { const l = rows.filter(r => r.rg === g && r.st.apps >= 20); mean[g] = l.length ? l.reduce((a, r) => a + r.st.rs / r.st.apps, 0) / l.length : 7.2; }
   const contrib = (rg, st) => { const g = st.g + st.ng * .8, a = st.a + st.na * .8;
     return rg === 'F' ? (g + a * .55) * .3 : rg === 'M' ? (g * 1.4 + a * 1.1) * .3 + 2.4 : rg === 'D' ? (g * 1.6 + a * 1.2) * .3 + 2.4 + st.cs * .07 : 1.4 + st.cs * .2; };
   const appF = n => n >= 40 ? 1 : n >= 28 ? .93 : n >= 18 ? .78 : .5;
   const bdScore = (ovr, rt, rg, st, c, tp, nat, red) => { const perf = Math.max(0, ovr * .14 + (rt - mean[rg]) * 10 + contrib(rg, st)) * appF(st.apps), sm = stageM(c), ib = intlB(nat, st);
     return { s: perf * sm + tp * 1.6 + ib - (red || 0) * 3 + N(0, 1.2), why: { perf: +perf.toFixed(1), sm: +sm.toFixed(2), tp: +(tp * 1.6).toFixed(1), ib: +ib.toFixed(1), red: red || 0 } }; };
   let list = rows.map(r => {
-    const { e, c, st } = r, rt = st.apps ? st.rs / st.apps : 6.6;
+    const { e, c, st } = r, rt = st.apps ? st.rs / st.apps : 6.9;
     const tp = lgWin(c) + (contPts[c.id] || 0);
     const sc = bdScore(e[2], rt, r.rg, st, c, tp, e[5], 0);
     return { n: C.pName(w, e), pid: r.pid, club: c.name, cid: c.id, ovr: e[2], age: e[3], pos: e[1], nat: e[5], g: st.g + st.ng, a: st.a + st.na, apps: st.apps + st.napps, rt: +rt.toFixed(2), s: sc.s, why: sc.why };
@@ -1030,7 +1030,7 @@ function ballonDor(S) {
     if (ss) for (const m of ss.matches) if (m.d >= d0 && m.d < d1 && m.played && m.comp !== 'youth') logs.push({ c: m.comp, g: m.st.goals, a: m.st.assists, r: m.rating || 0, cs: m.st.cs || 0, cn: m.compName });
     const club = logs.filter(m => m.c !== 'nt' && m.c !== 'ntY'), ntl = logs.filter(m => m.c === 'nt' && tours.some(t => t.n === m.cn));
     const st = { apps: club.length, g: club.reduce((a, m) => a + m.g, 0), a: club.reduce((a, m) => a + m.a, 0), rs: club.reduce((a, m) => a + m.r, 0), cs: club.reduce((a, m) => a + m.cs, 0), ng: ntl.reduce((a, m) => a + m.g, 0), na: ntl.reduce((a, m) => a + m.a, 0), napps: ntl.length, nt: {} };
-    const rg = RG[C.ROLE[p.pos]] || 'M', c = w.clubs[S.car.club], rt = st.apps ? st.rs / st.apps : 6.6;
+    const rg = RG[C.ROLE[p.pos]] || 'M', c = w.clubs[S.car.club], rt = st.apps ? st.rs / st.apps : 6.9;
     // 내 트로피: 이번 시즌 진행 중 기록 (리그 우승·컵·대륙 대회·국제 대회)
     let tpMe = 0;
     if (ss) { if (ss.lgDone && ss.lgDone.pos === 1 && c) { const l = w.lg[c.lg] || {}; tpMe += l.tier === 1 ? (BIG5.includes(l.nation) ? 4.5 : C.confOf(l.nation) === 'UEFA' ? 2 : 1) : .5; } if (ss.CWon) tpMe += 1; if (ss.LCWon) tpMe += .5; if (ss.contWon && ss.cont) tpMe += ss.cont === 'UCL' ? 7 : C.COMPS[ss.cont].tier === 1 ? 3.5 : 1.2; }
@@ -1079,10 +1079,10 @@ function goldenBoy(S, o) {
     const L = w.lg[c.lg]; if (!L || L.tier !== 1 || C.confOf(L.nation) !== 'UEFA') continue;
     for (const e of c.sq) { if (e[3] > 21 || (e[2] < 64 && (e[4] || 0) < 80) || won.has(String(e[0])) || (typeof e[0] === 'number' && REALGB.has(C.pName(w, e)))) continue; const st = bdStats(w, String(e[0]), o.yOff, o.intlKeys); if (st.apps < 8) continue;
       const pc = e[7] && w.clubs[e[7]] ? w.clubs[e[7]] : c; rows.push({ e, c: seasonClub(w, st, c), pc, pid: String(e[0]), rg: RG[C.ROLE[e[1]]] || 'M', st }); } } // v60: 표시는 원소속 구단, 점수는 실제로 뛴 무대 기준
-  const mean = {}; for (const g of ['F', 'M', 'D', 'G']) { const l = rows.filter(r => r.rg === g && r.st.apps >= 12); mean[g] = l.length ? l.reduce((a, r) => a + r.st.rs / r.st.apps, 0) / l.length : 6.75; }
+  const mean = {}; for (const g of ['F', 'M', 'D', 'G']) { const l = rows.filter(r => r.rg === g && r.st.apps >= 12); mean[g] = l.length ? l.reduce((a, r) => a + r.st.rs / r.st.apps, 0) / l.length : 7.05; }
   const appF = n => n >= 35 ? 1 : n >= 25 ? .94 : n >= 15 ? .8 : .6;
   // v60: 실제로 뛴 무대의 수준을 곱한다 — 하부 리그·변방 리그에서 평점이 높아도 받기 어렵다
-  const score = (ovr, pot, age, rg, st, c, tp) => { const rt = st.apps ? st.rs / st.apps : 6.5, sm = o.stageM ? clamp(o.stageM(c) / 1.5, .25, 1.3) : 1;
+  const score = (ovr, pot, age, rg, st, c, tp) => { const rt = st.apps ? st.rs / st.apps : 6.8, sm = o.stageM ? clamp(o.stageM(c) / 1.5, .25, 1.3) : 1;
     return (ovr * .42 + Math.max(0, pot - ovr) * .22 + (pot - 80) * .12 + ((rt - mean[rg]) * 9 + o.contrib(rg, st) * .85 + Math.min(st.apps, 45) * .07) * sm - (1 - sm) * 14 + tp + (21 - age) * .25) * appF(st.apps) + N(0, 1); };
   const list = rows.map(r => { const { e, c, st } = r, rt = st.apps ? st.rs / st.apps : 0;
     return { n: C.pName(w, e), pid: r.pid, cid: r.pc.id, ovr: e[2], pot: Math.round(e[4] || e[2]), age: e[3], pos: e[1], nat: e[5], apps: st.apps, g: st.g, a: st.a, napps: st.napps, ng: st.ng, na: st.na, rt: +rt.toFixed(2), s: score(e[2], e[4] || e[2], e[3], r.rg, st, c, o.tpOf(c, e, st)) }; });

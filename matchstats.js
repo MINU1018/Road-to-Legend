@@ -91,13 +91,13 @@ function build(o) {
       let pos = x.sp || (o.posOf && o.posOf(x.id, s, idx, x.start)) || (x.start ? ORDER_POS[Math.min(idx, 10)] : 'CM'); // 포메이션 자리가 기록돼 있으면 그 자리
       const role = ROLEOF(pos);
       const on = x.on || 0, off = x.off == null ? 90 : x.off, min = Math.max(1, off - on);
-      PL[s].push({ id: x.id, s, pos, role, sl: x.sl, on, off, min, start: !!x.start, rt: x.rt || 6.6, A: attrOf(x.id, role), st: {} });
+      PL[s].push({ id: x.id, s, pos, role, sl: x.sl, on, off, min, start: !!x.start, rt: x.rt || 6.9, A: attrOf(x.id, role), st: {} });
     });
   });
   const has = PL[0].length && PL[1].length;
   const onAt = (s, m) => PL[s].filter(p => p.on <= m && (p.off >= m || p.off >= 90));
   const gkAt = (s, m) => onAt(s, m).find(p => p.role === 'GK') || PL[s].find(p => p.role === 'GK') || null;
-  const perf = p => Math.exp((p.rt - 6.6) * .45);
+  const perf = p => Math.exp((p.rt - 6.9) * .45);
   const half = m => m <= 45 ? 0 : 1;
   // ---- 점유율 (전·후반) ----
   const p1 = clamp(Math.round(ts.pos[0] + g() * 4), 22, 78), p2 = clamp(2 * ts.pos[0] - p1, 22, 78);
@@ -379,7 +379,7 @@ function build(o) {
       const M = STY[s] || {}, Mo = STY[1 - s] || {}, bld = M.build || '';
       const gk0 = bld === '점유율' ? .86 : bld === '직선적' ? .69 : bld === '역습' ? .73 : .785;
       const sty = (bld === '점유율' ? .015 : bld === '직선적' ? -.03 : bld === '역습' ? -.02 : 0) + ((bld === '측면 공략' && (p.role === 'W' || p.role === 'FB')) ? -.01 : 0) - ((Mo.press || 55) - 55) * .0005;
-      const a = clamp((p.role === 'GK' ? gk0 : (ACC0[p.role] || .82)) + (tot[s].acc - .785) * .55 + sty + (p.rt - 6.6) * .014 + (p.role === 'GK' ? ((p.A.longPass || p.A.pass || 60) - 60) * .001 : (p.A.pass - 72) * .0016) + g() * (p.role === 'GK' ? .03 : .022), .58, .97);
+      const a = clamp((p.role === 'GK' ? gk0 : (ACC0[p.role] || .82)) + (tot[s].acc - .785) * .55 + sty + (p.rt - 6.9) * .014 + (p.role === 'GK' ? ((p.A.longPass || p.A.pass || 60) - 60) * .001 : (p.A.pass - 72) * .0016) + g() * (p.role === 'GK' ? .03 : .022), .58, .97);
       p.st.passA = Math.min(p.st.pass, Math.round(p.st.pass * a));
       p.st.lngA = Math.min(p.st.lng, Math.round(p.st.lng * clamp(.48 + (p.A.longPass - 70) * .006 + g() * .1, .1, .9)));
       p.st.crsA = Math.min(p.st.crs, Math.round(p.st.crs * clamp(.26 + (p.A.cross - 70) * .005 + g() * .1, 0, .7)));

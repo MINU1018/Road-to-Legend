@@ -523,7 +523,7 @@ NEG.autoWindow = function (S) {
   if (st.extend && !X.deals.some(x => x.type === 'renew' && !x.done && !x.dead)) { const why = NEG.renewWhy(S, 'club'); if (why) NEG.renewOffer(S, { wage: Math.max(st.extend.wage, NEG.renewWage(S)), years: st.extend.years + TX.yearsLeft(S), why, exp: 28 }); } // v60: 이적 센터의 재계약 제안으로
   // v59: 임대 구단의 완전 영입 조항 (의무 영입은 자동, 옵션은 임대 구단이 활약을 보고 결정)
   let bought = false; const LN = S.car.loan;
-  if (st.back && LN && LN.buy && LN.club === S.car.club && !st.expired) { const r = S.hist[S.hist.length - 1], good = r && r.club === LN.club && r.total && r.total.apps >= 12 && (r.rating || 0) >= 6.75;
+  if (st.back && LN && LN.buy && LN.club === S.car.club && !st.expired) { const r = S.hist[S.hist.length - 1], good = r && r.club === LN.club && r.total && r.total.apps >= 12 && (r.rating || 0) >= 7.05;
     const condOK = LN.buy === 3 && r && r.club === LN.club && r.total && r.total.apps >= (LN.buyApps || 20); // v66: 조건부 의무 — 출전 조건을 채우면 자동
     if (LN.buy === 3 && !condOK) note(S, `조건부 의무 영입 조건(공식전 ${LN.buyApps || 20}경기)을 채우지 못해 원소속팀으로 돌아간다`, 0);
     if (LN.buy === 2 || condOK || (LN.buy === 1 && R() < (good ? .75 : .18))) { const car = S.car, from = car.parent; car.parent = null; car.status = 'first'; car.contract = S.w.year + (LN.buyYears || 3) - 1; car.wage = LN.buyWage || car.wage; car.years = 1;
@@ -576,8 +576,8 @@ NEG.agReady = (S, k) => { const a = C.WC.agOf && C.WC.agOf(S); if (!a) return { 
 NEG.agDo = function (S, k) {
   const r0 = NEG.agReady(S, k); if (!r0.ok) return r0; const car = S.car, A = agS(S), a = C.WC.agOf(S); A[k] = today(S);
   if (k === 'renew') {
-    const t = S.ss ? C.totalAgg(S.ss.matches.filter(m => m.played && !['nt', 'ntY', 'youth'].includes(m.comp))) : null, rt = t && t.rated ? C.avgRating(t) : 6.8, yl = TX.yearsLeft(S);
-    const p = clamp(.3 + agA(S, 'neg') * .1 + agA(S, 'rel') * .05 + (rt - 6.8) * .35 + (TX.ctOf(S) - 50) / 160 + (yl <= 1 ? .2 : yl >= 4 ? -.25 : 0) + (S.p.age <= 23 ? .1 : 0), .05, .9);
+    const t = S.ss ? C.totalAgg(S.ss.matches.filter(m => m.played && !['nt', 'ntY', 'youth'].includes(m.comp))) : null, rt = t && t.rated ? C.avgRating(t) : 7.1, yl = TX.yearsLeft(S);
+    const p = clamp(.3 + agA(S, 'neg') * .1 + agA(S, 'rel') * .05 + (rt - 7.1) * .35 + (TX.ctOf(S) - 50) / 160 + (yl <= 1 ? .2 : yl >= 4 ? -.25 : 0) + (S.p.age <= 23 ? .1 : 0), .05, .9);
     const why = NEG.renewWhy(S, 'agent'); if (!why) { A[k] = today(S) - 60; return { ok: 1, fail: 1, why: '최근에 재계약했고 계약 기간·위상·몸값에 큰 변화가 없어 구단이 지금은 논의하지 않겠다고 합니다.' }; } // v60: 이유 없는 반복 재계약 불가
     if (R() < p) { const wage = r100(NEG.renewWage(S) * (1 + agA(S, 'neg') * .025)), years = Math.min(5, yl + 1 + (S.p.age <= 28 ? 1 : 0) + (R() < .4 ? 1 : 0));
       NEG.renewOffer(S, { wage, years, why: `에이전트 ${a.n} · ${why}`, src: 'agent', exp: 30 });

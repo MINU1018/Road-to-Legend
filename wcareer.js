@@ -122,7 +122,7 @@ WC.afterCareer = function (S) {
 };
 // v59: 나이·처우에 따른 기대 평점 — 21~22세까지는 너그럽게, 높은 주급·핵심 역할이면 더 높게 본다
 WC.ageAdj = age => age <= 18 ? -.4 : age === 19 ? -.32 : age === 20 ? -.25 : age === 21 ? -.17 : age === 22 ? -.1 : age === 23 ? -.04 : 0;
-WC.expR = (S, age) => 6.8 + WC.ageAdj(age != null ? age : S.p.age) + (S.wc && S.wc.star ? .1 : 0) + (S.ss && S.ss.role === 'key' ? .06 : 0);
+WC.expR = (S, age) => 7.1 + WC.ageAdj(age != null ? age : S.p.age) + (S.wc && S.wc.star ? .1 : 0) + (S.ss && S.ss.role === 'key' ? .06 : 0);
 function growCore(S, ctx) {
   const p = S.p, h = p.hid, age = p.age + 1, gk = p.pos === 'GK';
   WC.norm(p);
@@ -130,7 +130,7 @@ function growCore(S, ctx) {
   let o = o0, pot = h.pot;
   const ga = age - (h.peak - 27.5) * .5 - (gk ? 2 : 0); // 전성기가 늦은 선수·골키퍼는 늦게 여문다
   const play = clamp((ctx.minShare || 0) * 1.3, 0, 1.15);
-  const perf = clamp((ctx.rating || 6.65) - (6.65 + WC.ageAdj(p.age)), -.8, 1) * (ctx.minShare > .05 ? 1 : 0); // v59: 어린 나이일수록 같은 평점도 더 높게 친다
+  const perf = clamp((ctx.rating || 6.95) - (6.95 + WC.ageAdj(p.age)), -.8, 1) * (ctx.minShare > .05 ? 1 : 0); // v59: 어린 나이일수록 같은 평점도 더 높게 친다
   const lg = clamp((1 - (h.lon || 1)) * 3, -2, 2.5) + .6 * WC.supEf(S, 'med'); // v61: 등급만큼 // 선수 생명 성향 (년) · 의료팀이 있으면 조금 길게
   if (ga <= 23) {
     pot += perf * 2 * play + N(-.35, 1.1) - (play < .2 && ga >= 20 ? rnd(0, 1.5) : 0) - (ga >= 21 && pot - o >= 8 ? rnd(0, 1.2) : 0);
@@ -185,7 +185,7 @@ WC.grow = function (S, ctx) {
 const sg0 = C.seasonGrowth;
 C.seasonGrowth = function (p, ctx) { const S = WC._S; if (S && S.wc && S.p === p) {
     // v78: 활약은 매달 OVR에 이미 반영했다 — 시즌 끝 성장은 나이·재능·출전 시간 부분만 (평점 효과는 기대치로 둔다)
-    if (S.wc.pfY && S.ss && S.wc.pfY.y === S.ss.year && (S.wc.pfY.log || []).some(x => x.lv != null)) ctx = Object.assign({}, ctx, { rating: 6.65 + WC.ageAdj(p.age), pfDone: 1 });
+    if (S.wc.pfY && S.ss && S.wc.pfY.y === S.ss.year && (S.wc.pfY.log || []).some(x => x.lv != null)) ctx = Object.assign({}, ctx, { rating: 6.95 + WC.ageAdj(p.age), pfDone: 1 });
     // v81: 시즌 끝에 정해진 성장·노쇠도 다음 10달에 걸쳐 나눠 반영한다 (시즌이 바뀌는 날 OVR이 뛰지 않게)
     WC.norm(p); const w6b = Object.assign({}, p.wc6 || {});
     const g = WC.grow(S, ctx); try { const w6a = Object.assign({}, p.wc6 || {}), dif = {}; let any = 0;
@@ -267,7 +267,7 @@ WC.create = function (o) {
     for (let a = 16; a < A; a++) {
       p.age = a;
       const share = a <= 17 ? rnd(.25, .7) : clamp(N(.5, .25), .05, 1);
-      growCore(S, { minShare: share, rating: N(6.72, .25) });
+      growCore(S, { minShare: share, rating: N(7.02, .25) });
     }
     p.age = A; p.born = w.year - A;
     // v70: 서브 포지션 (능숙 75 · 익숙 50) — 경기에서 실제로 비교·기용되는 시작 숙련도
@@ -435,7 +435,7 @@ WC.onMatch = function (S, m) {
     }
   }
   // 높은 주급: 부진하면 팬 시선이 더 빨리 차가워진다 / 홍보팀: 좋은 경기 뒤 명성이 조금 더
-  if (r && !nt && !youth) { if (S.wc.star && r < 6.5) fansV(S, (r - 6.8) * .02); if (S.wc.sup && S.wc.sup.pr && r >= 7.3) S.p.rep = clamp(S.p.rep + .25 * WC.supEf(S, 'pr'), 0, 100); if (r >= 7.3 && WC.agA(S, 'med') >= 2) S.p.rep = clamp(S.p.rep + .05 * WC.agA(S, 'med'), 0, 100); }
+  if (r && !nt && !youth) { if (S.wc.star && r < 6.8) fansV(S, (r - 7.1) * .02); if (S.wc.sup && S.wc.sup.pr && r >= 7.6) S.p.rep = clamp(S.p.rep + .25 * WC.supEf(S, 'pr'), 0, 100); if (r >= 7.6 && WC.agA(S, 'med') >= 2) S.p.rep = clamp(S.p.rep + .05 * WC.agA(S, 'med'), 0, 100); }
   // v73: 출전 시간 요청의 조건 (평점 기준 n번 · 기한)
   { const Q = S.wc.req && S.wc.req.cond; if (Q && !nt && !youth) { const dd = S.w.cal ? S.w.cal.d : 0;
     if (Q.club !== S.car.club) S.wc.req.cond = null;
@@ -522,7 +522,7 @@ const WEV = {
     { label: '출전 시간을 요구한다', desc: '분명하게 말한다', out: [O(pr(.42, mv(S) * .45 + (S.p.rep - 40) * .004), '다음 몇 경기 기회를 주겠다는 답', 1, {}, '감독이 기회를 약속했습니다. 증명할 차례입니다.', { mgr: .05, rb: 1.2, chance: 3, lean: { amb: .4 } }), O(1, '감독이 불쾌해했다', -1, {}, '"자리는 훈련장에서 따는 겁니다."', { mgr: -.16, lean: { hot: .5 } })] },
     { label: '훈련으로 증명한다', desc: '불평 없이 기다린다', out: [O(pr(.5, mv(S) * .3), '코치진이 태도를 칭찬했다', 1, {}, null, { mgr: .1, lean: { pro: .5, humble: .3 } }), O(1, '달라진 건 없다', 0, { morale: -5 }, null, { mgr: .02 })] },
     { label: '임대를 원한다고 말한다', desc: S.p.age <= 23 ? '뛸 수 있는 곳으로' : '출전 우선', out: [O(1, '구단이 임대처를 알아보기로 했다', 0, { loanReq: 1, transferReq: S.p.age > 23 ? 1 : 0 }, null, { mgr: -.04 })] }] }) },
-  praise: { w: (S, m) => m && m.played && m.rating >= 7.6 ? 2.5 : 0, build: (S, m) => ({ title: '감독의 공개 칭찬', desc: `${m.oppName}전 활약 뒤 ${mgrName(S)} 감독이 기자회견에서 당신 이름을 먼저 꺼냈습니다.`, icon: 'star', opts: [
+  praise: { w: (S, m) => m && m.played && m.rating >= 7.9 ? 2.5 : 0, build: (S, m) => ({ title: '감독의 공개 칭찬', desc: `${m.oppName}전 활약 뒤 ${mgrName(S)} 감독이 기자회견에서 당신 이름을 먼저 꺼냈습니다.`, icon: 'star', opts: [
     { label: '동료들 덕분이라고 말한다', desc: '공을 돌린다', out: [O(1, '라커룸 분위기가 좋아졌다', 1, {}, null, { mgr: .05, mates: .08, lean: { humble: .6 } })] },
     { label: '자신감을 드러낸다', desc: '"더 할 수 있다"', out: [O(pr(.6, has(S, 'media') ? .15 : 0), '팬들이 환호했다', 1, { rep: 2 }, null, { fans: .08, lean: { media: .4, amb: .3 } }), O(1, '건방지다는 기사가 났다', -1, { rep: -1 }, null, { mates: -.06, lean: { hot: .3 } })] },
     { label: '조용히 넘어간다', desc: '인터뷰는 짧게', out: [O(1, '별일 없이 지나갔다', 0, {}, null, { lean: { quiet: .4 } })] }] }) },
@@ -546,13 +546,13 @@ const WEV = {
     { label: '팀을 이야기한다', desc: '모범 답안', out: [O(1, '무난한 인터뷰', 0, {}, null, { mgr: .03, lean: { humble: .3 } })] },
     { label: loss ? '부진을 내 탓으로 돌린다' : '내 활약을 어필한다', desc: loss ? '책임을 진다' : '존재감을 드러낸다', out: loss ? [O(1, '팬들이 진정성을 높이 샀다', 1, {}, null, { fans: .08, lean: { leader: .4 } })] : [O(.6, '헤드라인을 장식했다', 1, { rep: 2 }, null, { fans: .04, lean: { media: .5 } }), O(1, '동료들이 눈살을 찌푸렸다', -1, {}, null, { mates: -.06, lean: { hot: .2 } })] },
     { label: loss ? '감독 선택을 비판한다' : '감독 전술에 의문을 던진다', desc: '하고 싶은 말을 한다', out: [O(.35, '팬들은 당신 편', 0, { rep: 1 }, null, { mgr: -.22, fans: .1, lean: { hot: .7 } }), O(1, '구단이 벌금을 매겼다', -1, { money: -Math.max(3000, (S.car.wage || 1000) * 2) }, null, { mgr: -.28, lean: { hot: .7 } })] }] }; } },
-  fans: { w: S => { const v = rel(S).fans[S.car.club] || 0, r = S.ss && S.ss.recent ? S.ss.recent.slice(-4) : []; const a = r.length ? r.reduce((x, y) => x + y, 0) / r.length : 6.8; return S.car.status === 'first' && (a >= 7.3 || a <= 6.3 || Math.abs(v) > .5) ? 1.4 : 0; }, build: S => { const r = (S.ss.recent || []).slice(-4), a = r.length ? r.reduce((x, y) => x + y, 0) / r.length : 6.8 + ((S.wc.rel.fans[S.car.club] || 0) > 0 ? .3 : -.3), good = a >= 6.8; return { title: good ? '팬들의 응원가' : '홈 팬들의 야유', desc: good ? '서포터즈가 당신 이름을 넣은 응원가를 만들었습니다.' : '최근 부진에 홈 팬들 일부가 야유를 보냈습니다.', icon: good ? 'star' : 'rain', opts: good ? [
+  fans: { w: S => { const v = rel(S).fans[S.car.club] || 0, r = S.ss && S.ss.recent ? S.ss.recent.slice(-4) : []; const a = r.length ? r.reduce((x, y) => x + y, 0) / r.length : 7.1; return S.car.status === 'first' && (a >= 7.6 || a <= 6.6 || Math.abs(v) > .5) ? 1.4 : 0; }, build: S => { const r = (S.ss.recent || []).slice(-4), a = r.length ? r.reduce((x, y) => x + y, 0) / r.length : 7.1 + ((S.wc.rel.fans[S.car.club] || 0) > 0 ? .3 : -.3), good = a >= 7.1; return { title: good ? '팬들의 응원가' : '홈 팬들의 야유', desc: good ? '서포터즈가 당신 이름을 넣은 응원가를 만들었습니다.' : '최근 부진에 홈 팬들 일부가 야유를 보냈습니다.', icon: good ? 'star' : 'rain', opts: good ? [
     { label: '경기 뒤 서포터즈석으로 간다', desc: '감사 인사', out: [O(1, '팬들과 한층 가까워졌다', 1, { morale: 6 }, null, { fans: .15, lean: { loyal: .4 } })] },
     { label: 'SNS에 짧게 감사를 남긴다', desc: '조용히', out: [O(1, '팬들이 반겼다', 1, {}, null, { fans: .06 })] }] : [
     { label: '박수를 치며 받아들인다', desc: '더 잘하겠다는 뜻', out: [O(.7, '분위기가 누그러졌다', 1, {}, null, { fans: .1, lean: { humble: .4 } }), O(1, '야유가 이어졌다', -1, { morale: -6 }, null, { fans: -.02 })] },
     { label: '귀를 막는 세리머니', desc: '골을 넣고 보여 준다', out: [O(.4, '결과로 입을 막았다', 1, { rep: 1 }, null, { fans: .05, lean: { hot: .4 } }), O(1, '팬들과 척을 졌다', -1, {}, null, { fans: -.2, mgr: -.05, lean: { hot: .6 } })] },
     { label: '무시한다', desc: '신경 쓰지 않는다', out: [O(1, '시간이 해결할 것이다', 0, {}, null, { lean: { quiet: .3 } })] }] }; } },
-  rumor: { w: S => { const r = S.ss && S.ss.recent ? S.ss.recent : []; const a = r.length >= 3 ? r.reduce((x, y) => x + y, 0) / r.length : 0; return S.car.status === 'first' && a >= 7.1 ? (has(S, 'amb') ? 2 : 1) : 0; }, build: S => { const my = S.w.clubs[S.car.club]; const big = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && c.str >= my.str + 3 && c.str <= my.str + 12); const c = big.length ? pick(big) : null; const nm = c ? c.name : '빅클럽'; return { title: `${nm} 이적설`, desc: `${nm}이(가) 당신을 지켜보고 있다는 보도가 나왔습니다. 기자들이 반응을 묻습니다.`, icon: 'swap', opts: [
+  rumor: { w: S => { const r = S.ss && S.ss.recent ? S.ss.recent : []; const a = r.length >= 3 ? r.reduce((x, y) => x + y, 0) / r.length : 0; return S.car.status === 'first' && a >= 7.4 ? (has(S, 'amb') ? 2 : 1) : 0; }, build: S => { const my = S.w.clubs[S.car.club]; const big = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && c.str >= my.str + 3 && c.str <= my.str + 12); const c = big.length ? pick(big) : null; const nm = c ? c.name : '빅클럽'; return { title: `${nm} 이적설`, desc: `${nm}이(가) 당신을 지켜보고 있다는 보도가 나왔습니다. 기자들이 반응을 묻습니다.`, icon: 'swap', opts: [
     { label: '"여기서 행복하다"', desc: '소문을 일축한다', out: [O(1, '팬과 구단이 안도했다', 1, {}, null, { fans: .12, mgr: .06, lean: { loyal: .6 } })] },
     { label: '여지를 남긴다', desc: '"축구는 모르는 일"', out: [O(1, '제안이 들어올 가능성이 커졌다', 0, { transferReq: 1 }, null, { fans: -.1, mgr: -.06, lean: { amb: .6 } })] },
     { label: '에이전트에게 맡긴다', desc: '말을 아낀다', out: [O(1, '조용히 지나갔다', 0, {}, null, { lean: { quiet: .2 } })] }] }; } },
@@ -724,8 +724,8 @@ GM.halfDone = function (S) {
   if (S.ss) S.ss.momentsLeft = 0;
   // 시즌 중반: 활약이 좋으면 위쪽 구단이 이적료를 제시하기도 한다 (구단이 받아들일지는 따로)
   if (S.phase === 'mid' && !S.winterOffers && S.car.status === 'first') {
-    const r = S.ss.recent || [], a = r.length ? r.reduce((x, y) => x + y, 0) / r.length : 6.7;
-    if (R() < clamp(.08 + (a - 6.9) * .35 + (has(S, 'amb') ? .08 : 0), 0, .45)) { const o = C.genOffers(S, 'winter').filter(x => x.type !== 'loan').slice(0, 2); if (o.length) S.winterOffers = o; }
+    const r = S.ss.recent || [], a = r.length ? r.reduce((x, y) => x + y, 0) / r.length : 7.0;
+    if (R() < clamp(.08 + (a - 7.2) * .35 + (has(S, 'amb') ? .08 : 0), 0, .45)) { const o = C.genOffers(S, 'winter').filter(x => x.type !== 'loan').slice(0, 2); if (o.length) S.winterOffers = o; }
   }
   // v56: 겨울 제의는 1월 이적시장 동안 하루하루 들어오는 거래로 (시즌 중 이적 센터)
   if (S.winterOffers && C.TX) WC.toDeals(S);

@@ -53,7 +53,7 @@ function playerMatch(p, o) {
   const fullMin = o.minutes, red = R() < .004 * (fullMin / 90) * (A('aggression') / 70);
   if (red) { o = Object.assign({}, o, { minutes: Math.max(3, Math.round(fullMin * rnd(.3, .97))) }); st.red = 1; st.redLeft = fullMin - o.minutes; }
   const f = o.minutes / 90;
-  st.apps = 1; st.starts = o.start ? 1 : 0; st.min = o.minutes;
+  st.apps = 1; st.starts = o.start ? 1 : 0; st.min = o.minutes; if (o.sT != null && o.sO != null) st._ref = Math.round((o.sT + o.sO) / 2 * 10) / 10; // v81.5: 평점 기준(양 팀 수준)
   const poss = clamp(.5 + (o.sT - o.sO) * .012, .3, .72);
   const shots = [];
   const TR = {}; for (const t of (p.traits || [])) TR[t] = 1;
@@ -173,76 +173,99 @@ function shotSpot(type, xg) {
 }
 C.playerMatch = playerMatch;
 
-// 평점 (FotMob 스타일)
+// 평점 (FotMob 스타일) — v81.5: 내 선수와 다른 모든 선수(세계 경기 matchdb)가 같은 식 C.rateCore를 쓴다.
+//  공통: 기준점 + 포지션 + 실력(경기에 나온 양 팀 선발 평균 OVR 대비) + 결과 + 골·도움 + 무실점·실점 + 카드 + PK 실축 + 교체 출전 압축
+//  다른 점은 '경기력' 한 항목뿐: 세계 선수는 세부 기록이 없어 흔들림(평균 0 · 표준편차 0.3), 내 선수는 실제 경기 기록(기회 창출·슈팅·드리블·경합·수비·패스·선방)을
+//  같은 크기(같은 실력 선수의 평균 대비 0, 표준편차 0.3)로 바꾼 값. 그래서 같은 실력·같은 결과면 평균 평점이 같다
+const RBASE = 6.95, RSUB = 6.62, RPSD = .3; // v81.5: 전체 평점 +0.35 (FotMob 분포: 선발 평균 7.0 안팎, 교체 6.6~6.8)
+const ROLEB = { GK: .06, CB: .12, FB: .1, DM: .16, CM: .11, AM: .03, W: -.02, ST: -.07 };
+const GAM = { ST: .1, W: .07, AM: .07, CM: .03, DM: .015, FB: .015, CB: .01, GK: 0 };
+const ATT = r => ['ST', 'W', 'AM'].includes(r);
+C.gaW = (role, g, a) => g * (ATT(role) ? .82 : 1.05) + a * .62 + (g + a >= 2 ? .1 : 0);
+C.rateCore = function (o) { // o: role, dev, res, start, f, g, a, y, red, pkf, cs, cn, perf
+  const role = o.role, f = clamp(o.f, 0, 1), ga = C.gaW(role, o.g || 0, o.a || 0);
+  const csB = o.cs ? ({ GK: .45, CB: .32, FB: .26, DM: .16, CM: .06 }[role] || 0) : 0, concP = (o.cn || 0) * ({ GK: .13, CB: .085, FB: .07, DM: .04, CM: .02 }[role] || 0);
+  let r = RBASE + (ROLEB[role] || 0) + (o.dev || 0) * .033 + (o.res || 0) * .22 * (o.start ? 1 : Math.max(.35, f)) + ga - (GAM[role] || 0) + csB - concP - (o.y || 0) * .15 - (o.red || 0) * 1.2 - (o.pkf || 0) * .35 + (o.perf || 0);
+  // 짧게 뛴 교체 선수: 실수(카드·실점)가 없으면 6점대 중반에 모인다 (골·도움 몫은 거의 그대로)
+  if (!o.start) { r = RSUB + (r - ga - RSUB) * (.45 + .25 * f) + ga * .85; if (!o.y && !o.red && !o.cn) r = Math.max(r, RSUB - .35); }
+  return Math.round(clamp(r, 4.5, 10) * 10) / 10;
+};
+C.ROLEB = ROLEB;
+// 내 선수의 경기력(세부 기록) 점수 — 출전 시간이 짧으면 쌓은 기록(플러스)은 90분 쪽으로 늘려 준다(최대 1.5배), 실수는 그대로
+function rateEv(role, st) {
+  const f = Math.max(st.min, 10) / 90, n = k => st[k] || 0;
+  let r = n('chances') * .09 + n('bigCh') * .12;
+  r += n('sot') * .06 - (n('shots') - n('sot')) * .025;
+  r += n('dribOk') * .07 - (n('dribAtt') - n('dribOk')) * .025;
+  r += n('aerW') * .045 + n('duelW') * .025 - (n('duelA') - n('duelW')) * .018;
+  r += n('tackles') * .065 + n('ints') * .07 + n('clear') * .03 + n('blocks') * .08 + n('recov') * .014 + n('ftRec') * .04;
+  r -= n('disp') * .05 + n('dribPast') * .07 + n('fouls') * .03;
+  if (n('passAtt') > 5) r += ((n('passOk') / n('passAtt') * 100) - RT[role][1]) * .012 * f;
+  r += n('passOk') * .004 + n('thru') * .05 + n('longOk') * .015;
+  if (role === 'GK') r += n('saves') * .17 + n('gPrev') * .35 + n('claims') * .04;
+  return r;
+}
+// 같은 실력 선수의 평균 경기력 점수·편차 (90분, 양 팀 수준 = 내 OVR). [평균(OVR 75), OVR 1당 기울기, 표준편차] — tools/ratecal.js로 잰 값
+const REV = { GK: [.938, .0181, .676], CB: [.735, .0204, .221], FB: [.684, .0228, .272], DM: [.802, .0237, .252], CM: [.739, .0253, .279], AM: [.62, .0264, .311], W: [.569, .0321, .324], ST: [.416, .0231, .276] };
+C.rateEv = rateEv; C.REV = REV;
+C.ratePerf = (role, st, ovr) => { const k = REV[role] || REV.CM, f = clamp(Math.max(st.min, 10) / 90, 0, 1), exp = (k[0] + k[1] * ((ovr || 75) - 75)) * f;
+  let D = rateEv(role, st) - exp; if (st.min < 90) D *= clamp(Math.sqrt(90 / Math.max(st.min, 10)), 1, st.min < 15 ? 1.25 : 1.5); // 짧게 뛰면 기록 차이를 90분 쪽으로 늘린다 (잘한 몫·못한 몫 똑같이 — 세계 선수의 흔들림과 같은 크기)
+  return D / k[2] * RPSD; };
 function matchRating(p, st, res) {
-  const role = roleOf(p), f = Math.max(st.min, 10) / 90;
-  // v61: 10분 미만은 평점 없음 — 단, 그 사이 골·도움을 올리면 예외로 평점을 준다
+  const role = roleOf(p);
+  // 10분 미만은 평점 없음 — 단, 그 사이 골·도움을 올리면 예외로 평점을 준다
   if (st.min < 10 && !(st.goals || st.assists)) return 0;
-  const att = ['ST', 'W', 'AM'].includes(role);
-  let r = 6.05 + .25 * f;
-  // v80.1: 골·도움은 보정(평점 분포 맞추기)에서 줄이지 않는다 — 예전엔 2도움이 +0.8 정도로 줄어 진 경기 2도움이 6.9가 나왔다. AI 선수 평점(matchdb)도 같은 무게
-  const gaR = st.goals * (att ? .82 : 1.05) + st.assists * .62 + ((st.goals || 0) + (st.assists || 0) >= 2 ? .1 : 0);
-  r += st.chances * .09 + st.bigCh * .12;
-  r += st.sot * .06 - (st.shots - st.sot) * .025 - (st.penTaken - st.penGoals) * .45;
-  r += st.dribOk * .07 - (st.dribAtt - st.dribOk) * .025;
-  r += st.aerW * .045 + st.duelW * .025 - (st.duelA - st.duelW) * .018;
-  r += st.tackles * .065 + st.ints * .07 + st.clear * .03 + st.blocks * .08 + st.recov * .014 + st.ftRec * .04;
-  r -= st.disp * .05 + st.dribPast * .07 + st.fouls * .03 + st.yellow * .2 + st.red * 1.3;
-  if (st.passAtt > 5) r += ((st.passOk / st.passAtt * 100) - RT[role][1]) * .012 * f;
-  r += st.passOk * .004 + st.thru * .05 + st.longOk * .015;
-  r += res > 0 ? .28 * f : res < 0 ? -.28 * f : 0;
-  if (['CB', 'FB', 'DM', 'GK'].includes(role)) { if (st.cs) r += role === 'GK' ? .55 : .35; r -= st.concOn * (role === 'GK' ? .2 : .12); }
-  if (role === 'GK') r += st.saves * .17 + st.gPrev * .35 + st.claims * .04;
-  r += N(0, .2);
-  // v61: 출전 시간 보정 — 쌓은 기록(플러스)은 90분 환산 쪽으로 늘려 주되 √(90/분)·최대 1.5배(15분 미만 1.25배)로 완충, 실수(마이너스)는 그대로.
-  //  기준점도 출전 시간과 거의 무관하게(6.25~6.30) — 짧게 뛰었다는 이유만으로 평점이 깎이지 않는다
-  if (st.min < 90) {
-    const b0 = 6.05 + .25 * f, D = r - b0, m = clamp(Math.sqrt(90 / Math.max(st.min, 10)), 1, st.min < 15 ? 1.25 : 1.5);
-    r = 6.25 + .05 * f + (D > 0 ? D * m : D);
-    // 교체 투입 임팩트: 60분 이후 들어와 골·도움을 올리고 지지 않았다면 조금 더
-    if (st.min <= 35 && (st.goals || st.assists) && res >= 0) r += .1;
-    const blunder = st.yellow || st.red || (st.penTaken - st.penGoals) > 0 || (['CB', 'FB', 'DM', 'GK'].includes(role) && st.concOn > 0);
-    if (st.min < 45 && !blunder) r = Math.max(r, 6.0);
-  }
-  r = calibR(role, r, st.min) + gaR * (st.min >= 45 ? 1 : .85) - (GAM[role] || 0);
-  return +clamp(r, 3.2, 10).toFixed(1);
+  const ovr = C.ovrOf ? C.ovrOf(p) : 70, ref = st._ref != null ? st._ref : ovr; // _ref: 이 경기 양 팀 수준 (세계 선수 평점의 '양 팀 선발 평균 OVR'과 같은 기준)
+  const perf = C.ratePerf(role, st, ovr) + N(0, .06);
+  return C.rateCore({ role, dev: ovr - ref, res, start: !!st.starts, f: st.min / 90, g: st.goals || 0, a: st.assists || 0, y: st.yellow || 0, red: st.red || 0, pkf: (st.penTaken || 0) - (st.penGoals || 0), cs: st.cs || 0, cn: st.concOn || 0, perf });
 }
-// v79: 내 평점을 세계 경기 평점(matchdb, 다른 모든 선수)과 같은 척도로 — 같은 경기 표본에서 잰 역할별 평균·편차를 맞춘다
-//  (예전: 기록 기반 평점이 평균 +0.3~0.6 높고 흔들림이 1.5배 커서 나만 평점·MOM이 쏠렸다)
-const GAM = { ST: .1, W: .07, AM: .07, CM: .03, DM: .015, FB: .015, CB: .01, GK: 0 }; // 골·도움을 보정 밖으로 뺀 만큼 평균이 오르지 않게
-const RCAL = { GK: [7.21, 1.2, 6.63, .56], CB: [6.96, .6, 6.65, .49], FB: [7.17, .74, 6.73, .5], DM: [7.14, .67, 6.76, .45], CM: [7.28, .68, 6.8, .46], AM: [7.18, .72, 6.75, .48], W: [7.31, .78, 6.75, .5], ST: [7.25, .89, 6.82, .6] };
-function calibR(role, r, min) {
-  const k = RCAL[role] || RCAL.CM, full = k[2] + (r - k[0]) * k[3] / k[1];
-  if (min >= 60) return full;
-  const f = clamp(min / 90, 0, 1); // 교체로 짧게 뛰면 세계 평점처럼 6.5 근처로 모은다
-  return 6.5 + (full - 6.5) * (.45 + .25 * f + (min >= 45 ? .2 : 0));
-}
-C.calibR = calibR;
 C.matchRating = matchRating;
+// v81.5: 예전 저장(평점 기준 +0.3 이전)을 새 기준으로 옮긴다 — 이번 시즌 세계 경기 누적·선수별 지난 시즌 평점·내 경기 기록·지난 시즌 기록
+C.RSV = 2;
+C.rsMigrate = function (S) {
+  if (!S || (S.rsv || 0) >= C.RSV) return false; const D = .3, w = S.w;
+  const add = v => typeof v === 'number' && v > 0 ? Math.round((v + D) * 100) / 100 : v;
+  if (w) {
+    const sq = L => { for (const e of L || []) if (Array.isArray(e) && e[12] > 0) e[12] = Math.round(e[12] + D * 100); };
+    for (const id in w.clubs || {}) sq(w.clubs[id].sq); sq(w.fa);
+    const walkAgg = o => { if (!o || typeof o !== 'object') return; for (const k in o) { const v = o[k]; if (k === 'agg' && v && typeof v === 'object') { for (const pid in v) { const a = v[pid]; if (Array.isArray(a) && a[1] > 0) a[8] += Math.round(D * 10) * a[1]; else if (a && typeof a === 'object' && a.apps > 0 && typeof a.rs === 'number') a.rs += D * a.apps; } } else if (v && typeof v === 'object' && !Array.isArray(v)) walkAgg(v); } };
+    if (w.cal && w.cal.h) walkAgg({ h: w.cal.h });
+    try { w._lagg = null; } catch (e) { /* */ }
+  }
+  const rec = m => { if (!m || typeof m !== 'object') return; if (m.rating > 0) m.rating = add(m.rating); if (m.tr > 0) m.tr = add(m.tr); if (m.st && m.st.ratingSum > 0) m.st.ratingSum = add(m.st.ratingSum); };
+  const tot = t => { if (t && t.ratingSum > 0 && t.rated > 0) t.ratingSum = Math.round((t.ratingSum + D * t.rated) * 100) / 100; };
+  const ss = S.ss; if (ss) { const seen = new Set(); for (const L of [ss.matches, ss.tmatches]) for (const m of L || []) if (!seen.has(m)) { seen.add(m); rec(m); }
+    if (Array.isArray(ss.recent)) ss.recent = ss.recent.map(add); if (ss.yth && ss.yth.avg > 0) ss.yth.avg = add(ss.yth.avg); for (const k of ['total', 'youthTot']) tot(ss[k]);
+    if (ss.mx) walkMx(ss.mx); }
+  function walkMx(o) { if (o && o.P) for (const a of Object.values(o.P || {})) if (a && a.apps > 0 && typeof a.rs === 'number') a.rs += D * a.apps; }
+  for (const h of S.hist || []) { for (const k of ['rating', 'ratingW', 'youthRating']) if (h[k] > 0) h[k] = add(h[k]); for (const k of ['total', 'youth', 'cup', 'cont', 'lg', 'nt']) tot(h[k]); }
+  if (S.wc && Array.isArray(S.wc.prevTail)) for (const m of S.wc.prevTail) rec(m);
+  S.rsv = C.RSV; return true;
+};
 // v76: 평점 이유 — matchRating과 같은 항목을 묶어서 '올린 요인 · 깎은 요인'을 큰 순서로 (경기 기록 칩용, 무작위 흔들림은 제외)
-C.rateParts = function (pos, st, res) {
+C.rateParts = function (pos, st, res) { // v81.5: C.rateCore와 같은 무게 — 공통 항목(결과·골·도움·무실점·카드·PK)은 그대로, 경기 기록 항목은 경기력 환산 비율로
   if (!st || !st.min) return { up: [], dn: [] };
-  const role = C.ROLE[pos] || 'CM', f = Math.max(st.min, 10) / 90, att = ['ST', 'W', 'AM'].includes(role), dr = ['CB', 'FB', 'DM', 'GK'].includes(role), P = [];
-  const a = (v, t) => { if (v) P.push([v, t]); }, n = k => st[k] || 0;
-  a(n('goals') * (att ? .82 : 1.05), n('goals') >= 3 ? `해트트릭 (${n('goals')}골)` : n('goals') === 2 ? '멀티골' : '득점');
-  a(n('assists') * .6, n('assists') >= 2 ? `도움 ${n('assists')}개` : '도움');
+  const role = C.ROLE[pos] || 'CM', f = Math.max(st.min, 10) / 90, att = ATT(role), P = [], sub = !st.starts, kS = sub ? .45 + .25 * clamp(st.min / 90, 0, 1) : 1;
+  const k = REV[role] || REV.CM, ev = RPSD / k[2] * (st.min < 90 ? clamp(Math.sqrt(90 / Math.max(st.min, 10)), 1, st.min < 15 ? 1.25 : 1.5) : 1) * kS;
+  const a = (v, t, raw) => { if (v) P.push([raw ? v : v * ev, t]); }, n = q => st[q] || 0;
+  a(n('goals') * (att ? .82 : 1.05) * (sub ? .85 : 1), n('goals') >= 3 ? `해트트릭 (${n('goals')}골)` : n('goals') === 2 ? '멀티골' : '득점', 1);
+  a(n('assists') * .62 * (sub ? .85 : 1), n('assists') >= 2 ? `도움 ${n('assists')}개` : '도움', 1);
   a(n('chances') * .09 + n('bigCh') * .12, `기회 창출 ${n('chances')}회${n('bigCh') ? ` (결정적 ${n('bigCh')})` : ''}`);
   const sh = n('sot') * .06 - (n('shots') - n('sot')) * .025; a(sh, sh >= 0 ? `유효 슈팅 ${n('sot')}/${n('shots')}` : `슈팅 ${n('shots')}회 중 유효 ${n('sot')}`);
-  a(-(n('penTaken') - n('penGoals')) * .45, 'PK 실축');
+  a(-(n('penTaken') - n('penGoals')) * .35 * kS, 'PK 실축', 1);
   const db = n('dribOk') * .07 - (n('dribAtt') - n('dribOk')) * .025; a(db, `드리블 ${n('dribOk')}/${n('dribAtt')}`);
   const du = n('aerW') * .045 + n('duelW') * .025 - (n('duelA') - n('duelW')) * .018; a(du, `볼 경합 ${n('duelW')}/${n('duelA')}`);
   { const D = [['태클', n('tackles'), .065], ['가로채기', n('ints'), .07], ['걷어내기', n('clear'), .03], ['슈팅 블록', n('blocks'), .08], ['볼 회수', n('recov'), .014], ['전방 압박 회수', n('ftRec'), .04]].filter(x => x[1]).sort((x, y) => y[1] * y[2] - x[1] * x[2]);
     a(D.reduce((t, x) => t + x[1] * x[2], 0), '수비 기여 (' + D.slice(0, 2).map(x => `${x[0]} ${x[1]}`).join(' · ') + ')'); }
   a(-n('disp') * .05, `볼 소유권 상실 ${n('disp')}회`); a(-n('dribPast') * .07, `돌파 허용 ${n('dribPast')}회`); a(-n('fouls') * .03, `반칙 ${n('fouls')}회`);
-  a(-n('yellow') * .2, '경고'); a(-n('red') * 1.3, '퇴장');
+  a(-n('yellow') * .15 * kS, '경고', 1); a(-n('red') * 1.2 * kS, '퇴장', 1);
   let ps = n('passOk') * .004 + n('thru') * .05 + n('longOk') * .015; const pr = n('passAtt') ? n('passOk') / n('passAtt') * 100 : 0;
   if (n('passAtt') > 5) ps += (pr - RT[role][1]) * .012 * f; a(ps, `패스 정확도 ${Math.round(pr)}%${n('thru') ? ` · 스루패스 ${n('thru')}` : ''}`);
-  a(res > 0 ? .28 * f : res < 0 ? -.28 * f : 0, res > 0 ? '팀 승리' : '팀 패배');
-  if (dr) { a(st.cs ? (role === 'GK' ? .55 : .35) : 0, '무실점'); a(-n('concOn') * (role === 'GK' ? .2 : .12), `출전 중 ${n('concOn')}실점`); }
+  a((res || 0) * .22 * (sub ? Math.max(.35, f) * kS : 1), res > 0 ? '팀 승리' : '팀 패배', 1);
+  if (['GK', 'CB', 'FB', 'DM', 'CM'].includes(role)) { a(st.cs ? ({ GK: .45, CB: .32, FB: .26, DM: .16, CM: .06 }[role] || 0) * kS : 0, '무실점', 1); a(-n('concOn') * ({ GK: .13, CB: .085, FB: .07, DM: .04, CM: .02 }[role] || 0) * kS, `출전 중 ${n('concOn')}실점`, 1); }
   if (role === 'GK') a(n('saves') * .17 + n('gPrev') * .35 + n('claims') * .04, `선방 ${n('saves')}회`);
-  const m = st.min < 90 ? clamp(Math.sqrt(90 / Math.max(st.min, 10)), 1, st.min < 15 ? 1.25 : 1.5) : 1;
-  const up = P.filter(x => x[0] * m >= .12).sort((x, y) => y[0] - x[0]).slice(0, 3).map(x => x[1]);
-  const dn = P.filter(x => x[0] <= -.1).sort((x, y) => x[0] - y[0]).slice(0, 3).map(x => x[1]);
+  const up = P.filter(x => x[0] >= .1).sort((x, y) => y[0] - x[0]).slice(0, 3).map(x => x[1]);
+  const dn = P.filter(x => x[0] <= -.08).sort((x, y) => x[0] - y[0]).slice(0, 3).map(x => x[1]);
   return { up, dn };
 };
 
@@ -399,7 +422,7 @@ function ntReeval(S, d) {
   const g = C.NTG[p.pos], arr = pool[g] || [], [squadN, startN] = C.NTSLOTS[g];
   const recent = ss.matches.filter(m => m.d != null && m.d <= d && m.d > d - 80 && !['nt', 'ntY', 'youth'].includes(m.comp));
   const rated = recent.filter(m => m.played && m.rating), avg = rated.length ? C.ratingW(rated) : null; // v61: 출전 시간 가중
-  let form = avg == null ? (recent.length >= 4 ? -3 : 0) : clamp((avg - 6.8) * 4.5, -4, 6);
+  let form = avg == null ? (recent.length >= 4 ? -3 : 0) : clamp((avg - 7.1) * 4.5, -4, 6);
   if (recent.length >= 4) { const sh = recent.filter(m => m.played).length / recent.length; if (sh < .35) form -= 2.5; else if (sh > .8) form += .8; }
   const me = C.effOvr(p) + (S.wc && S.wc.rel ? clamp((S.wc.rel.nt || 0) * 2, -2, 2) : 0) + form;
   const rank = arr.filter(v => v > me).length, was = ss.nt && ss.nt.lvl === 'A';
@@ -458,7 +481,7 @@ C.famOf = function (p) {
 C.famSync = function (S) {
   const ss = S.ss, p = S.p; if (!ss || !p) return; const F = C.famOf(p), NB = C.NEARPOS || {}, N = ss.posN = ss.posN || {};
   for (const m of ss.matches) { if (!m.played || m.ppd) continue; m.ppd = 1; const q = m.pp || p.pos; if (!q) continue;
-    const g = (m.min || 0) / 90 * clamp(2.6 + ((m.rating || 6.6) - 6.6) * 2.2, .6, 5.5), old = F[q] || 0; F[q] = Math.min(100, old + g);
+    const g = (m.min || 0) / 90 * clamp(2.6 + ((m.rating || 6.9) - 6.9) * 2.2, .6, 5.5), old = F[q] || 0; F[q] = Math.min(100, old + g);
     if (m.comp !== 'youth' && (m.start || (m.min || 0) >= 45)) N[q] = (N[q] || 0) + 1;
     // v70: 아주 가까운 자리도 조금 익숙해진다 (CDM에서 계속 뛰면 CM·CB 쪽으로 분화)
     if (q !== 'GK' && (F[q] || 0) >= 40) for (const k in NB[q] || {}) if (NB[q][k] >= .9 && k !== p.pos && (F[k] || 0) < 45) F[k] = Math.min(45, (F[k] || 0) + g * .1);
@@ -573,7 +596,7 @@ function promAlive(S) {
   const P = S.car.prom, ss = S.ss; if (!P || P.club !== ss.club || P.n >= 34 || P.off) return null;
   if (!P.lb) P.lb = ss.label; else if (P.lb !== ss.label && P.n >= 8) { P.off = 1; return null; }
   const rt = ss.matches.filter(m => m.played && m.rating && !['youth', 'nt', 'ntY'].includes(m.comp)).slice(-5).map(m => m.rating);
-  if (rt.length >= 5 && rt.reduce((a, b) => a + b, 0) / rt.length < 6.25) { P.off = 1; return null; }
+  if (rt.length >= 5 && rt.reduce((a, b) => a + b, 0) / rt.length < 6.55) { P.off = 1; return null; }
   return P;
 }
 C.promAlive = promAlive;
@@ -611,8 +634,8 @@ function selection(S, kind, imp) {
   // 유스 선수: 콜업 기간(몇 경기 연속 1군 명단) 단위로
   if (ss.role === 'youth') {
     if (!(ss.cu > 0)) {
-      const yb = ss.yth.n >= 4 ? clamp((ss.yth.avg - 6.85) * 1.5, -.6, 1.6) : 0;
-      const pb2 = pro.apps >= 2 ? clamp((pro.avg - 6.6) * 1.2, -.5, 1.2) : 0;
+      const yb = ss.yth.n >= 4 ? clamp((ss.yth.avg - 7.15) * 1.5, -.6, 1.6) : 0;
+      const pb2 = pro.apps >= 2 ? clamp((pro.avg - 6.9) * 1.2, -.5, 1.2) : 0;
       const f = clamp(ss.fteam * (1 + yb + pb2) + (pro.apps >= 4 ? .12 : 0) + (pro.apps >= 3 && pro.avg >= 7 ? .15 : 0), 0, .92);
       const pc = clamp(f * .3 * (cup ? 1.9 : 1) + (rank < n + bs ? .25 : 0), 0, .6);
       if (R() >= pc) return null;
@@ -656,13 +679,13 @@ function afterSel(S, rec, sel, o) {
   if (o.kind === 'L' || o.kind === 'E') ss.xs = !sel ? 'O' : sel.start ? 'S' : 'B'; // 컵 로테이션은 리그 주전 구상을 바꾸지 않는다
   if (!rec.played) { ss.mo = ss.mo ? [ss.mo[0] * .97, ss.mo[1] * .97] : [0, 0]; return; }
   const r = rec.rating || 0;
-  if (r >= 7.3) ss.keep = Math.max(ss.keep || 0, rec.motm ? 5 : 3);
+  if (r >= 7.6) ss.keep = Math.max(ss.keep || 0, rec.motm ? 5 : 3);
   if (rec.motm && !rec.start) ss.xs = 'R'; // 교체로 들어가 MOM → 다음 경기 선발 후보
-  if (ss.role === 'youth' && ss.cu >= 0) { if (rec.motm) ss.cu += 4; else if (r >= 7.0) ss.cu += 2; }
+  if (ss.role === 'youth' && ss.cu >= 0) { if (rec.motm) ss.cu += 4; else if (r >= 7.3) ss.cu += 2; }
   if (!r || rec.min < 15) return;
   // 흐름: 기대 평점(능력치·팀 수준) 대비. 비선형·점진적 (최대 약 ±5)
   const c = S.w.clubs[ss.club], eff = C.effOvr(p), gap = eff - ((c && c.str) || eff);
-  const expR = 6.68 + clamp(gap, -15, 12) * .028;
+  const expR = 6.98 + clamp(gap, -15, 12) * .028;
   const perf = clamp(r - expR, -1.6, 2);
   ss.mo = C.MD && C.MD.moStep ? C.MD.moStep(ss.mo || [0, 0], perf, Math.min(1, rec.min / 90), 5, .5) : [0, 0];
   // 유망주(21세 이하)가 1군 전력보다 낮은 능력치로 기대 이상 활약 → 시즌 끝 성장 보너스
@@ -713,11 +736,11 @@ async function userMatch(S, o, hooks) {
     if (C.RL) try { C.RL.after(S, rec, o); } catch (e) { console.error(e); } // v66: 해외 적응 보정 · 컵 출전 기록
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
     // MOM: 세계 경기 기록(matchdb)이 함께 만들어지면 거기서 다시 고른다(모든 선수 같은 규칙). 없을 때만 이 기준
-    if (rec.rating >= 7.9 || (rec.rating >= 7.6 && res > 0 && rec.st.goals + rec.st.assists >= 2)) { rec.st.motm = 1; rec.motm = true; }
-    // 신뢰도·폼 (v79: 평점 척도를 맞춰 기준점도 평균 6.75로)
-    S.car.trust = clamp(S.car.trust + (rec.rating - 6.75) * 1.6 * (sel.start ? 1 : .5), 0, 100);
+    if (rec.rating >= 8.2 || (rec.rating >= 7.9 && res > 0 && rec.st.goals + rec.st.assists >= 2)) { rec.st.motm = 1; rec.motm = true; }
+    // 신뢰도·폼 (v79: 평점 척도를 맞춰 기준점도 평균 7.05로 (v81.5 +0.3))
+    S.car.trust = clamp(S.car.trust + (rec.rating - 7.05) * 1.6 * (sel.start ? 1 : .5), 0, 100);
     ss.recent = (ss.recent || []).concat(rec.rating).slice(-6);
-    S.car.formAdj = clamp(((ss.recent.reduce((a, b) => a + b, 0) / ss.recent.length) - 6.75) * 2.4, -3, 3);
+    S.car.formAdj = clamp(((ss.recent.reduce((a, b) => a + b, 0) / ss.recent.length) - 7.05) * 2.4, -3, 3);
     // 카드·부상
     { const B = ss.suspC = ss.suspC || {}, sc = SSCOPE(o.kind); if (rec.st.red && sc) B[sc] = (B[sc] || 0) + (o.kind === 'Y' ? 1 : rint(1, 3));
       if (rec.st.yellow && o.kind === 'L') { ss.yellows++; if (ss.yellows % 5 === 0) B.lg = (B.lg || 0) + 1; } }
@@ -991,7 +1014,7 @@ function teamRank(S, ssArg) {
     const r = r0(), r2 = r0();
     const g = Math.sqrt(-2 * Math.log(r || 1e-9)) * Math.cos(2 * Math.PI * r2);
     const atk = ['ST', 'LW', 'RW', 'CAM'].includes(e[1]) ? .1 : ['CB', 'GK'].includes(e[1]) ? -.08 : 0;
-    return { n: C.pName(w, e), pid: String(e[0]), pos: e[1], r: +(6.62 + (e[2] - 72) * .035 + (ppg - 1.4) * .18 + atk + g * .2 - (i >= 13 ? .15 : 0)).toFixed(2) };
+    return { n: C.pName(w, e), pid: String(e[0]), pos: e[1], r: +(6.92 + (e[2] - 72) * .035 + (ppg - 1.4) * .18 + atk + g * .2 - (i >= 13 ? .15 : 0)).toFixed(2) };
   }).filter(x => x.pos !== 'GK' || true);
   const all = list.concat({ n: S.p.name, pos: S.p.pos, r: +myR.toFixed(2), me: true }).sort((a, b) => b.r - a.r);
   return { rank: all.findIndex(x => x.me) + 1, n: all.length, myR: +myR.toFixed(2), top: all.slice(0, 5), basis: '시즌 중 추정치 (시즌 종료 후 경기 기록으로 확정)' };

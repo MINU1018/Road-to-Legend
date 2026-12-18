@@ -34,7 +34,7 @@ HI.of = function (w, c, S) {
     const q = clamp((e[2] - med) / 7, -1, 1.6), apps = e[11] == null ? 15 : e[11], rt = e[12] ? e[12] / 100 : 0;
     // v79: 근속(최대 7년)·원클럽(이 구단 출신) 비중을 키우고, 시즌 중 출전·평점은 덜 흔들리게
     const home = ten >= 5 && ten >= age - 19 ? .35 : 0;
-    let sc = 1.1 * clamp((age - 19) / 11, 0, 1) + 1.9 * clamp(ten / 7, 0, 1) + home + 1.4 * q + .5 * clamp(apps / 26, 0, 1) + .3 * (rt ? clamp((rt - 6.6) / .5, -1, 1) : 0) + (hash(e[0]) - .5) * .5 - loan * 1.2;
+    let sc = 1.1 * clamp((age - 19) / 11, 0, 1) + 1.9 * clamp(ten / 7, 0, 1) + home + 1.4 * q + .5 * clamp(apps / 26, 0, 1) + .3 * (rt ? clamp((rt - 6.9) / .5, -1, 1) : 0) + (hash(e[0]) - .5) * .5 - loan * 1.2;
     if (prev && prev[String(e[0])] && prev[String(e[0])] <= 3) sc += [0, .45, .35, .2][prev[String(e[0])]];
     const cap = loan ? 3 : age <= 20 ? (q > 1.2 ? 3 : 4) : ten < 1 && age < 28 ? 3 : ten < 1 ? 2 : 1;
     return { id: String(e[0]), e, sc, cap, age, ten };
@@ -46,7 +46,7 @@ HI.of = function (w, c, S) {
     const capt = S.wc.cap && S.wc.cap.club === c.id ? (S.wc.cap.k === 'full' ? .9 : .45) : S.wc.vcap === c.id ? .35 : 0, mgr = ((S.wc.rel || {}).mgr || {}).v || 0, ld = (S.wc.per || []).includes('leader') ? .3 : 0;
     const yth = (S.hist || []).some(hh => hh.club === c.id && hh.status === 'youth') ? .35 : 0; // 이 구단 유스 출신 (원클럽)
     const loyal = ten >= 2 ? Math.min(.3, (+S.wc.renewN || 0) * .1) : 0; // 재계약으로 남은 선수
-    const sc = 1.1 * clamp((age - 19) / 11, 0, 1) + 1.9 * clamp(ten / 7, 0, 1) + yth + loyal + 1.4 * q + .5 * clamp(appsE / 26, 0, 1) + .3 * (rt ? clamp((rt - 6.6) / .5, -1, 1) : 0) + capt + .3 * clamp(mgr, -1, 1) + ld - (S.car.status === 'loan' ? 1.2 : 0) - (S.car.status === 'youth' ? 1 : 0);
+    const sc = 1.1 * clamp((age - 19) / 11, 0, 1) + 1.9 * clamp(ten / 7, 0, 1) + yth + loyal + 1.4 * q + .5 * clamp(appsE / 26, 0, 1) + .3 * (rt ? clamp((rt - 6.9) / .5, -1, 1) : 0) + capt + .3 * clamp(mgr, -1, 1) + ld - (S.car.status === 'loan' ? 1.2 : 0) - (S.car.status === 'youth' ? 1 : 0);
     const cap = S.car.status === 'loan' ? 3 : S.car.status === 'youth' ? 4 : age <= 20 ? (q > 1.2 ? 3 : 4) : ten < 1 && age < 28 && !capt ? 3 : ten < 1 && !capt ? 2 : 1;
     L.push({ id: 'ME', me: 1, sc, cap, age, ten });
   }
