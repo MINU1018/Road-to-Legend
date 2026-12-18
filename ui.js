@@ -1767,12 +1767,18 @@ function retiredBlock() {
   out.push(h('div', { style: { display: 'flex', gap: '8px' } }, S.viewOnly ? null : h('button', { class: 'btn gold', onclick: () => { U.wcDraft = null; U.go('wcnew'); } }, '새 커리어'), h('button', { class: 'btn ghost', onclick: () => U.setTab('records') }, '전체 기록 보기')));
   return out;
 }
+// v81.4: 화면 폭 진단 — 설정에서 눌러 기기에서 실제로 화면 폭을 넘는 요소를 확인한다
+U.widthDiag = function () { const de = document.documentElement, W = de.clientWidth, vv = G.visualViewport, L = [];
+  for (const el of document.querySelectorAll('body *')) { const r = el.getBoundingClientRect(); if (r.width && r.right > W + 1 && !el.closest('.toast')) L.push([Math.round(r.right - W), el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''), (el.innerText || '').trim().slice(0, 24)]); }
+  L.sort((a, b) => b[0] - a[0]);
+  return [`화면 ${W}px · 문서 ${de.scrollWidth}px · 보이는 영역 ${vv ? Math.round(vv.width) + 'px ×' + vv.scale.toFixed(2) : '-'} · innerWidth ${G.innerWidth}px`].concat(L.slice(0, 6).map(x => `+${x[0]}px ${x[1]}${x[2] ? ' "' + x[2] + '"' : ''}`)).join('\n'); };
 // v81.3: 휴대폰 화면 폭 지킴이 — 화면이 바뀔 때마다 오른쪽 밖으로 나간 박스를 찾아, 그 박스만 화면 폭 안에 두고 안쪽에서 가로로 넘기게 한다
 // (페이지 전체가 넓어지면 휴대폰 브라우저가 화면을 축소해 좌우 여백이 어긋나므로)
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') { let tm = 0;
   const fixW = () => { const de = document.documentElement, W = de.clientWidth; if (!W || W > 980) return; const main = document.querySelector('main') || document.body;
     for (const el of main.querySelectorAll('*')) { const r = el.getBoundingClientRect(); if (!r.width || r.right <= W + 1 || r.left >= W) continue; const p = el.parentElement, pr = p && p.getBoundingClientRect();
-      if (pr && pr.right > W + 1) continue; if (getComputedStyle(el).position === 'fixed' || el.closest('svg')) continue; let sc = false; for (let a = p; a && a !== main; a = a.parentElement) if (/(auto|scroll)/.test(getComputedStyle(a).overflowX)) { sc = true; break; } if (sc) continue;
+      if (pr && pr.right > W + 1) continue; if (el.closest('svg')) continue; const pos = getComputedStyle(el).position; if (pos === 'fixed') continue;
+      if (pos === 'absolute') continue; /* 장식(절대 위치)은 건드리지 않는다 */ let sc = false; for (let a = p; a && a !== main; a = a.parentElement) if (/(auto|scroll)/.test(getComputedStyle(a).overflowX)) { sc = true; break; } if (sc) continue;
       el.style.maxWidth = Math.max(80, Math.floor(W - Math.max(0, r.left) - 8)) + 'px'; el.style.minWidth = '0'; el.style.overflowX = 'auto'; el.classList.add('wfix'); } };
   const run = () => { clearTimeout(tm); tm = setTimeout(fixW, 250); };
   const start = () => { new MutationObserver(run).observe(document.body, { childList: true, subtree: true }); G.addEventListener('resize', run); run(); };

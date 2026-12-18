@@ -1,7 +1,7 @@
 # 모바일 폭 점검 (v81.2~) — 저장된 게임이 있는 브라우저 프로필로 모든 탭·하위 탭·구단·설정 화면을 돌며
-# 화면 오른쪽 밖으로 나간 요소(박스·글자)와 페이지 전체 폭 넘침을 찾는다. 출력이 'errs []' 한 줄이면 통과.
+# 화면 오른쪽 밖으로 나간 요소(박스·글자), 페이지 전체 폭 넘침, 좌우 여백 어긋남(ASYM)을 찾는다. 출력이 'errs []' 한 줄이면 통과.
 # 사용: W=390 PROF=<playwright 프로필> URL=http://localhost:8765/index.html python3 tools/mobile_audit.py
-#   ONLY=career,profile/fin 로 일부만 · SETUP=<js 파일> 로 점검 전 상태(스폰서·계약 조항 등)를 채울 수 있다
+#   ONLY=career,profile/fin 로 일부만 · SETUP=<js 파일> 로 점검 전 상태를 채울 수 있다 · ZOOM=0.9 로 설정의 '화면 배율' 90%
 import asyncio, sys, json, os
 from playwright.async_api import async_playwright
 AUD = r'''async () => {
@@ -14,7 +14,7 @@ AUD = r'''async () => {
     for (const el of root.querySelectorAll('*')) { const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue; if (getComputedStyle(el).position === 'fixed') continue;
       { const cs = getComputedStyle(el); if (cs.overflowX === 'visible' && el.scrollWidth > el.clientWidth + 2 && el.clientWidth && r.left + el.scrollWidth > W + 2 && !clipOk(el) && !el.querySelector('*')) { const p = 'TXT ' + path(el); if (!bad.has(p)) bad.set(p, Math.round(r.left + el.scrollWidth - W) + ' ' + (el.innerText || '').trim().slice(0, 30)); } }
       if (r.right > W + 2 && r.left < W) { if (clipOk(el)) continue; const p = path(el); if (!bad.has(p)) bad.set(p, Math.round(r.right - W) + ' ' + (el.innerText || '').trim().slice(0, 30).replace(/\n/g, ' ')); } }
-    const de = document.documentElement; if (de.scrollWidth > W + 1 || innerWidth > W + 1) bad.set('DOC', 'scrollW ' + de.scrollWidth + ' innerW ' + innerWidth + ' clientW ' + W); return [...bad.entries()].slice(0, 6); };
+    { const wr = document.querySelector('main .wrap'); if (wr) { const q = wr.getBoundingClientRect(); if (Math.abs(q.left - (W - q.right)) > 2) bad.set('ASYM main .wrap', Math.round(q.left) + '~' + Math.round(q.right) + ' / ' + W); } } const de = document.documentElement; if (de.scrollWidth > W + 1 || innerWidth > W + 1) bad.set('DOC', 'scrollW ' + de.scrollWidth + ' innerW ' + innerWidth + ' clientW ' + W); return [...bad.entries()].slice(0, 6); };
   const TABSEL = '.seg>button,.pftabs button,.etabs button,.ctabs button,.mtabs button,.stabs button,.wcptabs button,.tabs>button';
   const visit = async (name, go) => { go(); await sleep(600); let b = scan(); if (b.length) window.__out[name] = b;
     const n = document.querySelectorAll(TABSEL).length;
@@ -34,6 +34,7 @@ async def main():
     await pg.goto(os.environ.get('URL', 'http://localhost:8765/index.html')); await pg.wait_for_timeout(3000)
     await pg.evaluate("()=>TCUI.go('game','career')"); await pg.wait_for_timeout(1500)
     await pg.evaluate(SETUP)
+    if os.environ.get('ZOOM'): await pg.evaluate(f"()=>{{document.documentElement.style.zoom='{os.environ['ZOOM']}'}}")
     # turn aud2 into a per-target function
     js = AUD
     await pg.evaluate(js)

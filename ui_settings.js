@@ -84,6 +84,8 @@ U.viewSettings = function () {
     ...U.fontRows(saveR, row, seg),
     row('글자 크기', '글자만 키우거나 줄입니다 (상자 크기는 그대로) · 5%씩', U.stepper(cfg.fs || 100, 80, 140, 5, v => { cfg.fs = v; saveCfg(); U.render(); })), // v76: - / +
     row('화면 배율', '글자와 상자를 함께 키우거나 줄입니다 · 5%씩', U.stepper(cfg.uiScale || 100, 75, 140, 5, v => { cfg.uiScale = v; saveCfg(); })),
+    (() => { const out = h('pre', { style: { margin: '6px 0 0', whiteSpace: 'pre-wrap', fontSize: '11px', color: 'var(--mute)', display: 'none' } }); // v81.4: 기기에서 화면 폭이 어긋날 때 원인 확인
+      return h('div', null, row('화면 폭 점검', '좌우 여백이 어긋나거나 화면이 잘릴 때 눌러 결과를 캡처해 보내 주세요', h('button', { class: 'btn sm ghost', onclick: () => { out.textContent = U.widthDiag ? U.widthDiag() : ''; out.style.display = ''; } }, '점검')), out); })(),
     row('긴 설명 줄이기', '긴 안내 문구를 한 줄로 줄이고, 누르면 펼칩니다', toggle('hint', cfg.hint !== false, v => { cfg.hint = v; saveCfg(); U.render(); }))));
   add('look', card('움직임', null,
     row('애니메이션', '줄이면 화면 전환·숫자 카운트 연출이 빨라집니다', seg('anim', cfg.anim, [['full', '전체'], ['reduced', '줄이기']], v => { cfg.anim = v; saveCfg(); })),

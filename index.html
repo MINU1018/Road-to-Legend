@@ -503,7 +503,7 @@ svg.mini { width: 100%; max-height: 32vh; height: auto; display: block; border-r
 .ach { position: relative; }
 .ach.mine::after { top: 8px; right: 10px; font-size: 10px; color: var(--gold); }
 .ach .when { font-size: 11px; color: var(--tc); margin-top: 3px; }
-.achbox { position: fixed; right: 16px; bottom: 16px; z-index: 300; display: grid; gap: 8px; pointer-events: none; max-width: calc(100vw - 32px); }
+.achbox { position: fixed; right: 16px; bottom: 16px; z-index: 300; display: grid; gap: 8px; pointer-events: none; max-width: calc(100% - 32px); }
 .achtoast { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px; align-items: center; min-width: 260px; max-width: 360px; padding: 12px 16px; border-radius: 14px; background: #12161d; border: 1px solid var(--tc); box-shadow: 0 10px 40px rgba(0,0,0,.5), 0 0 24px color-mix(in srgb, var(--tc) 30%, transparent); animation: achIn .5s var(--ease) both; }
 .achtoast b { display: block; font-size: 15px; color: #fff; }
 .achtoast .mute { font-size: 12px; }
@@ -843,7 +843,7 @@ button.tsi:hover{background:var(--panel2)}.tsi.more{grid-template-columns:minmax
 .wk .wd{font-size:11px;font-weight:700}.wk .wt{display:flex;gap:2px;min-height:16px}.wk .wc{font-size:11px;font-weight:700}.wk.has .wc{color:var(--gold)}
 .wk .wl{font-size:9px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 @media (max-width:520px){.wk .wl{display:none}.wk{padding:6px 1px}}
-.runbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100vw - 24px));z-index:50;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:10px 12px;display:grid;gap:8px}
+.runbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100% - 24px));z-index:50;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:10px 12px;display:grid;gap:8px}
 .runbar .rbi{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
 /* 화면 머리 (구단·선수·대표팀) + 하위 탭 */
 .etabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;margin:-4px 0 2px}
@@ -1615,7 +1615,7 @@ button.rpbtn:hover{border-color:var(--gold,var(--gold));color:var(--gold,var(--g
 .lvmeh .avt{margin-right:-2px}
 .wsfav{margin-top:1px}
 .bell{position:relative}.bell .bdot{position:absolute;top:3px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--bad);color:#fff;font:700 10px/16px system-ui,sans-serif;font-style:normal;text-align:center;pointer-events:none}
-.bellpop{position:fixed;z-index:120;width:min(380px,calc(100vw - 16px));max-height:min(560px,calc(100vh - 80px));overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:fadeIn .15s both}
+.bellpop{position:fixed;z-index:120;width:min(380px,calc(100% - 16px));max-height:min(560px,calc(100vh - 80px));overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:fadeIn .15s both}
 .bph{display:flex;justify-content:space-between;align-items:center;padding:10px 12px 8px;position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line)}
 .bptodo{display:grid;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .bpt{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--gold) 8%,transparent);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);color:inherit;text-align:left}.bpt[disabled]{opacity:.8;cursor:default}
@@ -2890,7 +2890,7 @@ body.hasbn > .side.drawer{padding-bottom:calc(76px + env(safe-area-inset-bottom,
 .sec,.panel,.in,.wcsup,.wclint,.recl,.kvrow,.ctlist,.wclg>*,.wclcol>*{min-width:0}
 .wclcol{grid-template-columns:minmax(0,1fr)}
 @media (max-width:700px){
-  main.mainc,.wrap{max-width:100vw}
+  main.mainc{max-width:100%}
   main.mainc .wrap>*,main.mainc .sec,main.mainc .panel{max-width:100%}
   .kvrow>*{min-width:0;overflow-wrap:anywhere}
   .seg{max-width:100%}
@@ -2906,6 +2906,7 @@ body.hasbn > .side.drawer{padding-bottom:calc(76px + env(safe-area-inset-bottom,
   html,body{overflow-x:hidden}
   main.mainc{overflow-x:clip}
 }
+/* v81.4: 화면 배율(설정)은 html zoom으로 적용되므로 폭에 vw 단위를 쓰지 않는다 — 사파리는 zoom 안에서 100vw를 줄이지 않아 오른쪽이 비었다 */
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="lgw" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="1" result="d"/><feFlood flood-color="#fff" flood-opacity=".95"/><feComposite in2="d" operator="in" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter></svg>

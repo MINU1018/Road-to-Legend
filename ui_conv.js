@@ -232,7 +232,7 @@ U.openBell = btn => {
   };
   fill();
   document.body.append(pop);
-  const r = btn.getBoundingClientRect(), W = pop.offsetWidth; pop.style.top = (r.bottom + 8) + 'px'; pop.style.left = Math.max(8, Math.min(r.right + 6 - W, innerWidth - W - 8)) + 'px';
+  const r = btn.getBoundingClientRect(), W = pop.offsetWidth; pop.style.top = (r.bottom + 8) + 'px'; pop.style.left = Math.max(8, Math.min(r.right + 6 - W, document.documentElement.clientWidth - W - 8)) + 'px';
   s.wc.nSeen = s.wc.nN || 0; U.save && U.save();
   const act = todo.filter(x => !x[3]).length + (U.inboxNew ? U.inboxNew(s).length : 0), dot = btn.querySelector('.bdot'); if (dot && !act) dot.remove(); else if (dot) dot.textContent = '!';
   btn.classList.remove('has');
