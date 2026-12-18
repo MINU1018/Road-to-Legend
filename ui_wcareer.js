@@ -308,8 +308,10 @@ const presetsOf = (k, dev) => { const P = (SHORT.has(k) ? TILEP : WPRE[k] || TIL
 const wLoad = () => { let o = null; try { o = JSON.parse(localStorage.getItem(WKEY) || 'null'); } catch (e) { }
   if (o && o.v === 1) o = { v: 2, order: ['act'].concat(o.L.filter(k => k !== 'act'), o.R), size: {}, off: o.off || {}, opt: o.opt || {} };
   if (o && (o.v === 2 || o.v === 3)) o = { v: 4, order: o.order || [], off: o.off || {}, opt: o.opt || {}, g: { m: {}, t: {}, d: {} } }; // 예전 순서·켜고 끄기·옵션은 그대로, 크기는 새 기본값
+  if (o && o.v === 5) { o.v = 6; const top = ['card', 'act', 'form'].filter(k => o.order.includes(k)); o.order = top.concat(o.order.filter(k => !top.includes(k))); if (o.off) delete o.off.form; } // v81.1: 기본 구성 프로필 → 경기 진행 → 최근 폼 (휴대폰 포함, 고정은 아님)
   if (o && o.v === 4) { o.v = 5; const a = o.order.indexOf('act'), c = o.order.indexOf('card'); if (a >= 0 && c > a) { o.order.splice(c, 1); o.order.splice(a, 0, 'card'); } } // v79.7: 넓은 위젯도 격자 안으로, 기본 순서는 프로필 → 진행
-  o = o && o.v === 5 ? o : { v: 5, order: [], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } };
+  if (o && o.v === 5) { o.v = 6; const top = ['card', 'act', 'form'].filter(k => o.order.includes(k)); o.order = top.concat(o.order.filter(k => !top.includes(k))); if (o.off) delete o.off.form; }
+  o = o && o.v === 6 ? o : { v: 6, order: ['card', 'act', 'form'], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } };
   o.order = o.order.filter(k => WD[k]); const placed = new Set(o.order);
   for (const d of WDEF) if (!placed.has(d[0])) { o.order.push(d[0]); if (!d[3] && !(d[0] in o.off)) o.off[d[0]] = 1; }
   o.g = Object.assign({ m: {}, t: {}, d: {} }, o.g || {}); delete o.off.act; return o; };
@@ -322,7 +324,7 @@ const wSz = (k, dev) => { const P = presetsOf(k, dev), v = WS.g[dev] && WS.g[dev
   const D = WDEF4[k]; if (D) { const d0 = [Math.min(D[DI[dev]][0], WG[dev].cols), autoH(k) ? 0 : D[DI[dev]][1]]; return d0; } return [1, 1]; };
 const wSize = k => { const [gw, gh] = wSz(k, wDev()); return gh && gw * gh <= 4 && gh <= 2 ? 's' : 'm'; };
 U.wOpt = (k, o, d) => { const v = (WS.opt[k] || {})[o]; if (v != null) return v; const def = (WD[k][5] || []).find(x => x[0] === o); return def ? (def[3] != null ? def[3] : def[2][0][0]) : d; };
-U.widgetsReset = () => { WS = { v: 5, order: [], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } }; wSave(); WS = wLoad(); };
+U.widgetsReset = () => { WS = { v: 6, order: ['card', 'act', 'form'], off: {}, opt: {}, g: { m: {}, t: {}, d: {} } }; wSave(); WS = wLoad(); };
 // 새 위젯들
 function nextW(s) {
   const ss = s.ss; if (!ss) return null; const today = s.w.cal ? s.w.cal.d : 0, n = +U.wOpt('next', 'n');
@@ -464,8 +466,9 @@ function wgPack(grid, cols) {
 // 모듈 한 칸 = 정사각형: 격자 폭에서 칸 폭을 구해 줄 높이로 쓴다. 넘치는 내용은 안쪽 스크롤 없이 아래를 흐리게
 function wgFit(grid, dev) { const P = WG[dev];
   const fit = () => { if (!grid.isConnected) return; const W = grid.getBoundingClientRect().width; if (!W) return; const ru = (W - P.gap * (P.cols - 1)) / P.cols, r2 = (ru - P.gap) / 2; grid.style.setProperty('--ru', r2.toFixed(2) + 'px'); // 줄 하나 = 모듈 반 칸 (두 줄 + 간격 = 정사각 한 칸)
-    for (const it of grid.children) { if (!it.classList.contains('hauto')) continue; const c = it.firstChild; if (!c) continue; it.classList.add('meas'); const hh = c.getBoundingClientRect().height; it.classList.remove('meas');
-      let n = Math.max(2, Math.ceil((hh + P.gap + 6) / (r2 + P.gap))); if (n % 2) n++; it.style.setProperty('--hr', n); } // v80.1: '맞춤'도 블록(정사각 한 칸 = 두 줄) 단위로 — 홀수 줄 빈칸이 안 생기고, 여유 6px로 아래가 잘리지 않게
+    // v81.1: 크기를 정해 둔 위젯도 내용이 다 보이게 — 내용보다 작으면 블록 단위로 늘리고, 한 블록 이상 남으면 줄인다 (작은 타일만 그대로)
+    for (const it of grid.children) { if (it.classList.contains('tile') || it.classList.contains('t11')) continue; const c = it.firstChild; if (!c || c.classList.contains('wgctl')) continue; it.classList.add('meas'); const hh = c.getBoundingClientRect().height; it.classList.remove('meas');
+      if (!hh) continue; let n = Math.max(2, Math.ceil((hh + P.gap + 6) / (r2 + P.gap))); if (n % 2) n++; it.style.setProperty('--hr', n); } // v80.1: '맞춤'도 블록(정사각 한 칸 = 두 줄) 단위로 — 홀수 줄 빈칸이 안 생기고, 여유 6px로 아래가 잘리지 않게
     requestAnimationFrame(() => { for (const it of grid.children) { const c = it.firstChild; if (c) it.classList.toggle('ovf', !it.classList.contains('hauto') && c.scrollHeight > c.clientHeight + 6); } }); };
   if (typeof ResizeObserver !== 'undefined') { let tm = 0; const ro = new ResizeObserver(() => { if (!grid.isConnected) { ro.disconnect(); return; } clearTimeout(tm); tm = setTimeout(fit, 60); }); ro.observe(grid); for (const it of grid.children) if (it.classList.contains('hauto') && it.firstChild && it.firstChild.firstChild) ro.observe(it.firstChild.firstChild); } // v80.1: 안쪽 내용(이미지·로고가 늦게 뜨는 경우)이 바뀌어도 다시 맞춤
   requestAnimationFrame(fit); setTimeout(fit, 400); setTimeout(fit, 1500);

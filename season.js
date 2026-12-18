@@ -579,9 +579,16 @@ function promAlive(S) {
 C.promAlive = promAlive;
 const subMin = () => Math.round(clamp(N(21, 9), 3, 45)); // 교체 투입: 대부분 60~85분
 const startMin = (S, rotate) => (R() < (S.p.a.stamina > 75 ? .72 : .58) * (rotate ? .8 : 1) ? 90 : rint(58, 88));
+// v81.1: 출전 정지는 대회 규정대로 — 리그·국내 컵 퇴장은 국내 대회(dom), 리그 경고 누적은 리그만(lg), 대륙 대회는 대륙 대회만(cont), 유스 경기 퇴장은 유스 경기만(yth), 대표팀은 따로
+const SBANK = { L: ['dom', 'lg'], C: ['dom'], LC: ['dom'], E: ['cont'], Y: ['yth'], N: [] };
+const SSCOPE = k => k === 'E' ? 'cont' : k === 'Y' ? 'yth' : k === 'N' ? null : 'dom';
+C.suspOf = (ss, kind) => { const B = ss && ss.suspC || {}; return (SBANK[kind] || ['dom']).reduce((a, k) => a + (B[k] || 0), 0); };
+C.suspAll = ss => { const B = ss && ss.suspC || {}; return Object.values(B).reduce((a, b) => a + (b || 0), 0) + (ss && ss.susp || 0); };
 function selection(S, kind, imp) {
-  const ss = S.ss;
-  if (ss.inj > 0 || ss.susp > 0) { if (ss.susp > 0 && kind !== 'N') ss.susp--; return null; }
+  const ss = S.ss; ss.susHit = 0;
+  if (ss.susp > 0) { ss.suspC = ss.suspC || {}; ss.suspC.dom = (ss.suspC.dom || 0) + ss.susp; ss.susp = 0; } // 예전 저장: 하나로 묶인 징계는 국내 대회 징계로
+  if (ss.inj > 0) return null;
+  { const B = ss.suspC || {}; for (const k of SBANK[kind] || ['dom']) if (B[k] > 0) { B[k]--; ss.susHit = 1; return null; } }
   if (kind !== 'N' && kind !== 'Y' && S.car.noPlay && S.w.cal && S.w.cal.d < S.car.noPlay) return null;
   if (C.RL && C.RL.block(S, kind)) return null; // v66: 유럽대회 명단 미등록 · 국내 컵 출전 제한 // v60: FIFA — 이번 시즌 이미 두 구단에서 공식 경기를 뛰었다 (등록은 되지만 출전 불가)
   const pro = proForm(ss);
@@ -712,17 +719,17 @@ async function userMatch(S, o, hooks) {
     ss.recent = (ss.recent || []).concat(rec.rating).slice(-6);
     S.car.formAdj = clamp(((ss.recent.reduce((a, b) => a + b, 0) / ss.recent.length) - 6.75) * 2.4, -3, 3);
     // 카드·부상
-    if (rec.st.red) { ss.susp += rint(1, 3); }
-    if (rec.st.yellow && o.kind === 'L') { ss.yellows++; if (ss.yellows % 5 === 0) ss.susp += 1; }
+    { const B = ss.suspC = ss.suspC || {}, sc = SSCOPE(o.kind); if (rec.st.red && sc) B[sc] = (B[sc] || 0) + (o.kind === 'Y' ? 1 : rint(1, 3));
+      if (rec.st.yellow && o.kind === 'L') { ss.yellows++; if (ss.yellows % 5 === 0) B.lg = (B.lg || 0) + 1; } }
     injuryRoll(S, rec, sel.minutes);
   } else {
     const [a, b] = C.quickMatch(myStr, o.oppStr, home); rec.gf = a; rec.ga = b; if (!o.home && C._qm) C._qm = C.qmSwap(C._qm); // 경기 기록은 홈 기준
     if (sel && sel.bench) { rec.bench = true; rec.why = '벤치'; }
-    else rec.why = ss.inj > 0 ? '부상' : ss.susp > 0 ? '징계' : o.kind === 'Y' ? '미출전' : o.kind !== 'N' && S.car.noPlay && o.d < S.car.noPlay ? '출전 불가 (FIFA 등록 규정)' : (C.RL && C.RL.block(S, o.kind)) || '명단 제외';
+    else rec.why = ss.inj > 0 ? '부상' : ss.susHit ? '징계' : o.kind === 'Y' ? '미출전' : o.kind !== 'N' && S.car.noPlay && o.d < S.car.noPlay ? '출전 불가 (FIFA 등록 규정)' : (C.RL && C.RL.block(S, o.kind)) || '명단 제외';
   }
   try { afterSel(S, rec, sel, o); } catch (e) { console.error(e); }
   ss.matches.push(rec);
-  if (C.extras) C.extras.onMatch(S, rec); if (C.WCL && C.WCL.matchPay) try { C.WCL.matchPay(S, rec); } catch (e) { console.error(e); } // v60: 경기 보너스는 경기마다
+  if (C.extras) C.extras.onMatch(S, rec); if (C.WCL && C.WCL.matchPay) try { C.WCL.matchPay(S, rec); if (C.WCL.ctLive) C.WCL.ctLive(S, rec); } catch (e) { console.error(e); } // v60: 경기 보너스는 경기마다
   if (hooks && hooks.match) await hooks.match(rec);
   return rec;
 }
@@ -769,6 +776,7 @@ function injuryRoll(S, rec, minutes) {
     days = Math.round(days * (reinj ? rnd(1.2, 1.6) : 1) * (p.age > 28 ? 1 + (p.age - 28) * .03 : 1) * clamp(p.hid.inj, .8, 1.6) * (S.wc && C.WC && C.WC.supEf ? 1 - .07 * C.WC.supEf(S, 'med') : 1));
     const kinds = days < 15 ? ['발목 염좌', '타박상', '근육 피로', '허벅지 경미한 부상'] : days < 36 ? ['햄스트링 부상', '종아리 근육 부상', '사타구니 부상', '발목 인대 부상'] : days < 91 ? ['허벅지 근육 파열', '중족골 골절', '무릎 내측 인대 부상'] : ['전방십자인대 파열', '아킬레스건 파열', '정강이뼈 골절'];
     const kind = reinj && p.injHist && p.injHist.length ? p.injHist[p.injHist.length - 1].kind + ' 재발' : pick(kinds);
+    if (S.wc && S.wc.life && S.wc.life.hyper) days = Math.max(1, Math.round(days * .9)); // v81.1: 고압 산소 챔버
     ss.inj = days; rec.injury = { days, kind }; ss.injT = null; ss.injD = rec.d; ss.injDays = days;
     if (S.wc && C.TX && C.TX.inbox && days >= 10) C.TX.inbox(S, { k: 'req', t: `부상 — ${kind} (${days}일) · 치료 방법을 고를 수 있습니다 (내 선수 > 에이전트·생활)`, go: 'life', big: 1 });
     ss.injuries = (ss.injuries || []).concat({ d: rec.d, days, kind });
@@ -854,7 +862,7 @@ async function doNational(S, fx, hooks) {
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
   } else { const [a, b] = C.quickMatch(myS, oS, rec.home ? 1 : -1); rec.gf = a; rec.ga = b; rec.why = inj ? '부상' : outMd ? '명단 제외 (23명)' : '미출전'; }
   ss.matches.push(rec);
-  if (C.extras) C.extras.onMatch(S, rec); if (C.WCL && C.WCL.matchPay) try { C.WCL.matchPay(S, rec); } catch (e) { console.error(e); } // v60: 경기 보너스는 경기마다
+  if (C.extras) C.extras.onMatch(S, rec); if (C.WCL && C.WCL.matchPay) try { C.WCL.matchPay(S, rec); if (C.WCL.ctLive) C.WCL.ctLive(S, rec); } catch (e) { console.error(e); } // v60: 경기 보너스는 경기마다
   if (hooks && hooks.match) await hooks.match(rec);
   return rec;
 }
@@ -922,6 +930,7 @@ C.trophyNow = function (S, t, need, have) {
   const same = x => x && x.k === t.k && x.t === t.t && String(x.y) === String(t.y);
   if ((S.trophies || []).some(same)) return false;
   (S.trophies = S.trophies || []).push(t); (ss.nowTro = ss.nowTro || []).push(t);
+  if (C.WCL && C.WCL.titlePay) try { C.WCL.titlePay(S, t); } catch (e) { console.error(e); }
   if (C.news) try { C.news(S, `${t.club}, ${t.t} 우승${t.k === 'league' ? ' 확정' : ''}`, 'trophy', true); } catch (e) { console.error(e); }
   return true;
 };

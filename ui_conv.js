@@ -193,7 +193,7 @@ function bellTodo(s) {
   { const vis = C.WCL && C.WCL.visible ? C.WCL.visible(s) : [], seen = new Set(s.wc.intSeen || []), nw = vis.filter(x => !seen.has(x.c + ':' + x.lv)).length; if (nw) t.push([`관심 구단 소식 ${nw}건`, '이적센터에서 보기', () => { s.wc.intSeen = vis.map(x => x.c + ':' + x.lv); U.save && U.save(); U.setTab('txc'); }]); }
   const of = (s.offers || []).length; if (of && s.phase === 'window') t.push([`이적 제안 ${of}건`, '홈에서 결정', () => U.setTab('career')]);
   if (s.ss && s.ss.inj > 0) t.push(['부상 중', `복귀까지 약 ${s.ss.inj}일`, () => { U.st.wcpt = 'inj'; U.setTab('profile'); }, 1]);
-  if (s.ss && s.ss.susp > 0) t.push(['출장 정지', `${s.ss.susp}경기 남음`, null, 1]);
+  if (s.ss && C.suspAll && C.suspAll(s.ss) > 0) { const B = s.ss.suspC || {}, L0 = [['dom', '국내 대회'], ['lg', '리그'], ['cont', '대륙 대회'], ['yth', '유스']].filter(([k]) => B[k] > 0).map(([k, l]) => `${l} ${B[k]}경기`); t.push(['출장 정지', L0.join(' · ') || `${s.ss.susp}경기 남음`, null, 1]); }
   { const of = U.clubOffers ? U.clubOffers() : []; if (of.length) t.push([`재계약 제안 ${of.length}건`, '내 구단에서 답하기', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }]); }
   { const q = s.wc.req, pe = q ? q.log.filter(x => x.st === 'pend').length : 0; if (pe) t.push([`검토 중인 요청 ${pe}건`, '내 구단 · 답이 오면 알려 드립니다', () => { U.st.clubv = { tab: 'req' }; U.setTab('club'); }, 1]); }
   return t;
@@ -288,7 +288,7 @@ U.wcBrief = function (s) {
   }
   // 내 예상 역할
   const sel = (s.wc.sel || []).slice(-5), st5 = sel.filter(x => x === 'S').length;
-  const out = ss.inj > 0 ? '부상으로 결장 예정' : ss.susp > 0 && f.k !== 'N' ? '출장 정지로 결장' : null;
+  const out = ss.inj > 0 ? '부상으로 결장 예정' : C.suspOf && C.suspOf(ss, f.k) > 0 ? '출장 정지로 결장' : null;
   rows.push(kv('내 역할', h('span', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } }, out ? h('b', { class: 'dn' }, out) : null, !out && U.ROLECHIP && ss.role ? U.ROLECHIP(ss.role) : null, !out && sel.length ? h('small', { class: 'mute' }, `최근 ${sel.length}경기 선발 ${st5}회`) : null)));
   return h('div', { class: 'panel brief' },
     h('div', { class: 'ph', style: { padding: '12px 16px' } }, h('b', null, '경기 전 브리핑'), h('span', { class: 'chip' + (dd <= 1 ? ' gold' : '') }, dTxt)),

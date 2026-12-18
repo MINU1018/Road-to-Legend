@@ -32,7 +32,7 @@ function applyEffect(S, eff) {
   if (eff.lon) p.hid.lon = clamp(p.hid.lon * eff.lon, .6, 2.4);
   if (eff.injp) p.hid.inj = clamp(p.hid.inj * eff.injp, .4, 2.5);
   if (eff.inj && S.ss) { S.ss.inj = Math.max(S.ss.inj, eff.inj); out.push(['부상', eff.inj + '일']); }
-  if (eff.susp && S.ss) { S.ss.susp += eff.susp; out.push(['출전 정지', eff.susp + '경기']); }
+  if (eff.susp && S.ss) { const B = S.ss.suspC = S.ss.suspC || {}; B.dom = (B.dom || 0) + eff.susp; out.push(['출전 정지', eff.susp + '경기 (국내 대회)']); }
   if (eff.weak) { p.weak = clamp(p.weak + eff.weak, 1, 5); out.push(['약발', '★' + p.weak]); }
   if (eff.skill) { p.skill = clamp(p.skill + eff.skill, 1, 5); out.push(['개인기', '★' + p.skill]); }
   if (eff.pos) { p.prevPos = p.pos; p.pos = eff.pos; out.push(['포지션', eff.pos]); }

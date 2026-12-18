@@ -796,7 +796,7 @@ async function intlUser(S, T, opp, stage, d, hooks) {
     if (res > 0) rec.st.wins = 1; else if (res < 0) rec.st.losses = 1; else rec.st.draws = 1;
   } else { const [a, b] = C.quickMatch(myS, oS, 0); rec.gf = a; rec.ga = b; rec.why = ss.inj > 0 ? '부상' : outMd ? '명단 제외 (23명)' : '벤치'; }
   ss.matches.push(rec); (ss.tmatches = ss.tmatches || []).push(rec);
-  if (C.extras) C.extras.onMatch(S, rec); if (C.WCL && C.WCL.matchPay) try { C.WCL.matchPay(S, rec); } catch (e) { console.error(e); } // v60: 경기 보너스는 경기마다
+  if (C.extras) C.extras.onMatch(S, rec); if (C.WCL && C.WCL.matchPay) try { C.WCL.matchPay(S, rec); if (C.WCL.ctLive) C.WCL.ctLive(S, rec); } catch (e) { console.error(e); } // v60: 경기 보너스는 경기마다
   if (hooks && hooks.match) await hooks.match(rec);
   return rec;
 }

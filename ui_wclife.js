@@ -29,7 +29,7 @@ function moneySec(s) {
         h('span', { class: 'good' }, '+' + eur(m.inc)), h('span', { class: 'bad' }, '−' + eur(m.exp)), h('b', { class: net >= 0 ? 'good' : 'bad' }, sgn(net))),
       open ? h('div', { class: 'findet' },
         h('div', { class: 'fincats' }, ...Object.entries(m.by).sort((a, b) => b[1] - a[1]).map(([k, v]) => h('span', { class: 'chip' + (v >= 0 ? ' good' : ' bad') }, `${K[k] || k} ${sgn(v)}`))),
-        ...m.items.slice().reverse().map(([d, k, t, v]) => h('div', { class: 'kvrow' }, h('span', null, h('small', { class: 'mute' }, `${C.ymd(d)[2]}일 · ${K[k] || k} · `), t), h('b', { class: v >= 0 ? 'good' : 'bad' }, sgn(v))))) : null); });
+        ...m.items.slice().sort((a, b) => b[3] - a[3] || a[0] - b[0]).map(([d, k, t, v]) => /* v81.1: 금액순 (+ 큰 것부터 − 큰 것까지) */ h('div', { class: 'kvrow' }, h('span', null, h('small', { class: 'mute' }, `${C.ymd(d)[2]}일 · ${K[k] || k} · `), t), h('b', { class: v >= 0 ? 'good' : 'bad' }, sgn(v))))) : null); });
   return sec('재산·수입', null,
     h('div', { class: 'wclkvs' }, kv('현재 재산', eur(p.money), 'big'), kv('투자 중', eur(Lf.inv)), kv('주급', w ? U.wageTxt(w) : '-'), kv('월 급여 (52주 ÷ 12)', eur(Math.round(w * 52 / 12))), kv('스폰서 /월', eur(Math.round(spon / 12))), kv('이번 시즌 경기 보너스', eur((ss && ss.mPay) || 0)), kv('고정 지출 /월', eur(monOut), monOut > monIn ? 'bad' : ''), kv('한 달 예상 순수입', sgn(monIn - monOut), monIn - monOut < 0 ? 'bad' : '')),
     M.length ? h('div', { class: 'finlist' }, h('div', { class: 'lbl', style: { marginTop: '10px' } }, '월별 가계부 (누르면 내역)'), ...monthRows) : h('div', { class: 'mute', style: { fontSize: '12px', marginTop: '8px' } }, '다음 달 1일부터 월별 가계부가 쌓입니다.'),

@@ -432,9 +432,9 @@ TX.seasonPay = function (S) {
   const add = (l, v) => { if (v > 0) parts.push([l, Math.round(v)]); };
   const wins = cm.filter(m => m.played && m.gf > m.ga).length;
   if (!ss.payLive) { if (K.win) add('승리 수당', K.win * wins); add('출전 수당', K.app * pl); add('미출전 교체 수당', K.unused * bn); add('득점 보너스', K.goal * (t.goals || 0)); add('도움 보너스', K.ast * (t.assists || 0)); add('무실점 보너스', K.csb * (t.cs || 0)); } // v60: 경기 수당은 경기마다 이미 받았다
-  if (K.sg && K.sg.n > 0 && (t.goals || 0) >= K.sg.n) add(`시즌 ${K.sg.n}골 달성 보너스`, K.sg.v);
+  if (K.sg && K.sg.n > 0 && (t.goals || 0) >= K.sg.n && K.sg.paidY !== S.w.year) add(`시즌 ${K.sg.n}골 달성 보너스`, K.sg.v); // v81.1: 달성 순간 이미 받았으면 건너뜀
   if (K.toty && (ss.awards || []).some(a => a.k === 'tots')) add('올해의 팀 선정 보너스', K.toty);
-  if (K.title && (ss.trophies || []).length) add('우승 보너스', K.title * ss.trophies.filter(x => x.k !== 'nt').length);
+  if (K.title && (ss.trophies || []).length) { const paid = ss.titlePaid || [], left = ss.trophies.filter(x => x.k !== 'nt' && !paid.includes(`${x.k}:${x.t}:${x.y}`)); if (left.length) { add('우승 보너스', K.title * left.length); for (const x of left) paid.push(`${x.k}:${x.t}:${x.y}`); ss.titlePaid = paid; } }
   const lgT = (S.w.lg[ss.lgId] || {}).tier || 1;
   if (K.cont && lgT === 1 && ss.lgPos && ss.lgPos <= 4) add('대륙 대회 진출 보너스', K.cont);
   if (K.promo && ss.lgPos && ((lgT >= 2 && ss.lgPos <= 2) || (ss.lgN && ss.lgPos <= ss.lgN - 3))) add(lgT >= 2 && ss.lgPos <= 2 ? '승격 보너스' : '잔류 보너스', K.promo);

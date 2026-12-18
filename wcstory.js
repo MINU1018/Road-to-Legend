@@ -33,20 +33,21 @@ function matchFeed(S, m) {
   const fanV = nt ? (S.wc.rel.nt || 0) : (S.wc.rel.fans[S.car.club] || 0);
   const vs = `${m.oppName}전`;
   // 헤드라인 (활약·결과에 따라)
-  if (m.played && r != null) {
+  const mins = st.min || m.min || 0, rated = r != null && r > 0 && mins >= 10; // v81.1: 평점이 없거나 10분도 안 뛴 교체 출전엔 활약 헤드라인을 붙이지 않는다
+  if (m.played && rated) {
     let t = null, s = 0;
     if (g >= 3) { t = pick([`${p.name} 해트트릭! ${cn}, ${vs} ${m.gf}-${m.ga}`, `${vs}을 지배한 ${p.name}, 혼자 ${g}골`]); s = 1; }
     else if (g === 2) { t = pick([`${p.name} 멀티골, ${cn} ${win ? '승리 견인' : '고군분투'}`, `${vs} ${p.name} 두 골`]); s = 1; }
     else if (m.motm || r >= 7.9) { t = pick([`${vs} 최고의 선수는 ${p.name}`, `평점 ${r.toFixed(1)}, ${p.name}의 날`, `${p.name}, ${vs}에서 존재감 증명`]); s = 1; }
     else if (g === 1 && big) { t = pick([`${p.name}, 큰 경기에서 한 방`, `${vs} ${p.name} 결정적인 골`]); s = 1; }
-    else if (r <= 5.8) { t = pick([`${p.name}, ${vs} 최악의 하루`, `${vs} 부진… ${p.name}에게 쏟아진 혹평`, `평점 ${r.toFixed(1)}, ${p.name} 고개 숙였다`]); s = -1; }
-    else if (big && loss && r < 6.4) { t = `${vs} 패배, ${p.name}도 침묵`; s = -1; }
+    else if (r <= 5.8 && mins >= 25) { t = pick([`${p.name}, ${vs} 최악의 하루`, `${vs} 부진… ${p.name}에게 쏟아진 혹평`, `평점 ${r.toFixed(1)}, ${p.name} 고개 숙였다`]); s = -1; }
+    else if (big && loss && r < 6.4 && mins >= 25) { t = `${vs} 패배, ${p.name}도 침묵`; s = -1; }
     else if (a >= 2) { t = `${p.name} 도움 ${a}개, ${vs} 조력자`; s = 1; }
     if (t) feed(S, 'media', t, s, null, s > 0 && (g >= 2 || big));
     // 팬 반응
     let f = null, fs = 0;
     if (r >= 7.6) { f = pick(fanV > .35 ? ['역시 우리 에이스', '이 선수 없었으면 어쩔 뻔', '오늘도 클래스 증명', '응원가 더 크게!'] : ['오늘 좀 하네?', '이 정도면 주전 자격 충분', '앞으로도 이렇게만']); fs = 1; }
-    else if (r <= 6.1) { f = pick(fanV < -.2 ? ['또 이러네… 벤치로 보내라', '주급이 아깝다', '이제 인내심의 한계'] : ['오늘은 컨디션이 안 좋았나 봄', '다음 경기엔 보여 주겠지', '한 경기로 판단하긴 이르다']); fs = fanV < -.2 ? -1 : 0; }
+    else if (r <= 6.1 && mins >= 25) { f = pick(fanV < -.2 ? ['또 이러네… 벤치로 보내라', '주급이 아깝다', '이제 인내심의 한계'] : ['오늘은 컨디션이 안 좋았나 봄', '다음 경기엔 보여 주겠지', '한 경기로 판단하긴 이르다']); fs = fanV < -.2 ? -1 : 0; }
     else if (g > 0) { f = pick(['골 넣어 줘서 고맙다', '세리머니 멋졌다', '득점 감각 살아 있네']); fs = 1; }
     if (f && R() < .8) feed(S, 'fan', `"${f}"`, fs);
   } else if (!nt && big && !m.played && m.why === '명단 제외' && fanV > .15 && R() < .35) {

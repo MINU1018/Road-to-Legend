@@ -44,8 +44,18 @@ C.cardIssue = function (S, o) {
   if (prev && prev.ovr1 == null) { prev.ovr1 = C.ovrOf(S.p); prev.six1 = six0(S.p); prev.age1 = S.p.age; prev.d1 = today(S); }
   const c = snap(S, o); L.push(c); if (L.length > 40) L.splice(0, L.length - 40);
   if (C.TX && C.TX.inbox) C.TX.inbox(S, { k: 'card', t: `${c.clubName} ${typeL(o.type)} 카드가 발급됐습니다`, go: 'card', ci: c.id });
+  if (!c.img && U.cardAutoCut) try { U.cardAutoCut(S, c); } catch (e) { console.error(e); } // v81.1: 새 카드는 배경 지우기(최소 단계)를 켠 채로
   return c;
 };
+// v81.1: 카드 사진 자동 — 프로필 사진에서 배경을 가장 약한 단계(허용치 12)로 지워 카드 사진 칸에 맞춰 넣는다. 사진 편집에서 언제든 바꿀 수 있다
+U.cardAutoCut = function (S, card) {
+  if (typeof document === 'undefined' || !S || !S.p) return; const src = S.p.photoSrc || S.p.photo; if (!src) return;
+  const W = 178, H = 196, K = 3, im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => { try { const I = cutBg(im, 12, { holes: false, seeds: [] }); const out = document.createElement('canvas'); out.width = W * K; out.height = H * K; const x = out.getContext('2d');
+      const iw = I.naturalWidth || I.width, ih = I.naturalHeight || I.height, base = Math.max(W / iw, H / ih), w = iw * base, hh = ih * base; x.imageSmoothingQuality = 'high'; x.drawImage(I, (W - w) / 2 * K, (H - hh) / 2 * K, w * K, hh * K);
+      let url = out.toDataURL('image/webp', .92); if (!/^data:image\/webp/.test(url)) url = out.toDataURL('image/png');
+      if (card.img) return; Object.assign(card, { img: url, imgSrc: srcRef(S, src), imgZ: 1, imgX: 0, imgY: 0, imgB: 100, imgG: 0, imgCut: 1, imgA: 1, imgT: 12, imgH: 0 }); U.save && U.save(); } catch (e) { console.error(e); } };
+  im.src = src; };
 // 그 카드 기간(입단 ~ 다음 카드)의 그 구단 기록
 function stintStats(s, card, next) {
   // v79: 다음 카드가 다음 시즌에 시작하면 그 시즌은 이 카드에 넣지 않는다 (예전: 다음 시즌 발롱도르·수상이 앞 시즌 카드 뒷면에도 붙고, 앞 시즌까지 레전드 시즌이 됐다)
