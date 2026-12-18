@@ -528,7 +528,7 @@ function userFixtures(S) {
   if (LS && LS.splitDone && !LS.top && LS.R[LS.nreg]) try { // v81.6: 예전 저장 — 스플릿 첫 라운드 대진에서 내 그룹을 찾고, 선두 구단이 있으면 상위 그룹
     const G = new Set([mi]); for (let k = LS.nreg; k < LS.R.length; k++) for (const [a, b] of LS.R[k]) if (G.has(a) || G.has(b)) { G.add(a); G.add(b); }
     const lead = C.cix(w, C.sortTable(LS.tb)[0].id); LS.top = G.has(lead) ? [...G] : (LS.tb ? C.sortTable(LS.tb).slice(0, C.lgFormat(w.lg[LS.id]).split[0]).map(r => C.cix(w, r.id)) : []); } catch (e) { /* */ }
-  if (LS) LS.dates.forEach((d, i) => { if (!inWin(d)) return; const m = (LS.R[i] || []).find(x => x[0] === mi || x[1] === mi); if (m || i >= LS.nreg) out.push({ d, k: 'L', done: i < LS.ri, opp: m ? C.cidOf(w, m[0] === mi ? m[1] : m[0]) : null, home: m ? m[0] === mi : null, rd: i + 1, nR: LS.nreg || LS.dates.length, po: i >= (LS.nreg || 1e9) ? 1 : 0, ns: LS.nsplit ? LS.dates.length - (LS.nreg || 0) : 0, grp: LS.top ? (LS.top.includes(mi) ? 1 : 2) : 0 }); }); // v69: 라운드
+  if (LS) LS.dates.forEach((d, i) => { if (!inWin(d)) return; const m = (LS.R[i] || []).find(x => x[0] === mi || x[1] === mi); if (m || (i >= LS.nreg && !(LS.npo && i >= LS.nreg + (LS.nsplit || 0)))) out.push({ d, k: 'L', done: i < LS.ri, opp: m ? C.cidOf(w, m[0] === mi ? m[1] : m[0]) : null, home: m ? m[0] === mi : null, rd: i + 1, nR: LS.nreg || LS.dates.length, po: i >= (LS.nreg || 1e9) ? 1 : 0, ns: LS.nsplit || 0, grp: LS.top ? (LS.top.includes(mi) ? 1 : 2) : 0, pol: LS.npo && i >= (LS.nreg || 0) + (LS.nsplit || 0) ? C.rdLabel(LS, i) : '' }); }); // v69: 라운드
   for (const k of [ss.cupKey, ss.lcupKey]) { const st = k && w.cal.cup[k]; if (!st) continue; const kk = st.kind === 'cup' ? 'C' : 'LC'; const e = C.cupEntry(st, me); st.dates.forEach((d, i) => { if (!inWin(d) || i < Math.max(0, e)) return; if (i >= st.ri && !ss.alive[kk]) return; out.push({ d, k: kk, done: i < st.ri, stage: st.rounds[i].n }); }); }
   for (const k in w.cal.cont) { const cs = w.cal.cont[k]; if (!cs.teams.includes(me) || ss.noCont) continue; cs.dates.forEach((d, i) => { if (!inWin(d)) return; if (i < cs.phaseN) { { const pr = (cs.md[i] || []).find(p => p[0] === me || p[1] === me); if (pr) out.push({ d, k: 'E', done: i < cs.di, comp: cs.k, stage: `리그 페이즈 ${i + 1}/${cs.phaseN}차전`, md: i + 1, nMd: cs.phaseN, opp: pr[0] === me ? pr[1] : pr[0], home: pr[0] === me }); } } else if (!cs.userOut) { const km = cs.kmap && cs.kmap[i - cs.phaseN], rd = km && cs.rounds && cs.rounds[km[0]]; out.push({ d, k: 'E', done: i < cs.di, comp: cs.k, stage: rd ? rd[2] + (rd[1] ? (km[1] ? ' 2차전' : ' 1차전') : '') : '토너먼트' }); } }); } // v69: 대륙 대회 단계
   const yOK = resOK(S);
@@ -597,14 +597,18 @@ function lastHot(S) {
 C.lastHot = lastHot;
 function standing(S, kind) {
   const ss = S.ss, p = S.p, w = S.w, c = w.clubs[ss.club], MD = C.MD, HOT = kind === 'Y' ? null : lastHot(S);
-  const prev = MD && MD.prevXI ? MD.prevXI(w, c.id) : null, SU = w.susp || {};
-  const nz = () => N(0, .35), car = S.car;
-  const base = moOf(S) * .75 + (car.trust - 50) * .05 + (car.formAdj || 0) * .6 * Math.min(1, (ss.recent || []).length / 4) + (car.bias || 0) * .5 + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) + (ss.xs === 'S' ? 1.7 : ss.xs === 'R' ? 1 : 0) + (HOT ? HOT.get('ME') || 0 : 0) + clamp(ss.resF || 0, -.5, 1.8);
+  // v82: 일정 과밀 피로 — 세계 선수 선발(matchdb)과 같은 식: 55분 이상 뛴 지 2일 이내 −6 · 3일 −3.2 · 4일 −1 (골키퍼는 35%)
+  const d0 = w.cal ? w.cal.d : 0, LP = w.lastPl || {}, fatG = (gap, gk) => { const v = gap <= 2 ? 6 : gap === 3 ? 3.2 : gap === 4 ? 1 : 0; return gk ? v * .35 : v; };
+  const myLast = (() => { const A = (ss.matches || []).concat((ss.tmatches || []).filter(m => !(ss.matches || []).includes(m))); let L = null; for (const m of A) if (m.played && (m.min || 0) >= 55 && m.d < d0 && (!L || m.d > L)) L = m.d; return L; })();
+  const myFat = myLast != null ? fatG(d0 - myLast, p.pos === 'GK') : 0;
+  const prev = MD && MD.prevXI ? MD.prevXI(w, c.id) : null, SU = w.susp || {}, MK = MD && MD.mgrKey ? MD.mgrKey(w, c.id) : '';
+  const nz = () => N(0, .35), car = S.car, myPf = MD && MD.prefOf ? MD.prefOf(c.id, 'ME', w.year, MK, ss.xs === 'S') : 0; // v82: 내 감독 선호도 같은 식
+  const base = -myFat + myPf + moOf(S) * .75 + (car.trust - 50) * .05 + (car.formAdj || 0) * .6 * Math.min(1, (ss.recent || []).length / 4) + (car.bias || 0) * .5 + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) + (ss.xs === 'S' ? 1.7 : ss.xs === 'R' ? 1 : 0) + (HOT ? HOT.get('ME') || 0 : 0) + clamp(ss.resF || 0, -.5, 1.8);
   let best = null;
   for (const q of C.posCands(S)) {
     const slot = C.SLOT[q], n = C.SLOTN[slot] || 1; let riv;
     if (c.lite || !c.sq) riv = C.liteRivals(c, slot, w.year).map(v => v + nz());
-    else riv = c.sq.filter(e => C.SLOT[e[1]] === slot && !e[14] && !SU[String(e[0])]).map(e => { const id = String(e[0]); return e[2] + (MD ? MD.moOf(w, id) * .75 + MD.prefOf(c.id, id, w.year) + (prev ? (prev.get(id) || 0) * 1.7 : 0) : 0) + (HOT ? HOT.get(id) || 0 : 0) + nz(); });
+    else riv = c.sq.filter(e => C.SLOT[e[1]] === slot && !e[14] && !SU[String(e[0])]).map(e => { const id = String(e[0]); return e[2] + (MD ? MD.moOf(w, id) * .75 + MD.prefOf(c.id, id, w.year, MK, !!(prev && prev.get(id) === 1)) + (prev ? (prev.get(id) || 0) * 1.7 : 0) : 0) + (HOT ? HOT.get(id) || 0 : 0) - (LP[id] != null ? fatG(d0 - LP[id], e[1] === 'GK') : 0) + nz(); });
     riv.sort((a, b) => b - a);
     const me = C.effAt(p, q) + C.posBias(S, q) + base + nz(), rank = riv.filter(v => v > me).length;
     const sc = (n - rank) * 10 + (me - (riv[n - 1] != null ? riv[n - 1] : me - 3)) * .3 + (q === p.pos ? .6 : 0);
@@ -614,6 +618,18 @@ function standing(S, kind) {
   return best;
 }
 C.standing = standing;
+// v82: 경쟁자 보기 — standing과 같은 계산(무작위 흔들림 제외): 능력치 + 흐름 + 감독 선호 + 직전 선발 + 직전 경기 활약
+C.rivalBoard = function (S) {
+  const ss = S.ss, w = S.w; if (!ss || !ss.club || !w.clubs[ss.club]) return null; const c = w.clubs[ss.club], MD = C.MD, p = S.p, car = S.car;
+  const q = ss._mp || p.pos, slot = C.SLOT[q], n = C.SLOTN[slot] || 1, prev = MD && MD.prevXI ? MD.prevXI(w, c.id) : null, HOT = lastHot(S), SU = w.susp || {};
+  const base = moOf(S) * .75 + (car.trust - 50) * .05 + (car.formAdj || 0) * .6 * Math.min(1, (ss.recent || []).length / 4) + (car.bias || 0) * .5 + (S.wc ? clamp(S.wc.rb || 0, -3, 3) : 0) + (ss.xs === 'S' ? 1.7 : ss.xs === 'R' ? 1 : 0) + (HOT ? HOT.get('ME') || 0 : 0) + clamp(ss.resF || 0, -.5, 1.8);
+  const MK = MD && MD.mgrKey ? MD.mgrKey(w, c.id) : '', myPf = MD ? MD.prefOf(c.id, 'ME', w.year, MK, ss.xs === 'S') : 0;
+  const L = (c.sq || []).filter(e => C.SLOT[e[1]] === slot).map(e => { const id = String(e[0]), mo = MD ? MD.moOf(w, id) : 0, pf = MD ? MD.prefOf(c.id, id, w.year, MK, !!(prev && prev.get(id) === 1)) : 0, pv = prev ? (prev.get(id) || 0) * 1.7 : 0, ht = HOT ? HOT.get(id) || 0 : 0;
+    return { id, name: C.pName ? C.pName(w, e) : id, pos: e[1], age: e[3], ovr: e[2], mo, pf, pv, ht, out: e[14] ? '부상' : SU[id] ? '징계' : '', sc: e[14] || SU[id] ? -99 : e[2] + mo * .75 + pf + pv + ht }; });
+  const meSc = C.effAt(p, q) + C.posBias(S, q) + base + myPf;
+  L.push({ id: 'ME', name: p.name, pos: q, age: p.age, ovr: Math.round(C.effAt(p, q)), mo: moOf(S), pf: myPf, pv: ss.xs === 'S' ? 1.7 : 0, ht: HOT ? HOT.get('ME') || 0 : 0, out: ss.inj > 0 ? '부상' : '', sc: ss.inj > 0 ? -99 : meSc, me: 1 });
+  L.sort((a, b) => b.sc - a.sc); return { slot, n, q, list: L };
+};
 // 이적 때 약속받은 역할이 지금 살아 있는가: 최근 5경기 평균 평점 6.25 미만이면 약속도 끝난다
 function promAlive(S) {
   // 약속은 입단한 그 시즌 동안 (다음 시즌부터는 다시 경쟁). 부진하면 그 전에 끝난다
@@ -631,7 +647,17 @@ const SBANK = { L: ['dom', 'lg'], C: ['dom'], LC: ['dom'], E: ['cont'], Y: ['yth
 const SSCOPE = k => k === 'E' ? 'cont' : k === 'Y' ? 'yth' : k === 'N' ? null : 'dom';
 C.suspOf = (ss, kind) => { const B = ss && ss.suspC || {}; return (SBANK[kind] || ['dom']).reduce((a, k) => a + (B[k] || 0), 0); };
 C.suspAll = ss => { const B = ss && ss.suspC || {}; return Object.values(B).reduce((a, b) => a + (b || 0), 0) + (ss && ss.susp || 0); };
+// v82: 부상 복귀 단계 — 2주 이상 쉬고 돌아오면 처음 2~3경기는 교체로 들어가거나 60~75분만 뛰며 출전 시간을 늘린다
 function selection(S, kind, imp) {
+  const r = selection0(S, kind, imp), ss = S.ss;
+  if (r && ss && ss.ramp > 0 && ['L', 'C', 'LC', 'E'].includes(kind) && !r.bench) {
+    const k = ss.ramp; ss.ramp--;
+    if (r.start && R() < (k >= 3 ? .55 : k === 2 ? .35 : .15)) return { start: false, minutes: Math.round(clamp(N(k >= 3 ? 18 : 25, 6), 10, 35)), ramp: 1 };
+    if (r.start) return Object.assign({}, r, { minutes: Math.min(r.minutes, k >= 3 ? rint(52, 63) : k === 2 ? rint(60, 72) : rint(68, 80)), ramp: 1 });
+  }
+  return r;
+}
+function selection0(S, kind, imp) {
   const ss = S.ss; ss.susHit = 0;
   if (ss.susp > 0) { ss.suspC = ss.suspC || {}; ss.suspC.dom = (ss.suspC.dom || 0) + ss.susp; ss.susp = 0; } // 예전 저장: 하나로 묶인 징계는 국내 대회 징계로
   if (ss.inj > 0) return null;

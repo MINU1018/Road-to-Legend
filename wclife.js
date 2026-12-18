@@ -130,7 +130,7 @@ function offerFrom(S, c) {
   const w = S.w, p = S.p, ov = C.ovrOf(p), lg = w.lg[c.lg], car = S.car;
   const free = car.status === 'free' || (car.contract < w.year && car.status !== 'youth');
   const val = C.curValue ? C.curValue(S) : 1e6;
-  return { type: 'transfer', club: c.id, fee: free ? 0 : Math.round(val * rnd(.9, 1.3) / 1e5) * 1e5, wage: C.wageFor(c, ov, lg.nation), years: C.contractYears ? C.contractYears(p.age) : 3, role: C.roleAt(S, c), free, ask: 1 };
+  return { type: 'transfer', club: c.id, fee: free ? 0 : Math.round(val * rnd(.9, 1.3) / 1e5) * 1e5, wage: C.NEG && C.NEG.offerWage ? C.NEG.offerWage(S, c, C.wageFor(c, ov, lg.nation)) : C.wageFor(c, ov, lg.nation), years: C.contractYears ? C.contractYears(p.age) : 3, role: C.roleAt(S, c), free, ask: 1 };
 }
 // 이적시장이 열릴 때: 문의한 구단(성사 확률은 관심 단계·에이전트에 따라), 영입 검토 중인 구단이 제안을 보낸다
 function windowOffers(S, list) {
@@ -155,8 +155,9 @@ L.windowOffers = windowOffers;
 
 // ---------- v60: 가계부 — 어디서 얼마 벌고 얼마 나갔는지 (월별) ----------
 // S.wc.led = [[day, 분류, 내용, 금액(+수입/−지출)]] · 주급·스폰서·에이전트·지원 스태프·생활비는 매달 1일, 경기 보너스는 경기마다
-L.LEDK = { wage: '주급', mbonus: '경기 보너스', sbonus: '시즌 보너스·우승 수당', spon: '스폰서', ad: '광고·초상권', sign: '계약금·서명 보너스', sellon: '셀온', inv: '투자', agent: '에이전트', staff: '지원 스태프', life: '생활 지출', shop: '상점·구매', tax: '세금 절감', other: '기타' };
-L.led = function (S, k, t, v) { if (!S.wc || !v) return; const A = S.wc.led = S.wc.led || []; A.push([S.w.cal ? S.w.cal.d : 0, k, t, Math.round(v)]); if (A.length > 2400) A.splice(0, A.length - 2400); };
+L.LEDK = { wage: '주급', mbonus: '경기 보너스', sbonus: '시즌 보너스·우승 수당', spon: '스폰서', ad: '광고·초상권', sign: '계약금·서명 보너스', sellon: '셀온', inv: '투자', agent: '에이전트', staff: '지원 스태프', life: '생활 지출', shop: '상점·구매', tax: '세금 절감', itax: '소득세', other: '기타' };
+const TAXK = new Set(['wage', 'mbonus', 'sbonus', 'sign', 'ad', 'spon', 'sellon']); // v82: 소득세 대상 (매달 1일에 한 달 치를 정산)
+L.led = function (S, k, t, v) { if (!S.wc || !v) return; if (v > 0 && TAXK.has(k)) S.wc.taxB = (S.wc.taxB || 0) + v; const A = S.wc.led = S.wc.led || []; A.push([S.w.cal ? S.w.cal.d : 0, k, t, Math.round(v)]); if (A.length > 2400) A.splice(0, A.length - 2400); };
 const monthName = S => { const [, m] = C.ymd(S.w.cal.d); return m; };
 function payMonth(S) {
   const p = S.p, car = S.car, ss = S.ss, W = S.wc, d = S.w.cal.d, mo = monthName(S), Lf = life(S);
@@ -174,6 +175,8 @@ function payMonth(S) {
   // 지원 스태프·생활 지출 (한 시즌 비용 ÷ 12)
   for (const k in W.sup || {}) if (W.sup[k] && k !== 'agent' && C.WC.SUP && C.WC.SUP[k]) { const v = Math.round(C.WC.supCost(S, k) / 12); p.money -= v; L.led(S, 'staff', C.WC.SUP[k][0], -v); }
   for (const k in Lf.opt || {}) if (Lf.opt[k]) { const v = Math.round(L.optCost(S, k) / 12); p.money -= v; L.led(S, 'life', OPT[k][0], -v); }
+  // v82: 소득세 — 지난 한 달 수입(급여·수당·보너스·계약금·스폰서)에 지금 뛰는 나라 세율
+  { const tb = W.taxB || 0; W.taxB = 0; if (tb > 0 && C.NEG && C.NEG.taxRate) { const r = C.NEG.taxRate(S), tx = Math.round(tb * r); if (tx > 0) { p.money -= tx; const c = S.w.clubs[S.car.club], n = c ? ((S.w.lg[c.lg] || {}).nation || c.nat) : ''; L.led(S, 'itax', `소득세 (${C.natName ? C.natName(n) : n} ${Math.round(r * 100)}%)`, -tx); } } }
   if (p.money < 0) { // 재산이 바닥나면 생활 지출부터 줄인다
     for (const k in Lf.opt || {}) if (Lf.opt[k]) { Lf.opt[k] = 0; C.WC.note(S, `재산이 모자라 ${OPT[k][0]}을(를) 그만뒀다`, -1); }
     for (const k in W.sup || {}) if (W.sup[k] && k !== 'agent') { W.sup[k] = 0; C.WC.note(S, `재산이 모자라 ${(C.WC.SUP[k] || [k])[0]}을(를) 그만뒀다`, -1); } }
@@ -256,7 +259,7 @@ L.growMod = S => { const ef = k => { const l = L.optLv(S, k); return l ? C.WC.TI
 L.REC = { save: ['절약', .12], light: ['가볍게', .2], bal: ['균형', .3], mid: ['투자', .45], inv: ['적극 투자', .6], hi: ['집중 투자', .8], all: ['수입 전부', 1], over: ['재산 헐기', 1.2], max: ['재산 소진', 1.5] };
 L.recPlan = function (S, mode) {
   const p = S.p, w = S.car.wage || 0, y = year(S), Lf = life(S), M = L.REC[mode] || L.REC.bal;
-  const spon = (Lf.spon || []).filter(x => x.y0 <= y && x.y1 >= y).reduce((a, x) => a + x.inc, 0), inc = w * 52 / 12 + spon / 12;
+  const spon = (Lf.spon || []).filter(x => x.y0 <= y && x.y1 >= y).reduce((a, x) => a + x.inc, 0), inc = (w * 52 / 12 + spon / 12) * (1 - (C.NEG && C.NEG.taxRate ? C.NEG.taxRate(S) : 0)); // v82: 세후 수입 기준
   // 100%를 넘는 단계는 모아 둔 재산을 깎아 쓴다 (재산이 바닥나면 알림, 생활 지출부터 줄인다)
   const sav = Math.max(0, p.money || 0), over = M[1] > 1;
   const B = over ? inc * M[1] + Math.min(sav / 12, inc * (M[1] - 1) * 2) : inc * M[1] + (mode === 'save' ? 0 : Math.min(sav / 24, inc * M[1]) * .5);

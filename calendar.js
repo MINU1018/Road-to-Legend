@@ -168,13 +168,30 @@ function writeC(w, key, agg) {
 // ================= 리그 =================
 function lgCreate(w, lg, sy) {
   const nat = lg.nation, rg = seasonRange(nat, sy);
-  const rounds = C.leagueRounds(lg), nsplit = C.splitCount(lg);
-  const dates = leagueDates(nat, rg.start, rg.end, rounds.length + nsplit);
-  const LS = { k: 'L:' + lg.id, id: lg.id, nat, sy, label: rg.label, start: rg.start, end: rg.end, dates, R: rounds.map(ms => ms.map(([a, b]) => [cx(w, a), cx(w, b)])), nreg: rounds.length, nsplit, ri: 0, tb: C.newTable(lg.clubs), done: 0 };
+  const rounds = C.leagueRounds(lg), nsplit = C.splitCount(lg), npo = C.poLower ? C.poLower(w, lg) : 0; // v82: 승격 플레이오프 3라운드
+  const dates = leagueDates(nat, rg.start, rg.end, rounds.length + nsplit + npo);
+  const LS = { k: 'L:' + lg.id, id: lg.id, nat, sy, label: rg.label, start: rg.start, end: rg.end, dates, R: rounds.map(ms => ms.map(([a, b]) => [cx(w, a), cx(w, b)])), nreg: rounds.length, nsplit, npo, ri: 0, tb: C.newTable(lg.clubs), done: 0 };
   w.cal.lg[lg.id] = LS;
   w.cal.h[LS.k] = { s: [], e: [], l: [], d: [], r: [], agg: {} };
   dates.forEach(d => idxAdd(w, d, LS.k));
   return LS;
+}
+// v82: 승격 플레이오프 — 정규 라운드 순위 k~k+3위(k = 자동 승격 수)가 준결승(홈·원정, 낮은 순위 홈 먼저)·결승(단판, 중립)
+function poPrep(S, LS, pb) {
+  const w = S.w, lg = w.lg[LS.id], j = LS.ri - pb;
+  if (j === 0 && !LS.po) { const k = C.relCount(w, lg.nation, lg.tier - 1), ord = C.sortTable(LS.tb).map(r => r.id).filter(id => !(w.clubs[id] && w.clubs[id].parent)), c4 = ord.slice(k - 1, k + 3); // 2군(B팀)은 승격할 수 없어 빠진다
+    LS.po = { k, c4, r: [] }; LS.R[pb] = [[cx(w, c4[3]), cx(w, c4[0])], [cx(w, c4[2]), cx(w, c4[1])]]; LS.R[pb + 1] = [[cx(w, c4[0]), cx(w, c4[3])], [cx(w, c4[1]), cx(w, c4[2])]]; LS.R[pb + 2] = [];
+    if (C.wn && C.wn.push) try { C.wn.push(S, { c: 'champ', imp: 1, h: `${lg.name} 승격 플레이오프 대진 확정`, s: `${c4.map((id, i) => `${k + i}위 ${(w.clubs[id] || {}).name || id}`).join(' · ')}` }); } catch (e) { /* */ } }
+  if (j === 2 && LS.po && !LS.po.fx) { const P = LS.po, win = [];
+    for (const [h0, a0] of [[P.c4[0], P.c4[3]], [P.c4[1], P.c4[2]]]) { let ga = 0, gb = 0; for (const [, a, b, x, y] of P.r) { if (a === h0 && b === a0) { ga += x; gb += y; } else if (a === a0 && b === h0) { ga += y; gb += x; } }
+      const wn = ga !== gb ? (ga > gb ? h0 : a0) : (C.koFinish(C.mstr(w, h0), C.mstr(w, a0), 0, 0).winA ? h0 : a0); win.push(wn); (P.sf = P.sf || []).push({ a: h0, b: a0, s: [[ga, gb]], w: wn }); }
+    P.fx = win; LS.R[pb + 2] = [[cx(w, win[0]), cx(w, win[1])]]; }
+}
+function poFinal(S, LS) {
+  const w = S.w, P = LS.po; if (!P || !P.fx) return; const m = (P.r || []).filter(x => x[0] === 2).pop(); if (!m) return;
+  const [, a, b, ga, gb] = m, wn = ga !== gb ? (ga > gb ? a : b) : (C.koFinish(C.mstr(w, a), C.mstr(w, b), ga, gb).winA ? a : b);
+  P.f = { a, b, s: [[ga, gb]], w: wn }; LS.poWin = wn;
+  const me = meClub(S); if (me && (a === me || b === me) && S.ss && C.WC && C.WC.note) C.WC.note(S, wn === me ? '승격 플레이오프 우승 — 다음 시즌 승격!' : '승격 플레이오프 결승에서 졌다', wn === me ? 1 : -1);
 }
 function addRes(t, a, b, ga, gb) {
   const A = t[a], B = t[b]; if (!A || !B) return;
@@ -187,9 +204,11 @@ async function lgRound(S, LS, d, hooks) {
   // 스플릿: 정규 라운드가 끝난 시점 순위로 대진
   if (LS.ri >= LS.nreg && LS.nsplit && !LS.splitDone) {
     LS.splitDone = 1;
-    const ord = C.sortTable(LS.tb).map(r => r.id), sr = C.splitRounds(ord, C.lgFormat(lg)); LS.top = ord.slice(0, C.lgFormat(lg).split[0]).map(id => cx(w, id)); // v81.6: 상위 그룹(챔피언십 라운드) 구단
+    const ord = C.sortTable(LS.tb).map(r => r.id), sr = C.splitRounds(ord, C.lgFormat(lg)); if (C.lgFormat(lg).half && !LS.halved) { C.halvePts(LS.tb, C.lgFormat(lg)); LS.halved = 1; } // v82: 승점 절반 LS.top = ord.slice(0, C.lgFormat(lg).split[0]).map(id => cx(w, id)); // v81.6: 상위 그룹(챔피언십 라운드) 구단
     LS.R = LS.R.slice(0, LS.nreg).concat(sr.map(ms => ms.map(([a, b]) => [cx(w, a), cx(w, b)])));
   }
+  const pb = LS.nreg + (LS.nsplit || 0), isPo = !!LS.npo && LS.ri >= pb;
+  if (isPo) poPrep(S, LS, pb);
   const ms = LS.R[LS.ri] || [], me = meClub(S), rb = raceBoost(LS);
   const keepLn = (lg.tier || 1) <= 2 || (me && lg.clubs.includes(me));
   for (const [ai, bi] of ms) {
@@ -200,16 +219,17 @@ async function lgRound(S, LS, d, hooks) {
       const home = a === me, opp = home ? b : a, oc = w.clubs[opp];
       const sorted = C.sortTable(LS.tb), myPos = sorted.findIndex(r => r.id === me), opPos = sorted.findIndex(r => r.id === opp);
       const imp = (LS.ri > LS.dates.length * .75 ? 1 : 0) + (LS.ri >= LS.nreg && LS.nsplit ? 1 : 0) + (opPos < 4 && myPos < 6 ? 1 : 0) + (oc.str > w.clubs[me].str + 3 ? 1 : 0);
-      const rec = await C.userMatch(S, { d, kind: 'L', compKey: 'league', compName: lg.name, opp, oppName: oc.name, oppStr: C.mstr(w, oc), home, imp }, hooks);
+      const rec = await C.userMatch(S, { d, kind: 'L', compKey: 'league', compName: lg.name, stage: isPo ? C.rdLabel(LS, LS.ri) : undefined, opp, oppName: oc.name, oppStr: C.mstr(w, oc), home: isPo && LS.ri === pb + 2 ? null : home, imp: isPo ? (LS.ri === pb + 2 ? 3 : 2) : imp }, hooks);
       ga = home ? rec.gf : rec.ga; gb = home ? rec.ga : rec.gf; u = uArg(S, home ? 0 : 1, rec);
     } else [ga, gb] = C.quickMatch(C.mstr(w, a), C.mstr(w, b), 1);
-    addRes(LS.tb, a, b, ga, gb);
+    if (isPo) (LS.po.r = LS.po.r || []).push([LS.ri - pb, a, b, ga, gb]); else addRes(LS.tb, a, b, ga, gb); // v82: 플레이오프는 순위표에 넣지 않는다
     C.MD.ctx = { w, d, kind: 'lg', imp: impPair(w, a, b, .74, rb, 'lg'), ck: 'L:' + LS.id, sl: LS.label, tier: lg.tier || 1 };
     const res = C.MD.play(dictOf(w), sideOf(w, a), sideOf(w, b), ga, gb, u);
     addAgg(h.agg, ai, res.P[0]); addAgg(h.agg, bi, res.P[1]);
     h.s.push(`${C.MD.b62(ai)}.${C.MD.b62(bi)}.${ga}.${gb}`); h.e.push(res.ev); h.l.push(keepLn ? res.ln : ''); h.d.push(d); h.r.push(LS.ri);
     if (C.wn) C.wn.match(S, { k: 'L', comp: LS.id, stage: `${LS.ri + 1}라운드`, a, b, ga, gb, P: res.P, d, ref: { mk: 'L', lg: LS.id, sl: LS.label, i: h.s.length - 1 } });
   }
+  if (isPo && LS.ri === pb + 2) poFinal(S, LS);
   LS.ri++;
   w.cal.dirty = 1;
   if (me && S.ss && C.lgClinch) try { C.lgClinch(S, LS); } catch (e) { console.error(e); }
@@ -317,7 +337,8 @@ function nationEnd(S, nat, sy) {
   const w = S.w, lgs = Object.values(w.lg).filter(l => l.nation === nat), tables = {};
   for (const l of lgs) tables[l.id] = w.cal.lg[l.id].fin;
   const n0 = (w.poHist || []).length;
-  const moves = C.applyPromotion(w, tables);
+  const poW = {}; for (const l of lgs) { const L0 = w.cal.lg[l.id]; if (L0 && L0.poWin) poW[l.id] = { w: L0.poWin, sf: (L0.po || {}).sf, f: (L0.po || {}).f }; }
+  const moves = C.applyPromotion(w, tables, poW);
   for (const id in moves) resAdd(w, id, moves[id]);
   // 승강 플레이오프 뉴스
   if (C.wn) for (const r of (w.poHist || []).slice(n0)) { const f = r.f; if (!f) continue; const nm = id => (w.clubs[id] || {}).name || id, sc = f.s.map(x => x.join('-')).join(' / ');
@@ -1249,7 +1270,7 @@ function injTick(S, d) {
     if (mon1 && C.tacAdj) { try { c.tac = Math.round(C.tacAdj(w, id) * 80) / 100; } catch (e) { c.tac = 0; } } // 감독·포메이션 적합도 (약하게)
     let ch = 0, any = 0;
     for (const e of c.sq) {
-      if (e[14] && e[14] <= d) { e[14] = 0; ch = 1; if (C.wn && e[17]) C.wn.injBack(S, e, c, d, e[17]);
+      if (e[14] && e[14] <= d) { e[14] = 0; ch = 1; if ((e[17] || 0) >= 14) e[37] = d; /* v82: 복귀일 (복귀 단계) */ if (C.wn && e[17]) C.wn.injBack(S, e, c, d, e[17]);
         // v81: 복귀 직후엔 감각이 떨어져 있다 — 부상 기간만큼 OVR이 잠깐 내려갔다가 매달 1씩 돌아온다 (그동안 부진하면 그대로 굳을 수 있다)
         const dd = e[17] || 0, drop = dd >= 120 ? 3 : dd >= 50 ? 2 : dd >= 21 ? 1 : 0; if (drop) { e[2] = Math.max(35, e[2] - drop); e[34] = (e[34] || 0) + drop; }
         if (dd >= 60) e[36] = (e[36] || 0) + 1; // 큰 부상 이력 (고질화)
@@ -1348,7 +1369,7 @@ async function playDay(S, d, hooks) {
   const w = S.w;
   w.cal.d = d;
   // 내 선수 부상 회복 (하루씩)
-  if (S.mode !== 'world' && S.ss && S.ss.on) { const ss = S.ss; if (ss.lastDay == null) ss.lastDay = d; if (ss.inj > 0) { ss.inj = Math.max(0, ss.inj - (d - ss.lastDay)); if (ss.inj === 0 && C.WC && C.WC.injBack) try { C.WC.injBack(S, ss.injDays || 0); } catch (e) { console.error(e); } } else if (C.trainInj && d > ss.lastDay) C.trainInj(S, d); ss.lastDay = d; }
+  if (S.mode !== 'world' && S.ss && S.ss.on) { const ss = S.ss; if (ss.lastDay == null) ss.lastDay = d; if (ss.inj > 0) { ss.inj = Math.max(0, ss.inj - (d - ss.lastDay)); if (ss.inj === 0) { if ((ss.injDays || 0) >= 14) ss.ramp = (ss.injDays || 0) >= 45 ? 3 : 2; /* v82: 복귀 단계 */ if (C.WC && C.WC.injBack) try { C.WC.injBack(S, ss.injDays || 0); } catch (e) { console.error(e); } } } else if (C.trainInj && d > ss.lastDay) C.trainInj(S, d); ss.lastDay = d; }
   dayEvents(S, d);
   const keys = (w.cal.ix[d] || []).slice();
   for (const k of keys) {
@@ -1476,7 +1497,7 @@ C.calUpcoming = function (S, from, days) {
 // 하루 경기 목록 (화면용): 그날 치른 리그·컵·대륙·국제 경기
 // v69: 리그 라운드 표시 — '12라운드 / 38' · 마지막은 '최종 라운드 (38R)' · 스플릿·플레이오프는 따로
 C.rdOf = (w, lid, i) => { const LS = w && w.cal && w.cal.lg[lid]; return LS ? C.rdLabel(LS, i) : `${i + 1}라운드`; }; // v69: 리그 id로
-C.rdLabel = (LS, i) => { const n = LS.nreg || LS.dates.length; if (i >= n) return LS.nsplit ? `스플릿 라운드 ${i - n + 1} / ${LS.dates.length - n}` : `플레이오프 ${i - n + 1}라운드`; return i + 1 === n ? (LS.nsplit ? `정규 라운드 최종 (${n}R)` : `최종 라운드 (${n}R)`) : `${i + 1}라운드 / ${n}`; }; // v81.6: 스플릿 리그는 정규 라운드 끝을 '최종'이라 부르지 않는다
+C.rdLabel = (LS, i) => { const n = LS.nreg || LS.dates.length; if (LS.npo && i >= n + (LS.nsplit || 0)) return ['승격 플레이오프 준결승 1차전', '승격 플레이오프 준결승 2차전', '승격 플레이오프 결승'][i - n - (LS.nsplit || 0)] || '승격 플레이오프'; if (i >= n) return LS.nsplit ? `스플릿 라운드 ${i - n + 1} / ${LS.dates.length - n}` : `플레이오프 ${i - n + 1}라운드`; return i + 1 === n ? (LS.nsplit ? `정규 라운드 최종 (${n}R)` : `최종 라운드 (${n}R)`) : `${i + 1}라운드 / ${n}`; }; // v81.6: 스플릿 리그는 정규 라운드 끝을 '최종'이라 부르지 않는다
 C.calDayMatches = function (S, d) {
   const w = S.w, out = []; if (!w.cal) return out;
   for (const id in w.cal.lg) { const LS = w.cal.lg[id], h = w.cal.h[LS.k]; if (!h || !h.d) continue; for (let i = h.d.length - 1; i >= 0 && h.d[i] >= d; i--) if (h.d[i] === d) { const [a, b, ga, gb] = h.s[i].split('.'); out.push({ k: 'L', comp: id, a: C.cidOf(w, C.MD.u62(a)), b: C.cidOf(w, C.MD.u62(b)), ga: +ga, gb: +gb, ref: { mk: 'L', lg: id, sl: LS.label, i }, stage: C.rdLabel(LS, h.r[i] || 0) }); } }

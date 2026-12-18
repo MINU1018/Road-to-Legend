@@ -2906,6 +2906,13 @@ body.hasbn > .side.drawer{padding-bottom:calc(76px + env(safe-area-inset-bottom,
   html,body{overflow-x:hidden}
   main.mainc{overflow-x:clip}
 }
+.rvtab tr.rvcut td{border-bottom:2px solid color-mix(in srgb,var(--gold) 55%,transparent)}
+/* v82: 협상 결과 — 거절 사유는 위에 고정, 결렬은 전체 회색 */
+.ngflash{position:sticky;top:0;z-index:5;display:grid;gap:3px;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad,#e5484d) 16%,var(--panel));border:1px solid color-mix(in srgb,var(--bad,#e5484d) 45%,transparent);font-size:13px}
+.ngflash b{font-size:13.5px}
+.ngdead{position:fixed;inset:0;z-index:9000;background:rgba(40,42,48,.72);backdrop-filter:grayscale(1) blur(2px);-webkit-backdrop-filter:grayscale(1) blur(2px);display:flex;justify-content:center;align-items:flex-start;padding:max(14px,env(safe-area-inset-top,0px)) 14px 14px}
+.ngdbar{width:min(560px,100%);display:grid;gap:6px;justify-items:start;padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid color-mix(in srgb,var(--bad,#e5484d) 55%,transparent);box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.ngdbar b{font-size:16px;color:var(--bad,#e5484d)}.ngdbar span{font-size:13px;color:var(--mute)}
 /* v81.6: 포지션 미니 피치 — 칩을 작게, 피치를 조금 넓게 (자리 칩이 서로 붙지 않게) */
 .pfpos{grid-template-columns:minmax(0,1fr) 104px}
 .pfpm{font-size:9px;line-height:1.35;padding:0 4px;letter-spacing:-.02em}

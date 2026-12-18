@@ -757,7 +757,7 @@ function genOffers(S, win) {
     const fee = free ? 0 : Math.round(val * rnd(.85, 1.35) / 1e5) * 1e5;
     const ovr = Math.max(C.ovrOf(p), S.wc && C.PV ? C.PV.view(S).v : 0); // v78: 주급도 활약 평가 수준으로
     const yrs = contractYears(age);
-    out.push({ type: 'transfer', club: c.id, fee, wage: wageFor(c, ovr, nation), years: yrs, role: roleAt(S, c), free });
+    out.push({ type: 'transfer', club: c.id, fee, wage: S.wc && C.NEG && C.NEG.offerWage ? C.NEG.offerWage(S, c, wageFor(c, ovr, nation)) : wageFor(c, ovr, nation), years: yrs, role: roleAt(S, c), free });
   }
   // 아무 제안도 없으면: 은퇴 직전이 아닌 이상 낮은 수준 구단이 주급 삭감 조건으로라도 연락한다
   const ovrN = C.ovrOf(p);

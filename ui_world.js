@@ -93,7 +93,9 @@ function leagueTable(s, lg, rows, myId) {
     const z = lg.tier === 1 && i < nUCL ? '#2f8cf0' : lg.tier === 1 && i < nUCL + 2 ? '#f08c2e' : tiers > 1 && lg.tier < tiers && i >= rows.length - 3 ? '#e5484d' : lg.tier > 1 && i < 3 ? '#2fbf71' : 'transparent';
     return h('tr', { class: r[0] === myId ? 'me' : '' }, h('td', null, h('span', { class: 'zone', style: { background: z } }), i + 1), h('td', null, clubCell(w, r[0])), h('td', null, r[1]), h('td', null, r[2]), h('td', null, r[3]), h('td', null, r[4]), h('td', null, `${r[5]}:${r[6]}`), h('td', null, (r[5] - r[6] > 0 ? '+' : '') + (r[5] - r[6])), h('td', null, h('b', null, r[7])));
   }));
-  return h('div', { class: 'tscroll' }, h('table', { class: 'ltable', style: { minWidth: '520px' } }, h('thead', null, h('tr', null, ...['#', '팀', '경기', '승', '무', '패', '득실', '차', '승점'].map(x => h('th', null, x)))), tb));
+  const F = C.lgFormat ? C.lgFormat(lg) : null, LS = w.cal && w.cal.lg[lg.id]; // v82: 리그 방식 안내 (스플릿·승점 절반)
+  const note = F && F.note ? h('div', { class: 'mute', style: { fontSize: '11.5px', margin: '6px 2px 0' } }, `${lg.name} 방식: ${F.note}${LS && LS.halved ? ' — 이번 시즌 스플릿 시작 때 승점을 절반으로 줄였습니다' : ''}`) : null;
+  return h('div', null, h('div', { class: 'tscroll' }, h('table', { class: 'ltable', style: { minWidth: '520px' } }, h('thead', null, h('tr', null, ...['#', '팀', '경기', '승', '무', '패', '득실', '차', '승점'].map(x => h('th', null, x)))), tb)), note);
 }
 function leaders(s, list, kind) {
   const w = s.w;

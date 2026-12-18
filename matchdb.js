@@ -91,7 +91,9 @@ MD.moStep = (v, perf, f, cap, sc) => { // v = [e, m] (바뀐 값을 돌려준다
 };
 // 감독이 시즌 동안 선수를 보는 시각 (구단·선수·시즌마다 고정, 평균 0 · 표준편차 약 0.9)
 const PREF = new Map();
-MD.prefOf = (cid, id, y) => { const k = cid + '|' + id + '|' + y; let v = PREF.get(k); if (v == null) { const r = C.seeded('pf|' + k), u = r() || 1e-9, z = r(); v = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * z) * .9; if (PREF.size > 60000) PREF.clear(); PREF.set(k, v); } return v; };
+// v82: 감독 선호는 감독마다 다르다 (감독이 바뀌면 새로 정해짐). 단, 직전 경기에 선발로 뛴 확고한 주전은 새 감독도 크게 밀어내지 않고(−0.2까지), 그 밖의 선수들 사이에서 더 크게 갈린다
+MD.mgrKey = (w, cid) => { const M = w && C.mgrOf ? C.mgrOf(w, cid) : null; return M ? String(M.id || M.n || '') : ''; };
+MD.prefOf = (cid, id, y, mk, core) => { const k = cid + '|' + id + '|' + y + (mk ? '|' + mk : ''); let v = PREF.get(k); if (v == null) { const r = C.seeded('pf|' + k), u = r() || 1e-9, z = r(); v = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * z) * .9; if (PREF.size > 60000) PREF.clear(); PREF.set(k, v); } return core ? Math.max(v, -.2) : mk ? v * 1.2 : v; };
 // 구단의 최근 주전 명단 (리그·대륙 대회 기준): w.lxi[구단] = 'id,id,…'
 // 'id,…|id,…' = 직전 · 그 전 경기 선발. 값: 직전 선발 1, 그 전에만 선발 .6 (한 경기 쉬어도 주전은 주전)
 MD.prevXI = (w, cid) => { const s = w && w.lxi && w.lxi[cid]; if (!s) return null; if (!MD._pxc || MD._pxc.w !== w) MD._pxc = { w, m: new Map() }; let c = MD._pxc.m.get(cid);
@@ -187,7 +189,8 @@ function discCx(cx, sd, kind) {
   for (const id of ban) { const b = SU[id]; for (const k of BANK[kind]) if (b[k] > 0) { b[k]--; break; } if (!b.dom && !b.lg && !b.cont) delete SU[id]; }
   // EPL 25인 명단에서 빠진 선수는 리그 경기에 못 나온다
   if (kind === 'lg' && C.mkt) { const U = C.mkt.unreg(w, sd.key); if (U) for (const id of U) ban.add(id); }
-  const fat = x => { const l = LP[x.id]; if (l == null) return 0; const gap = d - l, gk = (GRP[x.pos] || 'M') === 'G'; const v = gap <= 2 ? 6 : gap === 3 ? 3.2 : gap === 4 ? 1 : 0; return gk ? v * .35 : v; };
+  const RB = {}; if (w.clubs[sd.key] && w.clubs[sd.key].sq) for (const e of w.clubs[sd.key].sq) if (e[37] && d - e[37] <= 12) RB[String(e[0])] = d - e[37] <= 5 ? 3 : 1.5; // v82: 부상 복귀 직후엔 선발에서 조금 밀린다 (내 선수 복귀 단계와 같은 취지)
+  const fat = x => { const rb = RB[x.id] || 0, l = LP[x.id]; if (l == null) return rb; const gap = d - l, gk = (GRP[x.pos] || 'M') === 'G'; const v = gap <= 2 ? 6 : gap === 3 ? 3.2 : gap === 4 ? 1 : 0; return (gk ? v * .35 : v) + rb; };
   return { ban, fat };
 }
 function discAfter(cx, kind, sides, P, ev) {
@@ -261,7 +264,7 @@ MD.play = function (st, A, B, ga, gb, u, opt) {
   const QT = C._qm && C._qm[0] === ga && C._qm[1] === gb ? C._qm.tl : null; C._qm = null; // 결과와 함께 정해진 골 시간·퇴장 (world.js quickMatch)
   const W0 = CX ? CX.w : null, flowOn = !!(W0 && W0.clubs && (kind === 'lg' || kind === 'cup' || kind === 'cont'));
   const Ls = sides.map(sd => { const cx = CX ? discCx(CX, sd, kind) : { ban: null, fat: null }; cx.imp = CX && CX.imp != null ? (Array.isArray(CX.imp) ? CX.imp[sides.indexOf(sd)] : CX.imp) : null; cx.nb = MD.benchN(CX ? CX.w : C._w, kind, sd.key, CX && CX.ck); if (CX && CX.w) cx.call = () => MD.callUps(CX.w, sd.key, CX.d);
-    if (flowOn && W0.clubs[sd.key]) { cx.kind = kind; cx.prev = MD.prevXI(W0, sd.key); cx.mo = id => MD.moOf(W0, id); const yy = W0.year; cx.pref = id => MD.prefOf(sd.key, id, yy); { const M = C.mgrOf ? C.mgrOf(W0, sd.key) : null, hs = String(M ? (M.id || M.n || '') : sd.key); let hv = 0; for (let i = 0; i < hs.length; i++) hv = (hv * 31 + hs.charCodeAt(i)) % 997; cx.react = .6 + (hv % 81) / 100; } }
+    if (flowOn && W0.clubs[sd.key]) { cx.kind = kind; cx.prev = MD.prevXI(W0, sd.key); cx.mo = id => MD.moOf(W0, id); const yy = W0.year; const mk0 = MD.mgrKey(W0, sd.key), pv0 = cx.prev; cx.pref = id => MD.prefOf(sd.key, id, yy, mk0, !!(pv0 && pv0.get(id) === 1)); { const M = C.mgrOf ? C.mgrOf(W0, sd.key) : null, hs = String(M ? (M.id || M.n || '') : sd.key); let hv = 0; for (let i = 0; i < hs.length; i++) hv = (hv * 31 + hs.charCodeAt(i)) % 997; cx.react = .6 + (hv % 81) / 100; } }
     return lineup(sd.sq, null, cup, cx, formOf(sd)); });
   const avg = Ls.map(L => L.xi.length ? L.xi.reduce((a, x) => a + x.ovr, 0) / L.xi.length : 60);
   const INJ = []; // v79.8: 경기 중 부상 [분, 편, 선수] — 티커·기록에 남기고 실제 부상으로 반영

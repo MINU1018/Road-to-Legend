@@ -885,8 +885,8 @@ C.roundRobin = roundRobin;
 // 리그별 경기 방식: 팀 수와 실제 제도에 맞춘 라운드 수, 스플릿 라운드
 const LGFMT = {
   KOR1: { legs: 3, split: [6, 1], note: '33라운드 + 파이널 라운드 5경기' }, SCO1: { legs: 3, split: [6, 1], note: '33라운드 + 스플릿 5경기' }, SUI1: { legs: 3, split: [6, 1], note: '33라운드 + 스플릿 5경기' },
-  AUT1: { legs: 2, split: [6, 2], note: '22라운드 + 상·하위 스플릿 10경기' }, DEN1: { legs: 2, split: [6, 2], note: '22라운드 + 상·하위 스플릿 10경기' }, ISL1: { legs: 2, split: [6, 1], note: '22라운드 + 스플릿 5경기' },
-  BEL1: { legs: 2, split: [6, 2, 1], note: '정규 30라운드 + 챔피언십 플레이오프 10경기' }, ROU1: { legs: 2, split: [6, 2, 1], note: '정규 30라운드 + 플레이오프 10경기' },
+  AUT1: { legs: 2, split: [6, 2], half: 'down', note: '22라운드 + 상·하위 스플릿 10경기 · 스플릿 시작 때 승점 절반(내림)' }, DEN1: { legs: 2, split: [6, 2], note: '22라운드 + 상·하위 스플릿 10경기' }, ISL1: { legs: 2, split: [6, 1], note: '22라운드 + 스플릿 5경기' },
+  BEL1: { legs: 2, split: [6, 2, 1], half: 'up', note: '정규 30라운드 + 챔피언십 플레이오프 10경기 · 승점 절반(올림)' }, ROU1: { legs: 2, split: [6, 2, 1], half: 'up', note: '정규 30라운드 + 플레이오프 10경기 · 승점 절반(올림)' },
   AUS1: { legs: 3, cap: 26, note: '26라운드' }, ARG1: { legs: 1, note: '단일 리그전' }, USA1: { legs: 1, cap: 34, note: '정규시즌 (승강 없음)' }, USA2: { legs: 1, note: '정규시즌' }
 };
 function lgFormat(lg) {
@@ -911,11 +911,14 @@ function splitRounds(order, f) {
   return out;
 }
 C.splitRounds = splitRounds;
+// v82: 스플릿 시작 때 승점 절반 (실제 규정이 있는 리그: 오스트리아 내림 · 벨기에·루마니아 올림)
+C.halvePts = (t, f) => { if (!f || !f.half) return; for (const id in t) { const r = t[id]; if (!r || !r.id) continue; r.pts0 = r.pts; r.pts = f.half === 'up' ? Math.ceil(r.pts / 2) : Math.floor(r.pts / 2); } };
 C.splitCount = (lg) => { const f = lgFormat(lg); if (!f.split) return 0; const rr = (g, legs) => { const r = g % 2 ? g : g - 1; return legs === 1 ? r : r * 2; }; return Math.max(rr(f.split[0], f.split[1]), rr(lg.clubs.length - f.split[0], f.split[2] || f.split[1])); };
 // 사용자 리그가 아닌 리그를 한 번에 시뮬
 function simLeague(w, lg) {
   const t = newTable(lg.clubs), f = lgFormat(lg);
   for (const ms of leagueRounds(lg)) for (const [a, b] of ms) { const [x, y] = quickMatch(w.clubs[a].str, w.clubs[b].str, 1); addResult(t, a, b, x, y); }
+  if (f.split) C.halvePts(t, f);
   if (f.split) for (const ms of splitRounds(sortTable(t).map(r => r.id), f)) for (const [a, b] of ms) { const [x, y] = quickMatch(w.clubs[a].str, w.clubs[b].str, 1); addResult(t, a, b, x, y); }
   return t;
 }
@@ -939,7 +942,13 @@ const RELN = { KOR1: 1, SCO1: 1, AUT1: 1, SUI1: 1, DEN1: 2, FRA1: 2, NED1: 2, PO
 C.NOREL = NOREL;
 // 승강 플레이오프 형식 (나라+위 리그 등급)
 const POFMT = { ENG1: 'p4', ENG2: 'p4', ENG3: 'p4', ESP1: 'p4', ITA1: 'p4', GER1: 'rel', GER2: 'rel', FRA1: 'rel', NED1: 'p4' };
-function applyPromotion(w, tables) {
+// v82: 승격 플레이오프를 실제 경기 일정으로 — 아래 리그(단일)가 'p4' 방식이면 정규 라운드 뒤 준결승 1·2차전·결승 3라운드
+C.POFMT = POFMT;
+C.relCount = (w, n, t) => { const ups = Object.values(w.lg).filter(l => l.nation === n && l.tier === t); if (!ups.length) return 0; const kk = RELN[n + t]; return kk != null ? kk : n === 'GER' && t <= 2 ? 2 : ups.length > 1 ? 2 : ups[0].clubs.length <= 12 ? 1 : 3; };
+C.poLower = (w, lg) => { const t = lg.tier || 1; if (t < 2 || NOREL.has(lg.nation) && t - 1 === 1) return 0; if (POFMT[lg.nation + (t - 1)] !== 'p4') return 0;
+  const ups = Object.values(w.lg).filter(l => l.nation === lg.nation && l.tier === t - 1), dns = Object.values(w.lg).filter(l => l.nation === lg.nation && l.tier === t);
+  return ups.length === 1 && dns.length === 1 && lg.clubs.length >= C.relCount(w, lg.nation, t - 1) + 4 ? 3 : 0; };
+function applyPromotion(w, tables, poW) {
   const nations = [...new Set(Object.values(w.lg).map(l => l.nation))];
   const moves = {};
   for (const n of nations) {
@@ -967,10 +976,11 @@ function applyPromotion(w, tables) {
         const S2 = id => C.mstr(w, id), tie = (a, b, two) => { const [g1, g2] = C.quickMatch(S2(a), S2(b), 1); if (!two) { const wn = C.koWinner(S2(a), S2(b), g1, g2) === 0 ? a : b; return { a, b, s: [[g1, g2]], w: wn }; } const [h1, h2] = C.quickMatch(S2(b), S2(a), 1); const ta = g1 + h2, tb = g2 + h1; const wn = ta !== tb ? (ta > tb ? a : b) : (C.koWinner(S2(b), S2(a), h1, h2) === 0 ? b : a); return { a, b, s: [[g1, g2], [h1, h2]], w: wn }; };
         const rec = { n: ups[0].name, ln: dns[0].name, y: w.year, kind: po };
         if (po === 'p4') {
-          const c4 = cand.slice(k - 1, k + 3).map(x => x[0]);
-          const s1 = tie(c4[3], c4[0], true), s2 = tie(c4[2], c4[1], true), f = tie(s1.w, s2.w, false);
+          const c4 = cand.slice(k - 1, k + 3).map(x => x[0]), PW = poW && poW[dns[0].id];
+          if (PW && PW.w && cand.some(x => x[0] === PW.w)) { pro = cand.slice(0, k - 1).concat([cand.find(x => x[0] === PW.w)]); rec.sf = PW.sf || []; rec.f = PW.f || { a: PW.w, b: PW.w, s: [], w: PW.w }; rec.real = 1; } // v82: 실제로 치른 플레이오프 결과
+          else { const s1 = tie(c4[3], c4[0], true), s2 = tie(c4[2], c4[1], true), f = tie(s1.w, s2.w, false);
           pro = cand.slice(0, k - 1).concat([cand.find(x => x[0] === f.w)]);
-          rec.sf = [s1, s2]; rec.f = f;
+          rec.sf = [s1, s2]; rec.f = f; }
         } else if (po === 'rel' && tables[ups[0].id].length > k + 1) {
           const up16 = tables[ups[0].id][tables[ups[0].id].length - k - 1].id, lo3 = cand[k] && cand[k][0];
           if (lo3) { const t = tie(lo3, up16, true); rec.f = t; if (t.w === lo3) { rel.push([up16, ups[0]]); pro = cand.slice(0, k + 1); } }

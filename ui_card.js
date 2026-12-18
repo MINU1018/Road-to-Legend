@@ -48,8 +48,8 @@ C.cardIssue = function (S, o) {
   return c;
 };
 // v81.1: 카드 사진 자동 — 프로필 사진에서 배경을 가장 약한 단계(허용치 12)로 지워 카드 사진 칸에 맞춰 넣는다. 사진 편집에서 언제든 바꿀 수 있다
-U.cardAutoCut = function (S, card) {
-  if (typeof document === 'undefined' || !S || !S.p) return; const src = S.p.photoSrc || S.p.photo; if (!src) return;
+U.cardAutoCut = function (S, card, src0) {
+  if (typeof document === 'undefined' || !S || !S.p || card.imgCut === 0) return; const src = src0 || S.p.photoSrc || S.p.photo; if (!src) return; // v82: 직접 끈 카드(imgCut 0)는 건드리지 않는다
   const W = 178, H = 196, K = 3, im = new Image(); im.crossOrigin = 'anonymous';
   im.onload = () => { try { const I = cutBg(im, 12, { holes: false, seeds: [] }); const out = document.createElement('canvas'); out.width = W * K; out.height = H * K; const x = out.getContext('2d');
       const iw = I.naturalWidth || I.width, ih = I.naturalHeight || I.height, base = Math.max(W / iw, H / ih), w = iw * base, hh = ih * base; x.imageSmoothingQuality = 'high'; x.drawImage(I, (W - w) / 2 * K, (H - hh) / 2 * K, w * K, hh * K);
@@ -266,7 +266,7 @@ U.cardPhoto = function (ci, after) {
   const s = S(), L = C.cards(s), card = ci && typeof ci === 'object' ? ci : L[ci]; if (!card) return; // v73: 특별 카드는 카드 객체를 직접 받는다
   const srcs = []; if (s.p.photoSrc) srcs.push(['원본 사진', s.p.photoSrc]); if (s.p.photo) srcs.push(['프로필 사진', s.p.photo]); for (const e of (s.p.photoHist || []).slice().reverse()) if (e.md || e.full || e.th) srcs.push([`${e.age}세${e.md || e.full ? '' : ' (작은 사진)'}`, e.md || e.full || e.th]); // v61: 중간 해상도 우선
   const W = 178, H = 196, K = 3; // 카드 사진 칸 (고해상도 화면을 위해 3배로 저장)
-  let src = srcOf(s, card.imgSrc) || (srcs.length ? srcs[0][1] : null), im = null, cutIm = null, z = card.imgZ || 1, ox = card.imgX || 0, oy = card.imgY || 0, br = card.imgB || 100, bw = card.imgG || 0, cut = !!card.imgCut, tol = card.imgT || 40, holes = card.imgH !== 0, seeds = (card.imgS || []).slice(), wand = false;
+  let src = srcOf(s, card.imgSrc) || (srcs.length ? srcs[0][1] : null), im = null, cutIm = null, z = card.imgZ || 1, ox = card.imgX || 0, oy = card.imgY || 0, br = card.imgB || 100, bw = card.imgG || 0, cut = card.imgCut !== 0, tol = card.imgT || (card.imgCut == null ? 12 : 40), /* v82: 배경 지우기는 직접 끄지 않는 한 켜짐 (기본 가장 약한 단계) */ holes = card.imgH !== 0, seeds = (card.imgS || []).slice(), wand = false;
   return U.overlay(close => {
     const cv = h('canvas', { width: W * K, height: H * K, class: 'pcedcv' }), x = cv.getContext('2d'), info = h('small', { class: 'mute pcedinfo' });
     // v61: 맞추기 가이드 — 사람 실루엣을 겹쳐 놓고 얼굴·어깨 위치를 카드마다 똑같이 맞춘다 (상반신·어깨·얼굴 3가지)
@@ -458,7 +458,8 @@ function spMigrate(s, groups) {
     const olds = g.mem.map(spKey).concat(g.gkey !== 'G|' + g.k + '|' + g.sy ? ['G|' + g.k + '|' + g.sy] : []), st = M[g.gkey] = { key: g.gkey, clubName: '' };
     const src = olds.map(k => M[k]).find(x => x && x.img); // 직접 바꾼 사진 우선
     if (src) { for (const k of ['img', 'imgSrc', 'imgZ', 'imgX', 'imgY', 'imgB', 'imgG', 'imgCut', 'imgA', 'imgT', 'imgH', 'imgS', 'lg']) if (src[k] != null) st[k] = src[k]; }
-    else if (g.cur) { const ph = s.p.photo || s.p.photoSrc; if (ph) { const B = W.spImg = W.spImg || {}; let hk = 0; for (let i = 0; i < ph.length; i += Math.max(1, Math.floor(ph.length / 4000))) hk = (hk * 31 + ph.charCodeAt(i)) >>> 0; const ik = 'i' + hk.toString(36) + '_' + ph.length.toString(36); if (!B[ik]) B[ik] = ph; st.imgK = ik; } }
+    else if (U.cardAutoCut) { try { const r = g.cur ? null : (s.hist || []).find(z => z.y === g.sy); const ph = g.cur ? (s.p.photoSrc || s.p.photo) : (r && typeof photoAt === 'function' ? photoAt(s, r.age, r.club) : null); if (ph) U.cardAutoCut(s, st, ph); } catch (e) { console.error(e); } } // v82: 새 특별 카드도 배경을 지운 사진으로 발급
+    if (!src && g.cur && !st.img) { const ph = s.p.photo || s.p.photoSrc; if (ph) { const B = W.spImg = W.spImg || {}; let hk = 0; for (let i = 0; i < ph.length; i += Math.max(1, Math.floor(ph.length / 4000))) hk = (hk * 31 + ph.charCodeAt(i)) >>> 0; const ik = 'i' + hk.toString(36) + '_' + ph.length.toString(36); if (!B[ik]) B[ik] = ph; st.imgK = ik; } }
     if (olds.some(k => A[k])) A[g.gkey] = 1;
     const sk = olds.map(k => T[k]).find(Boolean); if (sk) T[g.gkey] = sk;
   }

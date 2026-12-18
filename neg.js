@@ -18,12 +18,51 @@ const lgOf = (S, c) => S.w.lg[(c || {}).lg] || {};
 const NEG = C.NEG = {};
 const ow = GM.retire; if (ow) GM.retire = function (S) { try { NEG.retireNote(S); } catch (e) { console.error(e); } return ow.apply(this, arguments); };
 
+// ---------- v82: 리그·구단 규모별 급여 구조 ----------
+// 빅리그 1부: 기본급 위주 · 성과급은 정액(우승·대륙 대회) / 중상위 리그(포르투갈·네덜란드·튀르키예·사우디·MLS·브라질·잉글랜드 2부 등): 기본급 높고 성과급 조금
+// 변방 1부: 기본급 낮고 승리 수당·대륙 대회 진출 보너스 비중이 큼 / 하부 리그: 출전·승리 수당 위주, 승격 보너스
+// 금액은 '리그 평균 주급(1군 선수)'에 그 구단 주급 수준(리그 평균 대비)을 곱해 정한다 — 같은 리그라도 강팀일수록 크다
+const PBIG = new Set(['ENG', 'ESP', 'GER', 'ITA', 'FRA']), PUP = new Set(['NED', 'POR', 'BEL', 'TUR', 'SAU', 'USA', 'BRA', 'MEX', 'QAT', 'UAE']);
+NEG.payClass = (w, c) => { const L = c && w.lg[c.lg]; if (!L) return 'low'; const n = L.nation, t = L.tier || 1; if (t === 1 && PBIG.has(n)) return 'big'; if ((t === 1 && PUP.has(n)) || (t === 2 && n === 'ENG')) return 'upper'; return t === 1 ? 'peri' : 'low'; };
+NEG.PAYNAME = { big: '빅리그', upper: '중상위 리그', peri: '변방 1부 리그', low: '하부 리그' };
+// base 기본급 비율(시장 주급 대비) · app 출전 · win 승리 · goal 골(주 단위, 리그 평균 주급 × 구단 수준) · title 우승(주) · cont 대륙 대회 본선(연 기본급 비율) · promo 승격(주) · sign 계약금(주급 몇 주) · free 자유계약 계약금 배수
+NEG.PAYP = { big: { base: 1, app: .03, win: .05, goal: .12, title: 7, cont: .08, promo: 0, sign: 6, free: 2.5 }, upper: { base: .93, app: .06, win: .18, goal: .18, title: 9, cont: .25, promo: 0, sign: 4, free: 2.2 },
+  peri: { base: .78, app: .12, win: .5, goal: .28, title: 8, cont: .6, promo: 0, sign: 3, free: 2 }, low: { base: .66, app: .35, win: .45, goal: .25, title: 6, cont: 0, promo: 10, sign: 2, free: 1.6 } };
+NEG.lgWage = function (w, lid) { // 리그 평균 주급 (1군 선수, 해마다 한 번 계산)
+  if (!w._lgW || w._lgW.y !== w.year) try { Object.defineProperty(w, '_lgW', { value: { y: w.year, m: {} }, writable: true, enumerable: false, configurable: true }); } catch (e) { w._lgW = { y: w.year, m: {} }; }
+  const M = w._lgW.m; if (M[lid] != null) return M[lid]; const L = w.lg[lid]; let s = 0, n = 0;
+  for (const id of (L && L.clubs) || []) { const c = w.clubs[id]; for (const e of (c && c.sq) || []) if (e[8] > 0 && !e[7]) { s += e[8]; n++; } }
+  return (M[lid] = n ? s / n : 2000);
+};
+NEG.clubF = (w, c) => { const sq = ((c && c.sq) || []).filter(e => e[8] > 0); const av = sq.length ? sq.reduce((a, e) => a + e[8], 0) / sq.length : 0, lw = NEG.lgWage(w, c.lg); return clamp(av && lw ? av / lw : 1, .45, 2.6); };
+// 구단 주급 한도: 팀 최고 주급의 1.2배(스타 영입), 재정이 나쁘면 더 낮게
+NEG.wageCap = function (S, c, ovr) {
+  const nat = lgOf(S, c).nation || c.nat, wf = C.wageFor(c, ovr || Math.max(C.ovrOf(S.p), TX.pv(S)), nat), top = ((c.sq || []).reduce((a, e) => Math.max(a, e[8] || 0), 0)) || wf;
+  const fin = clamp(.8 + ((c.cash || 0) / Math.max(1, (c.rev || 1) * .25)) * .2, .8, 1.15);
+  return r100(Math.max(wf * 1.15, Math.min(top * 1.2, wf * 2.2)) * fin);
+};
+NEG.offerWage = (S, c, wf) => { const P = NEG.PAYP[NEG.payClass(S.w, c)], bs = Math.min(1, P.base + (NEG.foreign(S, c) && P.base < 1 ? .08 : 0)); return r100(Math.min(wf * bs * rnd(.88, 1.1), NEG.wageCap(S, c))); }; // v82: 제의 기본급 = 시장 주급 × 리그 기본급 비율, 구단 한도 안
+NEG.foreign = (S, c) => { const n = lgOf(S, c).nation || c.nat; const ps = C.RL && C.RL.passports ? C.RL.passports(S) : [S.p.nat]; return !ps.includes(n); };
+// 구단이 제시하는 보너스 꾸러미 (기본급 w 기준)
+NEG.pkg = function (S, c, w, o) {
+  const rr = x => x >= 1e5 ? r1e4(x) : x >= 1e4 ? Math.round(x / 1e3) * 1e3 : r100(x);
+  const K = NEG.payClass(S.w, c), P = NEG.PAYP[K], lw = NEG.lgWage(S.w, c.lg), cf = NEG.clubF(S.w, c), u = lw * cf, gk = S.p.pos === 'GK', dfn = ['CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM'].includes(S.p.pos);
+  const fr = NEG.foreign(S, c) && K !== 'big' ? 1.3 : 1, t2 = (lgOf(S, c).tier || 1) >= 2, rk = (c.lg && S.w.lg[c.lg] ? S.w.lg[c.lg].clubs.map(id => S.w.clubs[id]).filter(Boolean).sort((a, b) => b.str - a.str).findIndex(x => x.id === c.id) : 9);
+  const free = !(o && o.fee) && o && o.type !== 'renew';
+  return { K, app: r100(u * P.app), win: r100(u * P.win), goal: gk ? 0 : r100(u * P.goal * fr), ast: gk ? 0 : r100(u * P.goal * .5 * fr), csb: gk || dfn ? r100(u * P.goal * .45) : 0,
+    title: rr(u * P.title * (rk <= 2 ? 1 : rk <= 5 ? .7 : .4)), cont: rk <= 3 && P.cont ? rr(w * 52 * P.cont) : 0, promo: t2 && P.promo ? rr(u * P.promo) : 0,
+    loyal: rr(w * P.sign * (free ? P.free : 1)), agent: C.WC.agOf && C.WC.agOf(S) ? rr(o && o.fee ? Math.min(o.fee * .05, w * 52 * .25) : w * 52 * .08) : 0 };
+};
+// 나라별 소득세 (축구 선수가 실제로 내는 대략의 실효 세율)
+NEG.TAXR = { ENG: .45, SCO: .45, WAL: .45, ESP: .45, GER: .45, ITA: .43, FRA: .45, POR: .35, NED: .38, BEL: .5, AUT: .48, SUI: .3, DEN: .52, SWE: .5, NOR: .46, FIN: .45, GRE: .44, TUR: .2, CYP: .3, ISR: .45, POL: .3, CZE: .23, CRO: .3, SRB: .2, ROU: .1, BUL: .1, HUN: .15, UKR: .19, RUS: .15, IRL: .48, ISL: .45, SVN: .4, SVK: .25,
+  SAU: 0, UAE: 0, QAT: 0, USA: .42, CAN: .45, MEX: .35, BRA: .27, ARG: .35, URU: .3, CHI: .35, COL: .33, JPN: .45, KOR: .38, CHN: .45, AUS: .45, IND: .3, IDN: .3, THA: .3, MAS: .28, VIE: .3, EGY: .22, MAR: .37, RSA: .45 };
+NEG.taxRate = (S, c) => { c = c || S.w.clubs[S.car.club]; const n = c ? (lgOf(S, c).nation || c.nat) : null; const v = n ? NEG.TAXR[n] : null; return v == null ? .3 : v; };
 // ---------- 항목 정의 (화면 순서) ----------
 // kind: role 역할 · bool 예/아니오 · sel 선택 · num 숫자 · eur 금액 · wage 주급 · pct 비율 · pair 횟수+금액
 NEG.GROUPS = [
   ['약속', [['role', '합의된 출전 시간', 'role'], ['posP', '선호 포지션 기용', 'bool'], ['capt', '주장단', 'sel', [[0, '없음'], [1, '부주장'], [2, '주장']]], ['squad', '선수단 보강 약속', 'bool']]],
   ['기본 조건', [['wage', '주급', 'wage'], ['years', '계약 기간', 'sel', [[1, '1년'], [2, '2년'], [3, '3년'], [4, '4년'], [5, '5년']]], ['start', '합류 시점', 'sel', [['now', '즉시 합류'], ['end', '시즌 종료 후 합류']]], ['num', '선호 등번호', 'num', 1, 99]]],
-  ['보너스·계약금', [['loyal', '충성 보너스 (계약금)', 'eur'], ['agent', '에이전트 수수료', 'eur'], ['app', '출전 수당 (경기당)', 'eur'], ['unused', '미출전 교체 수당 (경기당)', 'eur'], ['goal', '득점 보너스 (골당)', 'eur'], ['ast', '도움 보너스 (도움당)', 'eur'], ['csb', '무실점 보너스 (경기당)', 'eur'],
+  ['보너스·계약금', [['loyal', '충성 보너스 (계약금)', 'eur'], ['agent', '에이전트 수수료', 'eur'], ['app', '출전 수당 (경기당)', 'eur'], ['win', '승리 수당 (경기당)', 'eur'], ['unused', '미출전 교체 수당 (경기당)', 'eur'], ['goal', '득점 보너스 (골당)', 'eur'], ['ast', '도움 보너스 (도움당)', 'eur'], ['csb', '무실점 보너스 (경기당)', 'eur'],
     ['sg', '시즌 득점 달성 보너스', 'pair', '골'], ['toty', '올해의 팀 선정 보너스', 'eur'], ['promo', '승격·잔류 보너스', 'eur'], ['title', '대회 우승 보너스 (우승마다)', 'eur'], ['cont', '대륙 대회 진출 보너스', 'eur']]],
   ['부대 조항', [['bo', '방출 허용 최소 이적료 (바이아웃)', 'eur'], ['boK', '바이아웃 적용 대상', 'sel', [['all', '모든 구단'], ['foreign', '해외 구단만'], ['cont', '대륙 대회 출전 구단만'], ['dom', '국내 구단만']]], ['relF', '강등 시 방출 허용 이적료', 'eur'], ['npF', '승격 실패 시 방출 허용 이적료', 'eur'], ['sellOn', '재이적 시 이적료 일부 지급 (셀온)', 'pct', 0, 30],
     ['rise', '연간 주급 인상률', 'pct', 0, 20], ['top', '최고 주급자 대우', 'bool'], ['appsR', '리그 출전 후 주급 인상', 'pair', '경기'], ['promoR', '승격 시 주급 인상', 'pct', 0, 50], ['relegC', '강등 시 주급 삭감', 'pct', 0, 50], ['capsR', 'A매치 출전 후 주급 인상', 'pair', '경기'],
@@ -90,9 +129,10 @@ TX.defTerms = function (S, o) {
   const c = S.w.clubs[o.club] || {}, w = o.wage || 1000, t2 = (lgOf(S, c).tier || 1) >= 2, esp = lgOf(S, c).nation === 'ESP', val = TX.val(S), gk = S.p.pos === 'GK', young = S.p.age <= 22;
   // v59: 구단마다 기본안이 다르다 (구단·거래마다 고정된 성향값)
   const hs = String(o.club) + (o.id || ''); let hv = 7; for (let i = 0; i < hs.length; i++) hv = (hv * 31 + hs.charCodeAt(i)) % 9973; const vr = .7 + (hv % 61) / 100, vb = .75 + ((hv >> 3) % 51) / 100;
+  const PK = NEG.pkg(S, c, w, o); // v82: 리그 수준·구단 규모에 맞춘 보너스 (예전: 주급에 비례 — 주급이 높게 잡히면 하부 리그 구단도 골 보너스·우승 보너스가 과했다)
   const t = { role: o.role, posP: 0, capt: 0, squad: 0, wage: w, years: o.years, start: 'now', num: 0,
-    loyal: o.type === 'loan' ? 0 : r1e4(w * (o.fee ? 4 : 8) * vr), agent: C.WC.agOf && C.WC.agOf(S) ? r1e4(w * 3) : 0, app: r100(w * .05 * vb), unused: 0, goal: gk ? 0 : r100(w * .12 * vb), ast: gk ? 0 : r100(w * .06 * vb), csb: gk || ['CB', 'LB', 'RB', 'LWB', 'RWB'].includes(S.p.pos) ? r100(w * .06 * vb) : 0,
-    sg: { n: 0, v: 0 }, toty: 0, promo: t2 ? r1e4(w * 6) : 0, title: r1e4(w * 3), cont: 0,
+    loyal: o.type === 'loan' ? 0 : (PK.loyal * vr >= 1e5 ? r1e4(PK.loyal * vr) : Math.round(PK.loyal * vr / 1e3) * 1e3), agent: PK.agent, app: r100(PK.app * vb), win: r100(PK.win * vb), unused: PK.K === 'low' ? r100(PK.app * .4) : 0, goal: r100(PK.goal * vb), ast: r100(PK.ast * vb), csb: r100(PK.csb * vb),
+    sg: { n: 0, v: 0 }, toty: 0, promo: PK.promo, title: PK.title, cont: PK.cont,
     bo: esp ? r1e4(val * 3.2) : 0, boK: 'all', relF: 0, npF: 0, sellOn: 0, rise: S.p.age <= 21 && hv % 3 ? 5 + (hv % 2) * 5 : 0, top: 0, appsR: S.p.age <= 21 && hv % 4 === 0 ? { n: 15, v: r100(w * .2) } : { n: 0, v: 0 }, promoR: 0, relegC: t2 ? 0 : 0, capsR: { n: 0, v: 0 }, optExt: young && !o.pre ? 1 : 0, autoApps: 0, autoPromo: 0, coach: 0, noSale: 0 };
   // v79: 상황별 기본 조항 — 하부 리그 구단은 승격 시 주급 인상, 어린 선수는 매년 주급 인상·출전 후 인상을 보통 기본으로 넣는다
   if (o.type !== 'loan') {
@@ -102,7 +142,7 @@ TX.defTerms = function (S, o) {
   }
   if (o.type === 'loan') Object.assign(t, { loyal: 0, title: 0, promo: 0, goal: 0, ast: 0, csb: 0, optExt: 0, bo: 0 });
   if (o.type === 'renew') { const car = S.car, K = car.ct || {}; // v60: 재계약은 지금 계약 조항에서 출발한다 (바이아웃은 올리는 쪽으로)
-    Object.assign(t, { loyal: r1e4(w * 3 * vr), app: Math.max(t.app, K.app || 0), goal: Math.max(t.goal, K.goal || 0), ast: Math.max(t.ast, K.ast || 0), csb: Math.max(t.csb, K.csb || 0), bo: car.bo ? r1e4(Math.max(car.bo, val * (o.def ? 2.6 : 2))) : esp ? r1e4(val * 3.2) : 0, sellOn: 0, optExt: 0, rise: S.p.age <= 23 ? t.rise : 0 }); }
+    Object.assign(t, { loyal: r1e4(w * 3 * vr), app: Math.max(t.app, K.app || 0), win: Math.max(t.win || 0, K.win || 0), goal: Math.max(t.goal, K.goal || 0), ast: Math.max(t.ast, K.ast || 0), csb: Math.max(t.csb, K.csb || 0), bo: car.bo ? r1e4(Math.max(car.bo, val * (o.def ? 2.6 : 2))) : esp ? r1e4(val * 3.2) : 0, sellOn: 0, optExt: 0, rise: S.p.age <= 23 ? t.rise : 0 }); }
   return t;
 };
 const cp = t => JSON.parse(JSON.stringify(t));
@@ -120,7 +160,7 @@ TX.cost = function (S, o, t) {
   if (t.num) D += [7, 9, 10, 11].includes(+t.num) ? 2.5 : .4;
   const eur = v => (v || 0) / Y * 100; // 1년치 주급 대비 %
   D += eur(t.loyal) / Math.max(1, t.years) + eur(t.agent) * .8 / Math.max(1, t.years);
-  D += eur((t.app || 0) * E.apps + (t.unused || 0) * E.bench + (t.goal || 0) * E.g + (t.ast || 0) * E.a + (t.csb || 0) * E.cs) * .85; // 성과급은 고정 주급보다 덜 부담
+  D += eur((t.app || 0) * E.apps + (t.win || 0) * E.apps * .45 + (t.unused || 0) * E.bench + (t.goal || 0) * E.g + (t.ast || 0) * E.a + (t.csb || 0) * E.cs) * .85; // 성과급은 고정 주급보다 덜 부담
   if (t.sg && t.sg.n > 0 && t.sg.v > 0) D += eur(t.sg.v) * sig((E.g - t.sg.n) / 3) * .9;
   D += eur(t.toty) * (['key', 'starter'].includes(t.role) ? .18 : .05) + eur(t.promo) * .35 + eur(t.title) * clamp(((c.str || 70) - 72) / 30, .05, .5) + eur(t.cont) * .3;
   if (t.bo > 0) { const m = t.bo / Math.max(1, val); let x = m >= 3 ? 0 : m >= 2 ? (3 - m) * 4 : m >= 1.2 ? 4 + (2 - m) * 9 : 12 + (1.2 - m) * 25; x *= { all: 1, foreign: .55, cont: .45, dom: .6 }[t.boK || 'all']; D += x; }
@@ -152,7 +192,7 @@ TX.negInit = function (S, o) {
   // v79: 협상력 — 아쉬운 쪽이 양보한다. 지금 활약이 이 구단 수준보다 높을수록, 재계약이면 남은 계약이 짧을수록·지금 주축일수록, 노리는 구단이 많을수록 구단이 더 허용한다
   let lev = 0; const V = S.wc && C.PV && S.ss ? C.PV.view(S) : null;
   if (V && V.conf > .25) lev += clamp((V.v - (c.str || 70)) * .55, -2.5, 6);
-  if (o.type === 'renew') { const yl = TX.yearsLeft ? TX.yearsLeft(S) : 2, role = (S.ss && S.ss.role) || S.lastRole; lev += yl <= 1 ? 4 : yl === 2 ? 2 : 0; if (['key', 'starter'].includes(role)) lev += 2; }
+  if (o.type === 'renew') { const yl = TX.yearsLeft ? TX.yearsLeft(S) : 2, role = (S.ss && S.ss.role) || S.lastRole; lev += yl <= 1 ? 4 : yl === 2 ? 2 : 0; if (['key', 'starter'].includes(role)) lev += 2; lev += (S.wc && S.wc.lev) || 0; } // v82: 언론 발언(재계약 압박·충성)
   { const hot = TX.st(S).deals.filter(x => x !== o && !x.dead && !x.done && x.type !== 'loan' && x.type !== 'renew').length; lev += Math.min(4, hot) * (o.type === 'renew' ? 1.6 : .8); }
   lev = clamp(lev, -3, 12);
   const parts = { head, fin, need, want, ag: agB, lev };
@@ -207,6 +247,7 @@ TX.ask2 = function (S, o, t, myLk) {
   if (ng.locks.capt && t.capt) return { no: 1, why: '주장단은 이미 정해져 있다고 합니다.' };
   if (ng.locks.boMin && t.bo > 0 && t.bo < ng.locks.boMin) return { no: 1, why: `바이아웃은 ${C.fmtEUR(ng.locks.boMin)} 이상만 넣을 수 있다고 못 박았습니다.` };
   if (o.type !== 'loan' && t.wage < ng.base.wage * .5) return { no: 1, why: '주급이 너무 낮습니다.' };
+  if (o.type !== 'loan' && S.w.clubs[o.club]) { const cap = NEG.wageCap(S, S.w.clubs[o.club]); if (t.wage > Math.max(cap, ng.base.wage) * 1.05) return { no: 1, why: `${cname(S, o.club)}의 주급 체계로는 주급 ${C.fmtEUR(Math.max(cap, ng.base.wage))}까지가 한계라고 합니다 (팀 최고 주급 기준). 대신 승리·출전 수당이나 계약금을 올려 보세요.` }; }
   if (o.type === 'loan' && (t.lw || 0) < 100 && TX.loanParent && !TX.loanParent(S, o, t)) return { no: 1, why: `${cname(S, S.car.club)}이(가) 남은 주급(${100 - t.lw}%)까지 낼 수는 없다고 합니다. 임대 구단 부담을 올리거나 직접 주급을 낮추세요.` };
   if (ng.pat <= 0) return { gone: 1, why: '구단이 더 이상 협상하지 않습니다.' };
   { const rs0 = ROLES(), B0 = ng.base, L0 = k => (NEG.LBL[k] || [k, k])[1];
@@ -229,7 +270,7 @@ TX.ask2 = function (S, o, t, myLk) {
   ng.mine = cp(t); ng.hist.push({ t: cp(t), D: Math.round(D * 10) / 10 });
   if (!roleX && !yel.length && (D <= Math.max(1, P * .55) || R() < sig((P - D) / 1.6))) { TX.applyTerms(S, o, t); o.negRes = 'deal'; o.lk = { me: cp(ng.myLk || {}), club: cp(ng.clk || {}) }; return { ok: 1, why: D <= .3 ? '구단 기본안보다 부담이 크지 않아 바로 받아들였습니다.' : '구단이 조건을 받아들였습니다.' }; }
   ng.pat = Math.max(ng.n <= 1 ? 15 : 0, ng.pat - clamp(4 + Math.max(0, D - P) * .9 + rnd(0, 4) - firm.length * 1.5 + lkOver * 4, 3, 40));
-  if (ng.pat <= 0) { o.withdrawn = true; o.negRes = 'gone'; o.dead = 1; o.why = '개인 협상 결렬'; TX.st(S).ban[o.club] = today(S) + Math.round(rnd(14, 28)); return { gone: 1, why: '요구가 너무 높다며 구단이 협상을 접었습니다. 한동안 이 구단과는 협상할 수 없습니다.' }; }
+  if (ng.pat <= 0) { o.withdrawn = true; o.negRes = 'gone'; o.dead = 1; o.why = '개인 협상 결렬'; TX.st(S).ban[o.club] = today(S) + Math.round(rnd(14, 28)); TX.remember(S, o, t, 'gone'); return { gone: 1, why: '요구가 너무 높다며 구단이 협상을 접었습니다. 한동안 이 구단과는 협상할 수 없습니다.' }; }
   // 수정안: ① 내가 고집하지 않은 항목부터 깎거나 빼고(맞바꿈) ② 그래도 넘치면 고집한 항목은 직전 안과 중간으로 ③ 마지막으로 주급
   const cnt = cp(t), goal = P - .4, rs = ROLES(), keepF = new Set(firm.length ? firm : focus.slice(0, 2));
   if (roleX) cnt.role = capR; for (const k of yel) setv(cnt, k, r100(val(ng.base, k) * 1.1));
@@ -352,7 +393,7 @@ NEG.renewWage = function (S, def) {
   const car = S.car, c = S.w.clubs[car.club] || {}, nat = lgOf(S, c).nation, w0 = car.wage || 1000;
   const mw = C.wageFor(c, Math.max(C.ovrOf(S.p), TX.pv(S)), nat) * rnd(.92, 1.12);
   const ag = S.p.age; if (ag >= 31) return r100(w0 * (ag >= 33 ? rnd(.7, .92) : rnd(.85, 1.02)) * (def ? 1.08 : 1)); // v61: 30대 재계약은 동결·삭감 쪽
-  return r100(Math.max(w0 * rnd(1.04, 1.12), Math.min(mw, w0 * 1.45)) * (def ? rnd(1.05, 1.14) : 1));
+  return r100(Math.min(Math.max(w0 * rnd(1.04, 1.12), Math.min(mw, w0 * 1.45)) * (def ? rnd(1.05, 1.14) : 1), Math.max(w0, NEG.wageCap(S, c)))); // v82: 구단 주급 한도 안에서
 };
 NEG.renewOffer = function (S, x) {
   const car = S.car; if (car.status !== 'first' || !car.club) return null;
@@ -383,7 +424,7 @@ NEG.renewDone = function (S, o) {
   car.wage = t.wage; car.contract = S.w.year + t.years - 1;
   if (t.loyal) { S.p.money = (S.p.money || 0) + t.loyal; note(S, `재계약 서명 보너스 ${C.fmtEUR(t.loyal)} 받음`, 0); if (C.WCL && C.WCL.led) C.WCL.led(S, 'sign', '재계약 서명 보너스', t.loyal); }
   car.bo = t.bo > 0 ? t.bo : null; car.boK = t.boK || 'all'; car.relF = t.relF || 0; car.npF = t.npF || 0;
-  const K0 = car.ct || {}; car.ct = Object.assign({}, K0, { app: t.app || 0, unused: t.unused || 0, goal: t.goal || 0, ast: t.ast || 0, csb: t.csb || 0, sg: t.sg || null, toty: t.toty || 0, promo: t.promo || 0, title: t.title || 0, cont: t.cont || 0, rise: t.rise || 0, top: t.top || 0, appsR: t.appsR && t.appsR.n ? Object.assign({ done: 0 }, t.appsR) : null, capsR: t.capsR && t.capsR.n ? Object.assign({ done: 0 }, t.capsR) : null, noSale: t.noSale || 0, capt: t.capt || 0, coach: t.coach || 0 });
+  const K0 = car.ct || {}; car.ct = Object.assign({}, K0, { app: t.app || 0, win: t.win || 0, unused: t.unused || 0, goal: t.goal || 0, ast: t.ast || 0, csb: t.csb || 0, sg: t.sg || null, toty: t.toty || 0, promo: t.promo || 0, title: t.title || 0, cont: t.cont || 0, rise: t.rise || 0, top: t.top || 0, appsR: t.appsR && t.appsR.n ? Object.assign({ done: 0 }, t.appsR) : null, capsR: t.capsR && t.capsR.n ? Object.assign({ done: 0 }, t.capsR) : null, noSale: t.noSale || 0, capt: t.capt || 0, coach: t.coach || 0 });
   if (t.num) S.p.num = +t.num;
   NEG.agentPaid(S, t.agent, c.name); NEG.captTerm(S, t.capt, o.club);
   const rs = ROLES(); if (rs.indexOf(t.role) > rs.indexOf((S.ss && S.ss.role) || 'rotation') && S.ss) { S.ss.chance = Math.max(S.ss.chance || 0, 4); S.wc.rb = (S.wc.rb || 0) + .6; if (C.updateRole) C.updateRole(S); }
@@ -418,7 +459,7 @@ TX.onJoin = function (S, o) {
   car.boK = t.boK || 'all'; car.relF = t.relF || 0; car.npF = t.npF || 0; car.sellOn = t.sellOn || 0;
   if (t.num) S.p.num = +t.num;
   NEG.agentPaid(S, t.agent, c.name); NEG.captTerm(S, t.capt, o.club);
-  car.ct = { app: t.app || 0, unused: t.unused || 0, goal: t.goal || 0, ast: t.ast || 0, csb: t.csb || 0, sg: t.sg || null, toty: t.toty || 0, promo: t.promo || 0, title: t.title || 0, cont: t.cont || 0, rise: t.rise || 0, top: t.top || 0, appsR: t.appsR && t.appsR.n ? Object.assign({ done: 0 }, t.appsR) : null, promoR: t.promoR || 0, relegC: t.relegC || 0, capsR: t.capsR && t.capsR.n ? Object.assign({ done: 0 }, t.capsR) : null, optExt: t.optExt || 0, autoApps: t.autoApps || 0, autoPromo: t.autoPromo || 0, coach: t.coach || 0, noSale: t.noSale ? S.w.year + 1 : 0, posP: t.posP ? S.p.pos : null, capt: t.capt || 0, squad: t.squad || 0, y0: S.w.year };
+  car.ct = { app: t.app || 0, win: t.win || 0, unused: t.unused || 0, goal: t.goal || 0, ast: t.ast || 0, csb: t.csb || 0, sg: t.sg || null, toty: t.toty || 0, promo: t.promo || 0, title: t.title || 0, cont: t.cont || 0, rise: t.rise || 0, top: t.top || 0, appsR: t.appsR && t.appsR.n ? Object.assign({ done: 0 }, t.appsR) : null, promoR: t.promoR || 0, relegC: t.relegC || 0, capsR: t.capsR && t.capsR.n ? Object.assign({ done: 0 }, t.capsR) : null, optExt: t.optExt || 0, autoApps: t.autoApps || 0, autoPromo: t.autoPromo || 0, coach: t.coach || 0, noSale: t.noSale ? S.w.year + 1 : 0, posP: t.posP ? S.p.pos : null, capt: t.capt || 0, squad: t.squad || 0, y0: S.w.year };
   car.lgAt = c.lg || null; car.relLg = c.lg || null;
   if (t.capt) news(S, `${S.p.name}, ${c.name} ${t.capt === 2 ? '주장' : '부주장'}으로 선임`, 'info');
   TX.ctJoin(S, o.club, o.role, o.fee || 0);
@@ -605,4 +646,40 @@ NEG.agSeason = function (S) { const a = C.WC.agOf && C.WC.agOf(S); if (!a || !S.
 const es0 = GM.endSeason; GM.endSeason = function (S) { const r = es0.apply(this, arguments); try { if (S.wc) NEG.agSeason(S); } catch (e) { console.error(e); } return r; };
 // 자동 업무: 해외 이적 정착 지원
 const mm0 = GM.midMove; if (mm0) GM.midMove = function (S, o) { const n0 = (S.w.lg[(S.w.clubs[S.car.club] || {}).lg] || {}).nation; const r = mm0.apply(this, arguments); try { const n1 = (S.w.lg[(S.w.clubs[S.car.club] || {}).lg] || {}).nation; if (S.wc && n0 && n1 && n0 !== n1 && (NEG.agSvOn ? NEG.agSvOn(S, 'life') : C.WC.agOf && C.WC.agOf(S))) { S.p.morale = Math.min(100, (S.p.morale || 60) + 6); note(S, '에이전트가 통역·집·차량·가족 정착을 도왔다 — 적응이 빠르다', 1); } } catch (e) { console.error(e); } return r; };
+
+// ---------- v82: 결렬·거절 뒤 다시 오는 제의 ----------
+// 협상이 결렬되거나 내가 거절해도, 그 구단이 아쉬우면 몇 주 뒤 내 요구 쪽으로 조건을 올려 다시 온다 (재정이 허락하는 만큼). 재계약도 같다. 한 번만
+TX.remember = function (S, o, t, why) {
+  if (!o || !o.club || !S.wc) return; const X = TX.st(S), d = today(S); X.rem = (X.rem || []).filter(r => !(r.club === o.club && r.type === o.type) && !r.done).slice(-5);
+  X.rem.push({ club: o.club, type: o.type, t: t ? cp(t) : null, w0: o.wage || 0, r0: o.role || 'rotation', fee: o.fee || 0, d, at: d + Math.round(rnd(8, 26)), why });
+};
+const day0 = TX.day; TX.day = function (S, d) {
+  const out = day0.apply(this, arguments) || []; try { out.push(...TX.comeback(S, d)); } catch (e) { console.error(e); } return out; };
+TX.comeback = function (S, d) {
+  const X = TX.st(S), out = [], rs = ROLES(); if (!X.rem || !X.rem.length || !S.wc) return out;
+  const tw = C.txWindowAt ? C.txWindowAt(d) : null;
+  for (const r of X.rem) { if (r.done || d < r.at) continue; const c = S.w.clubs[r.club]; if (!c) { r.done = 1; continue; }
+    const dw = r.t && r.t.wage ? r.t.wage : r.w0 * 1.12, cap = NEG.wageCap(S, c), role0 = rs.indexOf(r.r0), roleD = r.t ? rs.indexOf(r.t.role) : role0;
+    const nw = r100(clamp(r.w0 + (dw - r.w0) * rnd(.45, .85), r.w0 * 1.03, Math.max(r.w0, cap)));
+    if (r.type === 'renew') { r.done = 1;
+      if (S.car.club !== r.club || S.car.status !== 'first' || X.deals.some(o => o.type === 'renew' && !o.done && !o.dead) || TX.yearsLeft(S) < 1) continue;
+      const myR = (S.ss && S.ss.role) || r.r0, want = ({ key: .8, starter: .7, rotation: .45, backup: .2, reserve: .1 }[myR] || .3) * (S.p.age >= 32 ? .5 : 1) * (TX.ctOf(S) >= 55 ? 1.15 : .85);
+      if (R() >= want) continue;
+      const o = NEG.renewOffer(S, { wage: nw, why: r.why === 'gone' ? '결렬된 협상 뒤 조건을 올려 다시 제안' : '거절 뒤 조건을 올려 다시 제안', exp: 30 });
+      if (o) { if (roleD > rs.indexOf(o.role) && R() < .6) { const ci = rs.indexOf(NEG.roleCap ? NEG.roleCap(S, o) || r.t.role : r.t.role), ni = Math.min(roleD, ci >= 0 ? ci : roleD); if (ni > rs.indexOf(o.role)) o.role = rs[ni]; }
+        out.push({ t: `${c.name}이(가) 재계약 조건을 올려 다시 제안했습니다 — 주급 ${C.fmtEUR(o.wage)}${o.role !== r.r0 ? ` · ${C.ROLELABEL[o.role]}` : ''} (이적센터)`, k: 'tx', big: 1 }); }
+      continue; }
+    if (!tw && !TX.preOK(S, d)) continue; r.done = 1;
+    if (S.car.club === r.club || (TX.movedIn && TX.movedIn(S, d))) continue;
+    const need = clamp((Math.max(C.ovrOf(S.p), TX.pv(S)) - (c.str || 70)) * .06 + .45, .15, .8) * (r.why === 'gone' ? 1 : .8);
+    if (r.type !== 'loan' && r.fee > 0 && TX.afford(S, c) < r.fee * .8) continue; if (R() >= need) continue;
+    X.ban[r.club] = 0; let o = null;
+    if (r.type === 'loan') o = TX.loanOffer ? TX.loanOffer(S, c) : null;
+    else o = TX.mk(S, r.club, { fee: r.fee ? Math.round(r.fee * rnd(1, 1.1) / 1e5) * 1e5 : undefined, back: 1, src: 'back' });
+    if (!o) continue; o.back = 1;
+    if (o.type !== 'loan') { o.wage = Math.max(o.wage, nw); if (roleD > role0 && R() < .5) o.role = rs[Math.min(roleD, role0 + 1)]; o.ng2 = null; }
+    out.push({ t: `${c.name}이(가) ${r.why === 'gone' ? '결렬된 협상 뒤' : '거절에도'} 조건을 올려 다시 제의했습니다 — 주급 ${C.fmtEUR(o.wage)} (이적센터)`, k: 'tx', big: 1 }); }
+  X.rem = X.rem.filter(r => !r.done || d - r.d < 400);
+  return out;
+};
 })(window);

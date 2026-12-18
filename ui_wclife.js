@@ -16,7 +16,7 @@ function moneySec(s) {
   const optC = Object.keys(Lf.opt || {}).filter(k => Lf.opt[k]).reduce((a, k) => a + L().optCost(s, k), 0);
   const AC = s.wc.agC, agM = s.wc.sup && s.wc.sup.agent && AC && AC.mon && AC.until > s.w.cal.d ? AC.mon : 0;
   const kv = (k, v, cls) => h('div', { class: 'wclkv' + (cls ? ' ' + cls : '') }, h('span', { class: 'mute' }, k), h('b', null, v));
-  const monIn = Math.round(w * 52 / 12 + spon / 12), monOut = Math.round((supC + optC) / 12 + agM);
+  const txr = C.NEG && C.NEG.taxRate ? C.NEG.taxRate(s) : 0, monIn = Math.round((w * 52 / 12 + spon / 12) * (1 - txr)), /* v82: 세후 */ monOut = Math.round((supC + optC) / 12 + agM);
   // v60: 월별 가계부
   const M = L().months ? L().months(s, 12) : [], vv = U.st.finv = U.st.finv || {};
   const K = L().LEDK || {};
@@ -31,9 +31,9 @@ function moneySec(s) {
         h('div', { class: 'fincats' }, ...Object.entries(m.by).sort((a, b) => b[1] - a[1]).map(([k, v]) => h('span', { class: 'chip' + (v >= 0 ? ' good' : ' bad') }, `${K[k] || k} ${sgn(v)}`))),
         ...m.items.slice().sort((a, b) => b[3] - a[3] || a[0] - b[0]).map(([d, k, t, v]) => /* v81.1: 금액순 (+ 큰 것부터 − 큰 것까지) */ h('div', { class: 'kvrow' }, h('span', null, h('small', { class: 'mute' }, `${C.ymd(d)[2]}일 · ${K[k] || k} · `), t), h('b', { class: v >= 0 ? 'good' : 'bad' }, sgn(v))))) : null); });
   return sec('재산·수입', null,
-    h('div', { class: 'wclkvs' }, kv('현재 재산', eur(p.money), 'big'), kv('투자 중', eur(Lf.inv)), kv('주급', w ? U.wageTxt(w) : '-'), kv('월 급여 (52주 ÷ 12)', eur(Math.round(w * 52 / 12))), kv('스폰서 /월', eur(Math.round(spon / 12))), kv('이번 시즌 경기 보너스', eur((ss && ss.mPay) || 0)), kv('고정 지출 /월', eur(monOut), monOut > monIn ? 'bad' : ''), kv('한 달 예상 순수입', sgn(monIn - monOut), monIn - monOut < 0 ? 'bad' : '')),
+    h('div', { class: 'wclkvs' }, kv('현재 재산', eur(p.money), 'big'), kv('투자 중', eur(Lf.inv)), kv('주급', w ? U.wageTxt(w) : '-'), kv('월 급여 (52주 ÷ 12)', eur(Math.round(w * 52 / 12))), kv(`소득세 ${Math.round(txr * 100)}%`, `세후 월 급여 ${eur(Math.round(w * 52 / 12 * (1 - txr)))}`), kv('스폰서 /월', eur(Math.round(spon / 12))), kv('이번 시즌 경기 보너스', eur((ss && ss.mPay) || 0)), kv('고정 지출 /월', eur(monOut), monOut > monIn ? 'bad' : ''), kv('한 달 예상 순수입 (세후)', sgn(monIn - monOut), monIn - monOut < 0 ? 'bad' : '')),
     M.length ? h('div', { class: 'finlist' }, h('div', { class: 'lbl', style: { marginTop: '10px' } }, '월별 가계부 (누르면 내역)'), ...monthRows) : h('div', { class: 'mute', style: { fontSize: '12px', marginTop: '8px' } }, '다음 달 1일부터 월별 가계부가 쌓입니다.'),
-    h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '주급·스폰서는 매달 1일에 들어오고, 에이전트·지원 스태프·생활 지출도 매달 1일에 나갑니다. 출전·승리·득점·도움·무실점 수당은 경기마다, 시즌 달성 보너스·우승 수당은 시즌이 끝날 때 들어옵니다.'));
+    h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, '주급·스폰서는 매달 1일에 들어오고, 에이전트·지원 스태프·생활 지출도 매달 1일에 나갑니다. 출전·승리·득점·도움·무실점 수당은 경기마다, 시즌 달성 보너스·우승 수당은 시즌이 끝날 때 들어옵니다. 수입에는 지금 뛰는 나라의 소득세가 붙어 매달 1일에 한 달 치를 정산합니다.'));
 }
 // v60: 지금 계약 (세부 조항까지) — 바이아웃·수당이 실제로 어떻게 지급되는지
 function contractSec(s) {

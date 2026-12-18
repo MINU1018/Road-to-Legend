@@ -552,6 +552,23 @@ const WEV = {
     { label: '박수를 치며 받아들인다', desc: '더 잘하겠다는 뜻', out: [O(.7, '분위기가 누그러졌다', 1, {}, null, { fans: .1, lean: { humble: .4 } }), O(1, '야유가 이어졌다', -1, { morale: -6 }, null, { fans: -.02 })] },
     { label: '귀를 막는 세리머니', desc: '골을 넣고 보여 준다', out: [O(.4, '결과로 입을 막았다', 1, { rep: 1 }, null, { fans: .05, lean: { hot: .4 } }), O(1, '팬들과 척을 졌다', -1, {}, null, { fans: -.2, mgr: -.05, lean: { hot: .6 } })] },
     { label: '무시한다', desc: '신경 쓰지 않는다', out: [O(1, '시간이 해결할 것이다', 0, {}, null, { lean: { quiet: .3 } })] }] }; } },
+  // v82: 언론·팬 반응 다양화 — 이적설 보도 · 재계약 협상 중 질문 · 해설가 평가 · 친정팀 상대
+  leak: { w: S => { const X = C.TX && C.TX.st ? C.TX.st(S) : null; return S.car.status === 'first' && X && X.deals.some(o => !o.done && !o.dead && o.type !== 'renew' && o.type !== 'loan') ? 1.6 : 0; }, build: S => { const X = C.TX.st(S), o = X.deals.find(x => !x.done && !x.dead && x.type !== 'renew' && x.type !== 'loan'), c = o && S.w.clubs[o.club], nm = c ? c.name : '다른 구단'; return { title: '이적설 보도', desc: `${nm}과(와) 협상 중이라는 기사가 났습니다. 팬과 구단이 반응을 기다립니다.`, icon: 'phone', opts: [
+    { label: '"사실무근이다"', desc: '부인한다', out: [O(.7, '팬들이 안심했다', 1, {}, null, { fans: .08, ct: 3 }), O(1, '협상 사실이 드러나 신뢰를 잃었다', -1, {}, null, { fans: -.12, ct: -4, lean: { hot: .2 } })] },
+    { label: '"노코멘트"', desc: '말을 아낀다', out: [O(1, '추측 기사가 이어졌다', 0, {}, null, { fans: -.03, lean: { quiet: .3 } })] },
+    { label: '"관심은 감사하다"', desc: '여지를 남긴다', out: [O(1, '시장 가치가 화제가 됐다', 0, { rep: 1 }, null, { fans: -.1, ct: -5, lev: 1, lean: { amb: .5 } })] }] }; } },
+  ctTalk: { w: S => { const X = C.TX && C.TX.st ? C.TX.st(S) : null; return S.car.status === 'first' && ((X && X.deals.some(o => o.type === 'renew' && !o.done && !o.dead)) || (C.TX.yearsLeft && C.TX.yearsLeft(S) <= 1)) ? 1.2 : 0; }, build: S => ({ title: '재계약 질문', desc: '기자들이 재계약 협상이 어떻게 되어 가는지 묻습니다.', icon: 'brief', opts: [
+    { label: '"여기서 오래 뛰고 싶다"', desc: '충성을 말한다', out: [O(1, '팬들이 환호했다', 1, {}, null, { fans: .12, ct: 4, lev: -1, lean: { loyal: .5 } })] },
+    { label: '"구단이 진심을 보여 줘야 한다"', desc: '압박한다', out: [O(.55, '구단이 조건을 다시 들여다본다', 0, {}, null, { ct: -3, lev: 2, fans: -.04, lean: { amb: .4 } }), O(1, '구단이 불쾌해했다', -1, {}, null, { ct: -8, mgr: -.06, fans: -.08, lean: { hot: .3 } })] },
+    { label: '"에이전트에게 맡겼다"', desc: '거리를 둔다', out: [O(1, '조용히 지나갔다', 0, {}, null, { lean: { quiet: .3 } })] }] }) },
+  pundit: { w: (S, m) => m && m.played && m.rating && (m.rating >= 8.3 || (m.rating <= 6.1 && (m.min || 0) >= 45)) && S.car.status === 'first' ? (has(S, 'media') ? 1.6 : .9) : 0, build: (S, m) => { const good = m.rating >= 8; return { title: good ? '해설가의 극찬' : '해설가의 혹평', desc: good ? `${m.oppName}전 활약(평점 ${m.rating.toFixed(1)})을 두고 유명 해설가가 "올 시즌 가장 눈에 띄는 선수"라고 했습니다.` : `${m.oppName}전(평점 ${m.rating.toFixed(1)}) 뒤 유명 해설가가 "이 수준에서 뛸 선수가 아니다"라고 했습니다.`, icon: 'phone', opts: good ? [
+    { label: 'SNS로 감사 인사', desc: '겸손하게', out: [O(1, '팬들이 반겼다', 1, { rep: 1 }, null, { fans: .06, lean: { humble: .3 } })] },
+    { label: '"이제 시작일 뿐"', desc: '자신감', out: [O(.6, '헤드라인을 장식했다', 1, { rep: 2 }, null, { fans: .05, lean: { amb: .4 } }), O(1, '건방지다는 말이 나왔다', -1, {}, null, { mates: -.04, lean: { hot: .3 } })] }] : [
+    { label: '경기력으로 답한다', desc: '말없이', out: [O(1, '훈련에 더 집중했다', 0, { morale: 2 }, null, { mgr: .03, lean: { pro: .4 } })] },
+    { label: 'SNS로 반박한다', desc: '맞대응', out: [O(.35, '팬들이 편을 들어 줬다', 0, {}, null, { fans: .06, lean: { hot: .5 } }), O(1, '논란이 커졌다', -1, { morale: -3 }, null, { fans: -.08, mgr: -.05, lean: { hot: .6 } })] }] }; } },
+  exClub: { w: (S, m) => { if (!m || !m.played || !m.opp || m.opp === S.car.club) return 0; return (S.clubsJoined || []).some(j => j.club === m.opp) ? 2 : 0; }, build: (S, m) => ({ title: '친정팀과의 재회', desc: `예전 소속팀 ${m.oppName}을(를) 상대했습니다${m.st && m.st.goals ? ' — 골까지 넣었습니다' : ''}. 원정석의 옛 팬들이 지켜봅니다.`, icon: 'brief', opts: [
+    { label: m.st && m.st.goals ? '골 세리머니를 하지 않는다' : '옛 팬들에게 박수를 보낸다', desc: '예우', out: [O(1, '양쪽 팬 모두에게 박수를 받았다', 1, {}, null, { exFans: { c: m.opp, v: .2 }, fans: .02, lean: { loyal: .3 } })] },
+    { label: m.st && m.st.goals ? '평소처럼 크게 세리머니' : '지금 팀에만 집중', desc: '지금 팀 우선', out: [O(1, '지금 팬들은 반겼지만 옛 팬들은 등을 돌렸다', 0, {}, null, { exFans: { c: m.opp, v: -.25 }, fans: .06, lean: { hot: .2 } })] }] }) },
   rumor: { w: S => { const r = S.ss && S.ss.recent ? S.ss.recent : []; const a = r.length >= 3 ? r.reduce((x, y) => x + y, 0) / r.length : 0; return S.car.status === 'first' && a >= 7.4 ? (has(S, 'amb') ? 2 : 1) : 0; }, build: S => { const my = S.w.clubs[S.car.club]; const big = Object.values(S.w.clubs).filter(c => c.lg && c.id !== S.car.club && c.str >= my.str + 3 && c.str <= my.str + 12); const c = big.length ? pick(big) : null; const nm = c ? c.name : '빅클럽'; return { title: `${nm} 이적설`, desc: `${nm}이(가) 당신을 지켜보고 있다는 보도가 나왔습니다. 기자들이 반응을 묻습니다.`, icon: 'swap', opts: [
     { label: '"여기서 행복하다"', desc: '소문을 일축한다', out: [O(1, '팬과 구단이 안도했다', 1, {}, null, { fans: .12, mgr: .06, lean: { loyal: .6 } })] },
     { label: '여지를 남긴다', desc: '"축구는 모르는 일"', out: [O(1, '제안이 들어올 가능성이 커졌다', 0, { transferReq: 1 }, null, { fans: -.1, mgr: -.06, lean: { amb: .6 } })] },
@@ -585,6 +602,9 @@ WC.drawLive = drawLive;
 function applyWC(S, b, x) {
   if (!x) return;
   if (x.mgr) mgrV(S, x.mgr * (x.mgr < 0 && has(S, 'hot') ? 1.2 : 1));
+  if (x.ct && C.TX && C.TX.ctV) C.TX.ctV(S, x.ct, x.ctWhy || '언론 발언'); // v82: 구단 신뢰
+  if (x.exFans && x.exFans.c != null) { const F = rel(S).fans; F[x.exFans.c] = clamp((F[x.exFans.c] || 0) + x.exFans.v, -1, 1); }
+  if (x.lev && S.wc) S.wc.lev = clamp((S.wc.lev || 0) + x.lev, -3, 3);
   if (x.rb) { S.wc.rb = (S.wc.rb || 0) + x.rb; if (S.ss) C.updateRole(S); }
   if (x.chance && S.ss) S.ss.chance = Math.max(S.ss.chance || 0, x.chance); // 감독이 약속한 기회: 다음 n경기 선발
   if (x.fans) fansV(S, x.fans);

@@ -74,7 +74,12 @@ RL.gbe = function (S) {
 };
 // 비EU 쿼터 (스페인 1부·2부: 비EU 3명)
 const nonEUOf = (S, c) => (c.sq || []).filter(e => e[5] && !EU.has(e[5]) && !ACP.has(e[5]) && seed('pp' + e[0]) < .32).length; // 남미 등은 상당수가 EU 여권(이중국적)이 있다 — 여권 정보가 없어 약 3분의 1만 비EU로 센다
-RL.quota = (S, c) => { if (natOfClub(S, c) !== 'ESP' || (lgOf(S, c).tier || 9) > 2) return null; if (RL.euLike(S)) return null; const n = nonEUOf(S, c); return { n, max: 3, full: n >= 3 }; };
+// v82: 다른 리그의 외국인 선수 등록 한도 (1부, 대략의 실제 규정) — 그 나라 국적(여권)이 없으면 외국인
+const FQ = { TUR: 14, SAU: 10, QAT: 7, UAE: 5, KOR: 5, CHN: 5, JPN: 5, USA: 8, MEX: 10, BRA: 9, ARG: 6, RUS: 13, GRE: 12, ISR: 6, IND: 6, AUS: 5, THA: 7, IDN: 6 };
+const foreignOf = (S, c, n) => (c.sq || []).filter(e => e[5] && e[5] !== n).length;
+RL.quota = (S, c) => { const n = natOfClub(S, c), t = lgOf(S, c).tier || 9;
+  if (n === 'ESP') { if (t > 2 || RL.euLike(S)) return null; const k = nonEUOf(S, c); return { n: k, max: 3, full: k >= 3, lbl: '비EU 선수' }; }
+  const mx = FQ[n]; if (!mx || t > 1 || RL.passports(S).includes(n)) return null; const k = foreignOf(S, c, n); return { n: k, max: mx, full: k >= mx, lbl: '외국인 선수' }; };
 // 거래마다 막힘 판정 — 결과는 거래에 기록 (화면과 서명이 같은 답)
 RL.check = function (S, o) {
   if (!o || o.type === 'renew') return null; const c = S.w.clubs[o.club]; if (!c) return null;
@@ -82,7 +87,7 @@ RL.check = function (S, o) {
   if (RL.wpNeed(S, c)) { const g = RL.gbe(S); let r = g.res; if (r === 'esc') { const k = o.club + '|' + S.w.year; r = seed(k + S.p.name) < .5 ? 'pass' : 'fail'; o.wpEsc = 1; } o.wp = { tot: g.tot, auto: g.auto, res: r };
     if (r === 'fail') out.push({ k: 'wp', why: `워크퍼밋(GBE) 기준 미달 — ${g.tot}점${o.wpEsc ? ' · 예외 심사에서 거절' : ''} (15점 필요)` }); }
   const q = RL.quota(S, c);
-  if (q && q.full) { const k = seed('q' + o.club + S.w.year + (o.fee || 0)); if (k < .45 && (o.fee || 0) > 0) o.qFree = 1; else out.push({ k: 'neu', why: `${c.name}의 비EU 선수 자리(3명)가 꽉 찼습니다` }); }
+  if (q && q.full) { const k = seed('q' + o.club + S.w.year + (o.fee || 0)); if (k < .45 && (o.fee || 0) > 0) o.qFree = 1; else out.push({ k: 'neu', why: `${c.name}의 ${q.lbl || '비EU 선수'} 자리(${q.max}명)가 꽉 찼습니다` }); }
   const f = RL.psr(S, c); if (f && f.lcpd && o.type !== 'loan' && seed('l' + o.club + S.w.year) < .6) out.push({ k: 'lcpd', why: `${c.name}이(가) 라리가 샐러리캡(선수단 비용 한도)을 넘어 새 선수를 등록할 수 없습니다` });
   o.blk = out.length ? out : null; return o.blk;
 };

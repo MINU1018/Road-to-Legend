@@ -1509,7 +1509,7 @@ U.compIco = (x, sz) => { const L = U.compLogoUrl(x); if (!L) return null; const 
 let fxC = null;
 U.myFx = S => { if (!S || !S.ss || !C.userFixtures) return []; const k = (S.w.cal ? S.w.cal.d : 0) + '|' + S.ss.club + '|' + S.ss.matches.length; if (!fxC || fxC.k !== k || fxC.S !== S) fxC = { k, S, L: C.userFixtures(S) }; return fxC.L; };
 const CKOF = { league: 'L', cup: 'C', lcup: 'LC', cont: 'E', nt: 'N', youth: 'Y' };
-U.fxTag = f => { if (!f) return ''; if (f.k === 'L') return f.po ? (f.ns ? `${f.grp === 1 ? '챔피언십 라운드' : f.grp === 2 ? '하위 스플릿' : '스플릿 라운드'} ${f.rd - f.nR}R / ${f.ns}${f.rd - f.nR === f.ns ? ' · 최종' : ''}` : '') : f.rd === f.nR ? (f.ns ? `정규 라운드 최종 (${f.nR}R)` : `최종 라운드 (${f.nR}R)`) : `${f.rd}R / ${f.nR}`; /* v81.6: 스플릿 리그는 정규 라운드 뒤 상·하위 그룹 라운드 */ if (f.k === 'Y') return f.last ? '시즌 마지막' : ''; return f.stage || ''; };
+U.fxTag = f => { if (!f) return ''; if (f.k === 'L' && f.pol) return f.pol; if (f.k === 'L') return f.po ? (f.ns ? `${f.grp === 1 ? '챔피언십 라운드' : f.grp === 2 ? '하위 스플릿' : '스플릿 라운드'} ${f.rd - f.nR}R / ${f.ns}${f.rd - f.nR === f.ns ? ' · 최종' : ''}` : '') : f.rd === f.nR ? (f.ns ? `정규 라운드 최종 (${f.nR}R)` : `최종 라운드 (${f.nR}R)`) : `${f.rd}R / ${f.nR}`; /* v81.6: 스플릿 리그는 정규 라운드 뒤 상·하위 그룹 라운드 */ if (f.k === 'Y') return f.last ? '시즌 마지막' : ''; return f.stage || ''; };
 U.mTag = (S, m) => { const k = CKOF[m.comp]; const f = k && S && S.ss ? U.myFx(S).find(x => x.k === k && x.d === m.d) : null; return f ? U.fxTag(f) : (m.stage || ''); };
 // 시즌 진행 한눈에: 리그 라운드 · 컵·리그컵·대륙 대회 현재 단계(다음 경기·탈락·우승) · 시즌 남은 날
 U.seasonProg = function (S, compact) {

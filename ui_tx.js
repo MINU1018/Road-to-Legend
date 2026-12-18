@@ -57,9 +57,9 @@ U.txNeg = function (o, after) {
     };
     const send = () => {
       const r = TX().ask2(s, o, Object.assign({}, t)); U.save();
-      if (r.no) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '제시할 수 없는 조건'), h('span', { class: 'mute' }, r.why))); return; }
+      if (r.no) { if (U.negFlash) U.negFlash(body, '제시할 수 없는 조건', r.why); else res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '제시할 수 없는 조건'), h('span', { class: 'mute' }, r.why))); return; }
       if (r.ok) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '합의했습니다'), h('span', { class: 'mute' }, termTxt(o.terms)))); setTimeout(() => { close(); after && after(); }, 900); toast(`${cname(o.club)}와 개인 조건에 합의했습니다.`); return; }
-      if (r.gone) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '협상 결렬'), h('span', { class: 'mute' }, r.why))); setTimeout(() => { close(); after && after(); }, 1400); return; }
+      if (r.gone) { if (U.negDead) U.negDead(r.why, () => { close(); after && after(); }); else { close(); after && after(); } return; }
       res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '구단의 수정안'), h('span', { class: 'mute' }, r.why), h('div', null, termTxt(r.counter))));
       draw(); body.querySelector('.txres') && body.querySelector('.txres').replaceWith(res);
     };
@@ -88,7 +88,7 @@ U.txPanel = function (s, opt) {
         cs.st === 'ok' && !o.stg ? h('button', { class: 'btn sm ghost', onclick: () => U.txNeg(o, redo) }, o.negRes === 'deal' ? '합의 조건 보기' : '개인 협상') : null,
         cs.st === 'ok' && !o.stg ? h('button', { class: 'btn sm', title: o.type === 'renew' ? '서명하면 바로 새 계약이 적용됩니다' : '메디컬 일정을 잡아도 최종 서명 전까지는 법적 구속력이 없습니다', onclick: () => { const r = TX().finish(s, o); U.save(); if (r.no) toast(r.why || '진행할 수 없습니다.', 3200); else toast(r.renew ? r.why : `${c.name} 메디컬 일정이 잡혔습니다 — ${C.fmtDateY(o.medD)}`, 3200); U.stay(); } }, o.type === 'renew' ? (o.negRes === 'deal' ? '합의 조건으로 서명' : '기본 조건으로 재계약') : o.negRes === 'deal' ? '메디컬 일정 잡기' : '기본 조건으로 합의 · 메디컬') : null,
         o.stg === 'reg' && C.NEG && C.NEG.postpone ? h('button', { class: 'btn sm ghost', title: '최종 서명 전까지는 다른 제의를 받아도 됩니다. 연기 후 다른 구단으로 가면 이 구단과 관계가 틀어집니다', onclick: () => { const r = C.NEG.postpone(s, o); U.save(); toast(r.why || '', 3200); redo(); } }, '확정 연기') : null,
-        o.stg ? h('span', { class: 'mute', style: { fontSize: '12px' } }, o.stg === 'med' ? `메디컬 테스트 ${C.fmtDateY(o.medD)}` : `메디컬 통과 · ${C.fmtDateY(o.regD)} 공식 발표`) : h('button', { class: 'btn sm ghost', onclick: () => { o.dead = 1; o.why = '내가 거절'; U.save(); redo(); } }, '거절')));
+        o.stg ? h('span', { class: 'mute', style: { fontSize: '12px' } }, o.stg === 'med' ? `메디컬 테스트 ${C.fmtDateY(o.medD)}` : `메디컬 통과 · ${C.fmtDateY(o.regD)} 공식 발표`) : h('button', { class: 'btn sm ghost', onclick: () => { if (TX().remember) TX().remember(s, o, null, 'rej'); o.dead = 1; o.why = '내가 거절'; U.save(); redo(); } }, '거절')));
   };
   const sub = tw ? `${tw.kind === 'winter' ? '겨울' : '여름'} 이적시장 · ${C.fmtDateY(tw.d1)} 마감 (${Math.max(0, tw.d1 - d)}일 남음) · ${tw.kind === 'winter' ? '시즌 중 보강 위주 — 제의가 적고, 구단이 주축은 잘 내주지 않음' : '새 시즌 준비 — 제의가 많고 큰 이적이 오감'}` : pre ? '계약 만료 6개월 이내 · 사전 계약(자유 이적) 협상 가능' : '이적시장이 닫혀 있습니다 (여름 6/15~9/1 · 겨울 1/1~1/31)';
   return h('div', { class: 'sec' }, h('h3', null, '이적 제의·협상', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, sub)),

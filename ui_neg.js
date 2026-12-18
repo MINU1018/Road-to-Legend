@@ -115,6 +115,8 @@ U.txNeg = function (o, after) {
           return h('div', { class: 'nglkbar' }, h('span', null, lockIc(0), ' 열림 '), h('span', null, lockIc(1), ' 제한적 '), h('span', null, lockIc(2), ' 협상 불가'),
             h('span', { class: 'mute' }, ` · 내 자물쇠 무게 ${sc} / 허용 ${bd}${sc > bd ? ' — 너무 많이 걸면 구단이 불편해합니다' : ''}`), ck.length ? h('div', { class: 'mute', style: { fontSize: '12px', width: '100%' } }, `구단이 건 자물쇠: ${ck.map(k => (NEG().LBL[k] || [k, k])[1] + (clk[k] === 2 ? ' (협상 불가)' : ' (제한적)')).join(' · ')} — 대신 다른 조건으로 보상했습니다.`) : null); })() : null,
         ...grp,
+        !locked && o.type !== 'loan' && NEG().payClass ? (() => { const K = NEG().payClass(s.w, c), tr = NEG().taxRate(s, c), cap = NEG().wageCap(s, c); const D = { big: '기본급 위주 · 성과급은 우승·대륙 대회 같은 정액', upper: '기본급 위주 · 승리·득점 수당 조금', peri: '기본급은 낮고 승리 수당·대륙 대회 진출 보너스 비중이 큼', low: '기본급은 낮고 출전·승리 수당·승격 보너스로 채움' }[K];
+          return h('div', { class: 'mute', style: { fontSize: '12px', lineHeight: 1.5 } }, `${NEG().PAYNAME[K]} 급여 구조 — ${D} · 이 구단 주급 한도 약 ${C.fmtEUR(cap)} · 소득세 ${Math.round(tr * 100)}% (세후 주급 ${C.fmtEUR(Math.round((t.wage || 0) * (1 - tr)))})`); })() : null,
         !locked ? h('p', { class: 'mute', style: { margin: 0, fontSize: '12px', lineHeight: 1.5 } }, '구단은 재정 상황·같은 포지션 선수층·나를 원하는 정도·남은 인내심을 함께 따집니다. 고정 주급보다 출전·득점 수당 같은 성과급을 덜 부담스러워하고, 낮은 바이아웃·셀온·연간 인상·최고 주급자 대우는 크게 꺼립니다. 구단 측 연장 옵션과 강등 시 삭감은 구단에 유리한 조건입니다.') : null,
         res,
         h('div', { class: 'ngact' },
@@ -126,9 +128,9 @@ U.txNeg = function (o, after) {
     };
     const send = () => {
       const r = TX().ask2(s, o, cp(t), cp(lk)); U.save();
-      if (r.no) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '제시할 수 없는 조건'), h('span', { class: 'mute' }, r.why))); return; }
+      if (r.no) { U.negFlash(body, '제시할 수 없는 조건', r.why); return; } // v82: 결과를 화면 위에 고정해 바로 보이게 (예전엔 맨 아래에 떠서 무반응처럼 보였다)
       if (r.ok) { toast(`${c.name}와 개인 조건에 합의했습니다. 이제 조건을 바꿀 수 없습니다.`, 3200); close(); after && after(); return; }
-      if (r.gone) { res.replaceChildren(h('div', { class: 'result neu' }, h('b', null, '협상 결렬'), h('span', { class: 'mute' }, r.why))); setTimeout(() => { close(); after && after(); }, 1500); return; }
+      if (r.gone) { U.negDead(r.why, () => { close(); after && after(); }); return; }
       o.cntWhy = r.why; U.save(); close(); U.txNeg(o, after); // v81: 구단 수정안 문구는 화면 위에 남긴다 (토스트로 지나가지 않게)
     };
     draw();
@@ -138,4 +140,15 @@ U.txNeg = function (o, after) {
 // 합의 조건 한 줄
 U.txTermTxt = x => { if (!x) return ''; const s = S(); const keys = ['role', 'wage', 'years', 'loyal', 'bo', 'num', 'capt', 'sellOn', 'rise', 'optExt'];
   return keys.map(k => { const v = x[k]; if (k !== 'role' && k !== 'wage' && k !== 'years' && !v) return ''; return k === 'years' ? `${v}년` : k === 'loyal' ? `계약금 ${eur(v)}` : k === 'bo' ? `바이아웃 ${eur(v)}` : k === 'sellOn' ? `셀온 ${v}%` : k === 'rise' ? `연 ${v}% 인상` : k === 'optExt' ? `구단 옵션 ${v}년` : vtxt(s, k, v); }).filter(Boolean).join(' · '); };
+// v82: 협상 결과 알림 — 거절 사유는 협상 화면 맨 위에 고정, 결렬은 화면 전체를 회색으로 덮고 위쪽에 '협상이 결렬되었습니다'
+U.negFlash = function (body, title, why) {
+  const old = body.querySelector('.ngflash'); if (old) old.remove();
+  const el = h('div', { class: 'ngflash' }, h('b', null, title), h('span', null, why || ''));
+  body.prepend(el); try { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { /* */ } if (U.toast) U.toast(why || title, 3600);
+};
+U.negDead = function (why, done) {
+  const ov = h('div', { class: 'ngdead', role: 'alertdialog', 'aria-modal': 'true' },
+    h('div', { class: 'ngdbar' }, h('b', null, '협상이 결렬되었습니다'), why ? h('span', null, why) : null, h('button', { class: 'btn sm', onclick: () => { ov.remove(); done && done(); } }, '확인')));
+  document.body.append(ov);
+};
 })(window);

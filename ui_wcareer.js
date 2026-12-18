@@ -757,6 +757,7 @@ function wcProfile() {
   // v79.5: 실존 선수로 시작했으면 게임 이전 경력(Transfermarkt)을 앞에 이어 붙인다 — 초기화하지 않고 이어서
   const RP = realPre(s); if (RP && RP.seasons.length) { const y0 = seasons.length ? seasons[0].y : 9999; seasons = RP.seasons.filter(x => x.y < y0).concat(seasons); }
   main.append(tag(infoCard(s), 'ov'), tag(sixCard(s), 'ov'));
+  try { const rv = rivalSec(s); if (rv) main.append(tag(rv, 'ov')); } catch (e) { console.error(e); } // v82: 경쟁자 보기
   // 이적 가치 그래프: 일반 선수와 같은 그림 (시즌마다 기록한 가치 + 지금)
   let vcEl = null; // v56: 이적 가치 그래프는 시즌별 기록 아래로
   if (U.pfValueChart) { try { const now = w.cal ? C.ymd(w.cal.d) : [w.year, 8];
@@ -1230,4 +1231,17 @@ U.liveMatch = async function (o, m) {
   }, { cls: 'wclive mpop', keep: true, theme: U.compTheme ? U.compTheme(o.title, m.compName || (m.comp === 'nt' ? 'A매치' : m.comp === 'cup' ? '컵' : m.comp === 'lcup' ? '리그컵' : '')) : null });
 };
 const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+// v82: 내 자리 경쟁 — 같은 자리 선수들의 서열(능력치·흐름·감독 선호·직전 선발·직전 경기 활약). 선발 경쟁과 같은 계산(무작위 제외)
+function rivalSec(s) {
+  if (!C.rivalBoard || !s.ss || s.car.status === 'youth') return null; const B = C.rivalBoard(s); if (!B || B.list.length < 2) return null;
+  const meI = B.list.findIndex(x => x.me), top = B.list[B.n - 1], f1 = v => (v > 0 ? '+' : '') + v.toFixed(1);
+  const gap = meI < B.n ? (B.list[B.n] ? B.list[meI].sc - B.list[B.n].sc : null) : (top ? top.sc - B.list[meI].sc : null);
+  const msg = meI < 0 ? '' : meI < B.n ? `선발 자리 ${B.n}개 중 ${meI + 1}번째${gap != null && gap < 1.5 ? ' — 바로 아래와 차이가 작다' : ''}` : `선발까지 ${gap != null ? gap.toFixed(1) : '-'} 차이 (서열 ${meI + 1}위 · 선발 자리 ${B.n}개)`;
+  return h('div', { class: 'sec' }, h('h3', null, '내 자리 경쟁', h('small', { class: 'mute', style: { fontWeight: 400, marginLeft: '8px', fontSize: '12px' } }, `${B.q} · ${msg}`)),
+    h('div', { class: 'in' }, h('div', { class: 'tscroll' }, h('table', { class: 'ltable rvtab' }, h('thead', null, h('tr', null, ...['#', '선수', 'OVR', '흐름', '직전 경기', '선발 점수'].map(x => h('th', null, x)))),
+      h('tbody', null, ...B.list.slice(0, 8).map((x, i) => h('tr', { class: (x.me ? 'me' : '') + (i === B.n - 1 ? ' rvcut' : '') },
+        h('td', null, i + 1), h('td', null, x.me ? h('b', null, x.name + ' (나)') : h('span', { class: 'lnk', onclick: () => U.openPlayer(x.id) }, x.name), x.out ? h('span', { class: 'chip bad', style: { marginLeft: '6px' } }, x.out) : null),
+        h('td', null, x.ovr), h('td', { class: x.mo > .3 ? 'good' : x.mo < -.3 ? 'bad' : 'mute' }, f1(x.mo)), h('td', { class: x.ht > .1 ? 'good' : x.ht < -.1 ? 'bad' : 'mute' }, x.ht ? f1(x.ht) : '-'), h('td', null, x.out ? '-' : x.sc.toFixed(1))))))),
+      h('div', { class: 'mute', style: { fontSize: '11.5px', marginTop: '6px' } }, `위 ${B.n}명이 지금 선발 후보입니다. 선발 점수 = 능력치(지금 자리) + 흐름 + 감독 선호 + 직전 경기 선발 + 직전 경기 평점. 경기마다 작은 변수가 더해집니다. 나와 다른 선수 모두 같은 식입니다.`)));
+}
 })(window);

@@ -378,11 +378,14 @@ function mk(S, cid, x) {
   // v60: 이적료는 구단 자금 안에서, 주급은 지금 받는 주급을 기준으로 (구단 급여 수준을 크게 넘으면 못 맞춘다)
   const nat = (S.w.lg[c.lg] || {}).nation || c.nat, v0 = TX.val(S), af = TX.afford(S, c);
   if (!x.pre && !x.bo && !x.loan && af < v0 * .55) return null; // v60: 자금이 없는 구단은 제의하지 못한다
+  if (C.RL && C.RL.quota && !x.back) { const q = C.RL.quota(S, c); if (q && q.full && R() < .65) return null; } // v82: 외국인 쿼터가 찬 구단은 대개 제의하지 못한다
   const pv = TX.pv(S), wf = C.wageFor(c, Math.max(C.ovrOf(S.p), pv), nat), cw = S.car.status === 'first' || S.car.status === 'loan' ? S.car.wage || 0 : 0;
-  const ag = S.p.age, cwk = ag >= 33 ? rnd(.6, .9) : ag >= 31 ? rnd(.75, 1.02) : rnd(1.02, 1.3); let wg = Math.max(wf * rnd(.86, 1.22), cw * cwk); // v61: 나이 든 선수에게는 지금 주급보다 낮게 제시하기도
-  const ceil = C.wageFor(c, Math.min(99, pv + 6), nat) * 1.7; if (wg > ceil) wg = Math.max(ceil, cw * rnd(.9, 1.02));
+  const ag = S.p.age, cwk = ag >= 33 ? rnd(.6, .9) : ag >= 31 ? rnd(.75, 1.02) : rnd(1.02, 1.3), NG = C.NEG, PK = NG && NG.payClass ? NG.PAYP[NG.payClass(S.w, c)] : null;
+  // v82: 기본급은 리그 급여 구조대로(변방·하부 리그는 기본급이 낮고 수당이 큼, 외국인 선수는 기본급을 조금 더) · 구단 주급 한도(팀 최고 주급 기준)를 넘지 못한다 — 지금 받는 주급이 높아도 작은 구단은 맞춰 주지 못한다
+  const bs = PK ? Math.min(1, PK.base + (NG.foreign(S, c) && PK.base < 1 ? .08 : 0)) : 1, cap = NG && NG.wageCap ? NG.wageCap(S, c, Math.max(C.ovrOf(S.p), pv)) : wf * 2;
+  let wg = Math.max(wf * bs * rnd(.86, 1.18), Math.min(cw * cwk, cap)); if (wg > cap) wg = cap * rnd(.92, 1);
   const twk = C.txWindowAt ? C.txWindowAt(today(S)) : null, wint = twk && twk.kind === 'winter'; // v60: 겨울엔 즉시 전력감에 웃돈
-  const o = { type: 'transfer', club: cid, fee: x.fee != null ? (x.bo ? x.fee : Math.round(Math.min(x.fee, Math.max(af, v0 * .55)) / 1e5) * 1e5) : Math.round(Math.min(af, v0 * rnd(.78, 1.08) * (wint ? rnd(1, 1.12) : 1)) / 1e5) * 1e5, wage: Math.round(wg / 100) * 100, years: S.p.age >= 32 ? 1 : S.p.age >= 29 ? 2 : 2 + Math.floor(R() * 3), role: C.roleAt(S, c), d0: today(S), id: 'x' + (X.n = (X.n || 0) + 1) };
+  const o = { type: 'transfer', club: cid, fee: x.fee != null ? (x.bo ? x.fee : Math.round(Math.min(x.fee, Math.max(af, v0 * .55)) / 1e5) * 1e5) : Math.round(Math.min(af, v0 * rnd(.78, 1.08) * (wint ? rnd(1, 1.12) : 1)) / 1e5) * 1e5, wage: Math.round(wg / 100) * 100, years: S.p.age >= 32 ? 1 : S.p.age >= 29 ? 2 : PK === (NG && NG.PAYP.low) ? 1 + Math.floor(R() * 2) : PK === (NG && NG.PAYP.peri) ? 2 + Math.floor(R() * 2) : 2 + Math.floor(R() * 3), /* v82: 하부 리그는 짧은 계약 */ role: C.roleAt(S, c), d0: today(S), id: 'x' + (X.n = (X.n || 0) + 1) };
   if (x.pre) { o.pre = 1; o.free = true; o.fee = 0; }
   if (x.hijack) o.hijack = x.hijack; if (x.src) o.src = x.src;
   o.rival = C.rivalOf && S.car.club ? C.rivalOf(S.car.club, cid) : 0;
@@ -545,7 +548,7 @@ TX.freeOffer = function (S, wide) {
   C.materialize(S.w, c);
   const nat = (S.w.lg[c.lg] || {}).nation || c.nat, wf = C.wageFor(c, Math.max(C.ovrOf(S.p), TX.pv(S)), nat);
   const role = C.roleAt ? C.roleAt(S, c) : 'rotation';
-  const o = { type: 'transfer', club: c.id, fee: 0, free: true, freeA: 1, acc: true, wage: Math.round(wf * rnd(.85, 1.1) / 100) * 100, years: age >= 32 ? 1 : age >= 29 ? 2 : 2 + Math.floor(R() * 2), role, rival: C.rivalOf && S.car.club ? C.rivalOf(S.car.club, c.id) : 0, fromFree: 1, cs: { st: 'ok', bids: [] } };
+  const o = { type: 'transfer', club: c.id, fee: 0, free: true, freeA: 1, acc: true, wage: C.NEG && C.NEG.offerWage ? C.NEG.offerWage(S, c, wf) : Math.round(wf * rnd(.85, 1.1) / 100) * 100, years: age >= 32 ? 1 : age >= 29 ? 2 : 2 + Math.floor(R() * 2), role, rival: C.rivalOf && S.car.club ? C.rivalOf(S.car.club, c.id) : 0, fromFree: 1, cs: { st: 'ok', bids: [] } };
   S.offers = (S.offers || []).concat(o);
   return o;
 };
